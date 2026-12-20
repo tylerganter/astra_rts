@@ -7,6 +7,7 @@ import {
 import {face,steed} from "./court-kin.js";
 import {jelly,leviathan} from "./elementals.js";
 import {smith,phoenix} from "./desert.js";
+import {heroModels} from "./hero-models.js";
 export {creaturePaint,equip} from "./creature-kit.js";
 
 const rose="#ff3b78",lemon="#ffed53",meadow="#63e994",bud="#c2f64a",leaf="#139c87";
@@ -671,7 +672,13 @@ function moth(model,pal) {
 export function creature(side,type,faction=side) {
   const model={body:new Form()},pal={...palettes[side],faction,side:side&1};
   const make=(...parts)=>parts.forEach(k=>model[k]=new Form());
-  if(type==="jelly") {
+  if(heroModels[type]) {
+    make("head","weapon","arm");
+    if(type==="marina") make("tentacle");
+    else make("leg");
+    if(type==="vesper") make("tail");
+    heroModels[type](model,pal,(side&1)?-1:1);
+  } else if(type==="jelly") {
     make("thread");
     jelly(model,pal);
   } else if(type==="smith") {

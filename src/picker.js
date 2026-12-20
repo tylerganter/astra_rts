@@ -5,14 +5,15 @@ import {unitName,stageName} from "./terms.js";
 import {t} from "./i18n.js";
 import {SEAT_COLORS} from "./team-colors.js";
 import {icon} from "./icons.js";
+import {HERO_TYPES} from "./heroes.js";
 
 export const mapName=id=>{const map=mapFor(id);return t(map.name,map.it)};
 export const factionName=id=>REALMS[id];
 export const trait=id=>[
-  t("Regain 4 HP/s after 5s without damage. The dragon burns groups from above.","Dopo 5 s senza danni recuperi 4 PV/s. Il drago incendia i nemici dall’alto."),
-  t("Spot enemies and groves 2 tiles farther away. The moth captures twice as fast.","Visuale estesa di 2 caselle. La falena conquista i siti in metà tempo."),
-  t("Ground troops move 12% faster. The Leviathan swims past bridges and stops charges.","Truppe di terra più veloci del 12%. Il Leviatano nuota e ferma le cariche."),
-  t(`Melee hits ${DUNE_FURY}% harder below half health and 10% harder vs. castles. The Titan crushes towers.`,`In mischia +${DUNE_FURY}% sotto metà vita e +10% contro i castelli. Il Titano abbatte le torri.`)
+  t("Heal 4 HP/s after 5s without damage. Briar heals allies and grows a cage of thorns.","Dopo 5 s senza danni, +4 PV/s. Briar cura e intrappola con i rovi."),
+  t("See enemies and groves 2 tiles farther. Vesper drains life and can cheat death.","Visuale +2 caselle. Vesper ruba vita e sfugge alla morte."),
+  t("Ground troops move 12% faster. Marina swims across rivers and summons whirlpools.","Truppe di terra +12% velocità. Marina nuota e crea vortici."),
+  t(`Melee hits ${DUNE_FURY}% harder below half health and 10% harder vs. castles. Khepri shields allies in sand.`,`Mischia +${DUNE_FURY}% sotto metà vita, +10% ai castelli. Khepri protegge le truppe.`)
 ][id];
 export const crestClass=id=>"magic faction"+id+(id===0?" lion":id===1?" wolf":"");
 const portrait=(id,type)=>'<i class="portrait '+type+'Art" data-faction="'+id+'" aria-hidden="true"></i>';
@@ -125,6 +126,7 @@ export function choicePanel({faction=0,map=0,onFaction,onMap}) {
   wire("#realms button",faction,id=>{
     const units=rosterFor(id).slice(-2);
     panel.querySelector("#stageInfo").innerHTML='<div class="signature">'+units.map(type=>portrait(id,type)).join("")+
+      portrait(id,HERO_TYPES[id])+
       '</div><div><strong>'+stageName(id)+'</strong> · '+units.map(unitName).join(" + ")+'<p>'+trait(id)+'</p></div>';
   },onFaction);
   if(onMap) {

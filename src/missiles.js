@@ -10,9 +10,14 @@ const {cos,sin,PI}=Math;
 const ink="#351340", ivory="#fff9e0", amber="#ffb215", gold="#fff44a";
 const acid="#b4ff21",leaf="#36e34b", mint="#63ffdf",blue="#60d9ff",pink="#ff78df";
 const ember="#ff4157",fire="#ff882d",lilac="#d292ff";
+const peony="#ff619e",petal="#ffb5d1",opal="#7af6ff";
 const glyph={
   spark:new Path2D("M0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Q-1-1 0-9Z"),
   dart:new Path2D("M6 0L-3 3.5L-1 0L-3-3.5Z"),
+  leaf:new Path2D("M1 0Q-6-8-17-5Q-11 3 1 0Z"),
+  bud:new Path2D("M0-5C3-10 8-6 6-2C11 0 8 6 4 5C4 10-4 10-4 5C-8 6-11 0-6-2C-8-6-3-10 0-5Z"),
+  petal:new Path2D("M-5 0Q-1-8 5-5Q10-1 6 0Q10 4 5 5Q0 7-5 0Z"),
+  guard:new Path2D("M-6-5L0-7 6-5Q6 4 0 7Q-6 4-6-5Z"),
   bolt:new Path2D("M9 0L-3 6L-1 2L-10 2L-14 5L-13 0L-14-5L-10-2L-1-2L-3-6Z"),
   drop:new Path2D("M0-8C0-5-4 0-4 2A4 4 0 0 0 4 2C4 0 0-5 0-8Z"),
   fire:new Path2D("M7 0C7-8-6-6-10-10L-7-5Q-19-5-25-10Q-22-4-16-2L-33-1Q-27 4-20 3L-24 6Q-15 6-9 4L-12 8C-7 5 7 8 7 0Z"),
@@ -144,6 +149,40 @@ function sage(c,phase) {
   icon(c,glyph.spark,-.16,0,.75,ivory,0,phase*.23+.785);
   for(let i=0;i<3;i++) dot(c,-(9+i*6),4*cos(phase+i*2),2.43-i*.4,i%2?gold:mint);
 }
+function bud(c,phase) {
+  streak(c,34,5,mint);
+  shine(c,-2,0,21,peony);
+  const sway=.083*sin(phase*.61);
+  icon(c,glyph.leaf,-3,-.7,1.14,leaf,ink,.172+sway);
+  icon(c,glyph.leaf,-3,.7,1.14,mint,ink,-.774-sway);
+  // Only the flower spins. The golden thorn tracks the flight tangent.
+  icon(c,glyph.dart,5,0,1.39,gold,ink);
+  icon(c,glyph.bud,-2,0,.929,peony,ink,phase*.152);
+  icon(c,glyph.bud,-2,0,.649,petal,0,phase*.152);
+  dot(c,-2,0,3,amber);
+  icon(c,glyph.spark,-2,0,.526,ivory);
+  icon(c,glyph.petal,-22,3+sin(phase*.61),.409,petal,ink,.619);
+}
+function bubble(c,x,y,r,tint) {
+  dot(c,x,y,r,"#624ae279",tint);
+  dot(c,x-r*.342,y-r*.384,r*.292,ivory);
+}
+function pearl(c,phase,angle) {
+  streak(c,31,6.2,opal);
+  shine(c,-1,0,23,blue);
+  for(let j=0;j<3;j++) {
+    const dx=-13-j*6,dy=cos(phase*.471+j*2.4)*4.3;
+    bubble(c,dx,dy,3.72-j*.743,j===1?pink:opal);
+  }
+  // Keep the reflected light on top, including on the portrait map.
+  c.rotate(-angle);
+  const g=c.createRadialGradient(-3,-4,1,-1,-1,11);
+  g.addColorStop(0,ivory);g.addColorStop(.4,opal);
+  g.addColorStop(.716,lilac);g.addColorStop(.938,petal);g.addColorStop(1,opal);
+  dot(c,0,0,9.35,g,ink);
+  dot(c,-2.84,-3.51,3.14,ivory);
+  icon(c,glyph.spark,5.23,4.31,.546+.093*sin(phase*.73),ivory);
+}
 function meteor(c,phase,angle) {
   shine(c,-6,0,38,fire);
   for(const [i,hue] of [ember,fire,gold,mint,"#843add"].entries()) {
@@ -165,7 +204,8 @@ const launch={
   // height, forward offset from the source, arc relative to ground distance
   arrows:[1.028,.84,.164], bolt:[4.16,.79,.083], stone:[5,0,.34], tower:[3.48,0,.061], breath:[2.68,2.08,.045],
   moon:[2.77,1,.108], sage:[2.01,.86,.122], spores:[1.16,.64,.362], meteor:[15,0,0],
-  sting:[1.72,.78,.046], surge:[1.48,1.18,.06], flare:[2.27,.84,.126]
+  sting:[1.72,.78,.046], surge:[1.48,1.18,.06], flare:[2.27,.84,.126],
+  bud:[2.16,1.41,.089], pearl:[2.09,1.37,.161]
 };
 const scale=w=>clamp(w.ppu/18,.63,2.15);
 
@@ -184,7 +224,7 @@ export function projectile(c,w,s,progress,time,target=s.to) {
   const f=progress,peak=lift*length*w.ppu*w.cosine;
   // Opposing flying spells curve past one another and around the squad
   // badges, which sit directly in their line of fire on upright phones.
-  const airborne=kind==="moon"||kind==="breath"||kind==="flare";
+  const airborne=kind==="moon"||kind==="breath"||kind==="flare"||kind==="bud"||kind==="pearl";
   const bend=w.portrait && airborne?((s.side&1)?1:-1)*w.ppu*Math.min(1.59,length*.22):0;
   const x=x0+(x1-x0)*f+4*f*(1-f)*bend,y=y0+(y1-y0)*f-4*f*(1-f)*peak;
   const a=Math.atan2(y1-y0-(4-8*f)*peak,x1-x0+(4-8*f)*bend),r=scale(w);
@@ -224,11 +264,14 @@ export function projectile(c,w,s,progress,time,target=s.to) {
   else if(kind==="flare") flare(c,phase);
   else if(kind==="spores") spores(c,phase);
   else if(kind==="sage") sage(c,phase);
+  else if(kind==="bud") bud(c,phase);
+  else if(kind==="pearl") pearl(c,phase,a);
   else meteor(c,phase,a);
   c.restore();
 }
 
 const impacts={
+  bud:[peony,petal,glyph.petal,5],pearl:[opal,lilac,glyph.spark,6],
   arrows:[ivory,amber,glyph.dart,3], spark:[gold,ivory,glyph.spark,5],
   acid:[leaf,acid,glyph.drop,4], moon:[blue,pink,glyph.crescent,4],
   breath:[ember,fire,glyph.fire,5], spores:[pink,lilac,null,6],
@@ -243,11 +286,25 @@ export function impact(c,w,e,x,y,f,rank) {
   c.save();c.translate(x,y);c.scale(scale(w),scale(w));
   c.lineJoin="round";
   shine(c,0,0,spread*23*(1-.66*f),color);
+  if(kind==="bud"||kind==="pearl") {
+    const still=w.reduceMotion?.matches;
+    if(kind==="bud") {
+      icon(c,glyph.bud,0,0,still?.885:1.306-.689*f,peony,ink);
+      icon(c,glyph.spark,0,0,.694,gold);
+    } else {
+      c.strokeStyle=opal;c.lineWidth=1.725;
+      c.beginPath();c.arc(0,0,still?8:8+11*f,0,2*PI);c.stroke();
+      icon(c,glyph.spark,0,0,.827,ivory);
+    }
+    if(still) {c.restore();return}
+  }
   for(let i=0;i<count;i++) {
     const a=i*2.399+e.x*3.12+e.z,d=(17+(i%3)*5)*reach;
     const dx=cos(a)*d,dy=sin(a)*d*.73-f*(1-f)*27;
     const r=(1-f*.68)*(i%2?.63:.86),tint=i%2?color:hue;
-    if(kind==="spores") dot(c,dx,dy,5*r,tint,ink);
+    if(kind==="pearl") bubble(c,dx,dy,7.21*r,tint);
+    else if(kind==="bud") icon(c,shape,dx,dy,r,i===2?mint:tint,ink,a+.791*f);
+    else if(kind==="spores") dot(c,dx,dy,5*r,tint,ink);
     else if(kind==="acid"||kind==="surge") {
       icon(c,shape,dx,dy,r,tint,ink,-sin(a)*.46);
       dot(c,dx-.47,dy,1.7*r,ivory);
@@ -259,13 +316,31 @@ export function impact(c,w,e,x,y,f,rank) {
   c.restore();
 }
 
+// Place the leading edge of a golden ward below the face. Its span
+// tracks world scale and the small turquoise enamel stays legible on phones.
+function sandVeil(c,w,u,t,phase,r,wide) {
+  const unit=w.ppu/r,span=Math.max(13,unit*1.34)*wide;
+  const sy=span*.53,h=unit*(ROSTER[u.type].hero?.81:.56);
+  c.save();
+  c.globalAlpha*=Math.min(.89,u.veil*4);
+  c.beginPath();c.ellipse(0,h,span,sy,0,.16,PI-.16);
+  c.lineCap="round";c.strokeStyle="#ffb42955";c.lineWidth=4.8;c.stroke();
+  c.strokeStyle="#ffe38b";c.lineWidth=1.44;c.stroke();
+  const a=PI/2+.96*sin(phase+t*1.63);
+  icon(c,glyph.spark,span*cos(a),h+sy*sin(a),.41,ivory);
+  icon(c,glyph.guard,0,h+sy,.86,amber,ink);
+  icon(c,glyph.guard,0,h+sy,.58,mint);
+  c.restore();
+}
+
 // These orbit the actual affected squad, not the point of impact. Called
 // only from the visible-marker loop, so no particles survive a lost sighting.
 export function ailments(c,w,u,x,y,time) {
-  if(!(u.acid>0 || u.slow>0 || u.burn>0)) return;
+  if(!(u.acid>0 || u.slow>0 || u.burn>0 || u.veil>0)) return;
   const t=w.reduceMotion?.matches?0:time,phase=u.id*.628;
   const r=scale(w),wide=ROSTER[u.type].flying?1.26:1;
   c.save();c.translate(x,y);c.scale(r,r);
+  if(u.veil>0) sandVeil(c,w,u,t,phase,r,wide);
   if(u.slow>0) {
     c.globalAlpha=Math.min(.82,u.slow*3);
     c.lineWidth=1.6;

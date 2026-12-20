@@ -7,7 +7,7 @@
   --bottom:max(var(--pad),env(safe-area-inset-bottom));
   --left:max(var(--pad),env(safe-area-inset-left)); --right:max(var(--pad),env(safe-area-inset-right));
   --top:max(var(--pad),env(safe-area-inset-top));
-  --card:clamp(76px,min(7.36vw,11.85vh),145px);
+  --card:clamp(63px,min(7.2vw,11.85vh),145px);
   --cardH:calc(var(--card)*1.23);
   --orb:clamp(54px,min(5.3vw,8.35vh),92px);
   --circle:clamp(40px,min(3.4vw,5.8vh),60px);
@@ -69,6 +69,7 @@ h1:after {transform:rotate(14deg);background:#ff97bf}
   border-radius:40px;font-size:clamp(14px,1.1vw,20px);font-variant-numeric:tabular-nums}
 .time svg {width:1em;height:1em;color:var(--gold)}
 #barracks {position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%)}
+/* Seven cards with six gaps span 7.492 widths, centered between map and spells. */
 #cards {display:flex;gap:calc(var(--card)*.082)}
 .card {width:var(--card);height:var(--cardH);border-radius:calc(var(--card)*.151);flex-direction:column;
   justify-content:flex-end;gap:0;font-size:calc(var(--card)*.155);isolation:isolate;
@@ -190,7 +191,8 @@ dialog .medallion {display:grid;place-items:center;margin:0 auto 15px;width:76px
   .price {font-size:max(12px,1em)}
 }
 @media(max-width:850px),(max-height:560px) {
-  :root {--pad:9px;--circle:36px;--card:clamp(48px,min(9.13vw,15.9vh),82px);--orb:clamp(42px,min(6.6vw,11vh),54px)}
+  :root {--pad:9px;--circle:36px;--orb:clamp(42px,min(6.6vw,11vh),54px);
+    --card:clamp(44px,min(calc((50vw - max(var(--left),var(--right)))*.156),15.9vh),82px)}
   .crest {width:calc(var(--circle)*1.17);height:calc(var(--circle)*1.17);border-width:2px;outline-width:1px;box-shadow:0 0 0 2px var(--ink)}
   #resources {padding-left:calc(var(--circle)*.84);padding-right:.85em;font-size:14px}
   .supply {margin-left:.54em;padding-left:.54em}
@@ -228,13 +230,14 @@ dialog .medallion {display:grid;place-items:center;margin:0 auto 15px;width:76px
   #atlas {width:min(16vw,105px)}
 }
 @media(max-aspect-ratio:10/11),(max-width:600px) and (min-height:500px) {
-  :root {--card:min(14.67vw,11.6dvh);--cardH:calc(var(--card)*1.31);--circle:clamp(35px,9vw,46px);
+  /* Leave a thumb-width target on compact phones without lifting the orders row. */
+  :root {--card:min(12.7vw,11.6dvh);--cardH:calc(var(--card)*1.31);--circle:clamp(35px,9vw,46px);
     --orb:clamp(42px,6.4dvh,66px);--bottom:max(10px,env(safe-area-inset-bottom));--pad:2.65vw}
   #survey,.caption,.ribbon {display:none}
   .time {height:var(--circle);font-size:clamp(12px,2.8vw,16px);margin:0;padding:0 .67em}
   #resources {font-size:clamp(12px,3.2vw,17px)}
-  #cards {gap:1.22vw}
-  .price {font-size:clamp(12px,3.18vw,17px);margin:.08em 0 .35em}
+  #cards {gap:1vw}
+  .price {font-size:clamp(11px,3.18vw,17px);margin:.08em 0 .35em}
   #commandDeck {display:flex;align-items:center;justify-content:space-between;gap:5px;
     position:absolute;left:var(--left);right:var(--right);height:var(--orb);
     bottom:calc(var(--bottom) + var(--cardH) + 9px)}
@@ -294,7 +297,6 @@ dialog .medallion {display:grid;place-items:center;margin:0 auto 15px;width:76px
 @media(max-width:586px) and (min-aspect-ratio:10/11) and (max-height:499px) {
   #survey {display:none}
   #barracks {left:var(--left);transform:none}
-  :root {--card:min(11vw,17vh)}
 }
 @media(prefers-reduced-motion:reduce) {
   button,#toast {transition:none}

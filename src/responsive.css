@@ -38,12 +38,12 @@
 
 /* In short, narrow embeds give the spell buttons a dedicated column.
    Recruitment, orders and spell prompts share the remaining width. */
-@media (max-width:520px) and (min-aspect-ratio:10/11) and (max-height:499px) {
+@media (max-width:586px) and (min-aspect-ratio:10/11) and (max-height:499px) {
   :root {
     --actions-w:clamp(78px,23vw,102px);
     --orb:clamp(35px,10vw,42px);
     --deck-w:calc(100vw - var(--left) - var(--right) - var(--actions-w) - 9px);
-    --card:min(17vh,calc(var(--deck-w)/6.41));
+    --card:min(17vh,calc(var(--deck-w)/7.492));
   }
   #actions {width:var(--actions-w);gap:5px}
   #spells {gap:4px}
@@ -399,7 +399,7 @@ html:lang(it) #preferences .action:not(#resume) {padding-inline:3px;gap:.3em}
 @media (min-aspect-ratio:10/11) and (min-width:601px),
        (min-aspect-ratio:10/11) and (max-height:499px) {
   #spells {
-    --spell-size:min(var(--orb),calc((50vw - var(--right) - var(--card)*3.205 - 9px)/4.42));
+    --spell-size:min(var(--orb),calc((50vw - var(--right) - var(--card)*3.746 - 9px)/4.42));
     gap:calc(var(--spell-size)*.14)
   }
   #spells .spell {width:var(--spell-size);height:var(--spell-size)}
@@ -413,7 +413,7 @@ html:lang(it) #preferences .action:not(#resume) {padding-inline:3px;gap:.3em}
   }
   #all {min-width:0}
 }
-@media (min-aspect-ratio:10/11) and (min-width:587px) and (max-width:709px) {
+@media (min-aspect-ratio:10/11) and (min-width:587px) and (max-width:795px) {
   html:lang(it) #all {font-size:13px;padding:0 .6em}
   html:lang(it) #all .icon {display:none}
 }

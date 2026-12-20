@@ -13,11 +13,14 @@
     "playwright-core": "^1.56.1"
   },
   "name": "wildwave-rts",
-  "version": "4.3.0",
+  "version": "5.0.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test tests/*.test.js",
+    "test:heroes": "node tests/hero-play.mjs && node tests/hero-clients.mjs && node tests/hero-effects.mjs && node tests/hero-badges.mjs",
+    "balance:heroes": "node tests/balance-heroes.mjs",
+    "balance:formations": "node tests/hero-formations.mjs",
     "preview": "node tests/preview.mjs",
     "start": "node server.mjs",
     "playtest": "node tests/play.mjs",

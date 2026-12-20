@@ -7,7 +7,7 @@ import {gameFixture} from "./game-fixture.mjs";
 import {launchChrome} from "./peer-browser.mjs";
 
 const sizes=[[290,454],[320,568],[360,675],[390,844],[430,932],[768,1024],
-  [523,296],[568,320],[640,360],[667,375],[672,448],[844,390],[915,412],[1024,768],[1366,768]];
+  [523,296],[568,320],[640,360],[667,375],[672,448],[844,390],[852,586],[915,412],[1024,768],[1366,768]];
 const out=process.env.SCREENSHOTS||"test-output/power-layout";
 await mkdir(out,{recursive:true});
 const html=await gameFixture(), browser=await launchChrome(["--enable-unsafe-swiftshader"]), errors=[];
@@ -88,7 +88,7 @@ try {
         return [...failures];
       },{side,faction,choices:powerChoices(faction).map(pair=>pair[width%2]),score:POWER_TIERS.at(-1)});
       if(failures.length) errors.push([name,...failures]);
-      if([290,390,844,1366].includes(width)) {
+      if(process.env.SCREENSHOTS!=="0" && [290,390,844,1366].includes(width)) {
         const shot=suffix=>page.screenshot({path:out+"/"+name+"-"+suffix+".png"});
         await shot("deck");
         await page.evaluate(()=>{

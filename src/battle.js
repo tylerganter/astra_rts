@@ -1,8 +1,10 @@
 import {mapFor,clearings,navigation,DEFAULT_MAP,KEEP_X,KEEP_RADIUS,onMap,crossesWater} from "./maps.js";
+import {HERO_TYPES,HEROES,heroLevel,heroHealth,heroDamage,REVIVAL_COST,heroEvent,blossom,rewardHero,signatureStrike,secondLife} from "./heroes.js";
 export {KEEP_X,KEEP_RADIUS,onMap,crossesWater};
 
 // Fixed-step, renderer-independent battle simulation. Coordinates are in the XZ plane.
 export const ROSTER = {
+  ...HEROES,
   sword: { name: "Swordsmen", cost: 70, build: 3, hp: 240, count: 6, speed: 2.65, reach: 2.45, damage: 19, period: 1, sight: 16, strong: "pike", bonus: 2.35, hint: "Cheap, fragile scouts. Cut through pikemen and avoid cavalry charges." },
   pike:  { name: "Pikemen", cost: 90, build: 4, hp: 275, count: 6, speed: 2.25, reach: 3.15, damage: 26, period: 1.28, sight: 11, strong: "horse", bonus: 3.05, hint: "Impale charging cavalry and strike low fliers. Vulnerable to swordsmen." },
   horse: { name: "Cavalry", cost: 140, build: 6, hp: 355, count: 3, speed: 4.65, reach: 2.65, damage: 31, period: 1.12, sight: 12, strong: "sword", bonus: 1.88, hint: "Trample swordsmen after a running start. Avoid pikes." },
@@ -27,9 +29,9 @@ export const GROVES=[{x:-9,z:-8},{x:9,z:8}];
 export const DUNE_FURY=25;
 export const BUFF={weapon:35,armor:30,arrow:25,acid:6,acidDuration:3,castle:350,bolt:6,reach:1};
 export const UPGRADES = {
-  weapon:{name:"Melee", costs:[300,460], times:[7,10], hint:`All melee squads deal ${BUFF.weapon}% more damage per level.`},
+  weapon:{name:"Melee", costs:[300,460], times:[7,10], hint:`Melee squads except heroes deal ${BUFF.weapon}% more damage per level.`},
   arrow:{name:"Arrows", costs:[280,420], times:[7,10], hint:`Spark arrows deal ${BUFF.arrow}% more damage. Acid arrows deal ${2*BUFF.arrow}% more and corrode troops for ${BUFF.acidDuration} seconds.`},
-  armor:{name:"Armor", costs:[300,460], times:[7,10], hint:`All squads except archers gain ${BUFF.armor}% more health per level.`},
+  armor:{name:"Armor", costs:[300,460], times:[7,10], hint:`All squads except archers and heroes gain ${BUFF.armor}% more health per level.`},
   castle:{name:"Castle", costs:[340,500], times:[11,16], hint:`Add catapults and unlock your specialist, then raise a lookout and unlock your champion. Each level adds ${BUFF.castle} health, sight and stronger defensive fire.`}
 };
 export const CATAPULT={radius:2.75,splash:.32};
@@ -133,6 +135,8 @@ export class Battle {
     this.started=false;
     this.winner=null;
     this.nextId=1;
+    this.heroes=this.seats.map(()=>({xp:0,unlocked:false,fallen:false}));
+    this.heroSites=this.seats.map(()=>new Set());
     this.units=[];
     // A Watch Jelly is a stationary, destructible sight source. It can be
     // targeted, but never trains, captures, occupies a slot or takes orders.
@@ -176,6 +180,7 @@ export class Battle {
     plan.nextBuy=0;
     plan.nextSpell=14;
     plan.nextBeast=0;
+    plan.nextHero=[125,78,64][difficulty];
     // Leave room for a new player to learn basic counters before the
     // first specialist, then give Easy a longer road to its champion.
     plan.nextUpgrade=[130,55,38][difficulty];
@@ -201,6 +206,9 @@ export class Battle {
   }
   rivals(side) { return this.units.filter(u=>u.side!==side && u.hp>0); }
   roster(side) { return rosterFor(this.factions[side]); }
+  heroType(side) { return HERO_TYPES[this.factions[side]]; }
+  availableType(side,type) { return this.roster(side).includes(type) || this.heroType(side)===type; }
+  price(side,type) { return ROSTER[type].hero && this.heroes[side].fallen?REVIVAL_COST:ROSTER[type].cost; }
   choices(side) { return powerChoices(this.factions[side]); }
   canHit(u,t) {
     const target=ROSTER[t.type], attacker=ROSTER[u.type];
@@ -229,8 +237,11 @@ export class Battle {
   }
   knownSite(site,side=this.player) { return !site.hidden || site.discovered[side] || this.siteVisible(side,site); }
   siteOwner(site,side=this.player) { return this.siteVisible(side,site)?site.side:null; }
-  spawn(side,type,x,z) {
-    const hp=unitHealth(type,this.upgrades[side].armor);
+  // Constructing a remote sighting must never change a commander's
+  // recruitment state. Only authoritative spawns write the hero record.
+  createUnit(side,type,x,z,level) {
+    const spec=ROSTER[type];
+    const hp=level?heroHealth(spec,level):unitHealth(type,this.upgrades[side].armor);
     const unit={
       id:this.nextId++, side,type,x,z,hp,max:hp,lowest:1,
       angle:Math.atan2(this.map.starts[side].dx,this.map.starts[side].dz),order:null, target:null,hold:false,
@@ -238,6 +249,19 @@ export class Battle {
       brace:0, stalled:0, pushX:0, pushZ:0, headingX:0, headingZ:0, response:null,
       nextPulse:0, lastPulse:-10
     };
+    if(level) {
+      unit.level=level;
+      unit.nextSkill=0;
+    }
+    return unit;
+  }
+  spawn(side,type,x,z) {
+    const level=ROSTER[type].hero?heroLevel(this.heroes[side].xp):0;
+    const unit=this.createUnit(side,type,x,z,level);
+    if(level) {
+      this.heroes[side].unlocked=true;
+      this.heroes[side].fallen=false;
+    }
     this.units.push(unit);
     return unit;
   }
@@ -295,7 +319,7 @@ export class Battle {
       keep.hp+=BUFF.castle;
     }
     if (kind==="armor") for (const u of this.army(side)) {
-      if (u.type==="bow") continue;
+      if (u.type==="bow" || ROSTER[u.type].hero) continue;
       // A wounded squad keeps its damage fraction. Buying armor never revives casualties.
       const next=unitHealth(u.type,level);
       u.hp=u.hp/u.max*next;
@@ -306,19 +330,21 @@ export class Battle {
   event(kind,at,details={}) { this.events.push({kind,x:at.x,z:at.z,...details}); }
   recruitError(side,type) {
     if (!this.active(side) || this.winner!==null) return "Battle ended";
-    if (!this.roster(side)?.includes(type)) return "Unavailable to this faction";
+    if (!this.availableType(side,type)) return "Unavailable to this faction";
     const army=this.army(side),spec=ROSTER[type],queue=this.queues[side];
     if ((spec.castle??0)>this.upgrades[side].castle) return "Upgrade your castle to unlock this unit";
-    if (spec.elite && queue.some(item=>item.type===type)) return spec.name+" is already training";
+    if (spec.hero && !this.heroes[side].unlocked) return "Capture a site or earn your first power";
+    if (spec.hero && army.some(u=>u.type===type)) return "Hero already in battle";
+    if ((spec.elite || spec.hero) && queue.some(item=>item.type===type)) return spec.name+" is already training";
     if (spec.elite && army.some(u=>u.type===type)) return "Only one champion at a time";
     if (army.length+queue.length>=MAX_SQUADS) return "All "+MAX_SQUADS+" squad slots are in use";
-    const shortage=spec.cost-Math.floor(this.gold[side]);
+    const shortage=this.price(side,type)-Math.floor(this.gold[side]);
     return shortage>0 ? "Need "+shortage+" more gold" : null;
   }
   recruit(side,type) {
     if (this.recruitError(side,type)) return null;
     const spec=ROSTER[type],item={id:this.#nextTrainingId[side]++,type,remaining:spec.build};
-    this.gold[side]-=spec.cost;
+    this.gold[side]-=this.price(side,type);
     this.queues[side].push(item);
     this.started=true;
     return item;
@@ -330,7 +356,7 @@ export class Battle {
     // A deployment or a previous cancellation may have shifted this slot.
     if (!item || item.id!==id) return false;
     queue.splice(index,1);
-    this.gold[side]+=ROSTER[item.type].cost;
+    this.gold[side]+=this.price(side,item.type);
     return true;
   }
   setRally(side,point) {
@@ -371,7 +397,9 @@ export class Battle {
     // a lateral offset gives one flank a shorter race to the shared grove.
     const lateral=this.seats.length===3 ? 0 : (k%3-1)*1.15;
     const start=this.multi?gate(3.68,lateral):{x:-sign*(offset+17.92),z:sign*lateral};
+    const returning=ROSTER[type].hero && this.heroes[side].fallen;
     const u=this.spawn(side,type,start.x,start.z);
+    if (returning) heroEvent(this,u,"revive");
     u.courtyard=!this.rallies[side];
     u.order={...spot,rally:true};
     this.event("spawn",u,{side});
@@ -438,6 +466,7 @@ export class Battle {
     for (const [i,threshold] of POWER_TIERS.entries()) {
       if (before<threshold && this.points[side]>=threshold-1e-8) {
         this.points[side]=Math.max(this.points[side],threshold);
+        this.heroes[side].unlocked=true;
         this.event("unlock",this.keeps[side],{side,tier:i+1});
       }
     }
@@ -575,22 +604,29 @@ export class Battle {
       }
       return;
     }
-    if (u.type!=="keep" && this.zone("ward",u.side,u)) dmg*=.5;
+    if (u.type!=="keep") {
+      // Use the stronger protection when sand veils and wards overlap.
+      if (this.zone("ward",u.side,u)) dmg*=.5;
+      else if (u.veil>0) dmg*=.72;
+    }
     u.hp=Math.max(0,u.hp-dmg);
+    const rescued=!u.hp && secondLife(this,u);
     if (u.type!=="keep") {
       // Each squad has a finite point budget. Only new wounds inflicted
       // by squads earn points. Healing and armor can't refill the budget.
-      const fraction=u.hp/u.max, lost=Math.max(0,u.lowest-fraction);
+      const fraction=rescued?0:u.hp/u.max, lost=Math.max(0,u.lowest-fraction);
       u.lowest=Math.min(u.lowest,fraction);
       if (credit && source!==null && (lost || !u.hp)) {
         const value=ROSTER[u.type].cost*.5*(lost+Number(!u.hp));
         this.earn(source,value);
+        rewardHero(this,source,u,value);
         this.earn(u.side,value*.25);
       }
     }
     if (flash) u.hit=.19;
     u.lastHurt=this.time;
     if (!u.hp) {
+      if (ROSTER[u.type]?.hero) this.heroes[u.side].fallen=true;
       this.event("fall",u,{side:u.side});
       if (u.type==="keep") {
         if (!this.multi) this.winner=this.keeps[1-u.side].hp>0 ? 1-u.side : DRAW;
@@ -770,7 +806,7 @@ export class Battle {
   }
   attack(u,t,power=u.hp/u.max) {
     const spec=ROSTER[u.type], strong=t.type===spec.strong;
-    let damage=spec.damage*(.52+.48*power)*(strong?spec.bonus:1);
+    let damage=(spec.hero?heroDamage(spec,u.level):spec.damage)*(.52+.48*power)*(strong?spec.bonus:1);
     if (this.factions[u.side]===3 && !spec.shot) {
       if (power<.5) damage*=1+DUNE_FURY/100;
       if (t.type==="keep") damage*=1.1;
@@ -805,8 +841,9 @@ export class Battle {
     }
     if (t.type==="site") damage*=spec.dismantleRate ?? (spec.shot ? .85 : 1);
     if (u.type==="bow" && ROSTER[t.type]?.flying) damage*=2.3;
+    if (spec.hero) signatureStrike(this,u,t);
     if (spec.shot) {
-      this.shoot(u,t,damage);
+      if(t.hp>0) this.shoot(u,t,damage);
     } else {
       if (u.type==="horse" && u.run>3.3 && (strong || t.type==="bow")) {
         damage+=strong?96:62;
@@ -821,7 +858,7 @@ export class Battle {
         u.brace=5;
         this.event("impale",t);
       }
-      damage*=1+BUFF.weapon*this.upgrades[u.side].weapon/100;
+      if (!spec.hero) damage*=1+BUFF.weapon*this.upgrades[u.side].weapon/100;
       if (u.type==="smith" && ROSTER[t.type] && u.brace<=0) {
         u.brace=5;
         for (const victim of this.units) {
@@ -935,6 +972,7 @@ export class Battle {
     if (u.courtyard && ((u.order && !u.order.rally) || u.response || u.target)) u.courtyard=false;
     if (u.stun>0) return;
     if (u.type==="sage") this.mend(u);
+    if (u.type==="briar") blossom(this,u);
     if (u.order && !u.order.target && distance(u,u.order)<.36) u.order=null;
     const threat=this.acquire(u), reply=threat ? null : this.guardResponse(u);
     const focus=u.target=threat || (reply?.type ? reply : null), dest=focus || u.order || reply;
@@ -1077,6 +1115,8 @@ export class Battle {
           s.max=s.hp=TOWER.wardHP;
           s.claimant=null;
           s.progress=sign;
+          this.heroes[side].unlocked=true;
+          rewardHero(this,side,s,40,true);
           this.event("capture",s,{side});
         }
       }
@@ -1172,9 +1212,12 @@ export class Battle {
     const opening=plan.wave===0, hard=this.difficulty===2;
     // Dispatch from the gate, but let a scout finish claiming the ground
     // under its feet before assigning another destination.
+    // In the Delta, let Marina swim to the shared groves while the
+    // ground patrols defend the bridges.
     const scouts=units.filter(u=>!u.target && (!u.order || ((hard || this.multi) && u.courtyard)) &&
       !(this.multi && this.towers.some(s=>s.side!==side && distance(u,s)<TOWER.radius)) &&
-      distance(u,foe)>12 && (u.type==="horse" || u.type==="sword" || u.type==="pike" || u.type==="moth" || u.type==="phoenix" || u.type==="leviathan"));
+      distance(u,foe)>12 && (u.type==="horse" || u.type==="sword" || u.type==="pike" || u.type==="moth" || u.type==="phoenix" || u.type==="leviathan" ||
+        (this.seats.length===3 && u.type==="marina")));
     if (!scouts.length || (!hard && units.length<2)) return;
     const home=s=>this.multi?s.home===side:s.x*own.x>0;
     const options=this.towers.filter(s=>{
@@ -1218,9 +1261,20 @@ export class Battle {
     const garrison=level===2 && this.time<90 ? 4 : 2;
     const castle=upgrades.castle, championTier=ROSTER[beast].castle;
     const wantsBeast=this.time>=plan.nextBeast && !count(beast);
+    const hero=this.heroType(side);
+    const heroReady=this.heroes[side].unlocked && this.time>=plan.nextHero && !count(hero);
     const championReadySoon=castle>=championTier || (castle+1===championTier && this.research[side]?.type==="castle");
     const saveForBeast=!breach && wantsBeast && !underAttack && championReadySoon &&
       total>=garrison && total<MAX_SQUADS && this.time>=plan.nextBuy;
+    const saveForHero=heroReady && !saveForBeast && !breach && !underAttack &&
+      !queue.length && total>=2 && total<MAX_SQUADS && this.time>=plan.nextBuy;
+    if(saveForHero) {
+      if(this.recruit(side,hero)) {
+        plan.nextHero=this.time+[115,80,68][level];
+        plan.nextBuy=this.time+[17,12,6][level];
+      }
+      return;
+    }
     // Once the castle is paid for, protect an exposed bridge between raids.
     if (!underAttack && !saveForBeast && total>=3 && this.time>=plan.nextTower && upgrades.castle) {
       const site=this.towers.findIndex(s=>!s.grove && s.side===side && !s.built && !s.remaining && !s.contested);
@@ -1435,6 +1489,7 @@ export class Battle {
     const moves=[], attacks=[];
     for (const u of this.units) {
       if (!u.hp) continue;
+      if(u.veil>0) u.veil=Math.max(0,u.veil-dt);
       u.cooldown-=dt; u.hit-=dt; u.attack-=dt; u.stun-=dt; u.brace-=dt; u.slow-=dt;
       if (this.time-u.lastHurt>4 && distance(u,this.keeps[u.side])<7.65) u.hp=Math.min(u.max,u.hp+dt*10);
       else if (this.factions[u.side]===0 && this.time-u.lastHurt>5) u.hp=Math.min(u.max,u.hp+dt*4);

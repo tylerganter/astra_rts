@@ -1,4 +1,3 @@
-import {ROSTER} from "./battle.js";
 import {icon} from "./icons.js";
 import {getLanguage,t} from "./i18n.js";
 import {unitName} from "./terms.js";
@@ -50,7 +49,7 @@ export function armyUI(game) {
   if(list.dataset.stamp!==stamp) {
     list.dataset.stamp=stamp;
     list.innerHTML=queue.length?queue.map(({type,id})=>{
-      const name=unitName(type),cost=ROSTER[type].cost;
+      const name=unitName(type),cost=b.price(side,type);
       const label=t("Cancel "+name+" and refund "+cost+" gold","Annulla l’addestramento di "+name+" e recupera "+cost+" oro");
       return `<div data-id="${id}" class="trainItem">
         <div class="portrait ${type}Art"></div>

@@ -1,0 +1,74 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {Battle,REALMS,POWER_TIERS,ROSTER,TOWER} from "../src/battle.js";
+import {HERO_XP,REVIVAL_COST} from "../src/heroes.js";
+
+for (const faction of REALMS.keys()) {
+  test(REALMS[faction]+" pays once per summon and revives at the earned level",()=>{
+    // Fourth seat exercises all four records, including someone else's claim.
+    const b=new Battle(0,1,true,{map:7,layout:0,factions:[1,2,3,0].map(i=>(i+faction)%4)});
+    const side=3,type=b.heroType(side),spec=ROSTER[type];
+    b.gold[side]=1000;
+    b.earn(0,POWER_TIERS[0]);
+    assert.ok(b.heroes[0].unlocked);
+    b.earn(side,POWER_TIERS[0]-1);
+    assert.equal(b.recruit(side,type),null);
+    assert.equal(b.recruit(side,b.heroType(0)),null);
+    b.earn(side,1);
+    assert.equal(b.price(side,type),spec.cost);
+    assert.ok(b.recruit(side,type));
+    assert.equal(b.recruit(side,type),null);
+    assert.equal(b.gold[side],1000-spec.cost);
+    b.train(side,spec.build-1/30);
+    assert.ok(!b.army(side).some(u=>u.type===type));
+    b.train(side,1/30);
+    const first=b.army(side).find(u=>u.type===type);
+    assert.equal(first.level,1);
+    assert.equal(b.recruit(side,type),null);
+    const foe=b.spawn(1,"horse",first.x+1,first.z);
+    b.hurt(foe,foe.max,true,true,side);
+    assert.ok(b.heroes[side].xp>=HERO_XP[1]);
+    const earned=b.heroes[side].xp;
+    b.hurt(first,first.max,true,true,1);
+    assert.ok(b.heroes[side].fallen);
+    assert.equal(b.price(side,type),REVIVAL_COST);
+    const budget=b.gold[side],refund=b.recruit(side,type);
+    assert.equal(b.gold[side],budget-REVIVAL_COST);
+    assert.ok(b.cancelTraining(side,0,refund.id));
+    assert.equal(b.gold[side],budget);
+    assert.ok(b.recruit(side,type));
+    assert.equal(b.cancelTraining(side,0,refund.id),false);
+    assert.equal(b.gold[side],budget-REVIVAL_COST);
+    b.train(side,spec.build);
+    const revived=b.army(side).find(u=>u.type===type);
+    assert.notEqual(revived.id,first.id);
+    assert.equal(revived.level,first.level);
+    assert.equal(revived.hp,revived.max);
+    assert.equal(b.heroes[side].xp,earned);
+    assert.equal(b.heroes[side].fallen,false);
+    assert.equal(b.recruit(side,type),null);
+  });
+}
+test("Captures unlock the hero, and a single flag can teach the hero only once",()=>{
+  const b=new Battle(0,1,true,{map:0,layout:0});
+  const site=b.towers[0],hero=b.heroType(0);
+  const scout=b.army(0)[0];
+  scout.x=site.x; scout.z=site.z;
+  b.capture(TOWER.capture);
+  assert.ok(b.heroes[0].unlocked);
+  assert.equal(b.heroes[0].xp,0);
+  assert.equal(b.heroes[1].unlocked,false);
+  b.gold[0]=ROSTER[hero].cost;
+  assert.ok(b.recruit(0,hero));
+  b.train(0,ROSTER[hero].build);
+  const u=b.army(0).find(a=>a.type===hero);
+  u.x=site.x+1; u.z=site.z;
+  b.hurt(site,site.hp,true,true,1);
+  b.capture(TOWER.capture);
+  const learned=b.heroes[0].xp;
+  assert.ok(learned>0);
+  b.hurt(site,site.hp,true,true,1);
+  b.capture(TOWER.capture);
+  assert.equal(site.side,0);
+  assert.equal(b.heroes[0].xp,learned);
+});

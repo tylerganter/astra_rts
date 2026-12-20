@@ -1,3 +1,4 @@
+import {refreshHero,heroAction,heroStatus} from "./hero-card.js";
 import {Fronts} from "./fronts.js";
 import {Luce} from "./luce.js";
 import {reinforcements,armyUI,rallyOrder} from "./reinforce.js";
@@ -74,17 +75,17 @@ class Game {
     // Recruitment keys follow the visible deck. Keep the simulation's
     // existing type order for bot tie breaks and network snapshots.
     const [sword,pike,horse,bow,...specials]=this.b.roster(this.b.player);
-    this.deck=[sword,pike,bow,horse,...specials];
+    this.deck=[sword,pike,bow,horse,...specials,this.b.heroType(this.b.player)];
     for(const [i,type] of this.deck.entries()) {
       const s=ROSTER[type];
 
       const card=document.createElement("button");
-      card.className="card";
+      card.className=s.hero?"card heroCard":"card";
       card.id=type;
       card.dataset.tip=cardTip(type);
       card.setAttribute("aria-label",t("Recruit ","Recluta ")+unitName(type)+t(" for "," per ")+s.cost+t(" gold, "," oro, ")+s.build+t(" seconds"," secondi"));
       card.innerHTML=`<div class="portrait ${type}Art"></div><kbd>${i+1}</kbd>
-        ${s.castle?'<i class="lock">'+icon("lock")+'</i>':""}<span class="queueTag"></span><div class="meter"><span></span></div>
+        ${s.castle||s.hero?'<i class="lock">'+icon("lock")+'</i>':""}<span class="queueTag"></span><div class="meter"><span></span></div>
         <span class="price">${icon("coin")}${s.cost}</span>`;
       let timer,inspected=false;
       card.onpointerdown=e=>{
@@ -151,7 +152,7 @@ class Game {
     this.acc=0;this.endTime=null;this.shown=false;this.blocked=false;
     this.introAt=this.now+5;
     this.w.home(battle);
-    this.overlay.fx=[];this.overlay.groveHint=null;this.lastTap=null;this.lowKeep=false;this.damaged=false;this.box=this.gesture=null;
+    this.heroFallen=battle.heroes[battle.player].fallen;this.overlay.fx=[];this.overlay.groveHint=null;this.lastTap=null;this.lowKeep=false;this.damaged=false;this.box=this.gesture=null;
     this.select([]);
     this.menu.close();
     this.menu.oncancel=null;
@@ -237,6 +238,7 @@ class Game {
   recruit(type) {
     if(this.blocked || this.b.winner!==null) return;
     const {b}=this,side=b.player;
+    if(ROSTER[type].hero && heroAction(this,type)) return;
     if(ROSTER[type].castle>b.upgrades[side].castle) return forge(this,"castle");
     const message=b.recruitError(side,type);
     if(message) {
@@ -452,8 +454,10 @@ class Game {
     researchHUD(b);
     this.site.refresh();
     if(this.menu.dataset.forge && $("treasury")) forgeUI(this);
-    for(const id of b.roster(side)) {
-      const lock=ROSTER[id].castle>b.upgrades[side].castle;
+    for(const id of this.deck) {
+      const hero=ROSTER[id].hero;
+      const present=hero && b.units.find(u=>u.side===side && u.type===id && u.hp>0);
+      const lock=hero?!b.heroes[side].unlocked:ROSTER[id].castle>b.upgrades[side].castle;
       const card=$(id);
       const pos=queue.findIndex(q=>q.type===id);
       const n=queue.reduce((v,q)=>v+Number(q.type===id),0);
@@ -467,7 +471,8 @@ class Game {
         if(active) card.querySelector(".meter span").style.transform="scaleX("+clamp(1-queue[0].remaining/ROSTER[id].build,0,1)+")";
       }
       card.classList.toggle("locked",!!lock);
-      card.classList.toggle("poor",!lock && !!b.recruitError(side,id));
+      card.classList.toggle("poor",!lock && !present && !!b.recruitError(side,id));
+      if(hero) refreshHero(this,card,present,pos>=0);
       if(ROSTER[id].castle && card.dataset.locked!==String(lock)) {
         card.dataset.locked=lock;
         card.dataset.tip=cardTip(id,lock);
@@ -484,6 +489,14 @@ class Game {
       if(!showEvent(b,e)) continue;
       this.overlay.push(e,this.now);
       if(e.side===b.player || !["capture","lost","built","upgrade"].includes(e.kind)) this.sound.play(e.kind,e.name);
+      if(e.kind==="hero" && e.side===b.player) {
+        if(e.action==="rank") {
+          this.notify(heroStatus(e.name,e.level),2400);
+          this.sound.play("rank",e.name);
+        } else if(e.action==="revive") {
+          this.notify(unitName(e.name)+t(" returns · Level "," ritorna · Livello ")+e.level,2200);
+        } else if(e.action==="ultimate") this.sound.play("signature",e.name);
+      }
       if(e.kind==="upgrade" && e.side===b.player) upgradeComplete(this,e);
       if(e.side!==b.player) continue;
       if(e.kind==="unlock" && b.powers[b.player].length<e.tier)
@@ -502,6 +515,13 @@ class Game {
       if(e.kind==="built") this.notify(t("Watchtower ready · Sight extended","Torre di guardia pronta · Visuale ampliata"));
     }
     b.events.length=0;
+    const hero=b.heroes[b.player];
+    if(hero.fallen && !this.heroFallen && !b.spectating) {
+      const type=b.heroType(b.player);
+      this.notify(unitName(type)+t(" fell · Revive for "," · Richiama per ")+b.price(b.player,type)+
+        t(" gold and keep your level"," oro senza perdere il livello"),3200);
+    }
+    this.heroFallen=hero.fallen;
     const keep=b.keeps[b.player];
     if(!this.damaged && keep.hp<keep.max && keep.hp>0) {
       this.damaged=true;

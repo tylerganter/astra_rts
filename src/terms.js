@@ -4,6 +4,10 @@ import {isItalian,t} from "./i18n.js";
 // Keep the simulation and duel protocol language independent. Resolve labels
 // when drawing the UI so a language change never requires restarting a match.
 const units={
+  briar:["Briar","Cura gli alleati vicini. Al livello 3 rimuove acido e fuoco. Al 5 intrappola i nemici tra i rovi."],
+  vesper:["Vesper","Colpisce fino a tre nemici. Al livello 3 ruba vita ai feriti. Al 5 sfugge alla morte una volta per reclutamento."],
+  marina:["Marina","Nuota e intrappola un nemico in una bolla. Al livello 3 ne cattura tre. Al 5 evoca un vortice."],
+  khepri:["Khepri","Protegge gli alleati con la sabbia. Al livello 3 abbatte le mura. Al 5 evoca una tempesta solare."],
   sword:["Spadaccini","Esploratori economici e fragili. Falciano i picchieri ma temono le cariche della cavalleria."],
   pike:["Picchieri","Infilza la cavalleria in carica e colpisci chi vola basso. Tieni lontani gli spadaccini."],
   horse:["Cavalleria","Prendi la rincorsa per travolgere gli spadaccini. Evita le picche."],
@@ -54,6 +58,8 @@ export const goldNeeded=n=>t("Need "+n+" more gold",n===1?"Ti manca 1 moneta":"T
 export function recruitMessage(message) {
   if(!message || !isItalian()) return message;
   switch(message) {
+    case "Capture a site or earn your first power": return "Conquista un sito o guadagna il primo potere";
+    case "Hero already in battle": return "Eroe già in campo";
     case "Battle ended": return "Battaglia conclusa";
     case "Unavailable to this faction": return "Unità non disponibile per questa fazione";
     case "Upgrade your castle to unlock this unit": return "Potenzia il castello per sbloccare questa unità";

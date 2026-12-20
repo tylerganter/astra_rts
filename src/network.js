@@ -1,13 +1,14 @@
 // Both browsers read the same authoritative simulation. A local
 // Battle is kept only as a render model, preserving squad identities for taps.
 import { Battle, DRAW, REALMS, ROSTER, rosterFor, MAX_SQUADS, KEEP_HP, TOWER, UPGRADES, MAGIC, POWER_TIERS, powerChoices } from "./battle.js";
+import {HERO_TYPES,HERO_XP,heroLevel,heroHealth} from "./heroes.js";
 import {MAPS,mapFor,mapLayouts,drawLayout as nextLayout} from "./maps.js";
 import {t} from "./i18n.js";
 import {showEvent, showShot, showZone} from "./visibility.js";
 
 // Increment when a snapshot or order becomes incompatible. Public peer IDs
 // and same-tab invite channels also carry this version before a seat is taken.
-export const DUEL_VERSION=15;
+export const DUEL_VERSION=16;
 export const versionError="These games use different versions. Refresh both games and create a new invite.";
 export const versionMessage=()=>t(versionError,"Le versioni del gioco sono diverse. Ricaricate entrambe le pagine e create un nuovo invito.");
 export const validMap=id=>Number.isInteger(id) && id>=0 && id<MAPS.length;
@@ -62,7 +63,13 @@ export const validRally=(x,z,map=0)=>validMap(map) && Number.isFinite(x) && Numb
 
 const spellNames=Object.keys(MAGIC);
 const spellSchools=REALMS.map((_,faction)=>powerChoices(faction).flat());
-const shotKinds=new Set(["tower","bolt","stone","meteor",...Object.values(ROSTER).map(r=>r.shot).filter(Boolean)]);
+// A projectile may outlive its shooter or cross the fog. Check the firing
+// faction's roster without requiring the shooter to appear in this frame.
+const shotKinds=REALMS.map((_,faction)=>{
+  const units=[...rosterFor(faction),HERO_TYPES[faction]];
+  return new Set(["tower","bolt","stone","meteor",...units.map(type=>ROSTER[type].shot).filter(Boolean)]);
+});
+const validSource=(f,side,kind)=>validSeat(side,f.map) && shotKinds[f.factions[side]].has(kind);
 
 const rank=n=>Number.isInteger(n) && n>=0 && n<=2;
 const timer=n=>Number.isFinite(n) && n>=0;
@@ -88,13 +95,19 @@ function validPowers(f,side) {
     f.zones.every(row=>Array.isArray(row) && row.length===6 && validZone(row[0],row[1],side,f) &&
       validRally(row[2],row[3],f.map) && timer(row[4]) && timer(row[5]) && row[5]>row[4]);
 }
+const validLevel=level=>Number.isInteger(level) && level>=1 && level<=HERO_XP.length;
+const fieldable=(faction,type)=>rosterFor(faction).includes(type) || type===HERO_TYPES[faction];
 function validEvent(e,side,f) {
   if (typeof e?.kind!=="string" || !Number.isFinite(e.x) || !Number.isFinite(e.z) ||
       (e.side!==undefined && !validSeat(e.side,f.map)) || e.source!==undefined && e.kind!=="hit") return false;
+  if (e.kind==="hero") return validSeat(e.side,f.map) && e.name===HERO_TYPES[f.factions[e.side]] &&
+    validLevel(e.level) && ["skill","ultimate","revive","rank"].includes(e.action) &&
+    (e.action!=="ultimate" || e.level===5) && (e.action!=="rank" || e.level>1) &&
+    Number.isFinite(e.radius) && e.radius>=0 && e.radius<=7;
   if (e.kind==="upgrade") return validSeat(e.side,f.map) && (side===undefined || side===e.side)
     && typeof e.upgrade==="string" && Object.prototype.hasOwnProperty.call(UPGRADES,e.upgrade)
     && rank(e.level) && e.level>0;
-  if (e.kind==="hit") return validSeat(e.side,f.map) && shotKinds.has(e.source) && (e.arrow===undefined || rank(e.arrow));
+  if (e.kind==="hit") return validSource(f,e.side,e.source) && (e.arrow===undefined || rank(e.arrow));
   if (["capture","lost","build","built","discover"].includes(e.kind))
     return validSeat(e.side,f.map) && (e.kind!=="discover" || side===undefined || side===e.side)
       && mapFor(f.map,f.layout).sites.some(s=>s.x===e.x && s.z===e.z);
@@ -122,14 +135,40 @@ function validDefense(row,site) {
     timer(row[1]) && row[1]<=.19 && timer(row[2]) && row[2]<=.24;
 }
 function validUnit(row,f) {
-  if (!Array.isArray(row) || row.length!==22 || !validSeat(row[1],f.map) ||
-      !rosterFor(f.factions[row[1]]).includes(row[2])) return false;
+  if (!Array.isArray(row) || row.length!==24 || !validSeat(row[1],f.map) || f.eliminated?.[row[1]] ||
+      !fieldable(f.factions[row[1]],row[2])) return false;
+  const spec=ROSTER[row[2]],level=row[22];
+  if (spec.hero ? !validLevel(level) || row[15]!==heroHealth(spec,level) || row[18] || row[19] || row[20] : level!==0)
+    return false;
   const order=row[14];
   return Number.isSafeInteger(row[0]) && row[0]>0 && row.slice(3,14).every(Number.isFinite)
-    && Number.isFinite(row[15]) && row[15]>=1 && row[5]>=0 && row[5]<=row[15]
+    && Number.isFinite(row[15]) && row[15]>=1 && row[5]>0 && row[5]<=row[15]
     && (order===null || Number.isSafeInteger(order) || Array.isArray(order) && order.length===2 && order.every(Number.isFinite))
     && timer(row[16]) && timer(row[17]) && rank(row[18]) && rank(row[19]) && rank(row[20])
-    && timer(row[21]) && row[21]<=3;
+    && timer(row[21]) && row[21]<=3 && timer(row[23]) && row[23]<=4;
+}
+// The private record is sent to its commander alone. Other seats only see
+// the level worn by a hero currently in sight, never a respawn queue or XP.
+function validHero(f,side) {
+  if(!Array.isArray(f.hero) || f.hero.length!==3) return false;
+  const [xp,open,fallen]=f.hero;
+  if(!Number.isFinite(xp) || xp<0 || xp>HERO_XP.at(-1) ||
+     typeof open!=="boolean" || typeof fallen!=="boolean" || (!open && (xp>0 || fallen))) return false;
+  let seats=0;
+  for(const row of f.units) if(row[22]) {
+    const owner=row[1];
+    if(seats & (1<<owner)) return false;
+    seats|=1<<owner;
+    if(owner===side && (!open || row[22]!==heroLevel(xp) || fallen)) return false;
+  }
+  // An eliminated army is removed as a whole, without a separate hero death.
+  if(side!==undefined && xp>0 && !fallen && !f.eliminated?.[side] && !(seats & (1<<side))) return false;
+  let training=false;
+  for(const [type] of f.queue) if(ROSTER[type].hero) {
+    if(training || !open || (side!==undefined && (seats & (1<<side)))) return false;
+    training=true;
+  }
+  return true;
 }
 function validJellies(f,side) {
   if (!Array.isArray(f.jellies) || f.jellies.length>f.factions.length) return false;
@@ -150,6 +189,7 @@ export function validState(f,side,battle,rematch=false) {
       !Number.isInteger(f.layout) || f.layout<0 || f.layout>=mapLayouts(f.map)) return false;
   const {sites,players}=mapFor(f.map,f.layout);
   if (side!==undefined && !validSeat(side,f.map)) return false;
+  if (players===2 && f.eliminated!==undefined) return false;
   if (players>2) {
     if (!Array.isArray(f.eliminated) || f.eliminated.length!==players ||
         !f.eliminated.every(v=>typeof v==="boolean")) return false;
@@ -181,12 +221,14 @@ export function validState(f,side,battle,rematch=false) {
     && validProject(f.research)
     && (f.rally===null || Array.isArray(f.rally) && f.rally.length===2 && validRally(...f.rally,f.map))
     && Array.isArray(f.queue) && f.queue.length<=MAX_SQUADS
+    && (!f.queue.length || side===undefined || !f.eliminated?.[side])
     && f.queue.every((row,i)=>Array.isArray(row) && row.length===3 && typeof row[0]==="string"
-      && (side===undefined || rosterFor(f.factions[side]).includes(row[0]))
+      && (side===undefined || fieldable(f.factions[side],row[0]))
       && Object.prototype.hasOwnProperty.call(ROSTER,row[0]) && timer(row[1]) && row[1]<=ROSTER[row[0]].build
       && Number.isSafeInteger(row[2]) && row[2]>(i?f.queue[i-1][2]:0))
+    && validHero(f,side)
     && Array.isArray(f.events) && f.events.every(e=>validEvent(e,side,f)) && Array.isArray(f.shots)
-    && f.shots.every(s=>Array.isArray(s) && shotKinds.has(s[0]) && validSeat(s[1],f.map) && s.slice(2).every(Number.isFinite)
+    && f.shots.every(s=>Array.isArray(s) && validSource(f,s[1],s[0]) && s.slice(2).every(Number.isFinite)
       && (s[0]==="arrows"?s.length===9 && rank(s[8]):s[0]==="stone"?s.length===9 && Math.abs(s[8])===1:s.length===8));
 }
 
@@ -195,7 +237,7 @@ export function validState(f,side,battle,rematch=false) {
 export function perform(b,side,action,view=null) {
   if (!action || !validSeat(side,b.mapId) || !b.active(side) || !b.started || b.winner!==null) return;
   const {kind,type,point,ids,target,hold,name,index,id:itemId}=action;
-  if (kind==="recruit" && b.roster(side).includes(type)) return b.recruit(side,type);
+  if (kind==="recruit" && b.availableType(side,type)) return b.recruit(side,type);
   if (kind==="cancel" || kind==="rally") {
     if (action.side!==undefined && action.side!==side) return false;
     if (kind==="rally") {
@@ -262,7 +304,7 @@ const xy=p=>[round(p.x),round(p.z)];
 export function frame(b,countdown,view) {
   const {side}=view;
   const shown=point=>b.visible(side,point);
-  const units=b.units.filter(shown);
+  const units=b.units.filter(u=>u.hp>0 && shown(u));
   const jellies=b.jellies.filter(shown);
   for (const u of units) view.discover(u);
   for (const j of jellies) view.discover(j);
@@ -294,13 +336,13 @@ export function frame(b,countdown,view) {
       const own=u.side===side,order=own?u.order:null;
       // Only send equipment that this visible squad is actually wearing.
       const rank=b.upgrades[u.side];
-      const melee=!ROSTER[u.type].shot;
+      const hero=ROSTER[u.type].hero,melee=!hero && !ROSTER[u.type].shot;
       return [
         view.id(u),u.side,u.type,...xy(u),positive(u.hp),round(u.angle),remaining(u.hit),remaining(u.attack),
         remaining(u.stun),round(u.walk),+u.moving,+(own && u.hold),own?targetId(u.target):0,
         order?(order.target?targetId(order.target)||null:xy(order)):null,u.max,remaining(u.slow||0),
-        remaining(u.acid||0),melee?rank.weapon:0,u.type==="bow"?0:rank.armor,u.type==="bow"?(rank.arrow||0):0,
-        Math.min(3,remaining(u.burn||0))
+        remaining(u.acid||0),melee?rank.weapon:0,hero||u.type==="bow"?0:rank.armor,u.type==="bow"?(rank.arrow||0):0,
+        Math.min(3,remaining(u.burn||0)),u.level||0,remaining(u.veil||0)
       ];
     }).sort((a,b)=>a[0]-b[0]),
     jellies:jellies.map(j=>[view.id(j),j.side,...xy(j),positive(j.hp),remaining(j.hit)]),
@@ -315,6 +357,7 @@ export function frame(b,countdown,view) {
     shots:shots.map(s=>[s.kind,s.side,round(s.start),round(s.end),...xy(s.from),...xy(s.to),
       ...(s.kind==="arrows"?[s.arrow||0]:s.kind==="stone"?[s.arm]:[])]),
     gold:Math.floor(b.gold[side]),kills:b.winner===null?0:b.kills[side],recruited:b.recruited[side],
+    hero:[b.heroes[side].xp,b.heroes[side].unlocked,b.heroes[side].fallen],
     queue:b.queues[side].map(({type,remaining,id})=>[type,round(remaining),id]),
     rally:b.rallies[side]?xy(b.rallies[side]):null,
     points:Math.floor(b.points[side]+1e-7),powers:[...b.powers[side]],
@@ -345,6 +388,8 @@ export function applyFrame(b,f) {
   b.research[player]=f.research && {type:f.research[0],duration:f.research[1],remaining:f.research[2]};
   const levels=b.upgrades[player];
   [levels.weapon,levels.armor,levels.castle,levels.arrow]=f.upgrades;
+  const hero=b.heroes[player];
+  [hero.xp,hero.unlocked,hero.fallen]=f.hero;
   b.points[player]=f.points;
   b.powers[player]=[...f.powers];
   spellNames.forEach((name,i)=>{b.cooldowns[name]=f.spells[i];});
@@ -366,9 +411,9 @@ export function applyFrame(b,f) {
   });
   const existing=new Map(b.units.map(u=>[u.id,u]));
   const targets=new Map([...b.keeps,...b.towers.filter(s=>s.snapshotVisible)].map(k=>[k.id,k]));
-  b.units=f.units.map(([id,side,type,x,z,hp,angle,hit,attack,stun,walk,moving,hold,,,max,slow,acid,weapon,armor,arrow,burn])=>{
-    const u=existing.get(id)||b.spawn(side,type,x,z);
-    Object.assign(u,{id,x,z,hp,max,angle,hit,attack,stun,walk,slow,acid,weapon,armor,arrow,burn,moving:!!moving,hold:!!hold});
+  b.units=f.units.map(([id,side,type,x,z,hp,angle,hit,attack,stun,walk,moving,hold,,,max,slow,acid,weapon,armor,arrow,burn,level,veil])=>{
+    const u=existing.get(id)||b.createUnit(side,type,x,z,level);
+    Object.assign(u,{id,x,z,hp,max,angle,hit,attack,stun,walk,slow,acid,weapon,armor,arrow,burn,level,veil,moving:!!moving,hold:!!hold});
     targets.set(id,u);
     existing.delete(id);
     return u;

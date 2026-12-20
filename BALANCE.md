@@ -1,5 +1,24 @@
 # Battle balance and controls
 
+## V5.0 · Heroes
+
+Heroes unlock at the first site capture or 200 combat points. A hero costs 270 gold on the first call, 150 on every return. Recruiting takes ten seconds either way. Max one living or queued hero per player. Level thresholds are 0, 100, 270, 510 and 820 XP. Each level adds 8.5% of base HP and 10.5% of base damage. A rank-up grants just the new HP. Equipment research does not change a hero.
+
+A living hero within 11.5 tiles of a defeated enemy shares the army's direct damage and kill rewards. A hero also earns 40 XP the first time they witness a friendly capture at each distinct site. Healing, repaired fortifications, exchanging a single empty flag and Vesper's second life cannot refill XP budgets. The power cap does not cap hero XP.
+
+| Hero | Base HP | Base hit | Ability timing |
+| --- | ---: | ---: | --- |
+| Briar | 390 | 34 | Heals every 9s when needed. At level 5 a separate 14s timer controls the thorn cage. |
+| Vesper | 405 | 30 | Slashes every 7s. At level 5 revives once at 32% HP per deployment. |
+| Marina | 365 | 35 | Bubbles every 9s, with a 1.75s stun and 3.8s slow at level 5. |
+| Khepri | 485 | 40 | Every 10s the veil reduces incoming damage by 28% for 4s. A stronger Starlight Ward takes priority. |
+
+In 684 deterministic bot games across all eight maps, layouts and three difficulties, all games concluded. Of 1,800 seats, 1,752 ordered a hero. Median first order was 117 seconds. Heroes reached level 3 in 1,342 seats and level 5 in 574. A total of 1,519 seats brought a hero back after a defeat. Champions still appeared in 1,289 seats. Wins by faction were Bloom 185, Gloam 157, Tide 170 and Dune 172. Human play may produce different outcomes.
+
+On Normal and Hard we tested rushing the hero at the first opportunity in 528 duel replays. The early purchase was roughly neutral on Normal but halved wins for Hard seats. The bot builds a small army first. On Sunspire Delta the Tide bot can send Marina swimming toward shared groves while archers stay home. In 288 paired tests with varied openings that lifted Tide wins from 46 to 66. Echo Basin retained its original scouting behavior.
+
+Run `LEVELS=0,1,2 npm run balance:heroes` for the stock games. Set `COMPARE=1` to replay each match with one seat's heroes disabled, or `COMPARE=early` to compare first-opportunity purchases. `npm run balance:formations` isolates exchanges in a small formation.
+
 ## V4.3
 
 The four basic squads are immediately available. The two castle projects give each army a distinct reason to hold its territory. Castle I unlocks specialists, including the Bell jelly whose range of 7.65 narrowly beats a watchtower. Castle II unlocks the champion. A second champion cannot start training until the first falls.

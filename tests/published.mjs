@@ -1,5 +1,6 @@
 // Smoke-test the published post and the standalone game in a fresh browser.
 // No multiplayer actions here. Only request first-party site assets.
+import {HERO_TYPES} from "../src/heroes.js";
 import {checkPreview,enterGame} from "./game-link.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
@@ -140,7 +141,8 @@ try {
       await p.locator("#start")[act]();
       await p.locator("#"+ally).waitFor();
       assert.deepEqual(await p.locator("#cards .card").evaluateAll(els=>els.map(el=>el.id)),
-        ["sword","pike","bow","horse",ally,beast]);
+        ["sword","pike","bow","horse",ally,beast,HERO_TYPES[f]]);
+      assert.ok(await p.locator("#"+HERO_TYPES[f]+".locked > i.lock").isVisible());
       assert.equal(await p.getAttribute("body","data-faction"),String(f));
       assert.equal(await p.innerText("#income"),"+6/s");
       if(m>=3) {
@@ -163,8 +165,12 @@ try {
         await p.screenshot({path:"test-output/live-"+m+"-"+width+".png"});
       }
       await p.locator("#clear")[act]();
+      assert.ok(await p.locator("#"+ally+".locked > i.lock").isVisible());
       await p.locator("#"+ally)[act]();
-      await p.locator("#"+ally+".training").waitFor();
+      await p.locator('.upgradeRow.attention[data-row="castle"]').waitFor();
+      await p.locator("#forgeBack")[act]();
+      await p.locator("#bow")[act]();
+      await p.locator("#bow.training").waitFor();
     }
     await context.close();
     console.log(width+"px published preview, both links, original screenshot, castle selection, bilingual settings, Luce, training, refund and all four rosters across eight maps passed.");

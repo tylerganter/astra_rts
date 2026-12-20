@@ -1,5 +1,6 @@
 // Exercise the single-file build as a player. Run "node tests/upgrade.mjs"
 // after building. Set SCREENSHOTS to an output directory for visual checks.
+import {HERO_TYPES} from "../src/heroes.js";
 import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
@@ -94,7 +95,8 @@ async function newBattle(p,faction,mobile=false) {
   assert.equal(await text(p,"income"),"+"+BASE_INCOME+"/s");
   assert.equal(await p.locator("body").getAttribute("data-faction"),String(faction));
   assert.deepEqual(await p.locator("#cards button").evaluateAll(cards=>cards.map(c=>c.id)),
-    ["sword","pike","bow","horse",support,beast]);
+    ["sword","pike","bow","horse",support,beast,HERO_TYPES[faction]]);
+  assert.ok(await p.locator("#"+HERO_TYPES[faction]+".locked > i.lock").isVisible());
   assert.ok(await p.locator("#"+beast+" > .lock").isVisible());
 }
 

@@ -16,9 +16,9 @@ export const techName=(id,level)=>id==="arrow"
 function describe(id,side,level) {
   const total=level===2?t(" total"," totali"):"";
   switch(id) {
-    case "weapon": return "+"+level*BUFF.weapon+"%"+t(total+" damage for all melee squads.",
-      " danni"+total+" per tutte le truppe da mischia.");
-    case "armor": return "+"+level*BUFF.armor+"%"+t(total+" health for all squads except archers."," PV"+total+" a tutte le squadre tranne gli arcieri.");
+    case "weapon": return "+"+level*BUFF.weapon+"%"+t(total+" damage for melee squads. Excludes heroes.",
+      " danni"+total+" alle squadre da mischia. Eroi esclusi.");
+    case "armor": return "+"+level*BUFF.armor+"%"+t(total+" health for squads except archers and heroes."," PV"+total+" alle squadre tranne arcieri ed eroi.");
     case "arrow": return level===1 ? "+"+BUFF.arrow+t("% archer damage.","% danni degli arcieri.") :
       "+"+2*BUFF.arrow+t("% total damage. Acid burns for "+BUFF.acid+" HP/s for "+BUFF.acidDuration+"s.",
         "% danni totali. L’acido infligge "+BUFF.acid+" danni/s per "+BUFF.acidDuration+"s.");

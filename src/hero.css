@@ -1,0 +1,46 @@
+/* A separately painted 2 by 2 sheet. Override the faction troop atlas
+   on cards, in the guide and in the reinforcement queue. */
+body :is(.card,.trainItem,.row,.heroEntry,.signature) .portrait:is(.briarArt,.vesperArt,.marinaArt,.khepriArt) {
+  background-image:url(@heroes);
+  background-size:200% 200%;
+  background-position:var(--hx,0%) var(--hy,0%);
+}
+.vesperArt,.khepriArt {--hx:100%}
+.marinaArt,.khepriArt {--hy:100%}
+.signature {position:relative;margin-right:4px}
+.signature .portrait:first-child {transform:translateX(-3px) rotate(-13deg)}
+.signature .portrait:nth-child(2) {transform:translateX(5px) rotate(13deg)}
+.signature .portrait:last-child {
+  position:absolute;left:50%;top:50%;margin:0;transform:translate(-50%,-47%) scale(1.11);
+  border-color:var(--gold);box-shadow:0 2px 0 1px var(--ink),0 0 0 1.5px var(--ink)
+}
+.card.heroCard {
+  background:#48204f;
+  box-shadow:0 4px var(--ink),inset 0 0 0 2px #ffb64f;
+}
+.heroCard .portrait {box-shadow:inset 0 0 0 2px #ffcf52}
+.heroCard:not(.locked) {
+  outline:2px solid var(--gold);
+  outline-offset:-3px;
+}
+.heroCard.locked .portrait {filter:saturate(.75) brightness(.87)}
+.heroCard[data-mode="fallen"] .portrait {filter:saturate(.43) brightness(.78)}
+.heroCard[data-mode="fallen"]::after {
+  content:"↻";position:absolute;right:3%;top:2%;
+  font:700 max(14px,1.24em)/1.05 var(--body);background:var(--gold);
+  border-radius:50%;color:var(--ink);border:1.5px solid var(--ink);width:1.1em;height:1.1em;
+}
+.heroCard[data-mode="active"] .price {color:var(--gold)}
+.heroCard[data-mode="active"]::after {
+  content:"";position:absolute;left:6%;right:6%;bottom:24%;height:max(3px,5%);
+  border:1.5px solid var(--ink);border-radius:20px;
+  background:linear-gradient(to right,#fff25d 0 var(--experience),#401340 var(--experience) 100%);
+}
+.heroCard.chosen {outline-color:var(--accent);background:#0d5556}
+.heroCard.queued::after {display:none}
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes callHero {0%,66%,100% {box-shadow:0 4px var(--ink)} 33% {box-shadow:0 4px var(--ink),0 0 16px 2px #ffcd51c9}}
+  .heroCard:is([data-mode="ready"],[data-mode="fallen"]):not(.queued,.poor) {animation:callHero 2.4s ease-in-out 2}
+}
+.heroEntry {display:flex;align-items:center;gap:12px;margin:.95em 0}
+.heroEntry .portrait {width:58px;height:58px;flex:none;border-radius:15px;border:2px solid var(--gold)}

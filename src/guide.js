@@ -1,3 +1,4 @@
+import {HERO_TYPES,HEROES,REVIVAL_COST} from "./heroes.js";
 import {SIEGE_BONUS,POWER_TIERS,SITE_INCOME,BASE_INCOME,REALMS,CASTLE_SIGHT,TYPES,ROSTER,rosterFor,MAGIC,MAX_SQUADS,UPGRADES,TOWER,BUFF} from "./battle.js";
 import {t} from "./i18n.js";
 import {unitName,unitHint,stageName,magicName,upgradeName} from "./terms.js";
@@ -87,6 +88,20 @@ function training(touch) {
       "Apri il <strong>contatore delle squadre</strong> in alto per annullare un addestramento e recuperare tutto l’oro o per fissare un <strong>punto di raduno</strong>. Solo le nuove squadre raggiungono la bandiera.");
 }
 
+function heroes(player,opponents) {
+  const hero=HEROES[HERO_TYPES[player]];
+  return heading("Heroes","Eroi")+
+    paragraph(`Claim any flag or grove, or earn ${POWER_TIERS[0]} combat points, to unlock your hero on card 7. Pay ${hero.cost} gold to recruit in ${hero.build} seconds. Your hero takes one squad slot. Tap the portrait again to select and center the hero.`,
+      `Conquista una bandiera o un bosco, oppure ottieni ${POWER_TIERS[0]} punti battaglia per sbloccare l’eroe sulla carta 7. Il reclutamento costa ${hero.cost} oro e dura ${hero.build} secondi. L’eroe occupa un posto. Tocca di nuovo il ritratto per selezionarlo e centrare la visuale.`)+
+    paragraph(`Fight near your hero and capture new sites to earn experience. Heroes use their abilities automatically and grow stronger through level 5. After a fall, revive for ${REVIVAL_COST} gold with all experience intact. Each battle starts fresh.`,
+      `Combatti vicino all’eroe e conquista nuovi siti per ottenere esperienza. Gli eroi usano le abilità in automatico e crescono fino al livello 5. Richiama un eroe caduto per ${REVIVAL_COST} oro mantenendo tutta l’esperienza. Ogni partita riparte da zero.`)+
+    [player,...opponents].map(f=>{
+      const type=HERO_TYPES[f];
+      return `<div class="heroEntry"><div class="portrait ${type}Art" aria-hidden="true"></div>
+        <span>${strong(unitName(type))} · ${REALMS[f]}<br>${unitHint(type)}</span></div>`;
+    }).join("");
+}
+
 function upgrades(player) {
   const [special,champion]=signature(player),beast=strong(unitName(champion)),expert=strong(unitName(special));
   const [cost,finalCost]=UPGRADES.castle.costs,price=ROSTER[champion].cost;
@@ -95,8 +110,8 @@ function upgrades(player) {
   const spark=strong(techName("arrow",1)),acid=strong(techName("arrow",2));
   const castle=strong(upgradeName("castle")),first=strong(techName("castle",1)),sight=CASTLE_SIGHT.join(" → ");
   return heading("Upgrades","Potenziamenti")+
-    paragraph("Research one upgrade at a time while your troops train. New equipment applies to current and future squads.",
-      "Puoi sviluppare un potenziamento alla volta mentre addestri le truppe. Il nuovo equipaggiamento vale per le squadre attuali e future.")+
+    paragraph("Research one upgrade at a time while your troops train. New equipment applies to current and future squads. Heroes improve by leveling up.",
+      "Puoi sviluppare un potenziamento alla volta mentre addestri le truppe. Il nuovo equipaggiamento vale per le squadre attuali e future. Gli eroi migliorano salendo di livello.")+
     paragraph(`${weapon} adds ${BUFF.weapon}% damage per level to all melee squads. ${armor} adds ${BUFF.armor}% health per level to all squads except archers.`,
       `Ogni livello di ${weapon} aumenta del ${BUFF.weapon}% i danni in mischia. Ogni livello di ${armor} aumenta del ${BUFF.armor}% i punti vita di tutte le squadre tranne gli arcieri.`)+
     paragraph(`${spark} boost archer damage by ${BUFF.arrow}%. ${acid} raise the bonus to ${2*BUFF.arrow}% and deal ${BUFF.acid} extra damage per second for ${BUFF.acidDuration} seconds to troops. Each hit restarts the timer.`,
@@ -146,7 +161,7 @@ function settings(session,multi) {
 
 function shortcuts() {
   return heading("Keyboard shortcuts","Scorciatoie da tastiera")+`<p>
-    <strong>1–6</strong> ${t("Recruit","Recluta")} · <strong>U</strong> ${t("Upgrades","Potenziamenti")} · <strong>X</strong> ${t("Select all","Seleziona tutto")}<br>
+    <strong>1–6</strong> ${t("Recruit","Recluta")} · <strong>7</strong> ${t("Hero","Eroe")} · <strong>U</strong> ${t("Upgrades","Potenziamenti")} · <strong>X</strong> ${t("Select all","Seleziona tutto")}<br>
     <strong>F</strong> ${t("Attack keep","Attacca il castello")} · <strong>H</strong> ${t("Hold","Difendi")}<br>
     <strong>P</strong> ${t("Powers","Poteri")} · <strong>${powerKeys.join(" ")}</strong> ${t("Cast","Lancia")} · <strong>R</strong> ${t("Rally point","Punto di raduno")}<br>
     <strong>WASD</strong> ${t("or arrow keys to pan","o frecce per spostare la visuale")}<br>
@@ -162,6 +177,6 @@ export function guideBody(game) {
   const troops=heading("All factions","Tutte le fazioni")+TYPES.map(type=>troopRow(type,player)).join("")+
     heading(REALMS[player]+" · "+label)+specialists(player)+
     opponents.map(id=>heading(REALMS[id]+t(" · Opponent"," · Avversario"))+paragraph(trait(id))+specialists(id)).join("");
-  return introduction(game)+orders(touch,b.map.scale>1)+training(touch)+troops+upgrades(player)+towersAndSpells(touch,b.factions.includes(2))+
+  return introduction(game)+orders(touch,b.map.scale>1)+training(touch)+heroes(player,opponents)+troops+upgrades(player)+towersAndSpells(touch,b.factions.includes(2))+
     settings(game.session,b.multi)+(touch?"":shortcuts());
 }

@@ -1,5 +1,4 @@
-// Check the interactive HUD rather than just counting its buttons. These
-// include the narrowest actual blog embed and the 3:2 desktop embed.
+// Check touch targets across phones, split-screen windows and desktop.
 import {startSolo} from "./start-solo.mjs";
 import {launchChrome} from "./peer-browser.mjs";
 import {mkdir} from "node:fs/promises";
@@ -8,7 +7,7 @@ import {pathToFileURL} from "node:url";
 import assert from "node:assert/strict";
 const dir="test-output";
 await mkdir(dir,{recursive:true});
-const sizes=["390x844","844x390","290x454","523x296","675x448","320x568","1440x900"];
+const sizes=["390x844","844x390","290x454","523x296","675x448","320x568","568x320","852x586","1440x900"];
 const it=process.env.LANG_TEST==="it";
 const file=pathToFileURL(resolve(process.env.FILE||"blog/assets/bloom-vs-gloam.html")).href;
 const b=await launchChrome(["--enable-unsafe-swiftshader"]);
@@ -27,6 +26,15 @@ try {
       const dialog=document.querySelector("dialog");
       const root=dialog.open?dialog:document.querySelector("#game");
       const issues=[];
+      if(!dialog.open) {
+        const deck=root.querySelectorAll("#cards .card");
+        if(deck.length!==7) issues.push("Expected seven recruit cards");
+        for(const card of deck) {
+          const r=card.getBoundingClientRect(),price=card.querySelector(".price").getBoundingClientRect();
+          if(r.width<36 || r.height<44) issues.push(card.id+" touch target too small");
+          if(price.left<r.left-.5 || price.right>r.right+.5) issues.push(card.id+" price clipped");
+        }
+      }
       for(const el of root.querySelectorAll("button")) {
         const rect=el.getBoundingClientRect();
         if(!rect.width || !rect.height) continue;
@@ -46,7 +54,7 @@ try {
       return issues;
     });
     if(issues.length) errors.push({name,size,issues});
-    await p.screenshot({path:dir+(it?"/it-":"/")+name+"-"+size+".png"});
+    if(process.env.SCREENSHOTS!=="0") await p.screenshot({path:dir+(it?"/it-":"/")+name+"-"+size+".png"});
   };
   const sizesFor=async name=>{
     for(const size of sizes) {

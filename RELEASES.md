@@ -1,6 +1,14 @@
 # Bloom vs Gloam releases
 
+## V5.0.0 · A hero for every faction
+
+Briar, Vesper, Marina and Khepri each have a seventh portrait, a field model that gains new gear at levels 3 and 5 and their own automatic abilities. Claim any site or earn 200 combat points to recruit. A fallen hero can return at the level they earned this match. The bot can recruit, revive and scout with heroes. Tap an active portrait or press **7** to find your hero.
+
+Multiplayer protocol 16 shares a visible hero’s level. The owner alone receives exact XP, unlocks and revival state. Refresh older tabs before sharing an invite.
+
 ## V4.3.0 · Desert courts and two castle unlocks
+
+Game commit `c6d2e4e308e80a1b06c3ff47795f7cb14017889e` and blog commit `afa4c59b8c0a0d19bdf553ef5174f19609c0eaf4` are the rollback point before heroes.
 
 Dune fields fennecs, jerboas, scarab riders and desert owls. Gloam’s first four squads take their shapes from mushrooms and night creatures. Castle I unlocks the fifth recruit, Castle II the sixth. Both are more expensive and stronger in combat. The forge shows the two unlocks in English and Italian. Protocol 15 keeps the new prices and recruitment rules consistent across players.
 

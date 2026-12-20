@@ -1,11 +1,12 @@
 // Hit areas, health badges and projectile impacts share the model centers.
 // The flying rigs ignore the terrain. A swimmer rides the surface of the water.
-const stature={smith:2.036,horse:1.21,sage:1.5,jelly:1.5,leviathan:1.5};
+const stature={smith:2.036,horse:1.21,sage:1.5,jelly:1.5,leviathan:1.5,
+  briar:1.64,vesper:1.57,marina:1.6,khepri:1.63};
 export function bodyHeight(type,floor) {
   if(type==="watch") return 2.35;
   if(type==="phoenix") return 2.276;
   if(type==="dragon" || type==="moth") return 2.68;
-  return Math.max(type==="leviathan"?-.327:-.13,floor)+(stature[type]??.87);
+  return Math.max(type==="leviathan"||type==="marina"?-.327:-.13,floor)+(stature[type]??.87);
 }
 
 // All distances here are CSS pixels. Test visible marks before their touch
@@ -30,6 +31,14 @@ export function pickMarker(markers,x,y,touch,eligible) {
     // Keep the larger touch targets below for taps in open space.
     if(badge<=radius+1) consider(m,badge/(radius+1));
     if(edge<=bar.h*.5+1) consider(m,1+edge/(bar.h*.5+1));
+    if(m.medal) {
+      // The gold level disk and crown project past the usual round badge.
+      const d=Math.hypot(x-m.medal.x,y-m.medal.y);
+      if(d<=m.medal.r+1) consider(m,d/(m.medal.r+1));
+      else if(touch && d<=m.medal.r+8) consider(m,4+(d-m.medal.r)/8);
+      if(Math.abs(dx)<.911*r && dy<-.618*r && dy>-1.69*r) consider(m,.85);
+      if(m.guard && Math.hypot(x-m.guard.x,y-m.guard.y)<=m.guard.r+1) consider(m,.82);
+    }
     const envelope=Math.max(radius+4,touch?20:11);
     if(badge<=envelope) consider(m,4+badge/envelope);
     const pad=touch?10:5;

@@ -7,6 +7,7 @@ import {creature, creaturePaint, equip} from "./creatures.js";
 
 // First entries are the formation center so casualties leave a coherent group.
 const six=[[0,.817],[0,-.575],[-1.23,.431],[1.237,.488],[-1.211,-.966],[1.215,-.873]];
+const solo=[[0,0]];
 const layouts={
   sword:six,pike:six,
   horse:[[0,.786],[-1.29,-.588],[1.29,-.588]],
@@ -154,6 +155,64 @@ function cavalry(g,u,idle,walk,lift,drive,spin,strike,lean,look,turn,faction) {
     .083+.213*drive+.128*Math.sin(idle*1.935)+.11*walk-streamer*.651,w*(.411+.193*Math.cos(idle))));
 }
 
+// Stretch the sleeve along the shoulder-to-grip vector. Both grips of
+// the moon cat stay attached through the full sweep of each attack.
+function wield(g,side,x,y,z,yaw,pitch,roll) {
+  const sx=.452*side,sy=1.087,sz=.198;
+  const dx=x-sx,dy=y-sy,dz=z-sz;
+  pose(torso,sx,sy,sz,Math.atan2(dx,dz),-Math.atan2(dy,Math.hypot(dx,dz)));
+  place(g.arm,tmp.scale(scale.set(1,1,Math.hypot(dx,dy,dz))));
+  place(g.weapon,pose(torso,x,y,z,yaw,pitch,roll));
+}
+
+// Heroes move independently of squad gear. The queen swims with six
+// moving arms under her skirt and two raised arms, including the wand.
+function heroPose(g,u,idle,walk,lift,drive,strike,lean,look,turn,facing) {
+  const cat=u.type==="vesper",queen=u.type==="marina",stag=u.type==="briar";
+  const w=(u.side&1)?-1:1,hop=Math.abs(lift),pulse=Math.sin(idle);
+  const heave=queen?.119*pulse:.047*pulse+.097*hop;
+  const twist=cat?.498:queen?.099:stag?.137:.316;
+  pose(base,0,heave+.085*strike,(cat?.457:.213)*strike,.098*walk-w*twist*strike,
+    lean+.113*strike,.039*walk,1,torso);
+  place(g.body,torso);
+  if(queen) {
+    for(let j=0;j<6;j++) {
+      const a=j*Math.PI/3+.49,k=idle*1.33+a;
+      const flow=.121*Math.sin(k)+.149*walk;
+      place(g.tentacle,pose(torso,.361*Math.sin(a),.593,.361*Math.cos(a),a+flow,
+        .091*pulse+.103*Math.sin(k-.746)-.211*strike-.095*drive,.22*Math.cos(k)));
+    }
+  } else {
+    for(const i of sides) place(g.leg,pose(base,i*.306,.587+.162*Math.max(0,lift*i),
+      -.047*walk*i,0,walk*i*(cat?.697:.509)));
+    if(cat) place(g.tail,pose(torso,0,.517,-.334,-.574-.441*Math.sin(idle*1.227),
+      .223*walk-.227*strike,.376*Math.cos(idle)));
+  }
+  const nod=Math.max(-.596,look*(stag?.839:.876))+.237*Math.max(0,-facing)
+    +.057*Math.cos(idle*1.293)+.124*strike;
+  place(g.head,pose(torso,0,queen?1.755:1.844,.044,turn*.906+.081*pulse+w*.147*strike,nod,
+    .043*Math.sin(idle*1.48)+.031*walk));
+  if(cat) {
+    for(const i of sides) {
+      const cut=i===w?strike:.779*strike*strike;
+      const near=Math.max(0,i*turn)*(1-cut);
+      wield(g,i,i*(.801-.317*cut),1.081+.128*walk*i-.136*cut,.718+.509*cut,
+        -i*(.785*Math.abs(facing)+.074+.49*cut+near*.337),.069+.105*pulse+1.606*cut,
+        -i*(.268+.193*cut+near*.519));
+    }
+  } else if(stag||queen) {
+    const near=Math.max(0,w*turn)*(1-strike);
+    wield(g,w,w*((queen?1.076:1.031)+.181*near),1.126+.051*pulse,.632+.263*strike-.341*near,
+      .087*walk+.277*turn,.141+.068*Math.abs(turn)+.059*pulse+.748*strike-.648*near,
+      -w*(.104+.062*Math.cos(idle)+.398*near));
+  } else {
+    const near=Math.max(0,w*turn)*(1-strike);
+    wield(g,w,w*(.832-.241*strike),1.054+.13*pulse,.702+.519*strike,
+      -w*(.731*Math.abs(facing)+.122+.827*strike+.34*near),.166+.116*walk+1.362*strike,
+      -w*(.211+.188*strike+.477*near));
+  }
+}
+
 function titan(g,u,idle,walk,hop,strike,lean,look,turn) {
   const w=(u.side&1)?1:-1;
   // Weight settles on the leading foot as the hammer comes down.
@@ -282,6 +341,8 @@ function groundMarks(scene) {
 }
 
 function copies(type,part,faction) {
+  if(part==="tentacle") return 6;
+  if((part==="weapon" || part==="arm") && type==="vesper") return 2;
   if(part==="tail") return {dragon:5,leviathan:8,phoenix:3}[type]??1;
   if(part==="thread") return 6;
   if(part==="foot") return footWidth.length;
@@ -330,22 +391,37 @@ export function troops(scene,world) {
       // Network snapshots publish appearance ranks only for visible units.
       // A local battle shares each piece of equipment across its entire army.
       const melee=type==="sword"||type==="pike"||type==="horse"||type==="smith";
-      const weapon=melee ? u.weapon??upgrades?.weapon??0 :
+      const {flying,amphibious,hero}=ROSTER[type];
+      // Heroes use the weapon channel for level milestones. A regular
+      // troop upgrade cannot change the silhouette of a hero.
+      const weapon=hero ? (u.level>=5?2:u.level>=3?1:0) : melee ? u.weapon??upgrades?.weapon??0 :
         type==="bow" ? u.arrow??upgrades?.arrow??0 : 0;
-      tint.setRGB(clamp(u.hit/.19,0,1)*.74,weapon,type==="bow"?0:u.armor??upgrades?.armor??0);
+      tint.setRGB(clamp(u.hit/.19,0,1)*.74,weapon,hero||type==="bow"?0:u.armor??upgrades?.armor??0);
       const faction=factions[side],g=groups[side][type]??assemble(side,type,faction);
-      const mounted=type==="horse",{flying,amphibious}=ROSTER[type];
-      const poses=layouts[type], n=members(u);
+      const mounted=type==="horse";
+      const poses=hero?solo:layouts[type], n=members(u);
       const moving=u.moving?1:0;
-      if(!people.has(u)) people.set(u,{angle:u.angle,points:[],walk:u.walk,drive:moving});
-      const record=people.get(u);
+      // Rest side-on so a portrait camera can see the hero's face and
+      // weapon. The first order or threat turns them back into the fight.
+      let heading=u.angle,record=people.get(u);
+      if(hero && !moving && !u.target && !u.order && u.attack<=0 && u.stun<=0 && time>=(record?.idleAt??0)) {
+        const camera=portrait?-Math.PI/2:0,diff=heading-camera;
+        heading=camera+clamp(Math.atan2(Math.sin(diff),Math.cos(diff)),-1.14,1.14);
+      }
+      if(!record) {
+        record={angle:heading,points:[],walk:u.walk,drive:moving};
+        people.set(u,record);
+      }
+      // Opponent orders and targets are private. Keep the fighting stance
+      // for one attack interval so remote heroes don't spin between blows.
+      if(hero && u.attack>0) record.idleAt=time+ROSTER[type].period;
       // Blend between steps across network snapshots and let the weight
       // settle over the feet when a formation comes to a sudden stop.
       record.walk+=(u.walk-record.walk)*Math.min(1,dt*13);
       record.drive+=(moving-record.drive)*Math.min(1,dt*14);
       record.points.length=n;
       active.add(u);
-      const delta=u.angle-record.angle;
+      const delta=heading-record.angle;
       const turn=Math.atan2(Math.sin(delta),Math.cos(delta));
       record.angle+=turn*Math.min(1,dt*(flying?7:11));
       const angle=record.angle;
@@ -371,22 +447,23 @@ export function troops(scene,world) {
         // can be a full body width behind the simulation for a few frames.
         prev.renderZ=pz;
         prev.height=bodyHeight(type,y);
-        prev.radius=radii[type];
+        const r=hero?1.25:radii[type];
+        prev.radius=r;
         const phase=record.walk*(type==="smith"?2.986:mounted?pace[faction]:5.13)+j*4.04+u.id*7;
         const idle=time*2.85+j*45+u.id*29;
         const walk=record.drive*Math.cos(phase),lift=record.drive*Math.sin(phase);
         const remaining=clamp(u.attack/.42,0,1);
         const strike=Math.sin(Math.PI*remaining*remaining);
         const lean=u.stun>0?-.274:u.moving?.089:0;
-        const r=radii[type];
-        pose(null,px,y,pz,angle+.032*Math.sin(idle*.412),0,0,amount[type],base);
+        pose(null,px,y,pz,angle+.032*Math.sin(idle*.412),0,0,hero?1.075:amount[type],base);
         pose(base,.069,.073,-.06).scale(scale.set(r*2.25,1,r*(mounted?3.5:2.62)));
         shadows.setMatrixAt(shadows.count++,tmp);
         if (selection.has(u)) {
           pose(base,0,.118,0,0,0,0,r);
           rings.setMatrixAt(rings.count++,tmp);
         }
-        if(flying){
+        if(hero) heroPose(g,u,idle,walk,lift,record.drive,strike,lean,look,glance,facing);
+        else if(flying){
           // A smooth altitude independent of the cliffs and banks below.
           base.elements[13]=0;
           flier(g,u,idle,u.walk,strike,clamp(-turn*.32,-.37,.37),glance,facing);

@@ -12,7 +12,7 @@ The animated models render at up to three device pixels per CSS pixel. On a slow
 
 ## Armies and maps
 
-Every army fields swordsmen, pikemen, cavalry and archers. Each also has two exclusive units, four signature powers and a faction trait. Team colors identify ownership even when several players pick the same faction.
+Every army fields swordsmen, pikemen, archers and cavalry. Each also has two exclusive units, one hero, four signature powers and a faction trait. Team colors identify ownership even when several players pick the same faction.
 
 | Faction | Advantage | Specialist after Castle I | Champion after Castle II |
 | --- | --- | --- | --- |
@@ -38,6 +38,19 @@ Choose **3–4 players** for a free-for-all. In solo play the computer takes eve
 
 All sites start neutral. Classic maps have two bridge flags, two public groves and two hidden groves. Large duels add two public groves. Free-for-all maps have a nearby grove and a hidden grove per seat plus shared land. Search rings of amber mushrooms with a scout or Lantern Sight. After the scout leaves, the map remembers the location and hides changes in ownership until you return. Rematches rotate the hidden sites except on Moonlit Isle, where the groves stay at opposite ends of the island.
 
+## Heroes
+
+Claim a flag or grove, or earn 200 combat points. The portrait with the gold rim unlocks for the rest of the battle. A hero costs 270 gold, trains in 10 seconds and fills one squad slot. You can field a hero and a champion together.
+
+Tap card **7** again to select and center your hero. All hero abilities trigger automatically. Fight nearby and capture fresh territory to fill the gold bar. If your hero falls, the same card lets you bring them back for 150 gold with their level and experience intact. Each match starts fresh.
+
+| Hero | First ability | Level 3 | Level 5 |
+| --- | --- | --- | --- |
+| **Briar** · Bloom | Heals nearby allies | Cleanses acid and fire | Traps up to four enemies in a thorn cage |
+| **Vesper** · Gloam | Slashes three nearby foes | Drains life from wounded enemies | Survives a lethal hit once per deployment |
+| **Marina** · Tide | Swims across rivers and snares a foe in a bubble | Traps up to three enemies | Summons a whirlpool that slows and stuns up to five |
+| **Khepri** · Dune | Protects nearby allies with a veil of sand | Shatters defenses with extra siege damage | Calls a solar storm around the front line |
+
 ## Play
 
 - Tap a squad and then tap the ground or a visible enemy. Double-tap for squads of the same type. Hold a squad to add or remove it on touch screens. On desktop, drag a selection box or Shift-click.
@@ -59,6 +72,7 @@ All sites start neutral. Classic maps have two bridge flags, two public groves a
 | Shortcut | Action |
 | --- | --- |
 | 1–6 | Recruit in portrait order |
+| 7 | Recruit, select or revive your hero |
 | X / F / H | Select all, attack the enemy castle, hold position |
 | U / R | Upgrades, place a rally point |
 | P | Open the power book |
@@ -105,7 +119,9 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:watch` | Deploy a Watch Jelly, inspect it and destroy it on desktop and a phone layout |
 | `npm run test:champions` | Pick champions and order river crossings with a mouse or touch |
 | `npm run test:density` | High-density phones, adaptive resolution and offscreen drawing in a 40-squad battle |
-| `npm run test:art` | All 24 playable unit models, equipment and formations |
+| `npm run test:art` | 24 squad models, equipment and formations |
+| `npm run test:heroes` | Recruit and revive each hero, compare two clients and check badges, effects and touch controls |
+| `npm run balance:heroes` | Compare hero purchases and levels across maps and matchups |
 | `npm run test:touch` | Touch selection, target movement, death, drag, pinch and pan |
 | `npm run test:selection` | Switch squads, inspect structures, regroup, capture and attack with all four factions on desktop and mobile |
 | `npm run test:sites` | Switch between bridge flags and home without obscuring targets on phone and blog layouts |

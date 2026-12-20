@@ -1,3 +1,4 @@
+import {heroEffect} from "./hero-fx.js";
 import {nativeScale} from "./resolution.js";
 import {teamColors} from "./team-colors.js";
 import {bodyHeight,pickMarker} from "./targeting.js";
@@ -87,11 +88,24 @@ function bar(c,x,y,w,h,u,selected,team) {
   pill(c,x,y,w,h,"#4e285d");
   pill(c,x,y,w*u.hp/u.max,h,u.hit>0?"#fff":team[u.side]);
 }
-function badge(c,type,side,x,y,r,selected,team) {
+const coronet=new Path2D("M-.64 -.6L-.91 -1.37L-.38 -1.1L0 -1.67L.38 -1.1L.91 -1.37L.64 -.6Z");
+function badge(c,type,side,x,y,r,selected,team,medal,level) {
   if(selected) circle(c,x,y,r+3.8,"#fffc6b",ink,1.5);
+  if(medal) {
+    c.save();c.translate(x,y);c.scale(r,r);
+    c.strokeStyle=ink;c.lineWidth=.255;c.lineJoin="round";c.stroke(coronet);
+    c.fillStyle=gold;c.fill(coronet);c.restore();
+  }
   circle(c,x,y+1.2,r+1,ink);
   circle(c,x,y,r,team[side],ink,Math.max(1.6,r*.16));
-  sprite(c,type,x,y,r*1.57,ink);
+  sprite(c,type,medal?x-.09*r:x,y,medal?1.37*r:r*1.57,ink);
+  if(medal) {
+    const {x:cx,y:cy,r:radius}=medal;
+    circle(c,cx,cy,radius,gold,ink,Math.max(1.6,r*.14));
+    c.save();c.font="700 "+Math.round(1.69*radius)+"px fredoka, sans-serif";
+    c.fillStyle=ink;c.textAlign="center";c.textBaseline="middle";
+    c.fillText(level||1,cx,cy+.056*r);c.restore();
+  }
 }
 function keepMarker(u,w,s) {
   const [x,y]=w.screen(u.x,u.z,2);
@@ -348,19 +362,22 @@ export class Overlay {
       const [x,y]=w.screen(u.x,u.z,bodyHeight(u.type,floorAt(u.x,u.z,b.map)));
       if(Math.abs(x-w.width/2)>w.width/2+4*w.ppu || Math.abs(y-w.height/2)>w.height/2+4*w.ppu) continue;
       ailments(c,w,u,x,y,time);
-      const r=Math.max(this.compact?9.25:0,12.8*s);
+      const hero=!!spec.hero;
+      const r=Math.max(this.compact?9.25:0,12.8*s)*(hero?1.138:1);
       const zLift=w.portrait && (u.side&1)?1:-1;
-      const offset=(spec.amphibious?2.7:spec.elite?2.5:spec.flying?2:u.type==="horse"||tall.has(u.type)?1.87:1.57)*w.ppu;
-      const by=y+zLift*(offset+r*1.65);
-      list.push({u,x,y,r,by,offset,zLift,selected:selected.has(u),anchor:x,
-        world:w,people:people?.get(u)?.points,size:Math.max(13,w.ppu*(spec.elite?2.14:1.34))});
+      const offset=(hero?2.13:spec.amphibious?2.7:spec.elite?2.5:spec.flying?2:u.type==="horse"||tall.has(u.type)?1.87:1.57)*w.ppu;
+      const by=y+zLift*(offset+r*(hero && zLift>0?2.25:1.65));
+      list.push({u,x,y,r,by,offset,zLift,hero,selected:selected.has(u),anchor:x,
+        world:w,people:people?.get(u)?.points,size:Math.max(13,w.ppu*(hero?1.71:spec.elite?2.14:1.34))});
     }
     // Give each badge a stable lane clear of the flag and badges already
     // placed. Preserve the original body position even when its icon shifts.
-    const barW=Math.round(37*s),barH=Math.max(3,Math.round(3.45*s));
+    const normalW=Math.round(37*s),barH=Math.max(3,Math.round(3.45*s));
     for(let i=0;i<list.length;i++) {
       const m=list[i],r=m.r;
-      const offset=barW+4,step=r*3.35;
+      const barW=m.hero?Math.ceil(3.94*r):normalW;
+      const offset=barW+4,step=r*(m.hero?3.89:3.35);
+      const barLift=r*(m.zLift>0?(m.hero?-2.27:-1.75):1.43);
       const start=clamp(m.x,barW/2+3,w.width-barW/2-3);
       const by=m.by,flip=m.x<w.width/2?1:-1;
       if(m.x>=-r && m.x<=w.width+r) {
@@ -368,13 +385,13 @@ export class Overlay {
         for(const [dx,dy,travel] of positions) {
           if(travel>=best) break;
           const x=start+dx*offset*flip,y=by+dy*m.zLift*step;
-          if(x<barW/2+2 || x>w.width-barW/2-2 || y<r*1.95+4 || y>this.badgeBottom-r*1.95-4) continue;
+          if(x<barW/2+2 || x>w.width-barW/2-2 || y<r*(m.hero?2.31:1.95)+4 || y>this.badgeBottom-r*1.95-4) continue;
           if(this.controls.some(h=>x+barW/2+3>h.left && x-barW/2-3<h.right &&
-            y+2*r+3>h.top && y-2*r-3<h.bottom)) continue;
+            y+2*r+3>h.top && y-(m.hero?2.31:2)*r-3<h.bottom)) continue;
           let cost=travel;
           // Penalize covering the troops, including squads whose markers
           // we haven't placed yet. The badge and HP bar sit at different Y.
-          const hpY=y+r*(m.zLift>0?-1.75:1.43)+barH*.5;
+          const hpY=y+barLift+barH*.5;
           for(const a of list) {
             if(a===m && !travel) continue;
             const dx=Math.abs(x-a.anchor),dy=y-a.y,body=a.size*.94;
@@ -399,24 +416,28 @@ export class Overlay {
           for(let j=0;j<i;j++) {
             const a=list[j];
             const dx=Math.abs(x-a.x),dy=Math.abs(y-a.by);
-            if(dx<offset-1 && dy<step-1) cost+=dx<r*1.5 && dy<r*1.6?390:160;
+            if(dx<(barW+a.bar.w)*.5+3 && dy<Math.max(step,a.step)-1) cost+=dx<r*1.5 && dy<r*1.6?390:160;
           }
           if(cost<best) {m.x=x;m.by=y;best=cost}
         }
       }
-      m.bar={x:m.x,y:m.by+r*(m.zLift>0?-1.75:1.43),w:barW,h:barH};
+      m.step=step;
+      m.bar={x:m.x,y:m.by+barLift,w:barW,h:barH};
+      if(m.hero) m.medal={x:m.x+r*1.043,y:m.by+r*.326,r:r*.691};
+      if(m.hero && m.u.hold) m.guard={x:m.x-r*1.208,y:m.by,r:r*.61};
       if(Math.abs(m.x-m.anchor)>r || Math.abs(m.by-by)>r) {
         c.beginPath();c.moveTo(m.x,m.by);c.lineTo(m.anchor,m.y);
         c.strokeStyle=m.selected?"#fff785bc":team[m.u.side]+"86";
         c.lineWidth=1.4;c.stroke();
       }
     }
-    for(const {u,x,r,by,bar:hp,selected} of list) {
+    for(const {u,x,r,by,bar:hp,selected,medal,guard} of list) {
       if(selected) glow(c,x,by,r*2.1,"#fff7ab");
-      badge(c,u.type,u.side,x,by,r,selected,team);
+      badge(c,u.type,u.side,x,by,r,selected,team,medal,u.level);
       if(u.hold) {
-        circle(c,x+r,by-r*.66,r*.61,"#16213b",gold);
-        sprite(c,"keep",x+r,by-r*.69,r*.85,fine);
+        const hx=guard?.x??x+r,hy=guard?.y??by-.66*r;
+        circle(c,hx,hy,r*.61,"#16213b",gold);
+        sprite(c,"keep",hx,hy-r*.03,r*.85,fine);
       }
       bar(c,hp.x,hp.y,hp.w,hp.h,u,selected,team);
     }
@@ -526,6 +547,13 @@ export class Overlay {
       if(!m) return;
       const keep=u.type==="keep";
       const cx=keep?m.bx-m.r:m.x,cy=keep?m.by+m.bar.h*.5:m.by;
+      if(m.medal) {
+        // Ring the level disk without striking through the number, crown
+        // or health bar when the pointer hovers over a hero.
+        circle(c,m.medal.x,m.medal.y,m.medal.r+2,null,ink,3.5);
+        circle(c,m.medal.x,m.medal.y,m.medal.r+2,null,color,1.8);
+        return;
+      }
       const r=keep?2*m.bar.h+3:m.r+(m.selected?6:3);
       circle(c,cx,cy,r,null,ink,4);
       circle(c,cx,cy,r,null,color,2);
@@ -873,6 +901,7 @@ export class Overlay {
     this.fx=this.fx.filter(e=>{
       const f=(time-e.start)/e.duration;
       if(f>1 || !showEvent(b,e)) return false;
+      if(e.kind==="hero") {heroEffect(c,w,e,f);return true}
       const hit=e.kind==="hit";
       if(hit && e.height===undefined) {
         // The victim may move during the flash. Keep the burst at the
@@ -934,7 +963,7 @@ export class Overlay {
   }
   push(e,start) {
     if(["bow","capture","lost","incoming"].includes(e.kind)) return;
-    const duration=({discover:1.16,meteor:.88,upgrade:1.37,pulse:.74,heal:1.14,trample:1.05,impale:1.05,hammer:.8,float:1.02,order:.78,spawn:.65,fall:.43})[e.kind]||.26;
+    const duration=e.kind==="hero"?(e.action==="skill"?.85:1.25):({discover:1.16,meteor:.88,upgrade:1.37,pulse:.74,heal:1.14,trample:1.05,impale:1.05,hammer:.8,float:1.02,order:.78,spawn:.65,fall:.43})[e.kind]||.26;
     this.fx.push({...e,start,duration});
   }
 }

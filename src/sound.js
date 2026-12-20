@@ -82,6 +82,14 @@ export class Sound {
       case "fall":note("noise",640,140,.24,.19);note("triangle",120,40,.21,.26);break;
       case "incoming":note("noise",4300,320,.85,.5);break;
       case "meteor":note("sine",155,31,.8,.72);note("noise",1650,140,.94,.85);break;
+      case "rank":
+        [494,622,740,988].forEach((p,i)=>bell(p,.064*i,.14));
+        note("sine",123,247,.34,.12);break;
+      case "signature": {
+        const p=({briar:392,vesper:147,marina:330,khepri:110})[spell]||220;
+        note("triangle",p,p*.5,.36,.11);
+        bell(p*2,.025,.1);bell(p*3,.12,.09);break;
+      }
       case "unlock":
         [330,494,660,988].forEach((p,i)=>bell(p,.09*i,.21));
         note("triangle",110,220,.64,.14);break;
