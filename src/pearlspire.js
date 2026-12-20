@@ -23,13 +23,15 @@ function canopy(k,x,y,z,r,n,reverse=false) {
       [1,.059,.252,0],[.928,.278,.124,.047],[.756,.596,.041,.137],
       [.44,.866,0,.248],[.235,1.125,0,.363],[.01,1.386,0,.56]
     ];
+    // The central shell has an open socket for the retractable beacon.
+    if(n===10) rings.splice(3,3,[.558,.79,0,.24],[.425,.859,0,.29]);
     const blues=[midnight,blue,lagoon,sea,sea,foam];
     const whites=[lilac,reverse?"#ec9ed4":"#3eade6",reverse?ivory:sea,foam,ivory,lemon];
     const point=(i,j)=>{
       const [rad,h,wave,turn]=rings[j],a=TAU*i/(n*4)+turn*2.06;
       const crease=Math.sin(i*PI/4)**2;
       const d=rad*(.89+.111*crease);
-      return [sin(a)*d+.162*h*h,h-crease*wave,cos(a)*d-.103*h];
+      return [sin(a)*d+(n===10?0:.162*h*h),h-crease*wave,cos(a)*d-(n===10?0:.103*h)];
     };
     const rim=[];
     for(let i=0;i<4*n;i++) {
@@ -62,9 +64,15 @@ function canopy(k,x,y,z,r,n,reverse=false) {
       pane(k,dark[i],dark[j],trim[j],trim[i],gold);
       pane(k,rim[i],rim[j],trim[j],trim[i],midnight);
     }
+    if(n===10) {
+      k.drum(midnight,0,.844,0,.421,.447,.065,20);
+      k.ring(gold,0,.855,0,.445,.047,PI/2);
+      k.ring(foam,0,.883,0,.373,.027,PI/2);
+      return;
+    }
     k.drum(gold,.275,1.271,-.115,.161,.188,.101,10);
     k.drum(navy,.303,1.367,-.131,.104,.125,.138,8);
-    if(n<10) pearl(k,.328,1.544,-.141,.152);
+    pearl(k,.328,1.544,-.141,.152);
   },r);
 }
 
@@ -163,35 +171,112 @@ function wall(k,s,r,h0,h1) {
   line(k,sea,edge.map(([x,y,z])=>[x*1.022,y+.072,z*1.022]),.093,.076,20);
 }
 
-function parapet(k,x,z,h,r) {
-  k.drum(blue,x,h*.48,z,r*.811,r,h,12);
-  k.drum(foam,x,h-.18,z,r*1.11,r*.862,.39,12);
-  k.drum(navy,x,h,z,r,r,.06,14);
-  k.drum(navy,x,.432,z,r*.984,r*1.07,.77,12);
-  k.drum(gold,x,.899,z,r*.971,r*1.037,.146,12);
-  k.drum(lagoon,x,h-.692,z,r*.882,r*.942,.713,12);
-  for(let i=0;i<8;i++) {
-    const a=TAU*i/8,px=x+sin(a)*r,pz=z+cos(a)*r;
-    k.box(sea,px,h+.08,pz,.337,.374,.186,0,a);
-    k.orb(lemon,px,h-.835,pz,.088,.369,.091,0,a,0,6);
+// The breakwaters flare out at the lip to carry the two throwing arms.
+function breakwater(k,s) {
+  const x=s*3.65,z=2.25;
+  k.group(x,0,z,0,()=>{
+    k.drum(midnight,0,.32,0,.985,1.12,.64,12);
+    k.drum(gold,0,.653,0,1.012,1.018,.129,12);
+    k.drum(navy,0,1.271,0,.819,1,1.161,12);
+    k.drum(blue,0,1.966,0,1.092,.858,.63,12);
+    k.drum(foam,0,2.252,0,1.197,1.033,.196,12);
+    k.drum(navy,0,2.407,0,1.149,1.194,.185,12);
+    k.drum(gold,0,2.455,0,1.167,1.173,.057,12);
+    for(let i=0;i<10;i++) {
+      const a=TAU*i/10;
+      k.group(0,0,0,a,()=>{
+        k.orb(lagoon,0,1.514,.918,.264,.652,.098,-.073,0,0,6);
+        k.orb(lemon,0,1.422,.985,.087,.343,.08,0,0,0,6);
+        k.box(sea,0,2.487,1.081,.322,.255,.175);
+      });
+    }
+  });
+}
+
+// A tapered column like the spiral inside a conch. Its two helical
+// ridges join the balcony overhang, which cradles the navigation pearl.
+function lighthouse(k) {
+  k.drum(navy,0,6.381,0,.491,.647,4.792,20);
+  k.drum(midnight,0,8.807,0,.746,.47,.48,16);
+  for(let i=0;i<14;i++) {
+    const a=i*TAU/14;
+    const t=(i/14+.017)/1.19;
+    k.group(0,0,0,a,()=>{
+      for(const offset of [0,1/2.38,2/2.38]) {
+        const u=t+offset;
+        if(u>.90) continue;
+        k.orb(i%2?lagoon:lemon,0,4.364+u*4.461,.632-u*.125,.063,.379,.082,-.032,0,0,6);
+      }
+    });
+  }
+  for(const s of sides) {
+    const pts=[];
+    for(let j=0;j<=40;j++) {
+      const t=j/40,a=t*TAU*1.19+1.476,r=.509+.173*(1-t)+.246*t**7;
+      const at=(offset,dr)=>[s*sin(a)*(r+dr),4.364+t*4.461+offset,s*cos(a)*(r+dr)];
+      const row=[at(-.403,.046),at(-.124,.213),at(.12,.196),at(.445,-.016)];
+      if(j) {
+        const prev=pts[j-1];
+        pane(k,prev[0],row[0],row[1],prev[1],blue,lagoon);
+        pane(k,prev[1],row[1],row[2],prev[2],sea,foam);
+        pane(k,prev[2],row[2],row[3],prev[3],foam,ivory);
+      }
+      pts.push(row);
+    }
+    line(k,midnight,pts.map(p=>p[0]),.06,.087,40);
+    line(k,gold,pts.map(p=>p[1]),.079,.072,40);
+  }
+  k.drum(lilac,0,9.125,0,1.181,.72,.451,16);
+  k.drum(gold,0,9.36,0,1.292,1.101,.141,16);
+  k.drum(midnight,0,9.548,0,1.28,1.32,.247,16);
+  k.drum(foam,0,9.708,0,1.221,1.308,.091,16);
+  k.drum(blue,0,9.782,0,.793,1.199,.177,16);
+  k.drum(gold,0,9.976,0,.68,.765,.18,16);
+  for(let i=0;i<10;i++) {
+    const a=i*TAU/10;
+    k.group(0,0,0,a,()=>{
+      k.orb(sea,0,9.317,1.112,.199,.223,.169,-.532,0,0,7);
+      k.orb(gold,0,9.54,1.29,.075,.075,.08,0,0,0,6);
+    });
+  }
+  // A scallop fan reflects the light behind the pearl.
+  for(let i=-4;i<=4;i++) {
+    const a=i*.278,r=.54+.149*(4-Math.abs(i));
+    k.group(0,10.013,-.522,0,()=>{
+      k.orb(lilac,0,.816,0,.343,r,.187,0,0,0,10);
+      k.orb(i%2?foam:conch,0,.849,.114,.298,r,.178,0,0,0,10);
+      k.orb(i%2?lemon:ivory,0,.957,.255,.081,r*.79,.079,0,0,0,7);
+    },1,-.261,a);
+  }
+  for(const s of sides) {
+    const scroll=[[.463,8.655,.02],[1.355,9.097,.108],[1.636,9.739,.037],
+      [1.511,10.343,-.049],[1.519,10.647,-.154],[1.859,11.069,-.08],
+      [2.221,10.913,.028],[2.12,10.621,.048]].map(([x,y,z])=>[s*x,y,z]);
+    line(k,rose,scroll,.297,.121,23,7);
+    line(k,coral,scroll.map(([x,y,z])=>[x+.074*s,y+.084,z+.102]),.234,.084,23,7);
+    line(k,gold,scroll.map(([x,y,z])=>[x+.085*s,y+.12,z+.238]),.078,.041,23);
+    pearl(k,...scroll.at(-1),.168);
+    line(k,gold,[[1.521*s,9.552,.037],[1.538*s,8.871,.016],[1.316*s,8.346,-.122]],.047,.057,6);
+    pearl(k,1.316*s,8.273,-.122,.183);
   }
 }
 
+const lampZ=-.973, restingHeight=5.334, raisedHeight=11.09;
 export function pearlspire(parent) {
   const core=new Ink(),outer=new Ink(),crown=new Ink();
   core.drum(midnight,0,.195,0,3.982,4.131,.473,26);
   core.drum(lagoon,0,.493,0,3.83,3.936,.22,26);
   core.drum(blue,0,.686,0,3.694,3.829,.222,24);
   core.drum(navy,0,1.468,-.069,2.416,3.396,2.11,16);
-  tower(core,-.223,-1.257,5.566,1.593,10);
+  tower(core,0,-1.105,3.234,1.778,10);
   for(const s of sides) {
     wall(core,s,3.721,1.25,2.65);
-    tower(core,s*2.493,s<0?-.266:.095,s<0?3.65:4.353,s<0?.903:1.016,7,true);
-    tower(core,s*1.923,2.14,s<0?2.445:2.06,.635,6);
-    branch(core,s*2.394,2.987,-1.697,1.232,s);
+    tower(core,s*2.593,s<0?-.266:.095,s<0?2.733:3.017,s<0?.906:1.01,7,true);
+    tower(core,s*1.945,2.14,s<0?2.386:1.981,.603,6);
+    branch(core,s*2.576,1.944,-1.697,.942,s);
     // A pearl walk hangs from the canopy, then crosses the water wall.
-    const cord=[[.164,4.684,.644],[.957,3.756,1.012],[1.931,3.208,1.414],
-      [2.922,3.094,1.149],[3.351,3.67,.76]].map(([x,y,z])=>[s*x,y+(s>0?.285:0),z]);
+    const cord=[[.164,3.745,.644],[.957,3.28,1.012],[1.931,2.728,1.414],
+      [2.922,2.488,1.149],[3.351,2.926,.76]].map(([x,y,z])=>[s*x,y+(s>0?.247:0),z]);
     line(core,midnight,cord,.177,.14,16);
     line(core,conch,cord.map(([x,y,z])=>[x,y+.05,z+.132]),.125,.096,16);
     line(core,gold,cord.map(([x,y,z])=>[x,y+.172,z+.114]),.056,.04,16);
@@ -204,53 +289,49 @@ export function pearlspire(parent) {
     line(core,foam,arc.map(([x,y,z])=>[s*x,y+.232,z+.31]),.068,.052,11);
   }
   gate(core);
-  core.drum(navy,.05,3.041,1.224,.654,1.235,1.664,13);
-  canopy(core,.019,3.913,1.209,.983,6,true);
+  core.drum(navy,.05,2.871,1.224,.654,1.235,1.431,13);
+  canopy(core,.019,3.647,1.209,.914,6,true);
   outer.drum(midnight,0,.063,0,4.739,4.926,.278,28);
   outer.drum(lagoon,0,.236,0,4.751,4.839,.094,28);
   for(const s of sides) {
     wall(outer,s,4.606,1.422,2.868);
-    tower(outer,s*4.051,-.186,4.099,.911);
-    parapet(outer,s*2.826,3.116,2.911,.823);
-    branch(outer,s*3.76,1.122,1.754,.977,s);
+    tower(outer,s*3.951,-.535,s<0?3.391:3.166,.937);
+    breakwater(outer,s);
+    branch(outer,s*3.699,2.586,-1.967,.856,s);
+    const lip=[[2.816,1.971,3.131],[2.173,1.714,3.841],[1.404,1.291,4.198],
+      [.964,.77,4.541],[1.366,.648,4.734],[1.492,1.058,4.71]].map(([x,y,z])=>[s*x,y,z]);
+    line(outer,navy,lip,.306,.116,17);
+    line(outer,sea,lip.map(([x,y,z])=>[x,y+.068,z+.125]),.174,.085,17);
+    line(outer,gold,lip.map(([x,y,z])=>[x,y+.027,z+.295]),.069,.041,17);
+    pearl(outer,...lip.at(-1),.169);
   }
-  path(outer,[[.046,.482,4.129,.495],[.151,.358,4.508,.688],[.413,.302,4.903,.797],
-    [.592,.07,5.367,.932]],[lagoon,sea,foam,sea,blue,sea,lagoon]);
-  // A sea-glass gallery and high coral lanterns complete the crown.
-  for(const s of sides) {
-    tower(crown,s*3.162,-2.181,s<0?6.912:6.253,1.082,7,true);
-    const arc=[[3.656,5.369,-1.636],[4.084,7.796,-1.86],[3.141,9.785,-2.468],
-      [1.714,10.071,-3.04],[.877,9.528,-2.89],[1.187,9.017,-2.825],[1.773,9.299,-2.924]]
-      .map(([x,y,z])=>[s*x,y,z]);
-    line(crown,rose,arc,.416,.141,23,7);
-    line(crown,coral,arc.map(([x,y,z])=>[x,y+.136,z+.13]),.293,.118,23);
-    line(crown,gold,arc.map(([x,y,z])=>[x,y+.221,z+.245]),.113,.059,23);
-    pearl(crown,...arc.at(-1),.237);
-    for(const j of [1,2,3]) {
-      const [x,y,z]=arc[j];
-      pearl(crown,x,y+.384,z-.076,.186);
-    }
-    canopy(crown,s*2.826,3.21,3.116,1.003,6);
-    const gate=[[s*2.416,1.662,3.846],[s*1.428,1.949,4.014],[s*.956,3.223,3.457],[0,4.024,3.013]];
-    line(crown,navy,gate,.403,.271,12);
-    line(crown,sea,gate.map(([x,y,z])=>[x,y+.047,z+.245]),.226,.194,12);
-    line(crown,gold,gate.map(([x,y,z])=>[x,y+.227,z+.313]),.101,.104,12);
-    branch(crown,s*4.21,4.682,-1.531,1.076,s);
-    const rail=[[0,5.706,1.176],[1.682,4.554,1.384],[3.076,4.617,1.204],[4.033,5.263,.773]]
-      .map(([x,y,z])=>[x*s,y,z]);
-    line(crown,navy,rail,.20,.20,15);
-    line(crown,gold,rail.map(([x,y,z])=>[x,y+.116,z+.109]),.087,.088,15);
-    line(crown,sea,rail.map(([x,y,z])=>[x,y-.118,z+.092]),.056,.086,15);
-  }
-  pearl(crown,0,4.091,3.308,.391);
-  const {body,grow}=assemble(parent,core,outer,crown);
+  path(outer,[[0,.484,3.423,.423],[.084,.341,3.679,.487],[.214,.316,3.916,.595],
+    [.365,.305,4.426,.755],[.469,.302,4.873,.84],[.592,.07,5.367,.932]],
+    [lagoon,sea,foam,sea,blue,sea,lagoon]);
+  crown.group(0,0,lampZ,0,()=>lighthouse(crown));
+  const {body,grow,spire}=assemble(parent,core,outer,crown);
+  // Lift the original pearl only once the rising cup reaches it.
   const diadem=new Ink();
-  pearl(diadem,0,0,0,.43);
-  const orb=diadem.finish(body);
+  pearl(diadem,0,0,0,.842);
+  const orb=diadem.finish(body.parent);
+  const halo=new Ink();
+  halo.pen=.02;
+  halo.ring(gold,0,0,0,1.039,.042,PI/2,0,0,32);
+  for(const s of sides) {
+    halo.orb(ivory,s*1.039,0,0,.284,.046,.092,0,0,0,5);
+    halo.orb(lemon,s*1.039,0,0,.071,.235,.086,0,0,0,4);
+  }
+  const orbit=halo.finish(spire);
+  orbit.position.y=raisedHeight;
+  orbit.position.z=lampZ;
+  orbit.rotation.order="YXZ";
+  orbit.rotation.x=-.53;
   const motion=matchMedia("(prefers-reduced-motion: reduce)");
   return (time,rank,portrait,work=0)=>{
     grow(time,rank,portrait,work);
+    const lift=spire.visible?Math.max(restingHeight,spire.position.y+raisedHeight*spire.scale.y):restingHeight;
     const phase=motion.matches?0:time;
-    orb.position.set(.462,9.017+.093*sin(phase*1.57),-1.513);
+    orbit.rotation.y=.76*sin(phase*.748);
+    orb.position.set(0,lift+.067*sin(phase*1.57),lampZ);
   };
 }

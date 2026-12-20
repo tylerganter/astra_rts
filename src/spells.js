@@ -89,6 +89,22 @@ spellIcons.book=disc("#fe78b0","#692095",`
   <path fill="#fff77d" stroke="none" d="m48 16 6 10-6 11-6-11Z"/>
 `);
 
+spellIcons.watch=disc("#58f7e8","#303193",`
+  <g transform="rotate(13 48 48)">
+    ${mirror(`<path fill="#80f2ed" d="M22 44C11 63 35 62 19 82 45 70 17 64 36 47Z"/>
+      <path fill="#ffc4fa" d="M33 42C19 66 49 65 36 88 60 70 30 58 49 44Z"/>`)}
+    <path fill="#9360eb" d="M11 46C11 -7 85 -7 85 46Q77 62 67 52 57 64 48 53 38 64 29 52 17 63 11 46Z"/>
+    <path fill="#ff87d8" stroke="none" d="M14 41C17 1 78 1 81 41Q44 30 14 41Z"/>
+    <path d="M25 23Q36 11 49 15" fill="none" stroke="#fffccb" stroke-width="4"/>
+    <path fill="#fff9d8" d="M23 37Q48 11 73 37 48 62 23 37Z"/>
+    <circle cx="48" cy="37" r="12" fill="#4deee4"/>
+    <circle cx="48" cy="37" r="6.5" fill="#661784" stroke="none"/>
+    ${spark(51,33,6,"#fff")}
+    <path d="M13 45Q17 41 23 44M73 44Q79 41 83 45" stroke="#fff450" stroke-width="4"/>
+  </g>
+  ${spark(18,21,7)}${spark(76,14,11)}${spark(75,72,8)}${spark(37,87,7)}
+`);
+
 spellIcons.scout=disc("#ffcf50","#f94a78",`
   <path fill="#f55870" stroke="none" d="M-3 5 49 44 30-6 1-2m49 53L60-5 87 5Zm4 2 53-30 1 28zm-5 6 53 14-22 24zM42 56 17 98l28 4zm-4-9-45 15 2-29Z"/>
   <g transform="rotate(9 48 48)">
@@ -237,8 +253,7 @@ export function spellIcon(id,location) {
   return spellIcons[id].replaceAll('id="','id="'+prefix).replaceAll('url(#','url(#'+prefix);
 }
 
-// The tidal school uses rippled shells and sea glass. Cinder uses the
-// angular brass silhouette of the Kiln and the same rising sparks.
+// The tidal school uses rippled shells and sea glass.
 const spray=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#54f4ff" stroke-width="2.4"/><circle cx="${x-r*.28}" cy="${y-r*.32}" r="${r*.32}" fill="white" stroke="none"/>`;
 spellIcons.current=disc("#74f0ff","#583aa7",`
   <path d="M-2 60Q22 70 30 39C36 17 68 3 84 37Q65 30 57 50T95 54V96H0Z" fill="#197de4"/>
@@ -266,33 +281,42 @@ spellIcons.tempest=disc("#a163ff","#20418a",`
   <path d="M22 34 16 43M78 44 69 58M28 22 21 30" stroke="#eafff0" fill="none"/>
   ${spark(26,59,10)}${spark(73,24,10,"white")}
 `);
-const coal=`<path fill="#f84346" d="M50 85Q11 83 19 42L29 53Q21 34 50 9L47 30Q54 22 63 20Q58 29 70 42L76 34Q90 75 50 85Z"/>
-  <path fill="#ffb63c" stroke="none" d="M49 82Q21 80 26 58L39 65Q25 51 48 32Q48 44 59 51L64 42Q80 72 49 82Z"/>
-  <path fill="#fff872" stroke="none" d="M49 81Q35 78 42 63L47 67 50 50Q69 77 49 81Z"/>`;
-spellIcons.kindle=disc("#ffbe59","#a73a79",`
-  ${coal}<path fill="#fff76d" d="m4 61 19 -2 -6 -12 31 19 29 -19 -5 13 20 2 -44 21Z"/>
-  <path fill="#ff4a82" d="m48 48 11 18 -11 15 -11 -15Z"/>${spark(21,33,9)}${spark(75,26,11)}
+// Dune's sun discs, copperwork and ribbons of sand share the colors of
+// the Mesa Titan. Each spell keeps a distinct silhouette at button size.
+spellIcons.kindle=disc("#ee8354","#781951",`
+  <path fill="#ffa531" d="M48 3 54 17 70 9 68 26 87 27 75 40 89 52 66 56 48 70 28 55 7 52 20 39 9 26 28 26 26 10 42 17Z"/>
+  <circle fill="#fff76b" cx="48" cy="37" r="19"/>
+  <path d="M35 34Q38 24 49 24" stroke="#fffcdd" fill="none" stroke-width="5"/>
+  <path d="M9 43H85V52Q56 51 56 67L73 73 77 82H22L26 73 39 67V61Q17 58 9 43Z" fill="#724071"/>
+  <path d="M11 43H85V50H16Z" fill="#ffd76a" stroke-width="2.7"/>
+  <path fill="#41edce" d="M48 42 61 56 48 71 35 56Z"/>
+  <path fill="#fff895" d="m48 49 5 7-5 7-5-7Z" stroke="none"/>
+  ${spark(25,62,8)}${spark(74,62,8)}
 `);
-spellIcons.cinders=disc("#ff6066","#761b74",`
-  <path d="M2 72Q39 89 91 37M1 42Q42 60 86 8M18 88Q44 97 92 65" fill="none" stroke="#fdad58"/>
-  <g transform="translate(0 11) rotate(25 40 49) scale(.75)">${coal}</g>
-  <g transform="translate(45 22) scale(.52)">${coal}</g>
-  ${spark(60,74,12)}${spark(53,20,8,"white")}${spark(14,43,7)}
+spellIcons.cinders=disc("#fd999b","#65359a",`
+  <circle cx="62" cy="30" r="16" fill="#ffe86a"/>
+  <path fill="#f8873d" d="M-2 61Q20 59 44 37 71 67 97 64V97H-2Z"/>
+  <path fill="#ffe671" d="M-8 53Q25 28 50 59 70 54 94 36L96 97H0Z"/>
+  <path fill="#cb505e" d="M-8 76Q28 84 62 52L96 73 96 97H-5Z"/>
+  <path d="M11 39Q29 25 49 35T88 35M8 57Q23 45 49 52T96 42M13 66Q30 59 44 67T84 66" fill="none" stroke="#56234e" stroke-width="9"/>
+  <path d="M11 39Q29 25 49 35T88 35M8 57Q23 45 49 52T96 42M13 66Q30 59 44 67T84 66" fill="none" stroke="#fff2b4" stroke-width="4"/>
+  ${spark(32,20,10)}${spark(58,79,10)}${spark(74,52,7,"white")}
 `);
-spellIcons.anvil=disc("#ffed5e","#fa446d",`
+spellIcons.anvil=disc("#5beed3","#5260b5",`
   <path d="M9 76 24 77 8 62 39 74 58 67 83 56 72 72 91 73 46 94Z" fill="#fff989"/>
   <g transform="rotate(32 48 48)">
-    <rect x="42" y="15" width="12" height="71" rx="5" fill="#ffb13a"/>
-    <path fill="#714d99" d="M14 20H81L85 25V44L80 50H14L10 44V26Z"/>
-    <path fill="#ff8443" d="M18 18H27V52H18ZM70 18H79V52H70Z"/>
-    <path fill="#ffed64" d="m48 19 13 16 -13 15 -13 -15Z"/>
+    <rect x="42" y="15" width="12" height="71" rx="5" fill="#ffbf46"/>
+    <path fill="#7d3c67" d="M14 20H81L85 25V44L80 50H14L10 44V26Z"/>
+    <path fill="#ffbf58" d="M18 18H27V52H18ZM70 18H79V52H70Z"/>
+    <path fill="#45edcc" d="m48 19 13 16 -13 15 -13 -15Z"/>
+    ${spark(48,35,9)}
   </g>${spark(20,51,10)}${spark(66,73,9)}
 `);
-spellIcons.volcano=disc("#ffbd56","#e83974",`
-  <path d="M29 46Q7 48 4 21L29 31 26 10 44 23 52 1 60 24 80 10 72 34 92 24 76 49Z" fill="#f44c51"/>
-  <path d="M44 48 30 22 46 32 52 11 57 31 75 25 60 51Z" fill="#fff767" stroke="none"/>
-  <path d="M-2 94 32 40 62 40 98 94Z" fill="#56356d"/>
-  <path d="M8 79 31 38Q48 33 64 38L82 71 61 55 58 74 43 50 28 69 30 52Z" fill="#ff7433"/>
-  <path d="M31 39Q51 33 64 39L64 43Q49 48 31 43Z" fill="#ffff87"/>
-  ${spark(19,41,9)}${spark(40,79,9)}${spark(73,29,8,"white")}
+spellIcons.volcano=disc("#fd9079","#542473",`
+  <path d="M0 83Q15 70 38 81T94 71L95 98H0Z" fill="#ea8740"/>
+  <path d="M17 23C0 47 70 43 79 18L72 38C60 44 74 61 51 67Q34 71 39 87L28 85Q29 76 37 68C55 54 14 59 17 23Z" fill="#df6a3d"/>
+  <path d="M75 9C49 2 5 18 21 27 40 36 80 16 64 14Q56 13 43 18C41 12 75 2 81 16 90 38 6 54 9 26 11 8 56 0 75 9Z" fill="#ffd768" stroke-width="3"/>
+  <path d="M14 44Q28 56 61 40 79 31 81 36 84 47 52 55 16 61 14 44ZM28 62Q42 67 65 53 69 70 39 73L34 80Z" fill="#fff28a"/>
+  <path d="M20 28Q38 36 63 22M30 53Q49 54 72 42" fill="none" stroke="#fff9d6"/>
+  ${spark(18,60,10)}${spark(62,73,9)}${spark(73,33,8,"white")}
 `);

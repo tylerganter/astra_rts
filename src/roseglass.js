@@ -166,6 +166,98 @@ function vault(k,glass) {
   k.drum(candy,x,1.4,1.606,1.325,1.396,.196,14);
   stair(k);
 }
+// A porcelain cap over a metal frame. Scallops and a rose-gold gallery
+// leave the middle clear for the catapult carriage at y=2.50.
+function battery(k,glass,s) {
+  const x=s*3.65,z=2.25;
+  k.drum(wine,x,.174,.413,1.243,1.408,.334,12);
+  k.drum(berry,x,.384,.413,1.221,1.262,.109,12);
+  k.drum("#603e88",x,.494,.413,1.113,1.187,.113,12);
+  k.drum(wine,x,.23,z,1.046,1.227,.445,12);
+  k.drum(magenta,x,.489,z,1.008,1.109,.123,12);
+  k.drum(iris,x,1.276,z,.851,.947,1.531,12);
+  k.drum(wine,x,2.043,z,1.138,.876,.419,12);
+  k.drum(hot,x,2.286,z,1.129,1.145,.175,12);
+  k.drum("#524688",x,2.421,z,1.049,1.062,.158,12);
+  k.ring(rim,x,2.432,z,1.071,.046,Math.PI/2);
+  for(let j=0;j<10;j++) {
+    const a=j*TAU/10,u=Math.sin(a),v=Math.cos(a);
+    k.drum(berry,x+u*.909,1.278,z+v*.909,.104,.159,1.588,5);
+    k.drum(candy,x+u*.976,1.278,z+v*.976,.046,.102,1.584,5);
+    k.box(pearl,x+u*1.087,2.37,z+v*1.087,.234,.233,.114,0,a,.785);
+  }
+  glass.prism(s*3.357,.048,.681,5.58,s*.743,-.245,.38);
+  glass.prism(s*3.732,.203,.477,3.767,s*1.158,.294);
+  glass.prism(s*2.107,2.556,.496,2.822,s*.061,.156);
+  glass.prism(s*1.372,3.067,.347,1.987,s*.157,.082);
+  const wall=[[1.297,1.307,2.852],[2.014,1.637,3.496],[3.157,1.924,2.963]];
+  const rear=[[4.486,1.562,1.725],[4.823,2.766,.86],[4.182,4.524,-.042],[3.206,3.885,-.536]];
+  for(const pts of [wall,rear]) {
+    const arched=pts.map(([x,h,z])=>[s*x,h,z]);
+    arcade(k,arched,true,.154);
+    strip(k,arched.map(([x,y,z])=>[x,y+.105,z+.196]),.057,"#ffe497");
+  }
+  const door=[[1.352,.229,2.634],[1.498,2.104,2.351],[1.084,3.466,1.863],[0,4.908,1.345]]
+    .map(([x,y,z])=>[x*s,y,z]);
+  strip(k,door,.146,wine,.119);
+  strip(k,door.map(([x,y,z])=>[x,y+.032,z+.128]),.087,"#ffde88",.082);
+}
+
+// The tower culminates in a lantern with a suspended double-cut gem.
+// Its open cage lets the forest lights show through on both sides.
+function lantern(k,glass) {
+  const z=-.487;
+  const point=(a,r,h)=>[r*Math.sin(a),h,z+r*Math.cos(a)];
+  const tip=point(0,0,11.471),foot=point(0,0,9.012);
+  const tints=[cool,iris,pearl,"#ffdbee",lavender,pearl,"#affff3",snow];
+  for(let i=0;i<8;i++) {
+    const a=point(i*TAU/8,.658,10.178),b=point((i+1)*TAU/8,.658,10.178);
+    glass.triangle(foot,a,b,shade,tints[i],tints[(i+1)%8]);
+    glass.triangle(a,tip,b,tints[i],pearl,tints[i]);
+    glass.line(foot,a);glass.line(tip,a);glass.line(a,b,true);
+  }
+  k.drum(wine,0,7.913,z,1.031,.633,.819,12);
+  k.drum(hot,0,8.318,z,1.151,1.038,.185,12);
+  k.drum(rim,0,8.451,z,1.136,1.142,.104,12);
+  k.drum("#593489",0,8.558,z,.939,1.104,.133,12);
+  k.ring("#ffacdd",0,8.624,z,.688,.071,Math.PI/2);
+  k.drum(lavender,0,8.645,z,.503,.491,.086,12);
+  for(const s of [-1,1]) {
+    const arch=pts=>pts.map(([x,y,d])=>[s*x,y,z+d]);
+    const frame=arch([[.795,8.317,.15],[1.222,9.552,.062],[.879,10.876,.011],[0,11.852,0]]);
+    strip(k,frame,.172,wine,.113);
+    strip(k,frame.map(([x,y,z])=>[x,y+.035,z+.092]),.137,hot,.081);
+    strip(k,frame.map(([x,y,z])=>[x,y+.083,z+.221]),.044,"#ffde88",.039);
+    const petal=arch([[.475,7.605,.481],[1.239,8.229,.113],[1.632,9.176,.078],[1.594,9.603,.021]]);
+    strip(k,petal,.174,magenta,.052);
+    strip(k,petal.map(([x,y,z])=>[x,y+.037,z+.109]),.106,candy,.042);
+    k.orb(rim,s*1.591,9.585,z,.144);
+  }
+  k.orb(magenta,0,11.893,z,.237,.274,.237);
+  k.orb(rim,0,12.071,z,.148,.201,.15);
+}
+
+function observatory(k,glass) {
+  glass.prism(0,-.524,.872,8.324,-.063,-.036,.23);
+  for(const s of [-1,1]) {
+    const arch=pts=>pts.map(([x,y,z])=>[s*x,y,z]);
+    // Fluted pink piers bind the quartz column to its silver footings.
+    const pier=arch([[2.824,2.311,.863],[1.074,4.724,.569],[.537,6.757,.128],[.816,8.223,-.016]]);
+    strip(k,pier,.249,wine,.151);
+    strip(k,pier.map(([x,y,z])=>[x,y+.043,z+.167]),.184,hot,.114);
+    strip(k,pier.map(([x,y,z])=>[x,y+.062,z+.321]),.062,"#ffdc8e",.035);
+    const archway=arch([[.026,4.621,1.184],[1.524,4.159,1.447],[2.602,4.692,.652],[3.288,5.788,-.321]]);
+    strip(k,archway,.176,magenta,.117);
+    strip(k,archway.map(([x,y,z])=>[x,y+.054,z+.071]),.098,candy,.083);
+    glass.prism(s*2.214,-.73,.487,6.368,s*1.149,-.078,.27);
+    for(let j=0;j<3;j++) {
+      const [x,y,z]=archway[j];
+      k.orb(pearl,x,y+.079,z+.148,.103);
+    }
+  }
+  lantern(k,glass);
+}
+
 function buildLayer(parent,level){
   const group=new T.Group(),k=new Ink(),glass=new Glass();
   parent.add(group);
@@ -173,13 +265,14 @@ function buildLayer(parent,level){
     mirror(k);
     // Some quartz towers lean away from the axis. Each has a different cut.
     for(const spec of [
-      [-2.28,-1.174,.689,6.899,-.249,-.588],
-      [.31,-1.211,.874,8.438,.28,-.635],
-      [1.95,-.453,.693,6.794,.904,-.582],
+      [-2.28,-1.174,.689,5.754,-.249,-.368],
+      [.31,-1.211,.886,6.206,.211,-.322],
+      [-.916,-1.361,.719,6.233,.137,-.216],
+      [1.95,-.453,.693,5.583,.836,-.347],
       [-.942,-.441,.481,5.117,-.469,-.195],
       [-3.038,.568,.49,4.047,-.535,.043],
       [3.083,.274,.58,4.447,.314,-.105],
-      [1.588,.598,.469,5.571,.861,-.315],
+      [1.588,.598,.469,4.873,.861,-.315],
       [-1.731,1.252,.576,4.514,-.385,-.049],
       [2.783,1.674,.339,2.39,.121,.08],
       [-2.627,1.803,.328,2.699,-.259,.086],
@@ -188,69 +281,17 @@ function buildLayer(parent,level){
       [1.887,2.383,.261,1.522,.168,.015],
       [-1.31,2.549,.202,1.51,-.154,0]
     ]) glass.prism(...spec);
-    arcade(k,[[-3.079,3.982,-1.112],[-2.436,4.826,-.331],[-.878,5.721,-.19],[.955,6.924,-.922],[1.677,7.184,-1.655]]);
-    arcade(k,[[-3.553,4.914,-.44],[-2.28,4.264,.534],[-.676,3.742,.847],[1.044,4.73,.393],[2.549,4.856,-.77]],false);
+    arcade(k,[[-3.079,3.772,-1.112],[-2.436,4.007,-.331],[-.878,4.349,-.19],[.955,5.051,-.922],[1.677,5.211,-1.356]]);
+    arcade(k,[[-3.553,4.166,-.44],[-2.28,4.264,.534],[-.676,3.742,.847],[1.044,4.73,.393],[2.549,4.856,-.77]],false);
     arcade(k,[[-3.949,1.997,.455],[-2.496,2.313,1.339],[-1.409,2.865,1.092],[.548,3.389,.082]],true,.121);
     arcade(k,[[1.164,2.696,1.653],[2.255,3.388,1.16],[3.388,3.784,.53],[3.953,4.01,-.466]],true,.122);
     arcade(k,[[-3.678,1.047,1.807],[-2.414,1.581,2.575],[-.983,1.76,2.209]],true,.119);
     arcade(k,[[1.218,1.675,2.614],[2.336,1.747,2.529],[3.465,1.546,1.453],[3.944,1.898,.353]],true,.116);
     vault(k,glass);
   } else if(level===1) {
-    // A pair of sweepingly curved galleries reach out over the pool.
-    // Crystals on the outside have a new socket and a rose-gold balustrade.
-    for(const s of [-1,1]) {
-      k.drum(wine,s*3.298,.206,1.41,1.622,1.733,.41,12);
-      k.drum(magenta,s*3.298,.46,1.41,1.54,1.656,.14,12);
-      k.drum("#8858ae",s*3.298,.562,1.41,1.428,1.52,.113,12);
-      glass.prism(s*3.61,.142,.726,6.546,s*.863,-.224,.38);
-      glass.prism(s*3.96,1.238,.493,4.348,s*.891,.099);
-      glass.prism(s*3.22,1.82,.655,3.94,s*.28,-.191);
-      glass.prism(s*2.44,2.577,.381,2.822,s*.403,.133);
-      glass.prism(s*1.319,3.141,.337,2.21,s*.198,-.037);
-      const path=[[1.18,1.561,3.176],[2.523,1.94,3.415],[3.86,2.399,2.925],
-        [4.886,3.67,1.94],[4.64,5.082,.352]];
-      arcade(k,path.map(([x,y,z])=>[s*x,y,z]),true,.173);
-      const arch=[[1.37,3.086,1.928],[2.99,2.366,2.724],[4.25,3.531,2.03],[4.59,5.052,.354]];
-      strip(k,arch.map(([x,y,z])=>[s*x,y,z]),.222,wine,.178);
-      strip(k,arch.map(([x,y,z])=>[s*x,y+.07,z+.11]),.159,candy,.134);
-      strip(k,path.map(([x,y,z])=>[s*x,y+.137,z+.221]),.064,"#ffe497");
-      for(const [x,y,z] of path.slice(1,-1)) {
-        k.orb("#ffdc7e",s*x,y+.12,z+.2,.158,.225,.151);
-      }
-    }
+    for(const s of [-1,1]) battery(k,glass,s);
   } else {
-    // The top level is a vaulted, flying reliquary suspended between
-    // opposing fans of silver quartz. The metalwork is structural.
-    glass.prism(.08,-1.975,.737,11.38,-.253,-.376,.075);
-    for(const s of [-1,1]) {
-      glass.prism(s*1.428,-1.434,.718,10.48,s*1.11,-.51,.28);
-      glass.prism(s*2.364,-1.107,.8,9.084,s*1.869,-.526);
-      glass.prism(s*3.11,-.358,.636,7.827,s*2.571,-.187,.475);
-      glass.prism(s*4.172,.822,.377,6.077,s*1.608,-.471,.328);
-      const arch=points=>points.map(([x,y,z])=>[s*x,y,z]);
-      const outer=arch([[1.17,2.839,2.19],[2.691,3.62,1.812],[4.09,4.814,1.299],
-        [5.206,6.56,.388],[5.674,7.784,-.283]]);
-      const inner=arch([[4.38,2.967,2.474],[3.86,5.449,1.28],[2.47,7.387,.474],
-        [.815,8.976,-.176],[0,10.766,-1.539]]);
-      for(const line of [outer,inner]) {
-        strip(k,line,.284,wine,.091,18);
-        strip(k,line.map(([x,y,z])=>[x,y+.051,z+.146]),.194,hot,.044,18);
-        strip(k,line.map(([x,y,z])=>[x,y+.121,z+.305]),.074,"#ffdc8e",.036,18);
-      }
-      const crown=arch([[.032,6.029,.945],[1.15,5.587,1.236],[2.736,5.816,1.132],
-        [4.039,7.461,-.094],[4.324,8.982,-1.064]]);
-      strip(k,crown,.214,magenta,.049,16);
-      strip(k,crown.map(([x,y,z])=>[x,y+.135,z+.122]),.102,"#ffdda1",.041,16);
-      // A new arch spanning the old gate and the descending stair.
-      const door=arch([[1.019,.951,3.106],[1.539,2.617,2.957],[1.219,4.124,2.038],[0,5.481,1.614]]);
-      strip(k,door,.164,wine,.152);
-      strip(k,door.map(([x,y,z])=>[x,y+.071,z+.114]),.121,"#ffde88",.098);
-      for(const i of [1,2,3]){
-        const [x,y,z]=crown[i];
-        k.orb(candy,x,y,z+.158,.158,.249,.137);
-        k.orb(pearl,x,y+.071,z+.269,.098);
-      }
-    }
+    observatory(k,glass);
   }
   glass.finish(group);k.finish(group);
   return group;

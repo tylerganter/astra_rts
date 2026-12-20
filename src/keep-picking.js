@@ -27,7 +27,7 @@ function overlaps({center:p,half:h},m,pad) {
     Math.abs(m[1]*p.x+m[5]*p.y+m[9]*p.z+m[13])<=pad+Math.abs(m[1])*h.x+Math.abs(m[5])*h.y+Math.abs(m[9])*h.z;
 }
 
-export function modelPicker(root) {
+export function modelPicker(root,ground=false) {
   const solids=new Map();
   root.traverse(m=>{
     // Skip light sprites, crystal seams and the duplicate outline pass.
@@ -35,6 +35,25 @@ export function modelPicker(root) {
   });
   const view=new T.Matrix4(),triangle=new T.Triangle(),origin=new T.Vector3(),near=new T.Vector3();
   const {a,b,c}=triangle;
+  const edgeA=new T.Vector3(),edgeB=new T.Vector3(),slice=new T.Triangle();
+  function match(a,b,c,pad) {
+    slice.a=a;slice.b=b;slice.c=c;
+    return slice.closestPointToPoint(origin,near).lengthSq()<=pad*pad;
+  }
+  // During research a tower can be almost entirely below the terrain.
+  // Clip at world height zero before projecting its triangles for taps.
+  function hits(a,b,c,ha,hb,hc,pad) {
+    a.z=b.z=c.z=0;
+    if(ha>=0 && hb>=0 && hc>=0) return match(a,b,c,pad);
+    if(ha<0 && hb<0 && hc<0) return false;
+    // Rotate until A is the single vertex on its side of the plane.
+    if((ha<0)===(hb<0)) return hits(c,a,b,hc,ha,hb,pad);
+    if((ha<0)===(hc<0)) return hits(b,c,a,hb,hc,ha,pad);
+    edgeA.lerpVectors(a,b,ha/(ha-hb));
+    edgeB.lerpVectors(a,c,ha/(ha-hc));
+    return ha>=0 ? match(a,edgeA,edgeB,pad) :
+      match(b,c,edgeA,pad) || match(c,edgeA,edgeB,pad);
+  }
   return (world,x,y,touch=false)=>{
     const px=(x-world.width/2)/world.ppu,py=(world.centerY-y)/world.ppu;
     const pad=.08+(touch?1.8:.35)/world.ppu; // Ink outline plus a small CSS-pixel allowance.
@@ -48,14 +67,18 @@ export function modelPicker(root) {
       m[12]-=px;m[13]-=py;
       if(!overlaps(data,m,pad)) return;
       const {position,vertex,runs}=data;
+      const y=mesh.matrixWorld.elements;
+      const height=v=>ground?y[1]*v.x+y[5]*v.y+y[9]*v.z+y[13]:1;
       for(const run of runs) {
         if(!overlaps(run,m,pad)) continue;
         for(let i=run.start;i<run.end;i+=3) {
-          a.fromBufferAttribute(position,vertex(i)).applyMatrix4(view);
-          b.fromBufferAttribute(position,vertex(i+1)).applyMatrix4(view);
-          c.fromBufferAttribute(position,vertex(i+2)).applyMatrix4(view);
-          a.z=b.z=c.z=0;
-          if(triangle.closestPointToPoint(origin,near).lengthSq()<=pad*pad) {
+          a.fromBufferAttribute(position,vertex(i));
+          b.fromBufferAttribute(position,vertex(i+1));
+          c.fromBufferAttribute(position,vertex(i+2));
+          const ha=height(a),hb=height(b),hc=height(c);
+          if(ha<0 && hb<0 && hc<0) continue;
+          a.applyMatrix4(view);b.applyMatrix4(view);c.applyMatrix4(view);
+          if(hits(a,b,c,ha,hb,hc,pad)) {
             found=true;
             return;
           }
@@ -67,7 +90,7 @@ export function modelPicker(root) {
 }
 
 export function keepPicker(root) {
-  const onModel=modelPicker(root);
+  const onModel=modelPicker(root,true);
   return (world,keep,x,y,touch,modelOnly=false)=>{
     if(modelOnly) return onModel(world,x,y,touch);
     // The near portrait keep shifts toward the player, but its blocked

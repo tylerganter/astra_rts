@@ -33,6 +33,7 @@ export function aimLabel(aim) {
   const allies=["heal","ward","siege","current","tidepool","kindle"].includes(aim);
   $("aim").querySelector("span").textContent=!aim ? "" : rally
     ? t("Tap where new squads should gather","Tocca il punto di raduno")
+    : aim==="watch"?t("Place your Watch Jelly","Posiziona la Medusa vedetta")
     : magicName(aim)+" · "+(allies ? t("Tap near allies","Tocca vicino agli alleati")
       : t("Tap a spot","Tocca un punto"));
 }

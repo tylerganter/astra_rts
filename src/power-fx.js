@@ -12,8 +12,8 @@ const palette={
   solar:["#ff863e","#fff89c"], eclipse:["#a073ed","#ffc0ec"],
   current:["#56e6fa","#a3ffdb"], undertow:["#689aff","#72fff6"],
   tidepool:["#94f9e3","#ffbcf9"], tempest:["#51b1f9","#fbffad"],
-  kindle:["#ff783a","#fff660"], cinders:["#ff5563","#ffca5f"],
-  anvil:["#ffa864","#fff4a0"], volcano:["#ff5740","#ffc344"],
+  kindle:["#ffad43","#fff97e"], cinders:["#f9907d","#ffde8a"],
+  anvil:["#4de8d0","#ffef8a"], volcano:["#fa9056","#ffe783"],
   siege:["#fff196","#ff9948"], meteor:["#ff813c","#fffaaf"]
 };
 
@@ -76,8 +76,17 @@ function circle(c,w,b,z,motion) {
   }
   if(z.name==="anvil") ring(c,r*(1-f),0,tau,shine,width*1.65);
   if(z.name==="volcano") {
-    const wave=(age+.1)%3.5;
-    if(wave<1.65) ring(c,r*Math.min(1,wave/1.1),0,tau,shine+"aa",width*1.65);
+    // The three outward shocks begin on impact. The curved trails stay
+    // inside the actual danger radius, even when the camera is zoomed.
+    const wave=(age-1)%3.5;
+    if(motion && wave>=0 && wave<1.1) ring(c,r*wave/1.1,0,tau,shine+"aa",width*1.65);
+    for(let i=0;i<3;i++) {
+      c.save();c.rotate(tau*i/3+phase*.88);
+      c.beginPath();c.moveTo(0,.081*r);
+      c.bezierCurveTo(-r*.61,r*.31,-r*.854,-r*.245,-r*.344,-r*.784);
+      c.strokeStyle=color+"44";c.lineWidth=width*4;c.stroke();
+      c.strokeStyle=shine+"a6";c.lineWidth=width;c.stroke();c.restore();
+    }
   }
   if(["current","undertow","tidepool","tempest"].includes(z.name)) {
     const dir=z.name==="undertow"?-1:1;
@@ -128,9 +137,18 @@ function drawEmbers(c,w,z,{x,y,phase,r,opacity,width,color,shine}) {
       const dy=r*(pulse-1)*.7;
       c.beginPath();c.moveTo(x0-dy*.3,y0+dy);c.lineTo(x0-dy*.3+r*.023,y0+dy-.08*r);
       c.lineWidth=width;c.strokeStyle=i%2?shine:color;c.stroke();
-    } else if(z.name==="cinders" || z.name==="volcano" || z.name==="kindle") {
-      c.save();c.translate(x0,y0-r*.29*pulse);c.scale(width*.27,width*.38);
-      glyph(c,"flame",i%2?shine:color,1);c.restore();
+    } else if(z.name==="cinders") {
+      const span=Math.sqrt(r*r-y0*y0/(w.sine*w.sine)),dx=(pulse*1.58-.79)*span;
+      const dy=y0+r*.055*Math.sin(a+phase*2);
+      c.beginPath();c.moveTo(dx,dy);c.quadraticCurveTo(dx-span*.095,dy-width*1.5,dx-span*.186,dy);
+      c.lineWidth=width*.76;c.strokeStyle=i%2?shine:color;c.stroke();
+      dot(c,dx+width*2,dy-width,width,shine);
+    } else if(z.name==="volcano") {
+      const turn=a+phase,radius=orbit*(1-pulse*.54);
+      c.save();c.scale(1,w.sine);
+      ring(c,radius,turn,turn+.28,shine+"ab",width);
+      dot(c,Math.cos(turn+.28)*radius,Math.sin(turn+.28)*radius,width*1.56,i%2?shine:color);
+      c.restore();
     } else if(z.name==="heal" || z.name==="tidepool") {
       const dy=y0-pulse*.4*r,s=width*3;
       c.fillStyle=i%2?shine:color;c.fillRect(x0-s,dy-width,s*2,2*width);
@@ -181,7 +199,23 @@ function charm(c,w,z,{x,y,phase,f,r,width,opacity,shine,color}) {
   c.save();c.translate(x,y);c.lineCap="round";c.lineJoin="round";
   c.globalAlpha=.89*opacity;
   const size=clamp(r/110,.54,1.8);
-  if(name==="stampede") {
+  if(name==="kindle") {
+    c.translate(0,-r*w.sine*.91);c.scale(size,size);c.rotate(phase*.69);
+    for(let i=0;i<10;i++) {
+      c.rotate(tau/10);
+      diamond(c,0,-13,5.7,i%2?color:shine);
+    }
+    dot(c,0,0,9.5,color,1.5);dot(c,0,0,6.8,shine);
+  } else if(name==="anvil") {
+    const drop=w.reduceMotion.matches?0:clamp((f-.56)/.404,0,1)**2;
+    c.translate(0,-r*w.sine*.91*(1-drop));c.rotate(.56+drop*1.43);c.scale(size,size);
+    c.fillStyle=shine;c.lineWidth=1.8;c.strokeStyle=ink;
+    c.fillRect(-3,1,6,23);c.strokeRect(-3,1,6,23);
+    c.fillStyle="#733760";c.fillRect(-17,-8,34,16);c.strokeRect(-17,-8,34,16);
+    c.fillStyle=shine;
+    for(const side of [-1,1]) c.fillRect(side*12-2,-8,4,16);
+    diamond(c,0,0,9,color);
+  } else if(name==="stampede") {
     const progress=(2*f-1)*sign;
     const span=Math.sqrt(Math.max(0,1-progress*progress));
     const a=w.portrait?-sign*Math.PI/2:sign<0?Math.PI:0;

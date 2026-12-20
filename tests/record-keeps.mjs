@@ -1,4 +1,4 @@
-// Side-by-side preview of both real-time stronghold construction paths.
+// Render the real upgrade clock at accelerated speed. Set PAIR=tidal for Tide and Dune.
 import {startSolo} from "./start-solo.mjs";
 import {launchChrome} from "./peer-browser.mjs";
 import {UPGRADES} from "../src/battle.js";
@@ -19,6 +19,12 @@ try {
   page.on("pageerror",e=>console.error(e.message));
   await page.evaluate(()=>window.requestAnimationFrame=()=>{});
   await page.setContent(html);
+  if(process.env.PAIR==="tidal") await page.evaluate(()=>{
+    document.querySelector('#realms [data-faction="2"]').click();
+    const opponent=document.querySelector("#rival");
+    opponent.value="3";
+    opponent.dispatchEvent(new Event("change"));
+  });
   await startSolo(page);
   await page.evaluate(([first,second])=>{
     const {w,b}=window.renderGame;
@@ -30,7 +36,7 @@ try {
     w.renderer.setSize(side,height,false);w.renderer.setPixelRatio(1);
     w.width=side;w.height=height;w.portrait=false;
     w.sine=.735;w.cosine=Math.sqrt(1-w.sine*w.sine);
-    w.centerY=height*.708;
+    w.centerY=height*.684;
     w.scale=side/15.2;
     const cam=w.camera;
     const setFrame=(x)=>{

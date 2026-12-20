@@ -11,6 +11,12 @@ const palettes=[
   {base:"#ff5e9f", shade:"#b72774", light:"#ffb69c", accent:"#ff9f35", edge:"#9865ec",
    enamel:"#681376",steel:"#ffc2ff",silk:"#b21d6d",gem:"#ff8232",glow:"#ff4a92"}
 ];
+// The stone and woven cloth of Dune use the same palette on either team.
+// Keep the player color on coats, banners and the metal edge of upgrades.
+export const dune={
+  mulberry:"#54214b",clay:"#be5050",ochre:"#ea8538",sand:"#ffce84",
+  brass:"#ffb72e",turquoise:"#47daca",patina:"#116e80"
+};
 const sphere=new T.SphereGeometry(1,8,6), bean=new T.SphereGeometry(1,7,4);
 const pebble=new T.SphereGeometry(1,6,3), globe=new T.SphereGeometry(1,12,8);
 const prism=new T.OctahedronGeometry(1), cache=new Map();
@@ -21,7 +27,7 @@ const matrix=(x,y,z,w,h,d,r)=>mat.compose(origin.set(x,y,z),r,scale.set(w,h,d));
 // The green instance channel is the applicable weapon path (melee or bow).
 // W1ONLY swaps a component out again when the last rank replaces it.
 const W1=1,W2=2,A1=3,A2=4,W1ONLY=-1,W0=-2;
-const alloy="#97e3ff", pearl="#faffef", gold="#ffca24", flame="#ff4324",
+const alloy="#97e3ff", pearl="#faffef", gold="#ffca24",
       acid="#adff12", poison="#32f357", lime="#f0ff67";
 
 class Form {
@@ -166,7 +172,7 @@ function eye(f,x,y,z,r,iris,turn=0,up=.4,star=false) {
   });
 }
 
-// Concentric bands of ink match the Tide and Cinder portraits. Offsetting
+// Concentric bands of ink match the Tide and Dune portraits. Offsetting
 // each smaller pupil upward makes the gaze visible from a tilted camera.
 function ringEye(f,x,y,z,r,turn=0,up=.2) {
   f.group(x,y,z,turn,-up,0,()=>{
@@ -231,7 +237,7 @@ function mantle(f,pal) {
   }
   f.jewel(sun,0,-.784,-.32,.12,.269,.092,0,0,0,.017,A2);
 }
-// A jewel, crescent, scallop and flame. The silhouette follows the
+// A jewel, crescent, scallop and sun. The silhouette follows the
 // faction, even when its metal and enamel use the opposing team colors.
 const escutcheons=[
   [[0,.547],[-.416,.281],[-.463,-.044],[-.294,-.384],[0,-.636],[.293,-.382],[.461,-.044],[.417,.283]],
@@ -255,13 +261,14 @@ function shield(f,pal) {
         .093,.347,.109,-.111,0,-a,.012,A1);
     }
     f.ball("#ff977e",0,-.221,.267,.119,.125,.117,0,0,0,.017,A1);
+  } else if(pal.faction===3) {
+    f.ball(dune.patina,0,.022,.227,.312,.318,.093,0,0,0,.019,A1);
+    star(f,0,.022,.317,.378,sun,0,A1);
+    f.ball(dune.brass,0,.022,.393,.164,.164,.057,0,0,0,.012,A1);
+    f.jewel(dune.turquoise,0,.022,.46,.073,.125,.045,0,0,0,.008,A1);
   } else {
-    const fire=pal.faction===3;
-    f.jewel(fire?flame:pal.glow,0,.022,.241,.28,.351,.145,-.172,0,0,.021,A1);
-    f.jewel(fire?sun:pearl,0,.054,.373,.119,.214,.066,-.272,0,0,0,A1);
-    if(fire) for(const i of sides) {
-      f.jewel(mango,i*.159,-.042,.265,.096,.247,.093,-.078,0,-i*.55,.013,A1);
-    }
+    f.jewel(pal.glow,0,.022,.241,.28,.351,.145,-.172,0,0,.021,A1);
+    f.jewel(pearl,0,.054,.373,.119,.214,.066,-.272,0,0,0,A1);
   }
   for(const i of sides) {
     f.jewel(gold,i*.356,.217,.148,.143,.476,.123,-.28,0,-i*.545,.025,A2);
@@ -375,6 +382,6 @@ export function creaturePaint() {
 
 export {
   Form,PI,TAU,sides,quat,matrix,dark,ink,violet,milk,sun,mango,jade,hot,
-  palettes,W1,W2,A1,A2,W1ONLY,W0,alloy,pearl,gold,flame,acid,poison,lime,
+  palettes,W1,W2,A1,A2,W1ONLY,W0,alloy,pearl,gold,acid,poison,lime,
   eye,ringEye,shoes,overcoat,plate,mantle,shield,helmet,largeHelm,blade,star
 };

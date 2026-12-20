@@ -13,6 +13,8 @@ const bundle=await build({write:false,bundle:true,target:"es2020",stdin:{
     // Paint solid geometry white, excluding the light rays and ground shadows.
     w.scene.background=new T.Color(0);
     w.scene.overrideMaterial=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide});
+    // Omit the part of the moving defenses still beneath the ground.
+    w.renderer.clippingPlanes=[new T.Plane(new T.Vector3(0,1,0),0)];
     w.camera.layers.set(1);
     Object.assign(window,{w,Battle,BUFF,KEEP_RADIUS});
   `
@@ -81,7 +83,7 @@ try {
   const totals={surface:0,footprint:0,ground:0};
   for(const [width,height] of [[390,844],[844,390],[1439,832],[320,568]]) {
     await page.setViewportSize({width,height});
-    for(const faction of [0,1,2,3]) for(const side of [0,1]) for(const rank of [0,1,1.54,2]) for(const zoom of [1,1.69]) {
+    for(const faction of [0,1,2,3]) for(const side of [0,1]) for(const rank of [0,.38,1,1.54,1.86,2]) for(const zoom of [1,1.69]) {
       const label=`${width}×${height}, faction ${faction}, side ${side}, rank ${rank}, zoom ${zoom}`;
       const n=await page.evaluate(sample,{side,faction,rank,zoom}).catch(e=>{throw Error(label+" "+e.message)});
       assert.ok(n.surface>100 && n.ground>100,"Empty mask or missing controls at "+label);

@@ -1,10 +1,20 @@
 # Bloom vs Gloam releases
 
+## V3.4.0 · Sunstone Mesa and the Watch Jelly
+
+Cinder became Dune. The new castle takes its shape from an overhanging sandstone formation. Wind-cut walls, turquoise seams and a sun mirror carry over to the field units and spells. All four castles deploy working catapults and raise a lookout. Tide commanders can unlock a Watch Jelly that enemies can hunt down.
+
+This version uses duel protocol 11. To return to V3.3.0, restore the single game HTML file from the blog commit below.
+
 ## V3.3.0 · Four champions and keyboard panning
 
 Use WASD or the arrows to pan, X to select all, and Q, E, Z and C for powers. Home returns to your own castle. The Sun dragon burns formations, the Moon moth captures sites, the Leviathan swims across unbridged water and the Kiln Titan breaks fortifications. Cinder can now recruit the lighter Phoenix before Castle I. This build also replaces the Tide and Cinder battlefield models and equipment previews.
 
-The release tag is `v3.3.0`. It uses duel protocol 10. Both players should reload before starting a match. To roll back to the previous build, restore just `assets/bloom-vs-gloam.html` from the V3.2.1 blog commit below.
+| Source tag | Game commit | Blog commit on main |
+| --- | --- | --- |
+| v3.3.0 | `fcf5fbd6314b7a77101b162cb467902ab6f732d8` | `a3294b7726fd65f4803fb0f96a9a42f303e178f3` |
+
+The web build has SHA-256 `ee596cf1428dba212790a1c79b11709010a84698d762b7e542fb50756d3601a6`. It uses duel protocol 10. Both players should reload before starting a match. To roll back to the previous build, restore just `assets/bloom-vs-gloam.html` from the V3.2.1 blog commit below.
 
 ## V3.2.1 · Illustrated Tide and Cinder
 

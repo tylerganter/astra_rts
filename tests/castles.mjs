@@ -36,8 +36,22 @@ const bundle=await build({bundle:true,write:false,target:"es2020",format:"iife",
       const count=()=>{let n=0;root.traverseVisible(m=>{if(m.isMesh)n+=m.geometry.getAttribute("position").count});return n};
       const done=count();
       draw(1,0,false);const start=count();
-      draw(1,0,false,.6);const body=count();
-      draw(1,rank,false);out.push({done,start,body});
+      draw(1,0,false,.4);const walls=count();
+      draw(1,0,false,.6);const firstEngine=count();
+      draw(1,0,false,.92);const body=count();
+      draw(1,1,false,.54);root.updateMatrixWorld(true);
+      const tip=()=>{let top=0;const box=new T.Box3();
+        root.traverseVisible(m=>{if(m.isMesh && !m.material.transparent) {
+          m.geometry.computeBoundingBox();
+          const b=box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
+          top=Math.max(top,b.max.y);
+        }});return top};
+      const low=tip();
+      draw(1,1,false,.85);root.updateMatrixWorld(true);const lifting=tip();
+      draw(1,2,false);root.updateMatrixWorld(true);const high=tip();
+      const left=draw.muzzle(-1).clone(),right=draw.muzzle(1).clone();
+      const separation=left.distanceTo(right);
+      draw(1,rank,false);out.push({done,start,body,walls,firstEngine,low,lifting,high,separation});
     }
     renderer.render(scene,camera);
     return out;
@@ -56,7 +70,11 @@ try {
   for(const i of [0,3,6,9]) {
     assert.equal(cells[i].done,cells[i].start);
     assert.ok(cells[i].done<cells[i+1].done && cells[i+1].done<cells[i+2].done);
-    assert.equal(cells[i].body,cells[i+1].done);
+    const {start,body,walls,firstEngine,low,lifting,high,separation}=cells[i];
+    assert.ok(start<walls && walls<firstEngine && firstEngine<body);
+    assert.equal(body,cells[i+1].done);
+    assert.ok(separation>6 && separation<9);
+    assert.ok(high>low+2 && low<lifting && lifting<high,"The lookout should rise in stages, "+JSON.stringify(cells[i]));
   }
   console.log("All four castles add a new structure at each level. Saved test-output/castles.png");
 } finally {await browser.close()}

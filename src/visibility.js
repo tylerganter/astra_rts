@@ -6,7 +6,7 @@ export const showKeep=(battle,keep)=>battle.keepVisible(battle.player,keep);
 // Scouting is private, even if the enemy stands on the revealed ground.
 export function showZone(b,zone,side=b.player) {
   if (zone.side===side) return true;
-  if (zone.name==="scout") return false;
+  if (zone.name==="scout" || zone.name==="watch") return false;
   return b.visible(side,{x:zone.x,z:zone.z}) ||
     b.units.some(u=>u.side===side && u.hp>0 && distance(u,zone)<=MAGIC[zone.name]?.radius);
 }
@@ -20,7 +20,7 @@ function visibleImpact(b,side,point) {
 
 export function showShot(b,s,side=b.player) {
   if(s.kind==="meteor") return showZone(b,{name:"meteor",side:s.side,x:s.to.x,z:s.to.z},side);
-  if(s.kind==="bolt") return b.keepVisible(side,b.keeps[s.side]) && b.visible(side,s.to);
+  if(s.kind==="bolt" || s.kind==="stone") return b.keepVisible(side,b.keeps[s.side]) && b.visible(side,s.to);
   if(s.kind==="tower") return visibleSite(b,side,s.from) && b.visible(side,s.to);
   return (s.side===side || b.visible(side,s.from)) && visibleImpact(b,side,s.to);
 }
@@ -38,7 +38,7 @@ export function showEvent(b,e,side=b.player) {
   if(e.kind==="power") return showZone(b,e,side);
   if(e.kind==="incoming" || e.kind==="meteor") return showZone(b,{...e,name:"meteor"},side);
   if(["capture","lost","build","built"].includes(e.kind)) return e.side===side || visibleSite(b,side,e);
-  if(e.source==="bolt" && !b.keepVisible(side,b.keeps[e.side])) return false;
+  if((e.source==="bolt" || e.source==="stone") && !b.keepVisible(side,b.keeps[e.side])) return false;
   // A hit carries the attacker's side, but its location belongs to the target.
   if(e.kind==="hit") return visibleImpact(b,side,e);
   if(e.kind==="bow" || e.kind==="fall") return e.side===side || visibleImpact(b,side,e);

@@ -43,7 +43,7 @@ test("each faction brings a different champion and a specialist available at the
   }
 });
 
-test("a Phoenix can raid from the start, within pike reach and highly vulnerable to arrows",()=>{
+test("a Sunbird can raid from the start, within pike reach and highly vulnerable to arrows",()=>{
   const b=world([3,0]);
   assert.ok(b.recruit(0,"phoenix"));
   advance(b,ROSTER.phoenix.build);

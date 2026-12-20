@@ -13,13 +13,14 @@ const units={
   spore:["Sporino","Lancia spore esplosive sulle formazioni compatte. Tieni lontana la cavalleria."],
   jelly:["Medusa campana","Scarica un fulmine su due nemici e li rallenta. Perfetta per inseguire le truppe in fuga."],
   leviathan:["Leviatano","Nuota veloce nei fiumi. Le onde rallentano i gruppi e fermano le cariche. A terra è vulnerabile in mischia."],
-  smith:["Titano della fornace","Sfonda le porte, abbatte le torri in metà tempo e stordisce gruppi di nemici. Teme chi vola."],
-  phoenix:["Fenice","Veloce e fragile. Incendia gruppi di nemici da vicino. Evita picchieri e arcieri."],
+  smith:["Titano della rupe","Sfonda le porte, abbatte le torri in metà tempo e stordisce gruppi di nemici. Teme chi vola."],
+  phoenix:["Uccello del sole","Veloce e fragile. Incendia gruppi di nemici da vicino. Evita picchieri e arcieri."],
   moth:["Falena lunare","Conquista i siti indifesi in metà tempo. Sorvola i fiumi e rallenta chi la insegue."]
 };
-const stages=["Forte di Wildwave","Sala di Roseglass","Guglia di Perla","Fornace Nera"];
+const stages=["Forte di Wildwave","Sala di Roseglass","Guglia di Perla","Rupe del Sole"];
 const spells={
   heal:["Bosco curativo",`Allies in the grove recover ${MAGIC.heal.healing} HP per second.`,`Nel bosco gli alleati recuperano ${MAGIC.heal.healing} PV al secondo.`],
+  watch:["Medusa vedetta","Reveals an area until destroyed. Cast again to replace it.","Svela la zona finché non viene distrutta. Rievocala per sostituirla."],
   scout:["Lanterna magica","See through the shroud, even deep behind enemy lines.","Svela la zona anche oltre le linee nemiche."],
   mirage:["Allucinazioni","Enemies in the mist waste every other attack on decoys.","Nella nebbia, i nemici sprecano un attacco su due contro illusioni."],
   roots:["Radici avvolgenti","Trap enemy ground troops and damage them over time.","Immobilizza e ferisce le truppe nemiche a terra."],
@@ -34,10 +35,10 @@ const spells={
   undertow:["Risacca","Drag ground troops inward, slowing and damaging them.","Trascina le truppe di terra al centro, rallentandole e ferendole."],
   tidepool:["Fonte di perle","Cleanse corrosion, fire and slows. Restore 19 HP per second.","Rimuove acido, fiamme e rallentamenti. Cura 19 PV al secondo."],
   tempest:["Maelstrom","Drown out enemy towers and castle bolts. Slow and hurt their troops.","Blocca il fuoco di torri e castelli. Rallenta e ferisce le truppe nemiche."],
-  kindle:["Forgia di guerra","Empower nearby allies to deal 35% more damage.","Gli alleati vicini infliggono il 35% di danni in più."],
-  cinders:["Velo di brace","Burn enemies and leave a lingering fire as they flee.","Incendia i nemici. Le fiamme continuano a bruciare anche durante la fuga."],
+  kindle:["Forgia solare","Empower nearby allies to deal 35% more damage.","Gli alleati vicini infliggono il 35% di danni in più."],
+  cinders:["Velo di sabbia","Scorch enemies with hot sand. The burn lingers as they flee.","La sabbia rovente brucia i nemici anche durante la fuga."],
   anvil:["Martello celeste","Smash the ground after 2 seconds, stunning troops for 2 seconds.","Dopo 2 secondi colpisce il suolo e stordisce le truppe per 2 secondi."],
-  volcano:["Caldera","Erupt three times. Enemies caught inside take damage and castle walls weaken.","Tre eruzioni feriscono i nemici e indeboliscono le mura del castello."],
+  volcano:["Tempesta di sabbia","Three blasts of hot sand batter enemy troops and weaken their castle walls.","Tre raffiche di sabbia rovente feriscono i nemici e indeboliscono le mura del castello."],
   siege:["Coro d’assedio","Allies in the chorus deal extra damage to the enemy castle.","Gli alleati nel coro infliggono più danni al castello nemico."]
 };
 const upgrades={weapon:"Corpo a corpo",arrow:"Frecce",armor:"Armatura",castle:"Castello"};

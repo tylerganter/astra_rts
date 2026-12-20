@@ -22,7 +22,8 @@ export function planPower(b,side,magic,distance,variant=0,smart=true) {
     const advance=allies.filter(u=>distance(goal,u)<=10);
     if (offense && advance.length) return {spell:id,point:{x:goal.x,z:goal.z},side};
     if (offense) continue;
-    if (id==="scout") {
+    if (id==="watch" && b.jellies.some(j=>j.side===side)) continue;
+    if (id==="scout" || id==="watch") {
       if(!foes.length) return {spell:id,point:{x:goal.x*.7,z:0},side};
       continue;
     }

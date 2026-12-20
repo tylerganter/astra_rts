@@ -72,10 +72,11 @@ test("enemy keeps stay targetable while their state and effects follow the fog",
     const seen=wire(b,view);
     assert.equal(enemy.max,KEEP_HP+BUFF.castle);
     assert.deepEqual(seen.keeps[other],[enemy.max-257,.19,enemy.max]);
-    assert.deepEqual(seen.shots.map(s=>s[0]),["bolt","arrows"]);
+    assert.deepEqual(seen.shots.map(s=>s[0]),["stone","arrows"]);
     assert.deepEqual(seen.events.map(e=>e.kind),["bow","hit","hit"]);
     applyFrame(local,seen);
     assert.deepEqual([objective.hp,objective.hit,objective.max],seen.keeps[other]);
+    assert.equal(local.shots[0].arm,b.shots[0].arm);
     scout.x=start;
     const hidden=wire(b,view);
     assert.equal(hidden.keeps[other],null);

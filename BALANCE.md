@@ -1,5 +1,11 @@
 # Battle balance and controls
 
+## V3.4
+
+Castle I replaces defensive bolts with two catapults that alternate shots every 1.36 seconds. A stone takes 0.14 seconds longer to arrive. It deals 32% of its direct damage to other enemy ground troops within 2.75 tiles. An airborne hit scatters no chips. This rewards spacing around a castle and gives a single siege unit a little more time to swing. The same 4,336 specialist and champion trials as V3.3 found that an unequipped Mesa Titan removed 86%, 54% and 39% of a castle’s health at levels 0, I and II. First-tier gear and combat rank let it remove 95% of a level II castle alone.
+
+The Watch Jelly trades Tide’s first speed power for permanent vision at one location until the jelly is destroyed or replaced. It cannot claim land, attack, earn combat points or absorb a squad slot. Enemies can move out of sight, destroy it from range or close with melee troops on land.
+
 ## V3.3
 
 A healthy Phoenix now has 190 HP and hits for 27 plus a short burn within 3.45 tiles. Its 3.05 reach keeps it inside the 3.15 reach of stationary pikes. Raising its reach to 3.5 let it win all 48 held-pike trials without taking a hit. At 3.05 it lost all 48. Cinder melee troops deal 30% extra damage below half health.

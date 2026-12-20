@@ -208,20 +208,16 @@ function stonework(k) {
   for(let j=-9;j<=9;j++) {
     slit(k,base,1.18,j*.243,.101,.588,j%3?gold:mint);
   }
-  // A tall fluted spire, leaning right then left under the fern.
-  const main=tower(k,[
+  // The high portal opens onto an empty round court. The lookout unfurls
+  // through its middle only when the final tower is built.
+  const hall=tower(k,[
     [.19,1.842,-.544,1.626,1.413],[.387,3.26,-.622,1.41,1.344],
-    [.368,4.472,-.729,1.126,1.118],[.741,5.628,-.931,1.051,.928],
-    [.497,6.619,-1.143,.766,.683],[.359,7.462,-1.372,.581,.514],
-    [.834,8.463,-1.692,.387,.378]
+    [.368,4.472,-.729,1.126,1.118],[.21,5.027,-.83,.987,.923]
   ]);
-  for(let j=-1;j<2;j++) {
-    slit(k,main,2.328,j*1.054+.23,.118,.987);
-    slit(k,main,4.615,j*.988+.21,.098,.716);
-  }
-  spiral(k,main,1.605,5.738,-2.276,.884,.748,.127);
+  for(let j=-1;j<2;j++) slit(k,hall,2.328,j*1.054+.23,.118,.725);
+  spiral(k,hall,.688,2.948,-2.276,.863,.487,.071);
   portal(k,.497,3.602,.921,.431,1.507);
-  frond(k,.826,8.328,-1.55,1.036);
+  battlement(k,.21,-.83,5.03,1.008);
 
   const left=tower(k,[
     [-2.06,.329,.23,1.416,1.394],[-2.227,1.7,.179,1.082,1.124],
@@ -281,8 +277,8 @@ function stonework(k) {
 // The first upgrade adds an enceinte: paired bastions, an outer gallery and
 // machicolations. Keep its front low to preserve the luminous central gate.
 function curtain(k,s) {
-  const pts=[[.91,3.45,1.27],[1.52,3.44,1.73],[2.39,3.25,2.15],
-    [3.29,2.71,2.13],[3.89,1.8,2.38],[4.036,.68,2.87],[3.79,-.48,3.18]];
+  const pts=[[1.271,3.226,.861],[1.67,3.36,1.301],[2.39,3.25,2.086],
+    [3.29,2.71,2.035],[3.89,1.587,2.007],[4.036,.319,2.711],[3.79,-.48,3.18]];
   let prev;
   for(let i=0;i<pts.length;i++) {
     const [r,z,h]=pts[i], x=s*r;
@@ -303,56 +299,66 @@ function curtain(k,s) {
   const edge=pts.map(([r,z,h])=>[s*r,h,z]);
   rail(k,leaf,edge,.092);
   rail(k,mint,edge.map(([x,y,z])=>[x,y-.27,z]),.072);
-  turret(k,s*2.49,2.93,2.76,.91,mint);
-  turret(k,s*4.012,-.245,4.22,.836,lime);
-  turret(k,s*3.78,1.544,3.045,.592,lemon);
-  // Forward drums with folded jade pennants.
-  const pennant=[s*2.49,2.765,2.93];
+  // Heavy, broad-backed mounts carry the swivel arms at y=2.50.
+  turret(k,s*3.65,2.25,2.405,1.159,mint);
+  k.ring(juniper,s*3.65,1.825,2.25,1.087,.062,Math.PI/2);
+  turret(k,s*2.028,3.31,2.123,.497,lemon);
+  turret(k,s*4.012,-.308,3.8,.891,lime);
+  // Shift the pennants behind the machines so the front deck stays clear.
+  const pennant=[s*4.012,3.842,-.308];
   k.stem(lemon,[pennant,add(pennant,0,1.53,0)],.048,.048,5,2);
   k.orb(gold,...add(pennant,0,1.54,0),.127);
   const point=(u,v)=>add(pennant,u*s,.735+v,-v*.377);
   tile(k,mint,point(0,.741),point(1.22,.474),point(.734,.297),point(0,.011),true);
   tile(k,leaf,point(0,.38),point(.73,.304),point(.991,.009),point(0,0),true);
+  // A gilded gate surrounds the little hall, leaving its steps visible.
+  const arch=[[1.269,.21,3.539],[1.217,1.585,3.107],[.904,2.685,2.617],[0,3.487,2.372]]
+    .map(([x,y,z])=>[x*s,y,z]);
+  const rim=([x,y,z])=>[x*.731,y*.824,z+.136];
+  for(let j=0;j<arch.length-1;j++) {
+    const a=arch[j],b=arch[j+1];
+    tile(k,deep,a,b,rim(b),rim(a));
+  }
+  rail(k,deep,arch,.225);
+  rail(k,gold,arch.map(([x,y,z])=>[x,y+.071,z+.097]),.129);
+  rail(k,mint,arch.map(([x,y,z])=>[x*.86,y*.905,z+.202]),.065);
 }
 
-function canopy(k,s) {
-  // A second order of black-slate towers grows out of the outer drums. The
-  // golden tips sweep out like antlers, framing the fern-covered old keep.
-  const spire=tower(k,[
-    [s*4.015,4.09,-.24,.834,.79],[s*3.974,5.31,-.481,.777,.661],
-    [s*4.25,6.73,-.772,.586,.558],[s*4.766,7.69,-.947,.449,.44],
-    [s*4.67,8.325,-1.16,.34,.319],[s*4.25,8.815,-1.176,.18,.179]
-  ],12);
-  for(let i=-1;i<=1;i++) slit(k,spire,1.56,.98*i,.14,.94,mint);
-  spiral(k,spire,.465,3.488,-1.976,1.336,.39,.053);
-  const crest=[[4.21,5.46,-.11],[5.104,6.38,-.154],[5.596,7.71,-.553],[5.391,8.619,-.656]];
-  const points=crest.map(([x,y,z])=>[x*s,y,z]);
-  k.stem("#ff9d54",points,.251,.021);
-  k.stem(gold,points.map(([x,y,z])=>[x-.071*s,y+.04,z+.081]),.214,.03);
-  frond(k,s*4.273,8.88,-1.159,.854,s===1);
-  // A new walk fans out from the high hall. Its supporting ribs remain
-  // visible through the openings between the old and new towers.
-  const bridge=[[1.036,4.74,.428],[2.266,4.16,1.014],[3.42,4.75,.88],[4.035,5.63,.12]];
-  const deck=bridge.map(([x,y,z])=>[s*x,y,z]);
-  walk(k,deck,.617,18,[leaf,mint,"#6585af",gold],.584);
-  rail(k,gold,deck.map(([x,y,z])=>[x,y-.323,z+.296]),.117);
-  // Gilded canopy on the front ward. The pennant remains above its dome.
-  k.drum(juniper,2.49*s,3.019,2.93,.49,.821,.516,8);
-  k.drum(gold,s*2.49,3.406,2.93,.091,.513,.47,8);
-  k.ring(gold,s*2.49,2.736,2.93,.954,.092,Math.PI/2);
-  // The exposed sections of the gate get a double brass and jade surround.
-  const arch=[[1.46,.21,3.748],[1.407,1.93,3.24],[.958,3.01,2.795],[0,4.15,2.51]]
-    .map(([x,y,z])=>[x*s,y,z]);
-  rail(k,deep,arch,.246);
-  rail(k,gold,arch.map(([x,y,z])=>[x,y+.071,z+.097]),.172);
-  rail(k,mint,arch.map(([x,y,z])=>[x*.85,y*.907,z+.23]),.083);
+function watchTree(k) {
+  const trunk=tower(k,[
+    [.18,4.085,-.73,.807,.802],[.294,5.249,-.717,.841,.78],
+    [.103,6.474,-.816,.646,.571],[-.354,7.536,-.884,.606,.547],
+    [-.397,8.483,-.772,.581,.539],[-.047,9.299,-.725,.766,.697],
+    [.182,9.821,-.706,.926,.781]
+  ],14);
+  for(const s of [-1,0,1]) {
+    slit(k,trunk,1.385,s*.993,.134,.843,mint);
+    slit(k,trunk,4.321,s*.962,.113,.678,gold);
+  }
+  spiral(k,trunk,.805,5.947,-2.829,1.478,.741,.09);
+  // A separate, unfurling shoot curls around the open slits of the belfry.
+  const shoot=[[.71,4.365,-.092],[1.521,5.181,-.419],[1.331,6.243,-.865],
+    [-.325,7.413,-1.489],[-1.586,8.375,-.857],[-1.32,9.626,-.469],[-.734,10.064,-.294]];
+  k.stem(mint,shoot,.207,.046,7,24);
+  k.stem(lime,shoot.map(([x,y,z])=>[x,y+.054,z+.124]),.131,.029,6,24);
+
+  const x=.182,z=-.706;
+  battlement(k,x,z,9.835,1.076,gold);
+  k.drum(juniper,x,10.525,z,.626,.743,1.188,12);
+  k.drum("#adffef",x,10.518,z,.688,.781,1.066,12);
+  for(let j=0;j<8;j++) {
+    const a=j*TAU/8;
+    k.drum(deep,x+.827*sin(a),10.494,z+.827*cos(a),.091,.119,1.156,7);
+  }
+  k.drum(mint,x,11.053,z,1.047,.914,.177,16);
+  k.drum(juniper,x,11.251,z,.489,1.041,.306,16);
+  frond(k,x+.069,11.863,z+.143,1.104);
 }
+
 export function wildwave(parent) {
   const core=new Ink(),outer=new Ink(),crown=new Ink();
   stonework(core);
-  for(const s of [-1,1]) {
-    curtain(outer,s);
-    canopy(crown,s);
-  }
+  for(const s of [-1,1]) curtain(outer,s);
+  watchTree(crown);
   return growKeep(core.finish(parent),outer.finish(parent),crown.finish(parent));
 }

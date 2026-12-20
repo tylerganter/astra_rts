@@ -2,7 +2,7 @@
 //   node tests/balance-elite.mjs [path/to/battle.js]
 //   REPORT=test-output/elite/rows.json node tests/balance-elite.mjs
 //   ONLY=phoenix TUNE='{"phoenix":{"hp":180}}' node tests/balance-elite.mjs
-//   WAVES=1 npm run balance:elite   # include sustained early Phoenix pressure
+//   WAVES=1 npm run balance:elite   # include sustained early Sunbird pressure
 // TUNE changes numeric stats in this process only. No rendered frames or workers.
 import assert from "node:assert/strict";
 import {mkdir,writeFile} from "node:fs/promises";
@@ -164,7 +164,7 @@ function assault({type,f},map,side,tier,escorted,rank=0) {
     loss:1-goal.hp/goal.max,breach:!goal.hp,kills:b.kills[side]});
 }
 
-// Fastest legal Phoenix purchase at base income, including any castle gate.
+// Fastest legal Sunbird purchase at base income, including any castle gate.
 // The opening sword accompanies it. Each defense keeps its starting sword,
 // recruits the named response immediately and guards the courtyard.
 function rush(map,side,other,line) {
@@ -293,11 +293,11 @@ function responseTable(rows) {
   }));
 }
 if(rushes.length) {
-  console.log("Starter + Phoenix at "+rushes[0].launch+"s against each response. Base economy, no later reinforcements.");
+  console.log("Starter + Sunbird at "+rushes[0].launch+"s against each response. Base economy, no later reinforcements.");
   responseTable(rushes);
 }
 if(waves.length) {
-  console.log("Continuous Phoenix pressure for 100s on",MAPS[0].name,"and",MAPS.at(-1).name);
+  console.log("Continuous Sunbird pressure for 100s on",MAPS[0].name,"and",MAPS.at(-1).name);
   responseTable(waves);
 }
 console.log(field.length,"field trials,",pairs.length,"teams,",[...field,...pairs].filter(r=>r.outcome==="pending").length,

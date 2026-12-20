@@ -3,6 +3,7 @@ import {atlasX,atlasZ,projection,viewWindow} from "./atlas.js";
 import {siteAnchor,FRUIT_HEIGHT,groveName} from "./sites.js";
 import {showKeep,showEvent,showShot} from "./visibility.js";
 import {t} from "./i18n.js";
+import {magicName} from "./terms.js";
 import {weapons} from "./icons.js";
 import {TAU} from "./geometry.js";
 import {clamp, MAGIC, TOWER, SITE_INCOME, CASTLE_SIGHT, KEEP_HP, BUFF, ROSTER, distance} from "./battle.js";
@@ -17,12 +18,13 @@ const positions=[0,1,-1,2,-2,3,-3].flatMap(dy=>
 ).sort((a,b)=>a[2]-b[2]);
 const paths=Object.fromEntries(Object.entries(weapons).map(([k,d])=>[k,new Path2D(d)]));
 paths.flag=new Path2D("M3 1h2v21H3z M6 3Q10 1 14 3T23 3L19 9L23 15Q18 17 14 15T6 15Z");
+paths.watch=new Path2D("M0 12Q12 -4 24 12Q12 28 0 12ZM4 12Q12 22 20 12Q12 2 4 12ZM16 12A4 4 0 1 0 8 12A4 4 0 1 0 16 12Z");
 paths.gem=new Path2D("M12 0L20 12L12 24L4 12Z");
 paths.star=new Path2D("M12 0Q13 10 23 12Q13 14 12 24Q11 14 1 12Q11 10 12 0Z");
 const team=["#35efce","#ff5d9f"],deep=["#0f9185","#bc285e"],hi=["#acfff4","#ffafc9"];
 const gold="#ffd46b";
 const fine="#fff3c8";
-const friendlyPowers=new Set(["heal","scout","ward","siege","current","tidepool","kindle"]);
+const friendlyPowers=new Set(["heal","scout","watch","ward","siege","current","tidepool","kindle"]);
 const tall=new Set(["sage","jelly","leviathan"]);
 function circle(c,x,y,r,fill,edge,line=1) {
   c.beginPath();c.arc(x,y,r,0,TAU);
@@ -208,6 +210,17 @@ export class Overlay {
       c.beginPath();c.ellipse(x,y,rx,ry,0,-Math.PI/2,TAU*fraction-Math.PI/2);
       c.strokeStyle="#ffed95";c.lineWidth=4;c.stroke();
     }
+    for(const j of b.jellies) {
+      if (!b.visible(b.player,j)) continue;
+      const [x,y]=point(j.x,j.z);
+      if(j.side===b.player) {
+        c.beginPath();
+        c.ellipse(x,y,MAGIC.watch.radius*(rotated?sy:sx),MAGIC.watch.radius*(rotated?sx:sy),0,0,TAU);
+        c.strokeStyle=hi[j.side];c.lineWidth=2;c.stroke();
+      }
+      circle(c,x,y,10,deep[j.side],ink,2);
+      sprite(c,"watch",x,y,17,fine);
+    }
     for(const k of b.keeps) {
       if(!showKeep(b,k)) continue;
       const [x,y]=point(k.x,k.z);
@@ -280,9 +293,9 @@ export class Overlay {
     const s=clamp(w.ppu/22,this.compact?.64:.8,1.3);
     const keeps=b.keeps.filter(k=>showKeep(b,k)).map(k=>keepMarker(k,w,s))
       .filter(k=>Math.abs(k.x-w.width/2)<w.width/2+6*w.ppu);
-    for(const u of b.units) {
+    for(const u of b.units.concat(b.jellies)) {
       if(!b.visible(b.player,u)) continue;
-      const spec=ROSTER[u.type];
+      const spec=u.type==="watch"?MAGIC.watch:ROSTER[u.type];
       const [x,y]=w.screen(u.x,u.z,bodyHeight(u.type,floorAt(u.x,u.z,b.map)));
       if(Math.abs(x-w.width/2)>w.width/2+4*w.ppu || Math.abs(y-w.height/2)>w.height/2+4*w.ppu) continue;
       ailments(c,w,u,x,y,time);
@@ -432,6 +445,7 @@ export class Overlay {
       target=site || (hit?.type==="keep" && hit);
     }
     const p=target||this.w.at(x,y);
+    if(aim==="watch") return this.battle.nav.onMap(p.x,p.z);
     const limit=26*this.battle.map.scale,edge=this.battle.map.maxZ;
     return {x:clamp(p.x,-limit,limit),z:clamp(p.z,-edge,edge)};
   }
@@ -460,11 +474,13 @@ export class Overlay {
       const r=keep?2*m.bar.h+3:m.r+(m.selected?6:3);
       circle(c,cx,cy,r,null,ink,4);
       circle(c,cx,cy,r,null,color,2);
-      if(!keep) return;
+      if(u.type==="watch" && own) aura(c,w,u,MAGIC.watch.radius,team[side]);
+      if(!keep && u.type!=="watch") return;
     }
     if(time-this.hoverSince<.22) return;
     const {x,y}=this.pointer;
-    const label=u.type==="keep" ? own?t("Upgrades","Potenziamenti"):
+    const label=u.type==="watch"?(!own && selected.size?t("Attack","Attacca"):magicName("watch")):
+      u.type==="keep" ? own?t("Upgrades","Potenziamenti"):
       selected.size?t("Attack","Attacca"):t("Castle health","Salute del castello"):
       !b.siteVisible(b.player,u)?t("Scout grove","Esplora il bosco"):
       u.grove ? !own && selected.size?t("Capture grove · +","Conquista il bosco · +")+SITE_INCOME+t(" gold/s"," oro/s"):groveName(u):
@@ -678,7 +694,7 @@ export class Overlay {
       const f=clamp((b.time-s.start)/(s.end-s.start),0,1);
       // Network snapshots provide a visible endpoint without a target ID.
       const same=u=>u.x===s.to.x && u.z===s.to.z;
-      const target=s.to.type||s.kind==="meteor"?s.to:b.units.find(same)||b.keeps.find(same);
+      const target=s.to.type||s.kind==="meteor"?s.to:b.units.find(same)||b.keeps.find(same)||b.jellies.find(same);
       projectile(c,w,s,f,time,target);
     }
     this.effects(time,b);
@@ -707,7 +723,9 @@ export class Overlay {
     c.save();
     if(kind!=="cancel") {
       const destination=target || point;
-      const [x,y]=w.screen(destination.x,destination.z,target?.type==="keep"?2.4:ROSTER[target?.type]?.flying?2.64:.25);
+      const height=target?.type==="keep"?2.4:target?.type==="watch"?bodyHeight("watch"):
+        ROSTER[target?.type]?.flying?2.64:.25;
+      const [x,y]=w.screen(destination.x,destination.z,height);
       const [sx,sy]=w.screen(origin.x,origin.z,.65);
       const r=clamp(w.ppu*1.4,17,35);
       c.beginPath();c.moveTo(sx,sy);c.lineTo(x,y);
@@ -780,7 +798,7 @@ export class Overlay {
         // The victim may move during the flash. Keep the burst at the
         // original altitude instead of snapping it back to the ground.
         const same=u=>u.x===e.x && u.z===e.z;
-        const target=b.units.find(same);
+        const target=b.units.find(same)||b.jellies.find(same);
         e.height=b.keeps.some(same)?2.8:bodyHeight(target?.type,floorAt(e.x,e.z,b.map));
       }
       const [x,y]=w.screen(e.x,e.z,e.height??.87);

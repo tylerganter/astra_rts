@@ -1,3 +1,5 @@
+import {artillery} from "./catapults.js";
+import {buildPose} from "./fortify.js";
 import {roseglass} from "./roseglass.js";
 import {kiln} from "./kiln.js";
 import {pearlspire} from "./pearlspire.js";
@@ -8,7 +10,7 @@ const washes=[
   ["#35d0fd","#70fff9","#047eff","#74f8ff"],
   ["#ff56a5","#ff98e4","#ff2785","#ffa0e3"],
   ["#47cbff","#9bfff1","#45b5ff","#ffe6ff"],
-  ["#ff3c42","#ffbd58","#ff4733","#ff8a32"]
+  ["#ffae58","#fff186","#ff9829","#ffde80"]
 ];
 const lowMotion=matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -64,16 +66,24 @@ function fan(parent,side,sign) {
   return sprite;
 }
 export function stage(parent,side) {
-  const sculpt=castles[side](parent);
+  const sculpt=castles[side](parent),guns=artillery(parent,side);
+  const beacon=bloom(parent,0,10.5,-.42,4,washes[side][1],0);
   const halo=bloom(parent,0,6.44,.337,7.31,washes[side][2],.252);
   const beams=[-1,1].map(sign=>fan(parent,side,sign));
   const trim=[-1,1].map(s=>bloom(parent,s*2.48,4.43,-1.31,2.524,washes[side][3],.6));
-  return (t,level,portrait,work=0)=>{
+  const view=(t,level,portrait,work=0,clock=t,missile)=>{
+    const pose=buildPose(level,work);
+    guns.animate(pose,portrait,clock,missile,lowMotion.matches);
     sculpt(t,level,portrait,work);
     if(!lowMotion.matches) level+=work;
     if(lowMotion.matches) t=.4;
     const wave=Math.sin(t*1.29+side);
-    halo.material.opacity=.258+wave*.032+.034*level;
+    beacon.visible=pose.lift>.68;
+    beacon.position.y=10.62+pose.spireY;
+    beacon.material.opacity=pose.lift*(.38+.065*wave);
+    const ascension=lowMotion.matches?0:Math.sin(Math.PI*pose.lift);
+    beacon.scale.setScalar(4+ascension*5);
+    halo.material.opacity=ascension*.29+.258+wave*.032+.034*level;
     for(let i=0;i<2;i++) {
       const beam=beams[i];
       // The lamps sit in the middle spires as their supporting walls grow.
@@ -86,4 +96,6 @@ export function stage(parent,side) {
       trim[i].material.opacity=.52+.19*wave;
     }
   };
+  view.muzzle=guns.muzzle;
+  return view;
 }

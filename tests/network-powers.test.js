@@ -82,8 +82,8 @@ for (const side of [0,1]) {
     const spot={x:friend.x,z:friend.z};
     for (const name of Object.keys(MAGIC)) {
       const zone={name,side:other,x:spot.x,z:spot.z+.5,start:0,end:MAGIC[name].duration};
-      assert.equal(showZone(b,zone),name!=="scout");
-      assert.equal(showEvent(b,{...zone,kind:"power"}),name!=="scout");
+      assert.equal(showZone(b,zone),name!=="scout" && name!=="watch");
+      assert.equal(showEvent(b,{...zone,kind:"power"}),name!=="scout" && name!=="watch");
       if (name==="meteor") assert.ok(showShot(b,{kind:name,side:other,to:zone}));
       zone.z=spot.z+MAGIC[name].radius+.1;
       assert.ok(!showZone(b,zone));

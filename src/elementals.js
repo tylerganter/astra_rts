@@ -1,10 +1,10 @@
-// Tide's deep-sea spirits and Cinder's living furnaces.
+// Tide's deep-sea spirits and Dune's sun guardians.
 import {PI,TAU,sides,dark,ink,violet,milk,sun,mango,hot,A1,A2,W1,W2,W0,W1ONLY,
-  pearl,gold,flame,ringEye,star,largeHelm} from "./creature-kit.js";
+  pearl,gold,dune,ringEye,star,largeHelm} from "./creature-kit.js";
 
 const sea="#2547af", foam="#91fffd", reef="#ff725c", sky="#34c7ee", mint="#38eaba",
-      lava="#ff4b2d", ash="#3f254f", crimson="#bc1747", coral="#ff9671",
-      ore="#794387", mica="#db79a5", ice="#c5ffdf", lilac="#ae83fa";
+      crimson="#bc1747", coral="#ff9671",
+      ice="#c5ffdf", lilac="#ae83fa";
 
 export function jelly({body:b,thread},pal) {
   // A pearl diver's bell with a double, scalloped hem.
@@ -180,43 +180,44 @@ export function leviathan({body:b,head:h,wingL,wingR,tail,fin,jaw,wave},pal) {
   largeHelm(h,pal,.724,.344,.85);
 }
 
-// Striated, chipped slabs with a lighter plane catching the light.
-function rock(f,x,y,z,w,h,d,roll=0,paint=ore,tier=0) {
+const {mulberry,clay,ochre,sand,brass,turquoise,patina}=dune;
+// Striated sandstone blocks with a pale cap and a band of red clay.
+function rock(f,x,y,z,w,h,d,roll=0,paint=ochre,tier=0) {
   f.group(x,y,z,0,0,roll,()=>{
-    f.sweep([[0,-h,0,w*.542,ash],[-w*.053,-h*.472,0,w*.921,ash],
-      [0,h*.413,0,w,paint],[w*.114,h*.838,0,w*.776,paint],
-      [w*.13,h,0,w*.496,mica]],[0,0,1],d/w,.03,tier);
+    f.sweep([[0,-h,0,w*.542,mulberry],[-w*.053,-h*.462,0,w*.946,mulberry],
+      [-w*.024,-h*.098,0,w*.953,clay],[0,h*.443,0,w,paint],
+      [w*.051,h*.794,0,w*.927,paint],[w*.068,h,0,w*.788,sand]],[0,0,1],d/w,.03,tier);
   });
 }
 
 export function smith({body:b,head:h,leg,weapon:s},pal) {
-  // A walking kiln. Glowing molten seams separate the individual boulders.
-  b.ball(lava,0,.914,.005,.666,.655,.526,0,0,0,.033);
+  // The Titan carries polished turquoise in seams between the slabs.
+  b.ball(turquoise,0,.914,.005,.666,.655,.526,0,0,0,.033);
   b.ball(gold,0,.944,.106,.602,.574,.492);
   rock(b,0,.512,0,.612,.29,.494);
-  // A glowing grate and riveted mantle identify the titan from behind.
+  // A brass sundial is set into the back of the mantle.
   rock(b,0,1.019,-.411,.581,.578,.271);
   b.line(ink,[0,.983,-.538],[0,.983,-.713],.453,.443,.032);
-  b.line(lava,[0,.983,-.711],[0,.983,-.733],.381,.37);
+  b.line(turquoise,[0,.983,-.711],[0,.983,-.733],.381,.37);
   b.line(gold,[0,.983,-.735],[0,.983,-.746],.309,.292);
-  for(let j=-1;j<=1;j++) b.line(ash,[j*.202,.667,-.759],[j*.202,1.295,-.759],.046,.049);
+  star(b,0,.983,-.753,.382,patina);
+  b.ball(milk,0,.983,-.869,.107,.107,.043);
   for(const i of sides) {
     b.jewel(pal.base,i*.492,1.161,-.614,.137,.301,.129,.11,0,-i*.246,.019);
     rock(b,.542*i,.735,-.456,.173,.241,.186,.283*i);
   }
-  b.jewel(flame,0,.744,.552,.249,.369,.134,.014,0,0,.018);
+  b.jewel(turquoise,0,.744,.552,.249,.369,.134,.014,0,0,.018);
   b.jewel(sun,0,.748,.614,.166,.249,.096);
   for(const i of sides) {
     rock(b,.317*i,.814,.391,.23,.311,.253,-i*.163);
     rock(b,.513*i,1.041,.161,.274,.236,.237,.196*i);
-    b.ball(lava,.704*i,.944,-.011,.416,.421,.437);
+    b.ball(turquoise,.704*i,.944,-.011,.416,.421,.437);
     rock(b,.761*i,.689,.076,.352,.398,.412,-.188*i);
     rock(b,.808*i,.965,-.062,.424,.251,.465,-.307*i);
     rock(b,.633*i,1.239,-.088,.354,.264,.377,.273*i);
     b.line(gold,[.637*i,.949,.239],[.761*i,1.274,.187],.067,.052);
     b.jewel(pal.base,.824*i,1.156,.157,.317,.195,.265,.097,0,-i*.352,.017);
-    b.sweep([[.705*i,.964,-.234,.153,lava],[.805*i,1.338,-.401,.214,mango],
-      [.963*i,1.468,-.522,.126,hot],[.921*i,1.643,-.639,.012,gold]],[0,0,1],.894,.022);
+    rock(b,.805*i,1.349,-.387,.227,.266,.192,-.29*i);
     rock(b,.779*i,1.091,-.052,.483,.303,.547,-.207*i,pal.enamel,A1);
     b.line(pal.steel,[.614*i,1.147,.011],[.717*i,1.324,-.03],.502,.468,.032,A1);
     b.jewel(pal.base,.805*i,1.347,-.064,.366,.232,.465,0,0,.273*i,.021,A1);
@@ -227,11 +228,11 @@ export function smith({body:b,head:h,leg,weapon:s},pal) {
     }
   }
   rock(leg,0,-.089,.063,.259,.247,.288);
-  leg.line(mango,[0,-.153,.068],[0,-.277,.092],.277,.305,.012);
+  leg.line(brass,[0,-.153,.068],[0,-.277,.092],.277,.305,.012);
   rock(leg,0,-.349,.106,.358,.194,.474);
   leg.jewel(pal.base,0,-.318,.501,.193,.147,.137,0,0,0,.018);
 
-  h.ball(flame,0,0,.027,.594,.505,.497,0,0,0,.035);
+  h.ball(patina,0,0,.027,.594,.505,.497,0,0,0,.035);
   rock(h,0,.097,-.067,.626,.507,.592);
   h.ball(dark,0,.061,.243,.548,.346,.36);
   h.ball(ink,0,-.223,.365,.519,.199,.249);
@@ -240,38 +241,41 @@ export function smith({body:b,head:h,leg,weapon:s},pal) {
     ringEye(h,.292*i,.089,.492,.257,i*.481,.129);
     rock(h,.289*i,.294,.522,.356,.109,.161,i*.355);
     rock(h,.492*i,-.158,.27,.145,.197,.205,-.262*i);
-    h.jewel(ore,.221*i,-.166,.523,.224,.149,.223,.154,0,0,.018);
-    h.jewel(mica,.221*i,-.162,.617,.174,.118,.161,.134,0,0);
-    h.line(mango,[i*.123,-.182,.603],[i*.114,-.356,.604],.067,.005);
-    h.sweep([[i*.204,.379,.017,.189,crimson],[i*.359,.553,-.015,.211,lava],
-      [i*.536,.683,-.104,.15,mango],[i*.602,.813,-.153,.092,gold],
-      [i*.537,.974,-.245,.011,hot]],[0,0,1],.863,.022);
+    h.jewel(ochre,.221*i,-.166,.523,.224,.149,.223,.154,0,0,.018);
+    h.jewel(sand,.221*i,-.162,.617,.174,.118,.161,.134,0,0);
+    h.line(brass,[i*.123,-.182,.603],[i*.114,-.356,.604],.067,.005);
+    h.sweep([[i*.276,.332,-.081,.132,mulberry],[i*.528,.467,-.122,.151,brass],
+      [i*.653,.643,-.177,.107,patina],[i*.681,.81,-.21,.016,turquoise]],[0,0,1],.916,.018);
   }
-  h.jewel(mica,0,-.087,.604,.201,.178,.201,.043,0,0,.02);
+  h.jewel(sand,0,-.087,.604,.201,.178,.201,.043,0,0,.02);
   rock(h,0,-.407,.349,.43,.106,.29);
   h.jewel(pal.base,0,-.416,.583,.161,.127,.139);
-  h.sweep([[0,.27,-.116,.213,crimson],[-.041,.577,-.051,.339,lava],
-    [-.126,.797,-.17,.284,mango],[.032,.988,-.234,.201,flame],
-    [.061,1.163,-.317,.1,hot],[-.089,1.246,-.364,.012,coral]],[0,0,1],.966,.033);
-  h.sweep([[0,.316,.177,.131,mango],[-.026,.606,.204,.182,gold],
-    [-.067,.81,.115,.141,sun],[.071,1.073,-.043,.008,milk]],[0,0,1],.887);
+  // A miniature pair of mesas echoes the split summit of the fortress.
+  h.sweep([[-.073,.371,-.118,.241,mulberry],[-.136,.713,-.206,.181,clay],
+    [-.211,.946,-.312,.289,ochre],[-.217,1.112,-.329,.302,ochre],
+    [-.188,1.178,-.339,.231,sand]],[0,0,1],1.015,.026);
+  rock(h,.152,.651,-.194,.158,.27,.213,-.108);
+  h.curve(patina,[[-.532,.314,.074],[-.331,.458,.308],[0,.495,.406],
+    [.331,.458,.308],[.532,.314,.074]],.084,.017);
+  h.jewel(brass,0,.493,.474,.164,.207,.075,0,0,0,.017);
+  h.jewel(turquoise,0,.489,.538,.098,.132,.047);
   largeHelm(h,pal,.386,.188,.69);
 
-  // The striking face changes from iron, to enamel, to a crowned furnace.
-  s.line(ash,[0,.017,-.58],[0,0,0],.236,.21,.03);
+  // The stone mallet gains enamel caps, then a crown of brass spikes.
+  s.line(mulberry,[0,.017,-.58],[0,0,0],.236,.21,.03);
   s.line(gold,[0,-.387,0],[0,1.069,0],.091,.118,.025);
   for(let j=0;j<3;j++) s.line(ink,[-.083,.234+j*.146,.037],[.079,.344+j*.146,.083],.018);
   rock(s,0,0,0,.273,.229,.243,.089);
   rock(s,0,.053,.151,.229,.136,.156,-.087);
-  s.line(flame,[0,.614,0],[0,.747,0],.146,.173,.019);
-  for(const [tier,r,hue] of [[W0,.939,ore],[W1ONLY,1.094,pal.enamel],[W2,1.216,crimson]]) {
+  s.line(patina,[0,.614,0],[0,.747,0],.146,.173,.019);
+  for(const [tier,r,hue] of [[W0,.939,clay],[W1ONLY,1.094,pal.enamel],[W2,1.216,patina]]) {
     s.group(0,1.032,0,0,PI/2,0,()=>{
       rock(s,0,0,0,.391*r,.495*r,.446*r,0,hue,tier);
       for(const i of sides) {
-        s.line(tier===W0?mica:gold,[0,.344*i*r,0],[0,.513*i*r,0],.463*r,.403*r,.027,tier);
-        s.line(ash,[0,.512*i*r,0],[0,.538*i*r,0],.311*r,.297*r,.014,tier);
-        s.jewel(tier===W0?mango:pal.glow,0,.552*i*r,0,.218*r,.051,.223*r,0,0,0,0,tier);
-        s.jewel(tier===W0?lava:pal.glow,.403*i*r,0,0,.093,.246*r,.261*r,0,0,0,.022,tier);
+        s.line(tier===W0?sand:gold,[0,.344*i*r,0],[0,.513*i*r,0],.463*r,.403*r,.027,tier);
+        s.line(mulberry,[0,.512*i*r,0],[0,.538*i*r,0],.311*r,.297*r,.014,tier);
+        s.jewel(tier===W0?brass:pal.glow,0,.552*i*r,0,.218*r,.051,.223*r,0,0,0,0,tier);
+        s.jewel(tier===W0?turquoise:pal.glow,.403*i*r,0,0,.093,.246*r,.261*r,0,0,0,.022,tier);
         s.jewel(tier===W0?gold:milk,.472*i*r,0,0,.071,.133*r,.152*r,0,0,0,.01,tier);
         for(const k of sides) s.ball(gold,.221*i*r,.247*k*r,-.336*r,.047,.051,.062,0,0,0,.009,tier);
       }
@@ -284,13 +288,13 @@ export function smith({body:b,head:h,leg,weapon:s},pal) {
 }
 
 export function phoenix({body:b,head:h,wingL,wingR,tail},pal) {
-  b.ball(crimson,0,0,-.115,.637,.694,1.058,.178,0,0,.049);
-  b.ball(reef,0,.147,.034,.593,.68,.918,.266);
+  b.ball(mulberry,0,0,-.115,.637,.694,1.058,.178,0,0,.049);
+  b.ball(ochre,0,.147,.034,.593,.68,.918,.266);
   b.ball(milk,0,.102,.446,.507,.61,.741,.459);
   for(const i of sides) {
     b.jewel(pal.base,.486*i,.234,.364,.347,.54,.49,.215,0,-i*.659,.037);
     b.jewel(pal.steel,.52*i,.134,.418,.379,.576,.688,.234,0,-.591*i,.041,A1);
-    b.sweep([[.283*i,-.393,-.216,.117,mango],[.32*i,-.701,-.098,.091,gold],
+    b.sweep([[.283*i,-.393,-.216,.117,brass],[.32*i,-.701,-.098,.091,gold],
       [.311*i,-.726,.156,.069,sun],[.303*i,-.821,.251,.009,milk]],[1,0,0],.864,.021);
     // Seven long flight feathers, then two overlapping bands of coverts.
     // The bands are geometry so their markings also read from underneath.
@@ -298,21 +302,21 @@ export function phoenix({body:b,head:h,wingL,wingR,tail},pal) {
     for(let j=0;j<7;j++) {
       const k=j/6,x=.492+2.579*k,z=-2.011+2.327*k*k,y=.239+.183*k;
       const root=.094+.247*j,front=.188+.474*Math.sin(.191*j);
-      wing.sweep([[root*i,.054,front,.216,crimson],[(root+.12)*i,y,(front+z)*.5+.21,.362,hot],
-        [(x-.458)*i,y+.026,z+.567,.335,reef],[(x-.102)*i,y-.024,z+.311,.263,j%2?hot:mango],
-        [x*i,y-.109,z+.109,.151,j%2?coral:gold],[(x+.156)*i,y-.159,z+.031,.019,sun]],
+      wing.sweep([[root*i,.054,front,.216,mulberry],[(root+.12)*i,y,(front+z)*.5+.21,.362,clay],
+        [(x-.458)*i,y+.026,z+.567,.335,ochre],[(x-.102)*i,y-.024,z+.311,.263,j%2?clay:patina],
+        [x*i,y-.109,z+.109,.151,j%2?sand:turquoise],[(x+.156)*i,y-.159,z+.031,.019,sun]],
         [0,1,0],.464,.041);
-      wing.sweep([[root*i,y,front,.192,mango],[(root+.166)*i,y+.112,(front+z)*.5+.42,.306,gold],
+      wing.sweep([[root*i,y,front,.192,brass],[(root+.166)*i,y+.112,(front+z)*.5+.42,.306,gold],
         [(x*.846)*i,y+.186,z*.734+.199,.285,sun],
         [(x*.913)*i,y+.197,z*.722-.062,.085,milk]],[0,1,0],.678,.032);
       if(j<5) {
         const a=.167+.333*j;
-        wing.sweep([[a*i,.324,front,.138,sky],[(a+.142)*i,.527,front-.226,.294,pal.base],
-          [(a+.38)*i,.583,front-.52,.25,mint],[(a+.551)*i,.61,front-.671,.041,foam]],[0,1,0],.633,.034);
+        wing.sweep([[a*i,.324,front,.138,patina],[(a+.142)*i,.527,front-.226,.294,pal.base],
+          [(a+.38)*i,.583,front-.52,.25,turquoise],[(a+.551)*i,.61,front-.671,.041,milk]],[0,1,0],.633,.034);
       }
     }
-    wing.sweep([[.029*i,.171,.066,.203,crimson],[.519*i,.485,.336,.344,reef],
-      [1.072*i,.591,.607,.333,hot],[1.876*i,.602,.763,.254,mango],
+    wing.sweep([[.029*i,.171,.066,.203,mulberry],[.519*i,.485,.336,.344,ochre],
+      [1.072*i,.591,.607,.333,clay],[1.876*i,.602,.763,.254,brass],
       [2.601*i,.503,.698,.133,gold],[2.934*i,.398,.509,.012,sun]],[0,1,0],.853,.043);
     wing.jewel(pal.enamel,1.113*i,.718,.568,.362,.253,1.309,.139,1.291*i,0,.041,A1);
     wing.jewel(pal.glow,1.144*i,.837,.571,.231,.221,1.167,.132,1.29*i,0,.026,A1);
@@ -321,39 +325,40 @@ export function phoenix({body:b,head:h,wingL,wingR,tail},pal) {
     }
   }
   // Three streamers with individual lift and yaw follow the diving body.
-  tail.sweep([[0,0,0,.166,crimson],[.133,.055,-.708,.268,hot],
-    [.052,.013,-1.37,.307,reef],[-.137,.086,-1.856,.339,mango],
+  tail.sweep([[0,0,0,.166,mulberry],[.133,.055,-.708,.268,clay],
+    [.052,.013,-1.37,.307,ochre],[-.137,.086,-1.856,.339,brass],
     [-.179,.257,-2.299,.241,gold],[.035,.336,-2.779,.118,sun],
     [.034,.529,-2.943,.015,milk]],[0,1,0],.541,.041);
-  tail.sweep([[0,.123,0,.071,mint],[.141,.221,-.706,.151,pal.base],
-    [.067,.169,-1.345,.173,foam],[-.128,.258,-1.869,.139,sun],
+  tail.sweep([[0,.123,0,.071,turquoise],[.141,.221,-.706,.151,pal.base],
+    [.067,.169,-1.345,.173,milk],[-.128,.258,-1.869,.139,sun],
     [-.169,.419,-2.337,.021,milk]],[0,1,0],.633,.017);
   tail.line(pal.steel,[0,.015,-.381],[0,-.049,-.696],.299,.316,.023,A1);
   tail.jewel(gold,.004,.337,-.552,.121,.491,.223,-.471,0,0,.024,A2);
 
-  h.ball(crimson,0,.073,.023,.721,.673,.716,.069,0,0,.046);
-  h.ball(mango,0,.097,.096,.683,.637,.668);
+  h.ball(mulberry,0,.073,.023,.721,.673,.716,.069,0,0,.046);
+  h.ball(brass,0,.097,.096,.683,.637,.668);
   h.ball(milk,0,-.171,.225,.551,.449,.686,.053);
   for(const i of sides) {
     for(let j=0;j<4;j++) {
       const x=(.247+j*.161)*i,y=.422-.227*j,z=-1.521+.158*j;
-      h.sweep([[x*.776,y*.661,.216,.207,crimson],[x,y,-.079,.295,j%2?gold:hot],
-        [x*1.302,y+.167,-.638,.257,j%2?sun:reef],
-        [x*1.352,y+.096,z+.427,.187,j%2?mango:hot],
-        [x*1.375,y+.304,z+.195,.116,j%2?lava:gold],
+      h.sweep([[x*.776,y*.661,.216,.207,mulberry],[x,y,-.079,.295,j%2?gold:patina],
+        [x*1.302,y+.167,-.638,.257,j%2?sun:turquoise],
+        [x*1.352,y+.096,z+.427,.187,j%2?brass:milk],
+        [x*1.375,y+.304,z+.195,.116,j%2?ochre:gold],
         [x*1.501,y+.464,z,.012,sun]],[1,0,0],.944,.032);
     }
     ringEye(h,.423*i,.186,.526,.349,i*.636,.232);
-    h.sweep([[.162*i,.366,.657,.041,ash],[.487*i,.472,.501,.107,crimson],
-      [.662*i,.587,.124,.132,mango],[.839*i,.638,-.377,.017,sun]],[0,0,1],.886,.022);
+    h.sweep([[.162*i,.366,.657,.041,mulberry],[.487*i,.472,.501,.107,mulberry],
+      [.662*i,.587,.124,.132,brass],[.839*i,.638,-.377,.017,sun]],[0,0,1],.886,.022);
   }
   h.sweep([[0,-.139,.653,.236,ink],[0,-.252,1.004,.21,dark],
-    [0,-.371,1.261,.097,flame],[0,-.456,1.379,.008,gold]],[1,0,0],1.411,.029);
-  h.sweep([[0,.038,.606,.228,mango],[0,.106,.936,.257,gold],
+    [0,-.371,1.261,.097,patina],[0,-.456,1.379,.008,gold]],[1,0,0],1.411,.029);
+  h.sweep([[0,.038,.606,.228,brass],[0,.106,.936,.257,gold],
     [0,.132,1.239,.201,sun],[0,.053,1.398,.127,sun],
     [0,-.181,1.471,.014,milk]],[1,0,0],1.473,.037);
-  h.sweep([[0,.429,.196,.149,crimson],[0,.68,-.023,.263,flame],
+  h.sweep([[0,.429,.196,.149,mulberry],[0,.68,-.023,.263,patina],
     [0,.981,-.425,.221,gold],[0,.994,-.856,.176,sun],
-    [0,1.044,-1.263,.097,mango],[0,1.286,-1.495,.019,hot]],[1,0,0],1.112,.031);
+    [0,1.044,-1.263,.097,brass],[0,1.286,-1.495,.019,clay]],[1,0,0],1.112,.031);
+  star(h,0,.602,.327,.234,sun);
   largeHelm(h,pal,.671,.269,.741);
 }

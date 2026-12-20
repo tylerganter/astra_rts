@@ -216,7 +216,7 @@ export function navigation(map,roster) {
       return exit===b?skirtKeep(a,b,-cx):exit;
     }
     const water=channelAt(b.x);
-    if(water && crossesWater(roster[b.type])) {
+    if(water && (b.type==="watch" || crossesWater(roster[b.type]))) {
       const bank={x:water.x+Math.sign(a.x-water.x||1)*water.edge,z:b.z};
       b=distance(bank,b)<=roster[type]?.reach?bank:groundPoint(b.x,b.z);
     }

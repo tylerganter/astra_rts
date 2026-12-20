@@ -162,7 +162,7 @@ function meteor(c,phase,angle) {
 
 const launch={
   // height, forward offset from the source, arc relative to ground distance
-  arrows:[1.028,.84,.164], bolt:[4.16,.79,.083], tower:[3.48,0,.061], breath:[2.68,2.08,.045],
+  arrows:[1.028,.84,.164], bolt:[4.16,.79,.083], stone:[5,0,.34], tower:[3.48,0,.061], breath:[2.68,2.08,.045],
   moon:[2.77,1,.108], sage:[2.01,.86,.122], spores:[1.16,.64,.362], meteor:[15,0,0],
   sting:[1.72,.78,.046], surge:[1.48,1.18,.06], flare:[2.27,.84,.126]
 };
@@ -172,12 +172,13 @@ const scale=w=>clamp(w.ppu/18,.63,2.15);
 // orients the glyphs along their course in both camera orientations.
 export function projectile(c,w,s,progress,time,target=s.to) {
   const {kind,to}=s;
-  const from=kind==="tower"?{x:s.from.x,z:postZ(s.from.z,w.portrait)}:s.from;
+  const origin=kind==="stone" && w.castles?.[s.side]?.muzzle(s.arm);
+  const from=origin || (kind==="tower"?{x:s.from.x,z:postZ(s.from.z,w.portrait)}:s.from);
   if(!Array.isArray(launch[kind])) return;
   const [height,offset,lift]=launch[kind];
   const length=Math.hypot(to.x-from.x,to.z-from.z),ahead=Math.min(.56,offset/(length||1));
   const h=kind==="meteor"?.21:target.type==="keep"?2.8:bodyHeight(target.type,floorAt(to.x,to.z,w.terrain));
-  const [x0,y0]=w.screen(from.x+(to.x-from.x)*ahead,from.z+(to.z-from.z)*ahead,height);
+  const [x0,y0]=w.screen(from.x+(to.x-from.x)*ahead,from.z+(to.z-from.z)*ahead,origin?origin.y:height);
   const [x1,y1]=w.screen(to.x,to.z,h);
   const f=progress,peak=lift*length*w.ppu*w.cosine;
   // Opposing flying spells curve past one another and around the squad
@@ -204,6 +205,16 @@ export function projectile(c,w,s,progress,time,target=s.to) {
       }
     }
   } else if(kind==="tower") {c.scale(.78,.78);bolt(c,s.side)}
+  else if(kind==="stone") {
+    const tint=s.side?pink:mint;
+    streak(c,26,5.5,tint);
+    shine(c,0,0,15,tint);
+    c.rotate(phase*.52);
+    dot(c,0,0,7.4,"#50335f",ink);
+    c.strokeStyle=tint;c.lineWidth=2.1;
+    c.beginPath();c.ellipse(0,0,7.68,3.8,-.36,0,Math.PI*2);c.stroke();
+    dot(c,-2.2,-2.5,1.65,ivory);
+  }
   else if(kind==="bolt") bolt(c,s.side);
   else if(kind==="breath") dragonFire(c,phase);
   else if(kind==="moon") moon(c,phase);
@@ -221,12 +232,12 @@ const impacts={
   acid:[leaf,acid,glyph.drop,4], moon:[blue,pink,glyph.crescent,4],
   breath:[ember,fire,glyph.fire,5], spores:[pink,lilac,null,6],
   sting:[mint,ivory,glyph.sting,4], surge:[blue,mint,glyph.drop,7], flare:[fire,gold,glyph.feather,5],
-  sage:[mint,ivory,glyph.spark,4], bolt:[ivory,null,glyph.bolt,3], tower:[ivory,null,glyph.bolt,2]
+  sage:[mint,ivory,glyph.spark,4], bolt:[ivory,null,glyph.bolt,3], tower:[ivory,null,glyph.bolt,2], stone:[amber,null,glyph.spark,8]
 };
 export function impact(c,w,e,x,y,f,rank) {
   const kind=e.source==="arrows" && rank ? rank===2?"acid":"spark" : e.source;
   const [color,accent,shape,count]=impacts[kind]||impacts.arrows;
-  const hue=accent||(e.side?pink:mint),spread=kind==="breath"||kind==="spores"||kind==="surge"||kind==="flare"?1.75:1;
+  const hue=accent||(e.side?pink:mint),spread=kind==="stone"||kind==="breath"||kind==="spores"||kind==="surge"||kind==="flare"?1.75:1;
   const reach=Math.sqrt(f)*spread;
   c.save();c.translate(x,y);c.scale(scale(w),scale(w));
   c.lineJoin="round";

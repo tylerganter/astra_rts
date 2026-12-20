@@ -157,7 +157,7 @@ export class World {
   }
   render(t,battle,showcase=false) {
     this.waterClock.value=this.reduceMotion.matches?0:t;
-    this.lanterns(t,this.portrait);
+    this.lanterns(t,this.portrait,battle);
     this.castles.forEach(c=>c.animate(t,battle,this.portrait,showcase));
     this.crossings.animate(t,battle,this.portrait);
     this.renderer.render(this.scene,this.camera);

@@ -93,13 +93,13 @@ function upgrades(player) {
       `Ogni livello di ${weapon} aumenta del ${BUFF.weapon}% i danni in mischia. Ogni livello di ${armor} aumenta del ${BUFF.armor}% i punti vita di tutte le squadre tranne gli arcieri.`)+
     paragraph(`${spark} boost archer damage by ${BUFF.arrow}%. ${acid} raise the bonus to ${2*BUFF.arrow}% and deal ${BUFF.acid} extra damage per second for ${BUFF.acidDuration} seconds to troops. Each hit restarts the timer.`,
       `Le ${spark} aumentano del ${BUFF.arrow}% i danni degli arcieri. Le ${acid} portano il bonus al ${2*BUFF.arrow}% e infliggono alle truppe ${BUFF.acid} danni extra al secondo per ${BUFF.acidDuration} secondi. Ogni colpo rinnova l’effetto.`)+
-    paragraph(`${castle} adds ${BUFF.castle} health, ${BUFF.bolt} bolt damage and ${BUFF.reach} range per level. Sight grows with each level (${sight}).`,
-      `Ogni livello di ${castle} aggiunge ${BUFF.castle} punti vita, ${BUFF.bolt} danni per dardo e ${BUFF.reach} di gittata. La visuale aumenta a ogni livello (${sight}).`)+
+    paragraph(`${castle} adds ${BUFF.castle} health, ${BUFF.bolt} damage and ${BUFF.reach} range per level. The first level adds twin catapults that hit nearby ground troops. The second raises a lookout. Sight increases at both levels (${sight}).`,
+      `Ogni livello di ${castle} aggiunge ${BUFF.castle} punti vita, ${BUFF.bolt} danni per colpo e ${BUFF.reach} di gittata. Il primo aggiunge due catapulte che colpiscono anche i nemici a terra vicini. Il secondo innalza una torre di vedetta. La visuale aumenta a ogni livello (${sight}).`)+
     paragraph(`Spend ${cost} gold on ${first}. Once it’s ready, recruit a ${beast} for ${price} gold. You can field one at a time.`,
       `Investi ${cost} monete d’oro in ${first}. A lavori finiti puoi reclutare ${champion==="moth"?"la":"il"} ${beast} per ${price} monete. Puoi schierare un solo campione alla volta.`);
 }
 
-function towersAndSpells(touch) {
+function towersAndSpells(touch,tide) {
   return heading("Groves, flags &amp; watchtowers","Boschi, bandiere e torri")+
     paragraph(`Hold a gold grove or bridge flag alone for ${TOWER.capture} seconds to claim it. Each site reveals nearby ground and earns ${SITE_INCOME} extra gold per second. An enemy in the ring stops the income immediately. Drive out the defenders and stay in the ring to neutralize the site, then claim it.`,
       `Presidia un bosco d’oro o la bandiera di un ponte per ${TOWER.capture} secondi senza nemici. Ogni sito rivela la zona e rende ${SITE_INCOME} monete d’oro in più al secondo. Un nemico nel cerchio blocca le entrate. Scaccia i difensori e resta nel cerchio per neutralizzare il sito e poi conquistarlo.`)+
@@ -114,6 +114,8 @@ function towersAndSpells(touch) {
       `A ${POWER_TIERS.join(" / ")} punti, apri <strong>Poteri</strong> e scegli uno dei due incantesimi. La scelta dura tutta la battaglia. Puoi riutilizzarlo dopo la ricarica. Ogni livello aggiunge il ${SIEGE_BONUS}% di danni ai castelli.`)+
     paragraph(`Choose a spell, then its target area. When the orange ring appears, you have ${seconds(MAGIC.meteor.duration)} to escape ${strong(magicName("meteor"))}. It takes troops to destroy a castle.`,
       `Scegli un incantesimo e indica il bersaglio. Quando appare il cerchio arancione, hai ${seconds(MAGIC.meteor.duration)} per sfuggire alla ${strong(magicName("meteor"))}. Per distruggere un castello servono le truppe.`)+
+    (tide?paragraph(`Tide can summon a <strong>Watch Jelly</strong> instead of Slipstream. It reveals ${MAGIC.watch.radius} tiles, including hidden groves. One per player. Attack it to cut off sight, or cast again to replace yours.`,
+      `Tide può evocare una <strong>Medusa vedetta</strong> al posto di Corrente. Rivela ${MAGIC.watch.radius} caselle, inclusi i boschi nascosti. Una per giocatore. Attaccala per togliere la visuale o rievocala per sostituire la tua.`):"")+
     paragraph("Wounded squads recover near your castle after four seconds without taking damage.",
       "Vicino al tuo castello le squadre ferite recuperano punti vita dopo quattro secondi senza subire danni.");
 }
@@ -148,6 +150,6 @@ export function guideBody(game) {
   const troops=heading("All factions","Tutte le fazioni")+TYPES.map(type=>troopRow(type,player)).join("")+
     heading(REALMS[player]+" · "+label)+specialists(player)+
     (player===enemy?"":heading(REALMS[enemy]+t(" · Opponent"," · Avversario"))+paragraph(trait(enemy))+specialists(enemy));
-  return introduction(game)+orders(touch,b.map.scale>1)+training(touch)+troops+upgrades(player)+towersAndSpells(touch)+
+  return introduction(game)+orders(touch,b.map.scale>1)+training(touch)+troops+upgrades(player)+towersAndSpells(touch,b.factions.includes(2))+
     settings(game.session)+(touch?"":shortcuts());
 }

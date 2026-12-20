@@ -88,7 +88,7 @@ export class Sound {
       case "learn": bell(523.25,0,.16);bell(784,.09,.18);break;
       case "power": {
         const heavy=["solar","eclipse","siege","stampede"].includes(spell);
-        const friendly=["heal","ward","scout","tidepool","current","kindle","siege"].includes(spell);
+        const friendly=["heal","ward","scout","watch","tidepool","current","kindle","siege"].includes(spell);
         const notes=friendly?[523,660,784]:heavy?[220,330,494,165]:[494,370,330];
         notes.forEach((p,i)=>bell(p,.095*i,.15));
         note("noise",friendly?680:1900,friendly?4200:220,.65,.13);

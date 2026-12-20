@@ -1,30 +1,34 @@
 // Core classes share a set of readable weapons and upgrade silhouettes.
 // Faces and mounts are specific to their home court, even in a mirror duel.
 import {PI,TAU,sides,dark,ink,violet,milk,sun,mango,jade,hot,A1,A2,pearl,gold,
-  flame,eye,ringEye,plate,star} from "./creature-kit.js";
+  dune,eye,ringEye,plate,star} from "./creature-kit.js";
 
 const moon="#daadff", midnight="#35277d", royal="#8457ec", dusk="#bc72fb",
       sea="#157ab4", foam="#74fff5", reef="#ff725c", melon="#ffba92", sky="#41c4ef",
-      lava="#fc4535", ash="#402155", crimson="#c32350";
+      crimson="#c32350";
+const {mulberry,clay,ochre,sand,brass,turquoise,patina}=dune;
 
 export function face(model,pal,role) {
   if(pal.faction===1) gloom(model,pal,role);
   if(pal.faction===2) tide(model,pal,role);
-  if(pal.faction===3) cinder(model,pal,role);
+  if(pal.faction===3) duneFace(model,pal,role);
   if(pal.faction<2 || role==="horse") return;
   const b=model.body;
-  // A necklace of pearls for the reef, a ruff of sparks for the forge.
+  // A necklace of pearls for the reef, a striped wrap for the desert.
   if(pal.faction===2) {
     for(let j=-2;j<=2;j++) b.ball(j?milk:sun,.129*j,.623+.034*j*j,.343-.029*j*j,j?.069:.089);
     for(const i of sides) b.sweep([[.163*i,.659,.131,.076,hot],[.261*i,.714,.051,.141,reef],
       [.396*i,.785,-.113,.153,melon],[.53*i,.797,-.225,.031,milk]],[0,1,1],.757,.016);
   } else {
-    for(const i of sides) for(let j=0;j<2;j++) {
-      b.sweep([[.125*i,.621,.179,.067,crimson],[.324*i,.631+j*.123,.112,.137,lava],
-        [.434*i,.632+j*.143,-.072,.115,j?sun:mango],
-        [(.503+j*.068)*i,.653+j*.213,-.321,.012,j?milk:gold]],[0,1,1],.693,.017);
+    for(const i of sides) {
+      b.sweep([[0,.607,.338,.091,patina],[.259*i,.673,.198,.155,turquoise],
+        [.369*i,.67,-.088,.148,milk],[.418*i,.525,-.306,.115,ochre],
+        [.439*i,.49,-.452,.114,brass],[.456*i,.492,-.491,.103,patina],
+        [.485*i,.525,-.576,.081,turquoise],[.514*i,.552,-.631,.018,milk]],
+        [0,1,0],.774,.019);
     }
-    b.jewel(gold,0,.667,.34,.135,.143,.054,0,0,0,.018);
+    b.jewel(brass,0,.646,.392,.148,.155,.071,0,0,0,.015);
+    b.jewel(turquoise,0,.645,.446,.087,.107,.053);
   }
 }
 
@@ -196,54 +200,55 @@ function tide({head:h,ear},pal,role) {
   }
 }
 
-function cinder({head:h,ear,body:b},pal,role) {
+function duneFace({head:h,ear,body:b},pal,role) {
   if(role==="bow") {
     // Owlets are almost all eyes, framed by an off-white heart-shaped ruff.
-    h.ball(ash,0,.042,-.088,.518,.495,.443,.084,0,0,.043);
-    h.ball(mango,0,-.003,.077,.479,.397,.361);
+    h.ball(mulberry,0,.042,-.088,.518,.495,.443,.084,0,0,.043);
+    h.ball(sand,0,-.003,.077,.479,.397,.361);
     for(const i of sides) {
-      h.sweep([[i*.291,.063,-.107,.176,crimson],[i*.424,.328,-.207,.234,lava],
-        [i*.544,.531,-.364,.141,mango],[i*.641,.616,-.631,.05,sun],
+      h.sweep([[i*.291,.063,-.107,.176,clay],[i*.424,.328,-.207,.234,brass],
+        [i*.544,.531,-.364,.141,sand],[i*.641,.616,-.631,.05,sun],
         [i*.59,.739,-.722,.008,milk]],[0,0,1],.713,.031);
       h.ball(milk,i*.208,.02,.207,.277,.299,.262,0,0,-i*.53);
       ringEye(h,i*.225,.068,.363,.221,i*.29,.065);
-      h.sweep([[i*.057,.238,.431,.034,ash],[i*.254,.337,.37,.089,violet],
-        [i*.437,.381,.217,.077,lava],[i*.577,.539,.054,.013,sun]],[0,0,1],.822,.02);
+      h.sweep([[i*.057,.238,.431,.034,mulberry],[i*.254,.337,.37,.089,patina],
+        [i*.437,.381,.217,.077,ochre],[i*.577,.539,.054,.013,sun]],[0,0,1],.822,.02);
       h.ball(hot,i*.353,-.114,.349,.083,.056,.052);
     }
     h.jewel(ink,0,-.121,.491,.122,.163,.142,.469,0,0,.014);
     h.jewel(gold,0,-.102,.525,.121,.139,.152,.368);
-    h.sweep([[0,.254,.084,.139,lava],[0,.47,.042,.174,mango],
-      [0,.681,-.163,.116,sun],[0,.614,-.434,.009,milk]],[0,0,1],.91,.026);
+    h.sweep([[0,.254,.084,.139,patina],[0,.47,.042,.174,turquoise],
+      [0,.681,-.163,.116,brass],[0,.614,-.434,.009,milk]],[0,0,1],.91,.026);
   } else if(role==="pike") {
-    // A gold fox with white cheek tufts, huge ears and a glowing brush.
-    h.ball(crimson,0,0,-.019,.477,.402,.38,0,0,0,.038);
-    h.ball(mango,0,.017,.065,.459,.366,.353);
+    // A desert fox with white cheek tufts, oversized ears and a tipped brush.
+    h.ball(clay,0,0,-.019,.477,.402,.38,0,0,0,.038);
+    h.ball(ochre,0,.017,.065,.459,.366,.353);
     h.ball(milk,0,-.105,.231,.329,.219,.308);
     for(const i of sides) {
       h.sweep([[i*.175,-.177,.152,.116,milk],[i*.377,-.071,.079,.198,milk],
         [i*.536,.014,.004,.113,sun],[i*.728,.261,-.101,.014,gold]],[0,0,1],.993,.022);
       ringEye(h,i*.222,.08,.334,.181,.472*i,.102);
-      h.jewel(ash,i*.203,.246,.318,.211,.091,.096,-.081,.392*i,.37*i);
+      h.jewel(mulberry,i*.203,.246,.318,.211,.091,.096,-.081,.392*i,.37*i);
       h.ball(hot,.408*i,-.078,.198,.071,.048,.056);
     }
     h.ball(dark,0,-.043,.536,.118,.077,.071);
     h.ball(ink,0,-.184,.49,.122,.067,.038);
     h.ball(hot,0,-.232,.516,.073,.089,.048);
-    ear.sweep([[0,-.048,-.116,.09,crimson],[0,.247,-.094,.267,lava],
-      [0,.516,-.199,.213,mango],[0,.728,-.222,.119,sun],
-      [0,.974,-.428,.009,milk]],[0,0,1],.585,.028);
-    ear.sweep([[0,.121,.054,.034,crimson],[0,.337,.049,.135,ash],
-      [0,.573,-.079,.097,crimson],[0,.756,-.174,.008,hot]],[0,0,1],.583);
-    ear.ball(pal.base,0,.242,.087,.072);
-    b.sweep([[0,.392,-.246,.128,crimson],[0,.459,-.549,.24,lava],
-      [0,.644,-.845,.257,mango],[0,.918,-.936,.174,sun],
+    ear.sweep([[0,-.048,-.116,.09,clay],[0,.247,-.094,.267,ochre],
+      [0,.516,-.199,.213,sand],[0,.728,-.222,.119,clay],
+      [0,.974,-.428,.009,mulberry]],[0,0,1],.585,.028);
+    ear.sweep([[0,.121,.054,.034,clay],[0,.337,.049,.135,mulberry],
+      [0,.573,-.079,.097,clay],[0,.756,-.174,.008,hot]],[0,0,1],.583);
+    ear.ball(brass,0,.242,.087,.082);
+    ear.ball(turquoise,0,.242,.129,.053);
+    b.sweep([[0,.392,-.246,.128,clay],[0,.459,-.549,.24,ochre],
+      [0,.644,-.845,.257,sand],[0,.918,-.936,.174,milk],
       [0,1.144,-.816,.019,milk]],[1,0,0],.873,.03);
   } else {
     const rider=role==="horse";
-    h.ball(ash,0,.05,-.08,.512,.455,.434,0,0,0,.045);
-    h.ball(lava,0,-.008,.084,.459,.397,.366);
-    h.ball(rider?dark:crimson,0,-.058,.133,.441,.318,.351);
+    h.ball(mulberry,0,.05,-.08,.512,.455,.434,0,0,0,.045);
+    h.ball(ochre,0,-.008,.084,.459,.397,.366);
+    h.ball(rider?dark:clay,0,-.058,.133,.441,.318,.351);
     if(rider) ringEye(h,0,.054,.359,.289,0,.134);
     else for(const i of sides) ringEye(h,.211*i,.067,.341,.206,i*.451,.135);
     h.ball(dark,0,-.183,.452,.222,.113,.082,.312);
@@ -252,21 +257,24 @@ function cinder({head:h,ear,body:b},pal,role) {
       h.line(milk,[i*.154,-.126,.499],[i*.125,-.215,.522],.049,.002);
       h.jewel(pal.base,i*.48,-.023,-.066,.271,.169,.253,.081,i*.526,i*.443,.029);
       if(rider) {
-        h.sweep([[i*.314,.214,-.082,.119,crimson],[i*.506,.324,-.208,.144,gold],
+        h.sweep([[i*.314,.214,-.082,.119,clay],[i*.506,.324,-.208,.144,gold],
           [i*.675,.283,-.548,.075,sun],[i*.722,.446,-.697,.01,milk]],[0,0,1],1,.024);
       } else {
         // Arching horns curve up and back in a different silhouette
-        // from the taller, straight ears of the fire foxes.
-        h.sweep([[i*.261,.223,-.109,.142,crimson],[i*.475,.302,-.133,.168,gold],
-          [i*.593,.414,-.111,.139,mango],[i*.629,.551,-.087,.103,sun],
+        // from the taller, straight ears of the desert foxes.
+        h.sweep([[i*.261,.223,-.109,.142,clay],[i*.475,.302,-.133,.168,gold],
+          [i*.593,.414,-.111,.139,sand],[i*.629,.551,-.087,.103,sun],
           [i*.559,.683,-.044,.077,gold],[i*.411,.769,.016,.009,milk]],[0,0,1],1,.027);
       }
     }
     const high=rider?1.33:1;
-    h.sweep([[0,.197,.061,.214,crimson],[0,.454,.004,.23,lava],
-      [0,.627*high,-.203,.138,mango],[0,.631*high,-.451,.095,sun],
+    // The rider and swordsmen bind their plume with a sun-stamped headwrap.
+    h.ball(patina,0,.289,-.062,.493,.127,.45,0,0,-.078,.021);
+    h.ball(turquoise,0,.356,-.082,.469,.106,.426,0,0,.074,.012);
+    h.sweep([[0,.197,.061,.214,clay],[0,.454,.004,.23,ochre],
+      [0,.627*high,-.203,.138,sand],[0,.631*high,-.451,.095,sun],
       [0,.782*high,-.591,.014,milk]],[1,0,0],.95,.025);
-    star(h,0,.333,.313,.132,sun);
+    star(h,0,.366,.394,.156,sun);
   }
 }
 
@@ -327,35 +335,37 @@ function crab({body:b,leg},pal) {
 }
 
 function boar({body:b,leg},pal) {
-  // A charcoal boar with oversized ivory tusks, a pink snout and a bright
+  // A wild boar with oversized ivory tusks, a pink snout and a bright
   // flowing mane swept out of the rider's way.
-  b.ball(ash,0,.711,-.144,.679,.588,.972,-.057,0,0,.042);
+  b.ball(mulberry,0,.711,-.144,.679,.588,.972,-.057,0,0,.042);
   b.ball(dark,0,.732,.611,.623,.609,.599,-.118,0,0,.039);
-  b.ball(ash,0,.827,.732,.592,.493,.598);
+  b.ball(mulberry,0,.827,.732,.592,.493,.598);
   b.ball(hot,0,.692,1.246,.389,.278,.224,.216,0,0,.037);
   for(const i of sides) {
-    b.ball(ash,i*.121,.735,1.421,.078,.127,.047,.293,0,.224*i);
-    b.sweep([[.32*i,.922,.53,.139,ash],[.536*i,1.153,.343,.197,crimson],
-      [.748*i,1.336,.156,.016,lava]],[0,0,1],.846,.031);
+    b.ball(mulberry,i*.121,.735,1.421,.078,.127,.047,.293,0,.224*i);
+    b.sweep([[.32*i,.922,.53,.139,mulberry],[.536*i,1.153,.343,.197,clay],
+      [.748*i,1.336,.156,.016,brass]],[0,0,1],.846,.031);
     ringEye(b,i*.334,1.055,1.013,.188,.57*i,.405);
-    b.jewel(violet,.334*i,1.223,1.038,.299,.108,.104,.181,.449*i,.491*i,.024);
+    b.jewel(patina,.334*i,1.223,1.038,.299,.108,.104,.181,.449*i,.491*i,.024);
     b.sweep([[.311*i,.522,.937,.144,melon],[.513*i,.541,1.172,.13,milk],
       [.692*i,.695,1.301,.134,milk],[.731*i,.977,1.37,.081,pearl],
       [.596*i,1.258,1.387,.008,pearl]],[0,0,1],1,.023);
     for(let j=0;j<3;j++) {
       const x=(.166+j*.135)*i,y=1.234-j*.096,z=.97-j*.163;
-      b.sweep([[x,y,z,.103,hot],[x*1.145,y+.23,z-.274,.219,reef],
-        [x*1.306,y+.233,z-.691,.171,j===1?pal.base:mango],
+      b.sweep([[x,y,z,.103,clay],[x*1.145,y+.23,z-.274,.219,j===2?patina:ochre],
+        [x*1.306,y+.233,z-.691,.171,j===1?pal.base:j===2?turquoise:sand],
         [x*1.382,y+.294,z-.917,.101,j===1?pal.base:gold],
         [x*1.44,y+.21,z-1.139,.011,j===1?pal.light:sun]],[0,1,0],.738,.022);
     }
     b.jewel(pal.base,.579*i,.832,-.392,.144,.427,.307,-.487,0,-.23*i,.02);
+    b.jewel(brass,.689*i,.817,-.392,.063,.294,.173,-.487,0,-.23*i,.013);
+    b.jewel(patina,.741*i,.811,-.392,.036,.153,.106,-.487,0,-.23*i);
   }
-  b.sweep([[0,.731,-.868,.094,crimson],[0,1.087,-1.196,.167,hot],
-    [0,1.076,-1.514,.132,mango],[0,1.263,-1.821,.01,sun]],[1,0,0],.886,.025);
-  leg.ball(ash,0,-.113,-.012,.157,.251,.201,-.11,0,0,.021);
-  leg.line(flame,[0,-.208,.04],[0,-.337,.063],.161,.139,.016);
-  leg.ball(violet,0,-.363,.099,.147,.098,.194,0,0,0,.021);
+  b.sweep([[0,.731,-.868,.094,clay],[0,1.087,-1.196,.167,hot],
+    [0,1.076,-1.514,.132,sand],[0,1.263,-1.821,.01,sun]],[1,0,0],.886,.025);
+  leg.ball(mulberry,0,-.113,-.012,.157,.251,.201,-.11,0,0,.021);
+  leg.line(brass,[0,-.208,.04],[0,-.337,.063],.161,.139,.016);
+  leg.ball(patina,0,-.363,.099,.147,.098,.194,0,0,0,.021);
 }
 
 function harness(b,pal) {

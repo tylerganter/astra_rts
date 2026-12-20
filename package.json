@@ -13,7 +13,7 @@
     "playwright-core": "^1.56.1"
   },
   "name": "wildwave-rts",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
@@ -34,6 +34,7 @@
     "test:mix": "node tests/mix.mjs",
     "test:river": "node tests/river.mjs",
     "record:river": "RECORD=1 node tests/river.mjs",
+    "test:watch": "node tests/watch-jelly.mjs",
     "test:champions": "node tests/champions.mjs",
     "test:castles": "node tests/castles.mjs",
     "art:equipment": "node tests/equipment.mjs",

@@ -1,7 +1,7 @@
 import * as T from "three";
 import {
   Form,PI,TAU,sides,quat,matrix,dark,ink,violet,milk,sun,mango,jade,hot,
-  palettes,W1,W2,A1,A2,W1ONLY,W0,alloy,pearl,gold,flame,acid,poison,lime,
+  palettes,W1,W2,A1,A2,W1ONLY,W0,alloy,pearl,gold,acid,poison,lime,
   eye,shoes,overcoat,plate,mantle,shield,helmet,largeHelm,blade,star
 } from "./creature-kit.js";
 import {face,steed} from "./court-kin.js";

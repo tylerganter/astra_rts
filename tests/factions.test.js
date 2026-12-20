@@ -131,7 +131,7 @@ test("Leviathan breaks charging enemies in a wave without interrupting allied ca
   for(const u of [friend,far]) assert.ok(u.run===4 && !u.slow && u.hp===u.max);
 });
 
-test("Cinder melee gains fury below half health and deals extra siege damage",()=>{
+test("Dune melee gains fury below half health and deals extra siege damage",()=>{
   const hit=(faction,type,power,siege)=>{
     const b=field(faction),u=b.spawn(0,type,5,0),t=siege?b.keeps[1]:b.spawn(1,"sword",7,0);
     u.hp=u.max*power;
@@ -258,7 +258,7 @@ test("Maelstrom slows and hurts troops while suppressing tower and castle shots 
   }
 });
 
-test("War Forge empowers nearby allied attacks but does not boost enemy damage",()=>{
+test("Sun Forge empowers nearby allied attacks but does not boost enemy damage",()=>{
   const b=field(3),inside=b.spawn(0,"sword",-1,0),outside=b.spawn(0,"sword",-10,0);
   const foe=b.spawn(1,"sword",1,0);
   cast(b,"kindle");
@@ -272,7 +272,7 @@ test("War Forge empowers nearby allied attacks but does not boost enemy damage",
   close(hit(foe,inside),base);
 });
 
-test("Ember Veil deals damage in its area and leaves a weaker, finite burn on retreat",()=>{
+test("Sand Veil deals damage in its area and leaves a weaker, finite burn on retreat",()=>{
   const b=field(3),foe=b.spawn(1,"pike",1,0),ally=b.spawn(0,"pike",-3,0);
   foe.hold=ally.hold=true;
   cast(b,"cinders");
@@ -310,7 +310,7 @@ test("Sky Hammer gives a two-second dodge window, stuns once, and misses troops 
   assert.equal(b.events.filter(e=>e.kind==="meteor").length,1);
 });
 
-test("Caldera emits exactly three pulses at precise ticks even after a fractional match clock",()=>{
+test("Sandstorm emits exactly three pulses at precise ticks even after a fractional match clock",()=>{
   // Reversing a float addition by subtracting dt used to miss the 8s
   // pulse after 255 ticks and repeat it after 831 ticks.
   for(const start of [0,255,831,5377]) {
@@ -330,7 +330,7 @@ test("Caldera emits exactly three pulses at precise ticks even after a fractiona
   }
 });
 
-test("Caldera weakens walls only during the spell and requires troops to damage a castle",()=>{
+test("Sandstorm weakens walls only during the spell and requires troops to damage a castle",()=>{
   const b=field(3),fort=b.keeps[1];
   cast(b,"volcano",fort);
   tick(b,30);

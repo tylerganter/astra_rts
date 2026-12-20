@@ -22,8 +22,8 @@ function describe(id,side,level) {
     case "arrow": return level===1 ? "+"+BUFF.arrow+t("% archer damage.","% danni degli arcieri.") :
       "+"+2*BUFF.arrow+t("% total damage. Acid burns for "+BUFF.acid+" HP/s for "+BUFF.acidDuration+"s.",
         "% danni totali. L’acido infligge "+BUFF.acid+" danni/s per "+BUFF.acidDuration+"s.");
-    case "castle": return (level===1?t("Unlock ","Sblocca "+(side===1?"la ":"il "))+beast(side)+". ":
-      t("Stronger, longer-range bolts. ","Dardi più potenti e a lungo raggio. "))+
+    case "castle": return (level===1?t("Catapults + ","Catapulte + ")+beast(side)+". ":
+      t("Raise the lookout. ","Innalza la vedetta. "))+
       "+"+level*BUFF.castle+t(total+" HP, sight "," PV"+total+", visuale ")+CASTLE_SIGHT[level]+".";
   }
 }

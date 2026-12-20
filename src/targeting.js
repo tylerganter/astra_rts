@@ -2,6 +2,7 @@
 // The flying rigs ignore the terrain. A swimmer rides the surface of the water.
 const stature={smith:2.036,horse:1.21,sage:1.5,jelly:1.5,leviathan:1.5};
 export function bodyHeight(type,floor) {
+  if(type==="watch") return 2.35;
   if(type==="phoenix") return 2.276;
   if(type==="dragon" || type==="moth") return 2.68;
   return Math.max(type==="leviathan"?-.327:-.13,floor)+(stature[type]??.87);

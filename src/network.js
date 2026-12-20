@@ -7,7 +7,7 @@ import {showEvent, showShot, showZone} from "./visibility.js";
 
 // Increment when a snapshot or order becomes incompatible. Public peer IDs
 // and same-tab invite channels also carry this version before a seat is taken.
-export const DUEL_VERSION=10;
+export const DUEL_VERSION=11;
 export const versionError="These games use different versions. Refresh both games and create a new invite.";
 export const versionMessage=()=>t(versionError,"Le versioni del gioco sono diverse. Ricaricate entrambe le pagine e create un nuovo invito.");
 export const validMap=id=>Number.isInteger(id) && id>=0 && id<MAPS.length;
@@ -59,7 +59,7 @@ export const validRally=(x,z,map=0)=>validMap(map) && Number.isFinite(x) && Numb
 
 const spellNames=Object.keys(MAGIC);
 const spellSchools=REALMS.map((_,faction)=>powerChoices(faction).flat());
-const shotKinds=new Set(["tower","bolt","meteor",...Object.values(ROSTER).map(r=>r.shot).filter(Boolean)]);
+const shotKinds=new Set(["tower","bolt","stone","meteor",...Object.values(ROSTER).map(r=>r.shot).filter(Boolean)]);
 
 const rank=n=>Number.isInteger(n) && n>=0 && n<=2;
 const timer=n=>Number.isFinite(n) && n>=0;
@@ -71,7 +71,7 @@ function validProject(row) {
 // LAN and WebRTC use the same wire format. Ability IDs are data, never
 // arbitrary object keys supplied by the remote player.
 function validZone(name,caster,side,f) {
-  if (name==="meteor" || !validSeat(caster) || !spellSchools[f.factions[caster]].includes(name)) return false;
+  if (name==="meteor" || name==="watch" || !validSeat(caster) || !spellSchools[f.factions[caster]].includes(name)) return false;
   return side===undefined || (caster===side ? f.powers.includes(name) : name!=="scout");
 }
 function validPowers(f,side) {
@@ -95,6 +95,8 @@ function validEvent(e,side,f) {
   if (["capture","lost","build","built","discover"].includes(e.kind))
     return validSeat(e.side) && (e.kind!=="discover" || side===undefined || side===e.side)
       && mapFor(f.map,f.layout).sites.some(s=>s.x===e.x && s.z===e.z);
+  if (e.kind==="power" && e.name==="watch") return validSeat(e.side) && (side===undefined || e.side===side)
+    && f.factions[e.side]===2 && f.powers.includes("watch") && validRally(e.x,e.z,f.map);
   if (e.kind==="power") return validZone(e.name,e.side,side,f) && validRally(e.x,e.z,f.map);
   if (e.kind!=="unlock" && e.kind!=="learn") return true;
   return (side===undefined || e.side===side) && Number.isInteger(e.tier) && e.tier>=1 &&
@@ -116,6 +118,20 @@ function validUnit(row,factions) {
     && timer(row[16]) && timer(row[17]) && rank(row[18]) && rank(row[19]) && rank(row[20])
     && timer(row[21]) && row[21]<=3;
 }
+function validJellies(f,side) {
+  if (!Array.isArray(f.jellies) || f.jellies.length>f.factions.length) return false;
+  if (!f.jellies.length) return true;
+  const ids=new Set(f.units.map(u=>u[0])),owners=new Set();
+  for(const row of f.jellies) {
+    if (!Array.isArray(row) || row.length!==6) return false;
+    const [id,owner,x,z,hp,hit]=row;
+    if (!validSeat(owner) || f.factions[owner]!==2 || (owner===side && !f.powers.includes("watch")) ||
+        !Number.isSafeInteger(id) || id<1 || ids.has(id) || owners.has(owner) ||
+        !validRally(x,z,f.map) || !(Number.isFinite(hp) && hp>0 && hp<=MAGIC.watch.hp) || !timer(hit) || hit>.19) return false;
+    ids.add(id);owners.add(owner);
+  }
+  return true;
+}
 export function validState(f,side,battle,rematch=false) {
   if (f?.kind!=="frame" || f.version!==DUEL_VERSION || !validMap(f.map) ||
       !Number.isInteger(f.layout) || f.layout<0 || f.layout>=mapLayouts(f.map)) return false;
@@ -133,6 +149,7 @@ export function validState(f,side,battle,rematch=false) {
     && f.shrines.every((row,i)=>validSite(row,sites[i]))
     && Array.isArray(f.units) && f.units.length<=MAX_SQUADS*2
     && f.units.every((row,i)=>validUnit(row,f.factions) && (!i || row[0]>f.units[i-1][0]))
+    && validJellies(f,side)
     && Array.isArray(f.upgrades) && f.upgrades.length===4 && f.upgrades.every(rank)
     && validProject(f.research)
     && (f.rally===null || Array.isArray(f.rally) && f.rally.length===2 && validRally(...f.rally,f.map))
@@ -143,7 +160,7 @@ export function validState(f,side,battle,rematch=false) {
       && Number.isSafeInteger(row[2]) && row[2]>(i?f.queue[i-1][2]:0))
     && Array.isArray(f.events) && f.events.every(e=>validEvent(e,side,f)) && Array.isArray(f.shots)
     && f.shots.every(s=>Array.isArray(s) && shotKinds.has(s[0]) && validSeat(s[1]) && s.slice(2).every(Number.isFinite)
-      && (s[0]==="arrows"?s.length===9 && rank(s[8]):s.length===8));
+      && (s[0]==="arrows"?s.length===9 && rank(s[8]):s[0]==="stone"?s.length===9 && Math.abs(s[8])===1:s.length===8));
 }
 
 // Only relay player intent. The match host owns prices, targets, spell timers,
@@ -183,7 +200,7 @@ export function perform(b,side,action,view=null) {
   if (!group.length) return;
   if (hold===true) return b.command(group,null,null,true);
   if (target!=null) {
-    const enemy=[...b.army(1-side),b.keeps[1-side]].find(u=>id(u)===target);
+    const enemy=[...b.army(1-side),b.keeps[1-side],...b.jellies].find(u=>u.side!==side && id(u)===target);
     // Attack Keep uses a fixed objective even when its walls are in fog.
     if (enemy && (enemy.type==="keep" || b.visible(side,enemy))) b.command(group,null,enemy);
   } else if (valid) b.command(group,{x:point.x,z:point.z});
@@ -214,8 +231,10 @@ export function frame(b,countdown,view) {
   const {side}=view;
   const shown=point=>b.visible(side,point);
   const units=b.units.filter(shown);
+  const jellies=b.jellies.filter(shown);
   for (const u of units) view.discover(u);
-  const targets=new Set([...units,...b.keeps]);
+  for (const j of jellies) view.discover(j);
+  const targets=new Set([...units,...jellies,...b.keeps]);
   const targetId=t=>targets.has(t)?view.id(t):0;
   const keepInSight=b.keeps.map(k=>b.keepVisible(side,k));
   const archerInSight=units.some(u=>u.side!==side && u.type==="bow");
@@ -250,6 +269,7 @@ export function frame(b,countdown,view) {
         Math.min(3,remaining(u.burn||0))
       ];
     }).sort((a,b)=>a[0]-b[0]),
+    jellies:jellies.map(j=>[view.id(j),j.side,...xy(j),positive(j.hp),remaining(j.hit)]),
     keeps:b.keeps.map(k=>keepInSight[k.side]?[positive(k.hp),remaining(k.hit),k.max]:null),
     // null = undiscovered, [] = known terrain only. Neither transmits control,
     // progress or occupancy. The map itself supplies the landmark position.
@@ -257,7 +277,7 @@ export function frame(b,countdown,view) {
       ? [s.side,round(s.progress),s.built,remaining(s.remaining),s.contested]
       : b.knownSite(s,side)?[]:null),
     shots:shots.map(s=>[s.kind,s.side,round(s.start),round(s.end),...xy(s.from),...xy(s.to),
-      ...(s.kind==="arrows"?[s.arrow||0]:[])]),
+      ...(s.kind==="arrows"?[s.arrow||0]:s.kind==="stone"?[s.arm]:[])]),
     gold:Math.floor(b.gold[side]),kills:b.winner===null?0:b.kills[side],recruited:b.recruited[side],
     queue:b.queues[side].map(({type,remaining,id})=>[type,round(remaining),id]),
     rally:b.rallies[side]?xy(b.rallies[side]):null,
@@ -309,6 +329,13 @@ export function applyFrame(b,f) {
     return u;
   });
   for (const u of existing.values()) u.hp=0;
+  for (const j of b.jellies) j.hp=0;
+  b.jellies=f.jellies.map(([id,side,x,z,hp,hit])=>{
+    const j=b.jellies.find(j=>j.id===id) || {id,type:"watch",max:MAGIC.watch.hp};
+    Object.assign(j,{side,x,z,hp,hit});
+    targets.set(id,j);
+    return j;
+  });
   f.units.forEach((row,i)=>{
     const u=b.units[i], order=row[14];
     u.target=targets.get(row[13])||null;
@@ -316,7 +343,7 @@ export function applyFrame(b,f) {
       targets.has(order)?{target:targets.get(order)}:null;
   });
   b.shots=f.shots.map(([kind,side,start,end,x,z,x2,z2,arrow])=>
-    ({kind,side,start,end,from:{x,z},to:{x:x2,z:z2},...(kind==="arrows"?{arrow}:{})}));
+    ({kind,side,start,end,from:{x,z},to:{x:x2,z:z2},...(kind==="arrows"?{arrow}:kind==="stone"?{arm:arrow}:{})}));
   b.events.push(...f.events);
   if (b.events.length>200) b.events.splice(0,b.events.length-200);
 }

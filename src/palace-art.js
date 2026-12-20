@@ -41,11 +41,12 @@ export function assemble(parent,core,outer,crown) {
   const court=new T.Group();
   parent.add(court);
   const body=core.finish(court);
-  const build=growKeep(body,outer.finish(court),crown.finish(court));
+  const spire=crown.finish(court);
+  const build=growKeep(body,outer.finish(court),spire);
   const grow=(time,rank,portrait,work)=>{
     court.scale.z=portrait?.8:1;
     court.position.z=portrait?-.65:0;
     build(time,rank,portrait,work);
   };
-  return {body,grow};
+  return {body,grow,spire};
 }

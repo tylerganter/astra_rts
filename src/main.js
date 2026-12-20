@@ -249,7 +249,7 @@ class Game {
   }
   activeTarget(hit) {
     const b=this.b;
-    const active=hit.type==="keep"?b.keeps.includes(hit):b.units.includes(hit);
+    const active=b.units.includes(hit) || b.keeps.includes(hit) || b.jellies.includes(hit);
     return !!hit.hp && active && b.visible(b.player,hit);
   }
   // Used only for deliberate orders. A normal press on friendly architecture
@@ -321,6 +321,11 @@ class Game {
     if(site && siteOwner===b.player && site.side!==b.player && button!==2) return;
     this.site.close();
     const inspect=button!==2 || !this.selected.size;
+    if(hit?.type==="watch" && (hit.side===b.player || !this.selected.size)) {
+      const tip=hit.side===b.player?t("Recast to replace","Rievocala per sostituirla"):
+        t("Destroy it to cut off sight","Distruggila per togliere la visuale");
+      return this.notify(magicName("watch")+" · "+Math.ceil(hit.hp)+t(" HP · "," PV · ")+tip);
+    }
     if(site?.side===b.player && inspect) return this.site.open(site);
     if(hit && hit.side===b.player && inspect) {
       if(hit.type==="keep") return forge(this,"castle");

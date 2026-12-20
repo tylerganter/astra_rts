@@ -130,7 +130,8 @@ export function openPowers(game,focus) {
         <div class="powerArt">${spellIcon(id,"choice")}</div>
         <h3>${magicName(id)}</h3>
         <p>${magicHint(id)}</p>
-        <small>${id==="meteor"?t("Impact ","Impatto "):t("Duration ","Durata ")}${seconds(MAGIC[id].duration)}
+        <small>${id==="watch"?MAGIC.watch.hp+t(" HP"," PV"):
+          (id==="meteor"?t("Impact ","Impatto "):t("Duration ","Durata "))+seconds(MAGIC[id].duration)}
           <br>${recharge(id)}</small>
         <button class="action primary" data-learn="${id}"></button>
       </div>`).join("");

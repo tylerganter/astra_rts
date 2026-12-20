@@ -17,9 +17,11 @@ Every army fields swordsmen, pikemen, cavalry and archers. Each also has two exc
 | Bloom | Recover 4 HP per second in the field after five seconds without damage | Toad sage heals nearby allies | Sun dragon flies over rivers and burns packed formations |
 | Gloam | See two tiles farther and reveal hidden groves at greater range | Sporelings hit clusters | Moon moth slows pursuers and captures undefended sites twice as fast |
 | Tide | Ground squads move 12% faster | Bell jelly chains lightning between two enemies | Leviathan swims 65% faster in open water and stops cavalry charges with waves |
-| Cinder | Melee squads hit 30% harder below half health and deal 10% more damage to castles | Phoenix burns nearby enemies on a fast, close flyby | Kiln Titan stuns groups, smashes gates and dismantles watchtowers twice as fast |
+| Dune | Melee squads hit 30% harder below half health and deal 10% more damage to castles | Sunbird burns nearby enemies on a fast, close flyby | Mesa Titan stuns groups, smashes gates and dismantles watchtowers twice as fast |
 
 **Prism Crossing** offers a direct rainbow bridge and two outer crossings. **Split Falls** forces a choice between the two flanks. **Moonlit Isle** has two staggered rivers and four bridges. Its moon dial records each discovery.
+
+As Tide, choose **Watch Jelly** at 200 combat points to place a floating lookout. It reveals a nine-tile radius, including hidden groves. Enemies can target its bell or eye badge to destroy it. It has 120 HP, costs no squad slot and cannot capture sites. Casting again after 34 seconds replaces the old jelly.
 
 Choose **Battlefield → Large · 4×** for four times the playable area at the same unit size and zoom range. Start at your castle and use the minimap to explore. A tablet or desktop gives you more room for controls. Phones can play all six maps.
 
@@ -39,7 +41,7 @@ All sites start neutral. Classic maps have two bridge flags, two public groves a
 - Swords counter pikes, pikes stop cavalry and cavalry trample swords. Protect archers behind the line. They always have 158 HP, even at maximum armor. Arrow research still improves their attacks.
 - Your castle makes 6 gold per second. Each side starts with 180 gold and one sword squad. Every uncontested grove or bridge flag adds 2 gold per second. Send a squad to hold a site alone for three seconds to claim it. Raids interrupt income immediately.
 - Tap the gold counter for an income breakdown. If a raid interrupts income, the rate turns orange. Select troops, tap the threatened grove, flag or tower, then choose **Defend here** (the shield on narrow screens). Tap a captured bridge flag to build a watchtower. It takes five seconds of enemy occupation to dismantle it before capture can begin.
-- Upgrades take time and share one research slot. The training queue keeps running separately. Castle I takes 11 seconds and costs 340 gold. It unlocks one champion at a time, including recruits still training. Both castle levels improve sight, health and defensive fire. Troops change equipment as soon as research finishes.
+- Upgrades take time and share one research slot. The training queue keeps running separately. Castle I takes 11 seconds and costs 340 gold. It unlocks one champion at a time, including recruits still training. Castle I adds two alternating catapults that damage clusters of ground troops. Castle II raises a central lookout. Health, damage, range and sight improve at both levels. Troops change equipment as soon as research finishes.
 - The gear opens Settings. Choose English or Italiano, change sound and music, read the field guide or open a QR invite. Tyler’s blog opens in a new tab. Solo battles pause in menus. A friend duel continues while you use a menu. Music is opt-in and the browser saves your preferences when storage is available.
 - The enemy castle and its defenders disappear beyond your sight. Swordsmen can scout the other bank. The attack command can still send squads toward the castle through the fog.
 - Idle squads under fire pursue nearby shooters, try to dismantle hostile towers and evade fliers they can't hit. Hold keeps a squad on its spot. Archers need to enter castle bolt range to attack the walls.
@@ -93,6 +95,7 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run balance:v3` | Compare faction pairs across all maps and layouts |
 | `WAVES=1 npm run balance:units` | Formation counters, equipment, specialist and training comparisons |
 | `WAVES=1 npm run balance:elite` | Specialist and champion counterplay, raids and sieges |
+| `npm run test:watch` | Deploy a Watch Jelly, inspect it and destroy it on desktop and a phone layout |
 | `npm run test:champions` | Pick champions and order river crossings with a mouse or touch |
 | `npm run test:art` | All 24 playable unit models, equipment and formations |
 | `npm run test:touch` | Touch selection, target movement, death, drag, pinch and pan |
@@ -117,7 +120,7 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:music` and `npm run test:river` | Audio and river motion checks |
 | `npm run preview` and `npm run look` | Screenshots and late-game layouts under test-output |
 | `npm run test:castles` | Side-by-side 3D comparison of all castle ranks |
-| `npm run record:castles` and `npm run record:river` | Time-lapse of both builds and water preview using ffmpeg |
+| `npm run record:castles` and `npm run record:river` | Construction time-lapse and water preview with ffmpeg. Set `PAIR=tidal` for Tide and Dune |
 
 After changing the troop models or castle geometry, run `npm run art:equipment` and then `npm run build` to update the thumbnails in the forge. Use `npm run test:castles` for a standalone view of every castle rank without moving scouts in the live game.
 

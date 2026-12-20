@@ -29,9 +29,10 @@ function castle(scene,side,faction,map) {
     const growth=level+(reduce.matches?0:work);
     root.position.x=x-(foreground?1.48+growth*.49:0);
     root.scale.y=keep.hp?(foreground?.875-.037*growth:portrait?1-.043*growth:1):Math.max(.12,root.scale.y*.84);
-    lights(time,level,portrait,work);
+    const missile=level>0 && battle.shots?.find(s=>s.side===side && s.kind==="stone");
+    lights(time,level,portrait,work,battle.time,missile);
   };
-  return {animate,pick:(world,x,y,touch,modelOnly)=>
+  return {animate,muzzle:lights.muzzle,pick:(world,x,y,touch,modelOnly)=>
     keepGroup.visible && keep.hp>0 && contains(world,keep,x,y,touch,modelOnly)?keep:null};
 }
 

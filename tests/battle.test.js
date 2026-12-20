@@ -3,7 +3,7 @@ import {clearings} from "../src/maps.js";
 import assert from "node:assert/strict";
 import {
   Battle, DRAW, POWER_TIERS, TYPES, ROSTER, MAX_SQUADS, MAGIC, KEEP_X, EDGE, LANES, distance, groundPoint,
-  REALMS, UPGRADES, TOWER, BUFF, KEEP_HP, rosterFor
+  REALMS, UPGRADES, TOWER, BUFF, KEEP_HP, rosterFor, CATAPULT
 } from "../src/battle.js";
 
 const dt=1/30;
@@ -808,7 +808,7 @@ test("180 starting gold can fund a mixed opening or be saved for technology",()=
 });
 
 test("saving from the opening unlocks one champion per army after construction",()=>{
-  assert.deepEqual(REALMS,["Bloom","Gloam","Tide","Cinder"]);
+  assert.deepEqual(REALMS,["Bloom","Gloam","Tide","Dune"]);
   for(const side of [0,1]) for(const faction of REALMS.keys()) {
     const rival=(faction+1)%REALMS.length;
     const b=new Battle(side,1,true,{factions:side?[rival,faction]:[faction,rival]});
@@ -1207,7 +1207,7 @@ test("a castle upgrade increases keep health, bolt range and damage",()=>{
   assert.equal(keep.hp,initial+BUFF.castle);
   assert.equal(keep.max,initial+BUFF.castle);
   advance(b,.1);
-  assert.equal(b.shots[0].kind,"bolt");
+  assert.equal(b.shots[0].kind,"stone");
   assert.ok(b.shots[0].damage>31);
   advance(b,1);
   assert.ok(target.hp<target.max-31);
@@ -1576,4 +1576,31 @@ test("simultaneous sieges can draw after castle expansion",()=>{
   assert.deepEqual(b.keeps.map(k=>k.hp),[0,0]);
   assert.equal(b.winner,DRAW);
   assert.deepEqual(b.kills,[1,1]);
+});
+
+test("catapults alternate and scatter chips against enemy ground formations only",()=>{
+  for(const side of [0,1]) {
+    const b=field(),keep=b.keeps[side],enemy=1-side;
+    const x=keep.x+(side?-7:7);
+    const target=b.spawn(enemy,"sword",x,0),close=b.spawn(enemy,"pike",x,2);
+    const far=b.spawn(enemy,"bow",x,-CATAPULT.radius-.1);
+    const friend=b.spawn(side,"pike",x,-1),bird=b.spawn(enemy,"dragon",x,1);
+    b.shoot(keep,target,27);
+    equip(b,side,"castle");
+    for(let i=0;i<3;i++) b.shoot(keep,target,33);
+    const [bolt,stone,left,right]=b.shots;
+    assert.equal(bolt.kind,"bolt","a projectile already in flight stays a bolt");
+    assert.deepEqual([stone.arm,left.arm,right.arm],[1,-1,1]);
+    assert.ok(stone.end>bolt.end);
+    b.impact(stone);
+    assert.equal(target.hp,target.max-33);
+    assert.ok(Math.abs(close.hp-(close.max-CATAPULT.splash*33))<.0001);
+    for(const u of [friend,far,bird]) assert.equal(u.hp,u.max);
+    assert.deepEqual(b.points,[0,0]);
+    const hp=target.hp;
+    b.shoot(keep,bird,33);
+    b.impact(b.shots.at(-1));
+    assert.equal(target.hp,hp,"an airborne impact should not damage troops below");
+    assert.equal(bird.hp,bird.max-33);
+  }
 });

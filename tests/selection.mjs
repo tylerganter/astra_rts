@@ -93,8 +93,11 @@ async function check(p,input,faction,width,touch) {
     // Offsets from the keep's projected center, in map units. Sample the
     // upper pavilion and side walls, including the outer silhouette.
     const offset=(x,y)=>[home.x+w.ppu*x,home.y+w.ppu*y].map(Math.round);
-    const roof=w.portrait ? side?offset(1,-3.55):offset(.48,-2.3)
-      : side?offset(1.02,-3.81):offset(.15,-4.44);
+    // The starting fort has no high lookout yet. Use the actual projected
+    // dome or rock position, including the foreground keep's portrait shift.
+    const root=w.keeps.children[side].children[0];
+    const summit=root.localToWorld(root.position.clone().set(0,faction===3?6.5:4.2,-.42));
+    const roof=w.screen(summit.x,summit.z,summit.y).map(Math.round);
     const wall=w.portrait ? side?offset(2.62,.9):offset(-2.7,2.46)
       : side?offset(2.65,-.1):offset(-2.6,1.42);
     const at=(x,z,h=0)=>w.screen(x,z,h).map(Math.round);
