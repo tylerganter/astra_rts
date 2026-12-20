@@ -38,6 +38,8 @@ export class World {
     renderer.shadowMap.autoUpdate=false;
     renderer.shadowMap.needsUpdate=true;
     const scene=this.scene=new T.Scene();
+    this.actors=new T.Group();
+    scene.add(this.actors);
     scene.background=new T.Color(0x99b097);
     this.camera=new T.OrthographicCamera(-35,35,25,-25,.5,230);
     const sky=new T.HemisphereLight(0xe1efff,0xffdfa6,1.92);
@@ -127,10 +129,10 @@ export class World {
   pickPost(x,y,touch=false) {
     return this.crossings.pickPost(this,x,y,touch);
   }
-  render(t,battle) {
+  render(t,battle,showcase=false) {
     this.waterClock.value=this.reduceMotion.matches?0:t;
     this.lanterns(t,this.portrait);
-    this.castles.forEach(c=>c.animate(t,battle,this.portrait));
+    this.castles.forEach(c=>c.animate(t,battle,this.portrait,showcase));
     this.crossings.animate(t,battle,this.portrait);
     this.renderer.render(this.scene,this.camera);
   }

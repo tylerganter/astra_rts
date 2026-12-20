@@ -17,7 +17,7 @@ import {t} from "./i18n.js";
 import {unitName,unitHint,stageName,magicName,recruitMessage} from "./terms.js";
 import {cardTip,fieldText,aimLabel,economyTip,goldBreakdown,startHint} from "./field-text.js";
 import {crestClass} from "./picker.js";
-import {paused,finished,multiplayer,battleSetup,nextLayout} from "./menus.js";
+import {paused,finished,multiplayer,battleSetup,nextLayout,sides} from "./menus.js";
 
 const $=id=>document.getElementById(id);
 const put=(el,value)=>{if(el.textContent!==String(value)) el.textContent=value};
@@ -31,8 +31,8 @@ class Game {
     this.music=false;
     try {this.music=localStorage.getItem("bloom-groove")==="yes"} catch {}
     this.w=new World($("world"));
-    this.luce=new Luce(this.w.scene);
-    this.troops=troops(this.w.scene);
+    this.luce=new Luce(this.w.actors);
+    this.troops=troops(this.w.actors);
     this.overlay=new Overlay(this.w,$("field"),$("mini"));
     this.selected=new Set();
     this.now=0;
@@ -40,14 +40,15 @@ class Game {
     this.setup();
     this.site=new SitePanel(this);
     this.updateInput=controls(this);
-    this.reset(new Battle(0,1,false,{layout:nextLayout(0)}));
+    const opening={faction:0,opponent:1,map:0,difficulty:1};
+    this.reset(new Battle(0,1,false,{layout:nextLayout(0)}),null,opening);
     if(__DUELS__ && hasInvite()) multiplayer(this);
+    else battleSetup(this);
     this.last=performance.now();
     requestAnimationFrame(t=>this.frame(t));
   }
   setup() {
     for(const el of document.querySelectorAll("[data-icon]")) el.outerHTML=icon(el.dataset.icon);
-    $("setupBattle").onclick=()=>battleSetup(this,true);
     $("upgrades").onclick=()=>forge(this);
     $("supply").onclick=()=>reinforcements(this);
     setupPowers(this);
@@ -128,7 +129,10 @@ class Game {
       this.last=performance.now();
     });
   }
-  reset(battle,session=null) {
+  reset(battle,session=null,opening=null) {
+    this.opening=opening;
+    document.body.classList.toggle("opening",!!opening);
+    this.w.actors.visible=!opening;
     this.b=battle;this.session=session;
     document.body.dataset.faction=String(battle.factions[battle.player]);
     this.w.setMap(battle.map,battle.factions);
@@ -196,7 +200,6 @@ class Game {
   orderUI() {
     const chosen=this.selected.size>0;
     $("orders").hidden=!chosen||!!this.aim;
-    $("setupBattle").hidden=!!this.session||this.b.started||chosen||!!this.aim;
     $("caption").hidden=chosen||!!this.aim;
     put($("caption").firstElementChild,this.b.started || this.session
       ? t("Recruit troops","Recluta truppe") : startHint());
@@ -477,6 +480,13 @@ class Game {
   }
   draw(dt) {
     const b=this.b;
+    if(this.opening) {
+      // Use the same castle positions as the match. The backdrop is only
+      // drawn when the selection or screen changes, with the clock stopped.
+      this.w.setMap(b.map,sides(this.opening));
+      this.w.render(0,b,true);
+      return;
+    }
     const people=this.troops(b,this.now,dt,this.selected,this.w.portrait);
     this.luce.draw(b,this.now,dt);
     this.w.render(this.now,b);

@@ -1,4 +1,5 @@
 // Run after building. Test the standalone game through the same controls a player uses.
+import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {resolve} from "node:path";
@@ -69,6 +70,7 @@ async function check(mobile) {
     return gold>20;
   },point);
   await page.goto(url);
+  await startSolo(page);
   await page.locator("#sword").waitFor();
   await page.evaluate(()=>document.fonts.ready);
   await advance(.2);

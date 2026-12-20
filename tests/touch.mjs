@@ -1,5 +1,6 @@
 // After building, run node tests/touch.mjs. Bundle current input code in memory.
 // Only this test bundle exposes the game. All gestures go through Chrome's touch pipeline.
+import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {resolve} from "node:path";
@@ -19,6 +20,7 @@ try {
   await page.addInitScript(()=>{window.requestAnimationFrame=()=>0});
   await page.route("**/*",route=>route.fulfill({contentType:"text/html",body:html}));
   await page.goto("https://touch.invalid/");
+  await startSolo(page);
   await page.evaluate(()=>document.fonts.ready);
   assert.deepEqual(errors,[]);
   const session=await page.context().newCDPSession(page);

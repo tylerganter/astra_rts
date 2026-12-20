@@ -15,16 +15,25 @@ const web=await readFile("blog/assets/bloom-vs-gloam.html","utf8");
 const css=web.match(/<style>([\s\S]*?)<\/style>/)[1];
 const built=await build({
   stdin:{contents:`
-    import {openLobby} from "./src/lobby.js";
+    import {Battle} from "./src/battle.js";
+    import {battleSetup} from "./src/menus.js";
     import {getLanguage,setLanguage} from "./src/i18n.js";
     const m=document.getElementById("menu");
+    // Load the actual welcome screen and lobby without needing WebGL in
+    // headless Firefox. A room error should leave the solo draft intact.
+    const game={
+      b:new Battle(),menu:m,w:{portrait:true},opening:{map:0,faction:0,opponent:1,difficulty:1},
+      reset(b,session,opening){this.b=b;this.session=session;this.opening=opening;m.close()}
+    };
     const cases=[];
-    let attempts=0,chosen;
+    let attempts=0,chosen,restored=false;
     function enter() {
       attempts=0;
-      openLobby({onExit(){m.close()}});
-      for (const [name,value] of [["map",1],["faction",3],["seat",1]])
+      battleSetup(game);
+      for (const [name,value] of [["map",1],["faction",3]])
         m.querySelector("button[data-"+name+"='"+value+"']").click();
+      m.querySelector("#setupFriend").click();
+      m.querySelector("button[data-seat='1']").click();
       chosen=["map","faction","seat"].map(name=>m.querySelector("button[data-"+name+"][aria-pressed=true]").innerText);
       m.querySelector("#lobbyGo").click();
     }
@@ -39,11 +48,14 @@ const built=await build({
       });
       if(cases.length===1) {
         m.querySelector("#lobbyExit").click();
+        restored=m.open && !game.lobby && !!m.querySelector("#setupFriend") &&
+          !!m.querySelector("#soloSetup [data-map='1'][aria-pressed=true]") &&
+          !!m.querySelector("#soloSetup [data-faction='3'][aria-pressed=true]");
         setLanguage("it");
         return enter();
       }
       fetch("/report",{method:"POST",body:JSON.stringify({
-        secure:isSecureContext,webrtc:typeof RTCPeerConnection,cases
+        secure:isSecureContext,webrtc:typeof RTCPeerConnection,cases,restored
       })});
     }).observe(m,{subtree:true,childList:true});
     if(typeof RTCPeerConnection==="undefined") enter();
@@ -62,7 +74,7 @@ const server=createServer((req,res)=>{
   }
   if(req.url!=="/"){res.writeHead(404);res.end();return}
   res.setHeader("Content-Type","text/html; charset=UTF-8");
-  res.end('<!doctype html><meta charset="utf-8"><style>'+css+'</style><dialog id="menu"></dialog><script>'+built.outputFiles[0].text+'</script>');
+  res.end('<!doctype html><meta charset="utf-8"><title>QR test</title><style>'+css+'</style><body class="opening"><div id="tip" hidden></div><dialog id="menu"></dialog><script>'+built.outputFiles[0].text+'</script>');
 });
 let timer,child;
 try {
@@ -78,6 +90,7 @@ try {
   assert.equal(code,0);
   assert.equal(report.secure,true);
   assert.equal(report.webrtc,"undefined");
+  assert.equal(report.restored,true);
   assert.deepEqual(report.cases.map(c=>c.lang),["en","it"]);
   for (const c of report.cases) {
     assert.equal(c.attempts,2);

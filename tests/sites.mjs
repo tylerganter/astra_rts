@@ -1,5 +1,6 @@
 // Exercise the handoff between bridge controls without clearing the army
 // or closing a site in between. Use the same dimensions as the blog embeds.
+import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {gameFixture} from "./game-fixture.mjs";
@@ -72,6 +73,7 @@ try {
     },lang);
     await p.route("**/*",r=>r.fulfill({contentType:"text/html",body:html}));
     await p.goto("https://bridge.invalid/");
+    await startSolo(p);
     await p.evaluate(()=>document.fonts.ready);
     const tap=xy=>mobile?p.touchscreen.tap(...xy):p.mouse.click(...xy);
     for(const [width,height] of sizes) {

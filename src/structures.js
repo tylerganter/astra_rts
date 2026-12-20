@@ -15,11 +15,11 @@ function castle(scene,side,faction,map) {
   scene.add(keepGroup);
   const lights=stage(root,faction),contains=keepPicker(root);
   let keep;
-  const animate=(time,battle,portrait)=>{
+  const animate=(time,battle,portrait,showcase=false)=>{
     keep=battle.keeps[side];
-    keepGroup.visible=showKeep(battle,keep);
+    keepGroup.visible=showcase || showKeep(battle,keep);
     if(!keepGroup.visible) return;
-    const level=Math.round((keep.max-KEEP_HP)/BUFF.castle);
+    const level=showcase?2:Math.round((keep.max-KEEP_HP)/BUFF.castle);
     const job=battle.research[side];
     const work=side===battle.player && job?.type==="castle" ? 1-job.remaining/job.duration : 0;
     root.rotation.y=portrait?-Math.PI/2+(side?-.195:.195):direction(side)*.257;

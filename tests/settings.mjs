@@ -1,3 +1,4 @@
+import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {mkdir,readFile} from "node:fs/promises";
 import {launchChrome} from "./peer-browser.mjs";
@@ -16,6 +17,7 @@ async function watch(p) {
   p.on("websocket",ws=>errors.push("Unexpected connection to "+ws.url()));
   await p.route("**/*",r=>r.request().url()===url?r.fulfill({contentType:"text/html",body:html}):r.abort());
   await p.goto(url);
+  await startSolo(p);
   await p.locator("#sword").waitFor();
   await p.evaluate(()=>document.fonts.ready);
 }
@@ -50,14 +52,12 @@ try {
   const tap=sel=>p.tap(sel);
   assert.equal(await p.locator("nav button:not(.time)").count(),1);
   assert.equal(await p.getAttribute("#pause","aria-label"),"Settings");
-  assert.ok(await p.isVisible("#setupBattle"));
-  assert.ok(!await p.isVisible("#powers"));
+  assert.equal(await p.locator("#setupBattle").count(),0);
+  assert.ok(await p.isVisible("#powers") && !await p.isVisible("#orders"));
   await tap("#all");
-  assert.ok(await p.isVisible("#powers"));
-  assert.ok(!await p.isVisible("#setupBattle"));
+  assert.ok(await p.isVisible("#powers") && await p.isVisible("#orders"));
   await tap("#clear");
-  assert.ok(!await p.isVisible("#powers"));
-  assert.ok(await p.isVisible("#setupBattle"));
+  assert.ok(await p.isVisible("#powers") && !await p.isVisible("#orders"));
   assert.equal(await p.locator("#luce,#toggle,#music,#friend,#help").count(),0);
   await tap("#pause");
   await inspect(p,"prefs-en");
@@ -95,7 +95,7 @@ try {
   assert.equal(await label(p,"squadCount"),"1");
   await tap("#bow");
   await p.waitForSelector("#powers");
-  assert.ok(!await p.isVisible("#setupBattle"));
+  assert.equal(await label(p,"reserved"),"+1");
   await tap("#all");
   await tap("#pause");
   const clock=await label(p,"clock"),gold=await label(p,"goldCount");
@@ -160,6 +160,7 @@ try {
   await inspect(p,"luce-gloam-it");
   assert.match(await p.getAttribute("#moth","aria-label"),/Falena lunare/);
   await p.reload();
+  await startSolo(p);
   await p.waitForSelector("#sword");
   assert.equal(await p.getAttribute("html","lang"),"it");
   await tap("#pause");
@@ -168,6 +169,7 @@ try {
   await tap('[data-lang="en"]');
   await tap("#resume");
   await p.reload();
+  await startSolo(p);
   await p.waitForSelector("#sword");
   await tap("#pause");
   assert.equal(await p.isVisible("#luce"),false);

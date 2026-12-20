@@ -3,6 +3,34 @@ import assert from "node:assert/strict";
 import {chromium} from "playwright-core";
 import {ROSTER,UPGRADES} from "../src/battle.js";
 
+export async function expectWelcome(page) {
+  await page.waitForSelector("body.opening #menu[open] #soloSetup");
+  for (const id of ["start","setupSettings","setupFriend"]) assert.ok(await page.isVisible("#"+id),id);
+  assert.equal(await page.locator("#lobby, #menu[data-lobby]").count(),0);
+  assert.equal(await page.textContent("#clock"),"00:00");
+}
+
+// A guest can back out before taking the seat. The invitation must be
+// removed from the URL so Play a friend creates a fresh host room.
+export async function cancelJoin(page,base,escape=false) {
+  assert.ok(await page.isVisible("#lobby .mapReadout"));
+  assert.equal(await page.locator("#soloSetup").count(),0);
+  if (escape) await page.keyboard.press("Escape");
+  else await page.tap("#lobbyExit");
+  await expectWelcome(page);
+  assert.equal(page.url(),base);
+  // The lobby's Escape listener is detached. Game hotkeys should still be
+  // inert until the visitor explicitly starts a solo game or joins a room.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("1");
+  await expectWelcome(page);
+  assert.equal(await page.textContent("#reserved"),"");
+  await page.tap("#setupFriend");
+  assert.equal(await page.locator("#lobby button[data-map]").count(),3);
+  await page.tap("#lobbyExit");
+  await expectWelcome(page);
+}
+
 export async function save(page,cost) {
   await page.waitForFunction(n=>Number(document.querySelector("#goldCount").textContent)>=n,cost,{timeout:90000});
 }

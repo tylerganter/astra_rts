@@ -26,7 +26,8 @@ function show(game,markup,close,closeId="dismiss") {
 
 function guide(game) {
   const back=()=>paused(game);
-  show(game,guideBody(game)+standard("guideReturn",t("Back","Indietro"),true),back,"back");
+  const current=game.opening?{b:soloBattle(game.opening,game.b)}:game;
+  show(game,guideBody(current)+standard("guideReturn",t("Back","Indietro"),true),back,"back");
   $("guideReturn").onclick=back;
 }
 
@@ -36,11 +37,26 @@ export function nextLayout(map,b) {
   if (b?.mapId!==map) return drawLayout(map);
   return b.started ? drawLayout(map,b.layout) : b.layout;
 }
-export function battleSetup(game,direct=false) {
+export function sides({faction,opponent}) {
+  return faction%2?[opponent,faction]:[faction,opponent];
+}
+
+function soloBattle(draft,previous) {
+  const {faction,map,difficulty}=draft;
+  const player=faction%2;
+  return new Battle(player,difficulty,false,{map,layout:nextLayout(map,previous),factions:sides(draft)});
+}
+
+export function battleSetup(game) {
   if(game.session) return;
-  const {b}=game;
-  let difficulty=b.difficulty, faction=b.factions[b.player], opponent=b.factions[b.enemy], map=b.mapId;
-  show(game,`<section id="soloSetup"><h2>${t("New battle","Nuova battaglia")}</h2>
+  const {b,opening}=game;
+  // Keep first-run choices across Settings and canceled invitations. New
+  // battle in a running game uses a separate draft until Start is pressed.
+  const draft=opening || {difficulty:b.difficulty,faction:b.factions[b.player],opponent:b.factions[b.enemy],map:b.mapId};
+  const heading=opening?document.title:t("New battle","Nuova battaglia");
+  show(game,`<section id="soloSetup" aria-labelledby="setupTitle">
+    <h2 id="setupTitle" tabindex="-1">${heading}</h2>
+    ${opening?`<button class="round" id="setupSettings" aria-label="${t("Settings","Impostazioni")}">${icon("gear")}</button>`:""}
     <div class="setupScroll">
       <div id="setupChoices"></div>
       <div class="enemySetup">
@@ -51,15 +67,26 @@ export function battleSetup(game,direct=false) {
       <p class="dim" id="description"></p>
       ${b.started&&b.winner===null?"<p>"+t("This will replace the current battle.","La battaglia in corso verrà sostituita.")+"</p>":""}
     </div>
-    ${standard("start",icon("sword")+t("Start battle","Inizia la battaglia"),true)}</section>`,
-    ()=>direct?game.menu.close():paused(game),"back");
+    <div class="setupActions">
+      ${opening&&__DUELS__?standard("setupFriend",icon("qr")+t("Play a friend","Sfida un amico")):""}
+      ${standard("start",icon("sword")+t("Start battle","Inizia la battaglia"),true)}
+    </div></section>`,
+    opening?null:()=>paused(game),"back");
+  if(opening) {
+    $("setupSettings").onclick=()=>paused(game);
+    if(__DUELS__) $("setupFriend").onclick=()=>multiplayer(game);
+  }
   const rival=$("rival");
-  rival.value=opponent;
-  rival.onchange=()=>{opponent=+rival.value};
-  $("setupChoices").append(choicePanel({faction,map,onFaction:id=>{
-    if(opponent===id && faction!==id) rival.value=opponent=faction;
-    faction=id;
-  },onMap:id=>map=id}));
+  rival.value=draft.opponent;
+  const preview=()=>{
+    if(opening && !game.w.portrait) game.draw(0);
+  };
+  rival.onchange=()=>{draft.opponent=+rival.value;preview()};
+  $("setupChoices").append(choicePanel({faction:draft.faction,map:draft.map,onFaction:id=>{
+    if(draft.opponent===id && draft.faction!==id) rival.value=draft.opponent=draft.faction;
+    draft.faction=id;
+    preview();
+  },onMap:id=>draft.map=id}));
   function choose(id,sel,fn) {
     const items=[...$(id).children];
     function pick(i) {
@@ -69,20 +96,19 @@ export function battleSetup(game,direct=false) {
     items.forEach((el,i)=>el.onclick=()=>pick(i));
     pick(sel);
   }
-  choose("level",difficulty,i=>{
-    difficulty=i;
+  choose("level",draft.difficulty,i=>{
+    draft.difficulty=i;
     $("description").textContent=[
       t("A slower opening gives you time to explore.","Un inizio tranquillo ti dà tempo per esplorare."),
       t("Your rival scouts the bridges and counters your troops.","Il nemico esplora i ponti e contrasta le tue truppe."),
       t("Expect early raids, enemy spells and bigger sieges.","Preparati a incursioni immediate, incantesimi e grandi assedi.")
     ][i];
   });
+  $("setupTitle").focus({preventScroll:true});
   $("start").onclick=()=>{
-    const player=faction%2;
-    const factions=player?[opponent,faction]:[faction,opponent];
-    game.reset(new Battle(player,difficulty,false,{map,layout:nextLayout(map,b),factions}));
+    game.reset(soloBattle(draft,b));
     const hint=t("Scout the amber rings for hidden gold","Cerca l’oro nei cerchi di funghi ambrati");
-    game.notify((innerWidth>=750?mapName(map)+" · ":"")+hint,3500);
+    game.notify((innerWidth>=750?mapName(draft.map)+" · ":"")+hint,3500);
   };
 }
 
@@ -102,16 +128,16 @@ function soundControls(game) {
 }
 
 export function paused(game,discovered=game.luce.enabled) {
-  const {b,session}=game;
+  const {b,session,opening}=game;
   const ended=b.winner!==null;
-  const close=()=>ended?finished(game,$("clock").textContent):game.menu.close();
+  const close=()=>opening?battleSetup(game):ended?finished(game,$("clock").textContent):game.menu.close();
   const state=ended?t("Battle over","Battaglia conclusa"):session?t("Live duel · Battle continues","Duello in corso · Senza pausa"):
     t("Battle paused","Partita in pausa");
   const soloInfo=session?"":" · "+REALMS[b.factions[b.player]]+" · "+difficulties()[b.difficulty];
   const again=()=>paused(game,discovered);
   show(game,`<section id="preferences" aria-labelledby="prefTitle">
     <h2 id="prefTitle">${t("Settings","Impostazioni")}</h2>
-    <div class="gameState">${icon(ended?"flag":session?"sword":"pause")}${state}${soloInfo}</div>
+    ${opening?"":`<div class="gameState">${icon(ended?"flag":session?"sword":"pause")}${state}${soloInfo}</div>`}
     <div class="preferencesGroup">
       <div class="languageLine">
         <span id="languageLabel">${t("Language","Lingua")}</span>
@@ -129,11 +155,11 @@ export function paused(game,discovered=game.luce.enabled) {
     </div>
     <div class="settingsActions">
       ${standard("help",icon("book")+t("Field guide","Guida"))}
-      ${session?standard("leave",t("Leave duel","Esci dal duello")):standard("new",icon("sword")+t("New battle","Nuova battaglia"))}
+      ${opening?"":session?standard("leave",t("Leave duel","Esci dal duello")):standard("new",icon("sword")+t("New battle","Nuova battaglia"))}
       ${!session&&__DUELS__?standard("friend",icon("qr")+t("Play a friend","Sfida un amico")):""}
       <a id="blogLink" class="action" href="https://tylerganter.com/blog/" target="_blank" rel="noopener noreferrer"
         aria-label="${t("Tyler’s blog (opens in a new tab)","Blog di Tyler (si apre in una nuova scheda)")}"><i aria-hidden="true"></i>${t("Tyler’s blog","Blog di Tyler")}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10l8-8M3 2h7v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-      ${standard("resume",icon(ended?"flag":"play")+(ended?t("Results","Risultati"):t("Resume","Riprendi")),true)}
+      ${standard("resume",opening?t("Back","Indietro"):icon(ended?"flag":"play")+(ended?t("Results","Risultati"):t("Resume","Riprendi")),true)}
     </div>
   </section>`,close);
   $("resume").onclick=close;
@@ -164,7 +190,7 @@ export function paused(game,discovered=game.luce.enabled) {
     $("leave").onclick=()=>game.lobby.leave();
   };
   else {
-    $("new").onclick=()=>battleSetup(game);
+    if(!opening) $("new").onclick=()=>battleSetup(game);
     if(__DUELS__) $("friend").onclick=()=>multiplayer(game,true);
   }
 }
@@ -190,11 +216,11 @@ export function finished(game,time) {
 }
 
 export function multiplayer(game,fromSettings=false) {
-  const solo=game.b;
+  const {b:solo,opening}=game;
   game.menu.oncancel=null;
   $("tip").hidden=true;
   game.lobby=openLobby({
-    side:solo.player,faction:solo.factions[solo.player],map:solo.mapId,
+    side:solo.player,faction:opening?.faction??solo.factions[solo.player],map:opening?.map??solo.mapId,
     onStart:(battle,session)=>game.reset(battle,session),
     onStatus:status=>{game.networkState=status},
     onLeave:reason=>{
@@ -206,7 +232,8 @@ export function multiplayer(game,fromSettings=false) {
     onExit:()=>{
       game.lobby=null;
       if(fromSettings && game.b===solo) return paused(game);
-      game.reset(solo);
+      game.reset(solo,null,opening);
+      if(opening) return battleSetup(game);
       if(solo.started && solo.winner===null) paused(game);
     },
     onRematch:(local,other)=>{if(other&&!local && $("again")) $("again").textContent=t("Accept rematch","Accetta la rivincita")}

@@ -40,9 +40,6 @@ export function aimLabel(aim) {
 // Relabel the existing controls in place. No battle, camera or selection changes.
 export function fieldText(game) {
   document.title=document.querySelector("h1").textContent=t("AI is getting ridiculous!","L’IA sta esagerando!");
-  label("setupBattle",t("Map & faction","Mappa e fazione"));
-  $("setupBattle").dataset.short=t("Map","Mappa");
-  $("setupBattle").querySelector("span").textContent=t("Map & faction","Mappa e fazione");
   label("world",t("Battlefield","Campo di battaglia"));
   label("field",t("Select squads and issue orders here","Seleziona le squadre e impartisci ordini"));
   $("treasure").dataset.tip=t("Gold • ","Oro • ")+economyTip();

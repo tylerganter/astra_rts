@@ -534,6 +534,13 @@ html:lang(it) #preferences .action:not(#resume) {padding-inline:3px;gap:.3em}
   .red #toast.opening {top:auto;bottom:calc(var(--bottom) + var(--cardH) + 61px);text-wrap:balance}
 }
 @media(max-width:740px) and (min-aspect-ratio:10/11) and (max-height:499px) {
-  #toast.opening {left:50%;right:auto;transform:translateX(-50%);top:var(--top);margin:0;
-    max-width:calc(100% - min(58vw,300px));padding:3px 5px;text-wrap:balance;font-size:12px}
+  /* The gold and squad counter is wider than the clock. Center the hint
+     in the free space between them, allowing for landscape safe areas. */
+  #toast.opening {left:calc(var(--left) + 187px);right:calc(var(--right) + 107px);
+    transform:none;top:var(--top);margin:0 auto;width:max-content;
+    max-width:calc(100% - var(--left) - var(--right) - 294px);
+    padding:3px 5px;text-wrap:balance;font-size:12px}
+}
+@media(max-width:455px) and (min-aspect-ratio:10/11) and (max-height:499px) {
+  #toast.opening {left:0;right:0;top:calc(var(--top) + var(--circle) + 54px);max-width:92%}
 }

@@ -1,5 +1,6 @@
 // Run after building. Tap the visible fruit, even with a unit already
 // selected. Check both directions, both cameras and private scouting.
+import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {BASE_INCOME,SITE_INCOME,POWER_TIERS,MAGIC} from "../src/battle.js";
@@ -21,6 +22,7 @@ try {
     },lang);
     await p.route("**/*",r=>r.fulfill({contentType:"text/html",body:html}));
     await p.goto("https://groves.invalid/");
+    await startSolo(p);
     await p.evaluate(()=>document.fonts.ready);
     const act=touch?"tap":"click";
     await p.locator("#treasure")[act]();

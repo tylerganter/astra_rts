@@ -5,7 +5,7 @@
 // FULL=1 adds a siege through victory, then a two-vote rematch.
 // MATCHUP=mirror or MATCHUP=flanks checks a non-default map and pair of factions.
 import assert from "node:assert/strict";
-import {launchChrome,research,save,setRallyAndRefund,clearRally,verifyLiveSettings,verifyLockedPowers,verifyCombatPowers} from "./peer-browser.mjs";
+import {launchChrome,research,save,setRallyAndRefund,clearRally,verifyLiveSettings,verifyLockedPowers,verifyCombatPowers,expectWelcome,cancelJoin} from "./peer-browser.mjs";
 import {DUEL_VERSION} from "../src/network.js";
 import {ROSTER,rosterFor} from "../src/battle.js";
 import {MAPS,mapLayouts} from "../src/maps.js";
@@ -150,20 +150,37 @@ async function phone(browser,width,height,context) {
 
 async function invite(p) {
   assert.equal(await p.isVisible("#invite"),false);
-  await p.tap("#pause");
+  await expectWelcome(p);
+  await p.tap("#setupSettings");
   // The two-tab mode intentionally shares one browser's saved preferences.
   // In the usual two-browser test only the host switches to Italian.
   if(!tabs) await p.tap('#language [data-lang="it"]');
   assert.match(await p.textContent("#friend"),tabs?/Play a friend/:/Sfida un amico/);
-  await p.tap("#friend");
+  await p.tap("#resume");
+  await expectWelcome(p);
+  if (alternate) {
+    await p.tap(`#soloSetup button[data-map="${setup.map}"]`);
+    await p.tap(`#soloSetup button[data-faction="${setup.factions[setup.side]}"]`);
+  }
+  await p.tap("#setupFriend");
+  await p.tap('#lobby button[data-map="'+((setup.map+1)%MAPS.length)+'"]');
+  await p.keyboard.press("Escape");
+  await expectWelcome(p);
+  assert.equal(await p.getAttribute(`#soloSetup button[data-map="${setup.map}"]`,"aria-pressed"),"true");
+  // Back can race the lazy PeerJS import. Cancel in the same event turn
+  // and ensure its completion cannot reopen the room or contact a peer.
+  await p.tap("#setupFriend");
+  await p.evaluate(()=>{
+    document.querySelector("#lobbyGo").click();
+    document.querySelector("#lobbyExit").click();
+  });
+  await expectWelcome(p);
+  assert.deepEqual(await p.evaluate(()=>localChannels),[]);
+  await p.tap("#setupFriend");
   assert.match(await p.textContent("#lobby"),/PeerJS/);
   assert.match(await p.textContent("#lobby"),tabs?/your IP address/:/tuo indirizzo IP/);
   assert.match(await p.textContent("#lobbyGo"),tabs?/Create room/:/Crea stanza/);
-  if (alternate) {
-    await p.tap(`button[data-map="${setup.map}"]`);
-    await p.tap(`button[data-faction="${setup.factions[setup.side]}"]`);
-    await p.tap(`button[data-seat="${setup.side}"]`);
-  }
+  if (alternate) await p.tap(`button[data-seat="${setup.side}"]`);
   for (const [field,id] of Object.entries({map:setup.map,faction:setup.factions[setup.side],seat:setup.side}))
     assert.equal(await p.getAttribute(`#lobby button[data-${field}="${id}"]`,"aria-pressed"),"true");
   assert.equal(sockets.size,0,"no signaling before explicit consent");
@@ -197,13 +214,32 @@ async function invite(p) {
   if(!live) await p.screenshot({path:"test-output/peer-invite.png"});
   return url;
 }
+async function leaveToSolo(host,guest) {
+  await guest.tap("#pause");
+  assert.equal(await guest.locator("#friend").count(),0);
+  await guest.tap("#leave");
+  await guest.tap("#leave");
+  assert.match(await host.textContent("#reason"),tabs?/left the duel/:/ha lasciato il duello/);
+  await host.tap("#return");
+  // The previous solo draft belongs to each player separately. A guest
+  // arriving by QR should keep the opening defaults on return.
+  for(const [p,map,faction] of [[host,setup.map,setup.factions[setup.side]],[guest,0,0]]) {
+    await expectWelcome(p);
+    for(const [field,id] of Object.entries({map,faction}))
+      assert.equal(await p.getAttribute(`#soloSetup button[data-${field}="${id}"]`,"aria-pressed"),"true");
+    await p.tap("#start");
+    await p.waitForSelector("#sword");
+    assert.equal(await p.getAttribute("body","data-faction"),String(faction));
+    assert.equal(await p.textContent("#squadCount"),"1");
+  }
+}
 async function runMatch() {
   await mkdir("test-output",{recursive:true});
   const a=await launch(), b=tabs?a:await launch();
   const shared=tabs?await a.newContext({hasTouch:true,isMobile:true}):null;
   const host=await phone(a,390,844,shared),guest=await phone(b,844,390,shared);
   await host.goto(game);
-  await host.waitForSelector("#sword");
+  await host.waitForSelector("#setupFriend");
   assert.deepEqual(requests,[game]);
   assert.deepEqual(await host.evaluate(()=>localChannels),[]);
   const link=await invite(host);
@@ -213,6 +249,13 @@ async function runMatch() {
   await guest.goto(link.replace("&v="+DUEL_VERSION,"&v="+(DUEL_VERSION-1)));
   assert.match(await guest.textContent('#lobby [role="alert"]'),/different versions.+Refresh both games/);
   assert.equal(await guest.locator("#lobbyGo").count(),0);
+  await guest.tap("#lobbyExit");
+  await expectWelcome(guest);
+  assert.equal(guest.url(),game);
+  await guest.goto("about:blank");
+  await guest.goto(link);
+  await guest.waitForSelector("#lobbyGo");
+  await cancelJoin(guest,game,true);
   assert.deepEqual(await guest.evaluate(()=>localChannels),[]);
   await guest.goto("about:blank");
   const before=requests.length;
@@ -272,6 +315,7 @@ async function runMatch() {
     assert.equal(final.map,start.map);
     assert.equal(final.layout,start.layout);
     assert.equal(final.units.at(-1)[2],rosterFor(setup.factions[guestSeat])[4]);
+    await leaveToSolo(host,guest);
     assert.deepEqual(errors,[]);
     console.log("Duel setup, special recruits and map passed for",setup);
     return;
@@ -433,16 +477,7 @@ async function runMatch() {
     }
     console.log("Guest victory, accurate outcomes, accepted rematch and independent new round passed.");
   }
-  await guest.tap("#pause");
-  assert.equal(await guest.locator("#friend").count(),0);
-  await guest.tap("#leave");
-  await guest.tap("#leave");
-  assert.match(await host.textContent("#reason"),tabs?/left the duel/:/ha lasciato il duello/);
-  await host.tap("#return");
-  for(const p of pages){
-    await p.waitForSelector("#sword");
-    assert.equal(await p.textContent("#squadCount"),"1");
-  }
+  await leaveToSolo(host,guest);
   assert.deepEqual(errors,[]);
   console.log("Both rosters, upgrade, independent spells, leave, return to solo passed.");
 }

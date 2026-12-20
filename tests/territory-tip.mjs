@@ -9,7 +9,10 @@ const html=await gameFixture(),out="test-output/tip";
 await mkdir(out,{recursive:true});
 const browser=await launchChrome(["--enable-unsafe-swiftshader"]),errors=[];
 try {
-  for(const [width,height,f,map,lang] of [[1366,768,0,0,"en"],[390,844,2,2,"it"],[290,454,3,1,"it"],[523,296,1,0,"en"]]) {
+  for(const [width,height,f,map,lang] of [
+    [1366,768,0,0,"en"],[390,844,2,2,"it"],[290,454,3,1,"it"],
+    [523,296,1,0,"en"],[568,320,2,2,"it"],[480,320,0,0,"it"]
+  ]) {
     const mobile=width<1000, act=mobile?"tap":"click";
     const p=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,reducedMotion:mobile?"reduce":"no-preference"});
     p.setDefaultTimeout(7000);
@@ -30,10 +33,22 @@ try {
       game.draw(.05);
       return game.overlay.groveHint;
     },seconds);
-    await tap("setupBattle");
     await tap('realms [data-faction="'+f+'"]');
     await tap('mapChoices [data-map="'+map+'"]');
     await tap("start");
+    assert.match(await p.innerText("#toast.show"),lang==="en"?/amber rings/:/funghi ambrati/);
+    assert.equal(await p.innerText("#clock"),"00:00");
+    // The toast passes pointer events through, so hit testing alone misses
+    // text drawn over the squad count on narrow landscape screens.
+    const covered=await p.locator("#toast.show").evaluate(toast=>{
+      const t=toast.getBoundingClientRect();
+      return [...document.querySelectorAll("#resources,#upgrades,#powers,nav,#all")].filter(el=>{
+        const r=el.getBoundingClientRect();
+        return Math.min(t.right,r.right)-Math.max(t.left,r.left)>1 &&
+          Math.min(t.bottom,r.bottom)-Math.max(t.top,r.top)>1;
+      }).map(el=>el.id||el.localName);
+    });
+    assert.deepEqual(covered,[],`Opening hint overlaps controls at ${width}×${height} (${lang})`);
     await tap("bow");
     await p.evaluate(()=>document.getElementById("toast").classList.remove("show"));
     assert.equal(await advance(13),null);

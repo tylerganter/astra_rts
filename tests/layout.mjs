@@ -1,5 +1,6 @@
 // Check the interactive HUD rather than just counting its buttons. These
 // include the narrowest actual blog embed and the 3:2 desktop embed.
+import {startSolo} from "./start-solo.mjs";
 import {launchChrome} from "./peer-browser.mjs";
 import {mkdir} from "node:fs/promises";
 import {resolve} from "node:path";
@@ -18,6 +19,7 @@ try {
   p.on("pageerror",e=>errors.push(e.message));
   if(it) await p.addInitScript(()=>localStorage.setItem("bloom-language","it"));
   await p.goto(file);
+  await startSolo(p);
   await p.evaluate(()=>document.fonts.ready);
   await p.locator("#sword").waitFor();
   const shot=async(name,size)=>{
@@ -55,12 +57,12 @@ try {
     }
   };
   await sizesFor("opening");
-  await p.tap("#setupBattle");
+  await p.tap("#pause");
+  await p.tap("#new");
   await p.tap('#soloSetup button[data-faction="2"]');
   await p.tap('#soloSetup button[data-map="1"]');
   await sizesFor("battle-setup");
   await p.tap("#back");
-  await p.tap("#pause");
   await p.tap("#friend");
   if (await p.isVisible("#lobbyGo")) {
     await p.tap('#lobby button[data-faction="3"]');

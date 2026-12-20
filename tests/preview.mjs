@@ -1,3 +1,4 @@
+import {startSolo} from "./start-solo.mjs";
 import {launchChrome} from "./peer-browser.mjs";
 import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
@@ -15,8 +16,9 @@ try {
     p.on("console",m=>console.log(m.text().slice(0,1000)));
     p.on("pageerror",e=>console.error(e.stack));
     await p.goto(url);
+    await startSolo(p);
     await p.evaluate(()=>document.fonts.ready);
-    await p.waitForTimeout(650);
+    await p.locator("#toast.show").waitFor({state:"hidden"});
     await p.screenshot({path:dir+"/"+size+".png"});
     await p.close();
   }

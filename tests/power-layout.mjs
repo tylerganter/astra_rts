@@ -1,4 +1,5 @@
 // Build first. Render the real menu and HUD without a running simulation.
+import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {POWER_TIERS,powerChoices,REALMS} from "../src/battle.js";
@@ -21,6 +22,7 @@ try {
     },lang);
     await page.route("**/*",r=>r.fulfill({contentType:"text/html",body:html}));
     await page.goto("https://powers.invalid/");
+    await startSolo(page);
     await page.evaluate(()=>document.fonts.ready);
     for(const faction of REALMS.keys()) for(const [width,height] of sizes) {
       const name=lang+"-"+REALMS[faction]+"-"+width+"x"+height;
@@ -31,7 +33,7 @@ try {
         const failures=new Set(), $=id=>document.getElementById(id);
         const check=()=>{
           const rects=[];
-          for(const el of document.querySelectorAll("#resources,#upgrades,#setupBattle,#powers,nav,#sitePanel,#title h1,#atlas,#zoom,#cards,#orders,#aim,#all,.spell")) {
+          for(const el of document.querySelectorAll("#resources,#upgrades,#powers,nav,#sitePanel,#title h1,#atlas,#zoom,#cards,#orders,#aim,#all,.spell")) {
             const r=el.getBoundingClientRect(),id=el.id||el.nodeName;
             if(!r.width||!r.height) continue;
             if(r.left<-1||r.top<-1||r.right>innerWidth+1||r.bottom>innerHeight+1) failures.add(id+" offscreen");

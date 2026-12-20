@@ -1,4 +1,5 @@
 // Side-by-side preview of both real-time stronghold construction paths.
+import {startSolo} from "./start-solo.mjs";
 import {launchChrome} from "./peer-browser.mjs";
 import {UPGRADES} from "../src/battle.js";
 import {build} from "esbuild";
@@ -18,6 +19,7 @@ try {
   page.on("pageerror",e=>console.error(e.message));
   await page.evaluate(()=>window.requestAnimationFrame=()=>{});
   await page.setContent(html);
+  await startSolo(page);
   await page.evaluate(([first,second])=>{
     const {w,b}=window.renderGame;
     b.units=[]; window.renderGame.troops(b,0,0,new Set(),false);

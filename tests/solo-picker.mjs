@@ -8,7 +8,7 @@ import {REALMS} from "../src/battle.js";
 
 const html=await gameFixture({duels:true}),out="test-output/first-order";
 const sizes=[[290,454],[523,296],[320,568],[568,320],[390,844],[844,390],[360,640],[667,375],[675,450]];
-const embeds=[[290,454],[523,296],[360,675],[672,366],[345,534],[622,351],[675,450],[672,448],[330,512],[595,336]];
+const viewports=[[290,454],[523,296],[360,675],[672,366],[345,534],[622,351],[675,450],[672,448],[330,512],[595,336],[1280,720],[1440,900],[1024,768],[430,932],[375,667],[320,568],[360,740],[640,335]];
 const browser=await launchChrome(["--enable-unsafe-swiftshader"]);
 const errors=[];
 await mkdir(out,{recursive:true});
@@ -26,13 +26,16 @@ try {
         await page.setViewportSize({width,height});
         await page.goto("https://first-order.invalid/");
         await page.evaluate(()=>document.fonts.ready);
-        await page.tap("#setupBattle");
-        await page.tap('#realms [data-faction="2"]');
-        await page.tap("#back");
-        assert.ok(!await page.isVisible("#menu"));
-        assert.equal(await page.evaluate(()=>game.b.started),false);
-        await page.tap("#setupBattle");
+        assert.ok(await page.isVisible("#menu[open] #soloSetup"));
+        assert.equal(await page.locator("#soloSetup #back,#menu .dismiss").count(),0);
+        assert.equal(await page.locator("#sword").isVisible(),false);
+        assert.equal(await page.locator("#field").isVisible(),false);
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("1");
+        assert.ok(await page.isVisible("#menu[open] #soloSetup"));
+        assert.deepEqual(await page.evaluate(()=>[game.b.started,game.b.time,game.b.gold[0],game.b.units.length]),[false,0,180,2]);
         assert.equal(await page.getAttribute('#realms [data-faction="0"]',"aria-pressed"),"true");
+        assert.equal(await page.getAttribute('#mapChoices [data-map="0"]',"aria-pressed"),"true");
         const court=[3,2,1,0,2,3,0,1,3][i],map=[1,2,0][i%3];
         await page.tap('#realms [data-faction="'+court+'"]');
         const choices=await page.evaluate(()=>{
@@ -45,15 +48,21 @@ try {
             const b=el.parentElement.getBoundingClientRect(),r=el.getBoundingClientRect();
             return read(el) && r.left>=b.left-.5 && r.right<=b.right+.5 ? el.innerText : null;
           });
-          return {names,back:read(document.querySelector("#back")),start:read(document.querySelector("#start")),scroll:scroller.scrollHeight-scroller.clientHeight};
+          return {names,settings:read(document.querySelector("#setupSettings")),friend:read(document.querySelector("#setupFriend")),start:read(document.querySelector("#start")),scroll:scroller.scrollHeight-scroller.clientHeight};
         });
         await shot("picker");
         assert.deepEqual(choices.names,REALMS);
-        assert.ok(choices.back,"back inaccessible on picker open");
+        assert.ok(choices.settings && choices.friend,"settings or friend inaccessible on picker open");
         assert.ok(choices.start,"start inaccessible on picker open");
         await page.tap('#mapChoices [data-map="'+map+'"]');
         await page.selectOption("#rival",String(court));
         await page.tap("#level button:nth-child(3)");
+        await page.tap("#setupSettings");
+        await page.tap("#resume");
+        assert.equal(await page.getAttribute("#realms .chosen","data-faction"),String(court));
+        assert.equal(await page.getAttribute("#mapChoices .chosen","data-map"),String(map));
+        assert.equal(await page.inputValue("#rival"),String(court));
+        assert.ok(await page.locator("#level button:nth-child(3).chosen").isVisible());
         await shot("opponent");
         await page.tap("#start");
         await page.waitForFunction(()=>!game.menu.open);
@@ -84,12 +93,10 @@ try {
         await shot("failure");
       }
     }
-    // Frame sizes measured in the blog post. Cover long translations for
-    // all combinations even where a real tap sequence above chose just one.
+    // Check every choice in both languages across phones, small windows and desktops.
     await page.goto("https://first-order.invalid/");
-    await page.tap("#setupBattle");
     await page.evaluate(()=>document.fonts.ready);
-    for(const [width,height] of embeds) {
+    for(const [width,height] of viewports) {
       await page.setViewportSize({width,height});
       const report=await page.evaluate(()=>{
         const menu=document.querySelector("#menu"),scroll=menu.querySelector(".setupScroll");
@@ -116,5 +123,5 @@ try {
     await page.close();
   }
   assert.deepEqual(errors,[]);
-  console.log("All 720 blog picker combinations fit without scrolling.");
+  console.log("All",viewports.length*2*4*3*3,"start screen combinations fit without scrolling.");
 } finally {await browser.close()}

@@ -1,5 +1,6 @@
 // Build first, then run node tests/powers.mjs. Only the in-memory bundle
 // exposes the renderer and duel authority. No public signaling is contacted.
+import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {resolve} from "node:path";
@@ -34,6 +35,7 @@ async function load(context,lang,link=url) {
   },lang);
   await page.addInitScript("window.triggerDraw="+draw.toString());
   await page.goto(link);
+  if(link===url) await startSolo(page);
   await page.evaluate(()=>document.fonts.ready);
   assert.equal(await page.getAttribute("html","lang"),lang);
   assert.deepEqual(issues,[]);
@@ -159,9 +161,10 @@ async function solo(p,it,width,height) {
   assert.deepEqual(await p.evaluate(()=>[game.b.player,game.b.difficulty,game.b.started,game.b.winner,game.menu.open]),[+it,2,false,null,false]);
   assert.equal(await text(p,"#clock"),"00:00");
   assert.ok(!await p.isVisible("#toast.show"));
-  assert.ok(await p.isVisible("#setupBattle") && !await p.isVisible("#powers"));
+  assert.equal(await p.locator("#setupBattle").count(),0);
+  assert.ok(await p.isVisible("#powers") && !await p.isVisible("#orders"));
   await press(p,"#all");
-  assert.ok(await p.isVisible("#powers") && !await p.isVisible("#setupBattle"));
+  assert.ok(await p.isVisible("#powers") && await p.isVisible("#orders"));
   await press(p,"#clear");
   await press(p,"#bow");
   await p.evaluate(()=>game.frame(game.last+150));

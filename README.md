@@ -2,7 +2,9 @@
 
 [Play the published game](https://tylerganter.com/blog/assets/bloom-vs-gloam.html) · [Read the post and see the original](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/)
 
-An original Three.js strategy game set at a forest rave. Destroy the rival castle to win. Choose **Map & faction** before your first order or open **Settings → New battle** to change the battlefield, factions and difficulty. Recruiting or issuing an order starts the clock. The host picks the map for a QR duel and each player picks a faction. Mirror matches are allowed.
+An original Three.js strategy game set at a forest rave. Destroy the rival castle to win. Pick your faction, battlefield, opponent and difficulty on the opening screen, then press **Start battle**. Recruiting or issuing your first order starts the clock. For a different matchup, open **Settings → New battle**.
+
+Choose **Play a friend** on the opening screen to bring your map and faction into the QR lobby. The host picks the map. Each player picks their own faction, including mirror matches. A QR invite opens the join screen directly. Backing out returns you to your previous choices.
 
 [Play V2](https://tylerganter.com/blog/assets/bloom-vs-gloam-v2.html) · [Play V1](https://tylerganter.com/blog/assets/bloom-vs-gloam-v1.html) · [Version history and rollback](RELEASES.md). The early experiments under `design/` use the V1 engine.
 
@@ -62,7 +64,7 @@ Open `index.html` for offline solo play. Run `npm run watch` during development 
 
 - `index.html` also supports LAN duels when served by `npm start`. The default port is 8080. Both devices use the same local network.
 - `blog/assets/bloom-vs-gloam.html` is the standalone blog build. Its HTML includes Three.js, graphics, fonts, sound code and notices. Use this file when updating the game on the blog. The game source, LAN server and node_modules stay in the project.
-- The post in `blog/_posts/` embeds that file and links to it from the yellow play button. All button styling lives in the post. The original screenshot is in `blog/assets/images/`. The old asset redirects existing links. Keep those paths intact when replacing only the game.
+- The post in `blog/_posts/` links to the game from the yellow play button and the live battle screenshot. Reading the post loads only the pictures. Both `bloom-vs-gloam-battle.webp` and the original `battle-of-dawnford-original.jpg` live in `blog/assets/images/`. The legacy game URL redirects existing links.
 - The Settings link uses a losslessly compressed copy of the blog's favicon in `assets/blog-favicon.png`. It ships inside each HTML file so it still works offline.
 
 For the HTTPS blog edition, open Settings → Play a friend and share the QR with the other player. The host runs the game. PeerJS signaling and STUN help set up the direct connection after opt-in. There is no TURN relay, so some VPNs, browser privacy settings or networks may block the connection. Refresh both devices after updates before creating a new room. The QR is a private invitation.
@@ -74,7 +76,7 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | Command | Coverage |
 | --- | --- |
 | `npm run fulltest` | Solo controls, touch play, win and restart |
-| `npm run test:picker` | Touch setup, mirror matches, bilingual mobile and embedded layouts |
+| `npm run test:picker` | Required start screen, draft choices, mirror matches and bilingual layouts |
 | `npm run test:maps` | Crossings, discovery, hidden groves, rematches and island dial |
 | `npm run test:tip` | One-time grove hint, tapping a marked site and earning income |
 | `npm run balance:v3` | Compare faction pairs across all maps and layouts |
@@ -93,7 +95,7 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:settings` | Language switching, audio controls, QR navigation, preferences, Luce and denied storage |
 | `npm run test:visibility` | Shrouded castles and scouting, including zoom, minimap and mobile |
 | `npm run test:layout` | Mobile, embedded and desktop controls |
-| `npm run test:blog -- /path/to/blog/_site` | The built Jekyll post, iframe, original screenshot and game |
+| `npm run test:blog -- /path/to/blog/_site` | Both screenshots, deferred game loading and both play links on the built Jekyll post |
 | `npm run test:published` | Both links on the live site, favicon, localization, Luce, queue and refund |
 | `npm run test:lan` and `npm run test:duel` | Local server and two-player browser flow |
 | `npm run test:peer` | Real local WebRTC with isolated signaling. Set FULL=1 to play a siege and rematch. |

@@ -54,7 +54,10 @@ try {
     for(const board of MAPS.flatMap(m=>Array(mapLayouts(m)).fill(m))) {
       const faction=[0,3,2][board.id];
       if(!tested.has(board.id)) {
-        await choose("#setupBattle");
+        if(tested.size) {
+          await choose("#pause");
+          await choose("#new");
+        }
         await choose('#realms [data-faction="'+faction+'"]');
         await choose('#mapChoices [data-map="'+board.id+'"]');
         assert.equal(await page.textContent("#mapInfo"),lang==="it"?board.descriptionIt:board.description,board.slug);

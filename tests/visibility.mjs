@@ -1,5 +1,6 @@
 // Exercise the actual game, including the WebGL model, hit region, fog and
 // minimap. The only test hook controls frame timing, never game state.
+import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
@@ -30,6 +31,7 @@ async function run(mobile) {
     };
   },mobile);
   await p.goto(file);
+  await startSolo(p);
   await p.locator("#sword,.loading-error").first().waitFor({timeout:20000});
   assert.deepEqual(errors,[]);
   await p.evaluate(()=>document.fonts.ready);

@@ -2,6 +2,7 @@
 // Also try ZOOM=1.7 for the same layouts up close. Test badges and bridge
 // controls with touchscreen events. Probe the surrounding pixels and
 // soldiers with the same hit detector without tapping over 20,000 times.
+import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {mkdir,writeFile} from "node:fs/promises";
 import {launchChrome} from "./peer-browser.mjs";
@@ -29,6 +30,7 @@ try {
   await page.addInitScript(()=>{window.requestAnimationFrame=()=>0});
   page.on("pageerror",e=>issues.push(e.stack));
   await page.goto("https://touch.invalid/");
+  await startSolo(page);
   await page.evaluate(()=>document.fonts.ready);
   for(const [width,height] of [[320,568],[390,844],[844,390]]) {
     await page.setViewportSize({width,height});

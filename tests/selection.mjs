@@ -1,5 +1,6 @@
 // Run after building. Resolve known painted landmarks and dispatch real pointer
 // events there. Never use the hit test itself to pick a passing coordinate.
+import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {resolve} from "node:path";
@@ -26,6 +27,7 @@ try {
     });
     await p.route("**/*",r=>r.fulfill({contentType:"text/html",body:html}));
     await p.goto("https://selection.invalid/");
+    await startSolo(p);
     await p.evaluate(()=>document.fonts.ready);
     assert.equal(await p.getAttribute("html","lang"),"it");
     const session=touch?await p.context().newCDPSession(p):null;

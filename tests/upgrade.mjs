@@ -1,5 +1,6 @@
 // Exercise the single-file build as a player. Run "node tests/upgrade.mjs"
 // after building. Set SCREENSHOTS to an output directory for visual checks.
+import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {resolve} from "node:path";
@@ -70,6 +71,7 @@ async function open(mobile=false) {
     };
   });
   await page.goto(file);
+  await startSolo(page);
   await page.locator("#sword").waitFor();
   await page.evaluate(()=>document.fonts.ready);
   await advance(page,.2);

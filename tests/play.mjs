@@ -1,3 +1,4 @@
+import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {launchChrome} from "./peer-browser.mjs";
 import {pathToFileURL} from "node:url";
@@ -16,9 +17,9 @@ async function setup(width,height,touch=false) {
   p.on("console",m=>{ if(m.type()==="error") errors.push(m.text()) });
   p.setDefaultTimeout(14000);
   await p.goto(file);
+  await startSolo(p);
   await p.evaluate(()=>document.fonts.ready);
   await p.waitForSelector("#sword");
-  await p.waitForTimeout(500);
   return p;
 }
 const shot=(p,name)=>p.screenshot({path:dir+"/"+name+".png"});

@@ -1,5 +1,6 @@
 // Render fixed animation frames from the self-contained game. Useful for
 // checking the cadence of the eddies independently of the host GPU's speed.
+import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {launchChrome} from "./peer-browser.mjs";
 import {spawn} from "node:child_process";
@@ -40,6 +41,7 @@ async function page(reduced=false){
     };
   },fps);
   await p.goto(file);
+  await startSolo(p);
   await p.evaluate(()=>document.fonts.ready);
   await p.evaluate(()=>{document.getElementById("field").dispatchEvent(new WheelEvent("wheel",{clientX:512,clientY:255,deltaY:-750}))});
   return p;

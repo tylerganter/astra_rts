@@ -1,7 +1,7 @@
 // Run after npm run build. Both browser contexts use an ephemeral loopback server.
 import assert from "node:assert/strict";
 import {once} from "node:events";
-import {launchChrome,research,setRallyAndRefund,clearRally,verifyLiveSettings,verifyLockedPowers,verifyCombatPowers} from "./peer-browser.mjs";
+import {launchChrome,research,setRallyAndRefund,clearRally,verifyLiveSettings,verifyLockedPowers,verifyCombatPowers,expectWelcome,cancelJoin} from "./peer-browser.mjs";
 import QRCode from "qrcode";
 import {createGameServer} from "../server.mjs";
 import {LANES} from "../src/battle.js";
@@ -94,9 +94,36 @@ async function checkSoloReturn() {
   const host=await phone(844,390),guest=await phone(390,844);
   try {
     await host.goto(base);
-    await host.tap("#setupBattle");
+    await expectWelcome(host);
     await host.tap('#soloSetup button[data-map="2"]');
     await host.tap('#soloSetup button[data-faction="2"]');
+    await host.selectOption("#rival","3");
+    await host.tap("#level button:last-child");
+    // Back from an unconfirmed room, an active QR, or Settings must all
+    // preserve the solo draft and avoid starting the simulation.
+    for (const path of ["draft","qr","settings"]) {
+      if (path==="settings") {
+        await host.tap("#setupSettings");
+        await host.tap("#friend");
+      } else await host.tap("#setupFriend");
+      for (const field of ["map","faction"]) {
+        assert.equal(await host.getAttribute(`#lobby button[data-${field}="2"]`,"aria-pressed"),"true");
+      }
+      await host.tap('#lobby button[data-map="1"]');
+      await host.tap('#lobby button[data-faction="3"]');
+      if (path==="qr") {
+        await host.tap("#lobbyGo");
+        await inviteFrom(host,1);
+        await host.keyboard.press("Escape");
+      } else await host.tap("#lobbyExit");
+      if (path==="settings") await host.tap("#resume");
+      await expectWelcome(host);
+      assert.equal(await host.inputValue("#rival"),"3");
+      assert.equal(await host.getAttribute("#level button:last-child","aria-pressed"),"true");
+      for (const field of ["map","faction"]) {
+        assert.equal(await host.getAttribute(`#soloSetup button[data-${field}="2"]`,"aria-pressed"),"true");
+      }
+    }
     await host.tap("#start");
     for (const join of [false,true]) {
       await host.tap("#pause");
@@ -126,12 +153,14 @@ async function checkSoloReturn() {
         await host.tap("#leave");
         await host.tap("#leave");
         await guest.tap("#return");
+        await expectWelcome(guest);
         assert.equal(await guest.getAttribute("body","data-faction"),"0");
       }
       assert.equal(await host.getAttribute("body","data-faction"),"2");
       assert.equal(await host.textContent("#squadCount"),"1");
     }
-    await host.tap("#setupBattle");
+    await host.tap("#pause");
+    await host.tap("#new");
     assert.equal(await host.getAttribute('#soloSetup button[data-map="2"]',"aria-pressed"),"true");
     assert.equal(await host.getAttribute('#soloSetup button[data-faction="2"]',"aria-pressed"),"true");
     console.log("LAN room cancellation, alternate map, guest choice and return to the previous solo map passed.");
@@ -145,6 +174,8 @@ try {
   await host.goto(base);
   assert.equal(await host.locator("#invite").isVisible(),false);
   assert.equal(await host.getAttribute("html","lang"),"en");
+  await expectWelcome(host);
+  await host.tap("#start");
   await host.tap("#pause");
   await host.tap('#language [data-lang="it"]');
   assert.equal(await host.getAttribute("html","lang"),"it");
@@ -156,6 +187,7 @@ try {
     assert.match(await host.textContent('#lobby [role="alert"]'),error);
     assert.equal(await host.locator("#lobbyGo").count(),0);
     await host.tap("#lobbyExit");
+    await expectWelcome(host);
     assert.equal(host.url(),base);
   }
   // A complete but impossible LAN code exercises the real server's error
@@ -166,13 +198,17 @@ try {
   assert.match(await host.textContent('#lobby [role="alert"]'),/invito è scaduto/);
   assert.equal(await host.textContent("#lobbyGo"),"Riprova");
   await host.tap("#lobbyExit");
-  await host.tap("#pause");
-  assert.match(await host.textContent("#friend"),/Sfida un amico/);
-  await host.tap("#friend");
+  await expectWelcome(host);
+  await host.tap("#setupFriend");
   assert.equal(await host.locator("#lobby button[data-faction]").count(),4);
   assert.equal(await host.locator("#lobby button[data-map]").count(),3);
   await host.tap("#lobbyGo");
-  await guest.goto(await inviteFrom(host));
+  const invite=await inviteFrom(host);
+  await guest.goto(invite);
+  await guest.waitForSelector("#lobbyGo");
+  await cancelJoin(guest,base);
+  assert.equal(guest.observations.initial,undefined);
+  await guest.goto(invite);
   assert.match(await host.getAttribute("#inviteQR","alt"),/Codice QR/);
   assert.equal(await host.textContent("#copyInvite"),"Copia link");
   assert.equal(await guest.getAttribute("html","lang"),"en");
@@ -244,6 +280,8 @@ try {
   assert.match(await host.textContent("#reason"),/ha lasciato la stanza/);
   await host.tap("#return");
   await Promise.all([host,guest].map(async p=>{
+    await expectWelcome(p);
+    await p.tap("#start");
     assert.equal(await p.locator("dialog[open]").count(),0);
     assert.equal(await p.textContent("#squadCount"),"1");
     assert.equal(await p.textContent("#clock"),"00:00");

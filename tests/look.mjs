@@ -1,5 +1,6 @@
 // Create repeatable late-game poses without a debug object in either build.
 // tests/play.mjs and tests/upgrade.mjs exercise the actual shipped economy.
+import {startSolo} from "./start-solo.mjs";
 import {launchChrome} from "./peer-browser.mjs";
 import {build} from "esbuild";
 import {readFile,mkdir} from "node:fs/promises";
@@ -22,6 +23,7 @@ try {
     p.on("console",m=>{if(m.type()==="error") errors.push(m.text().slice(0,300))});
     p.on("pageerror",e=>errors.push(e.stack.slice(0,320)));
     await p.setContent(html);
+    await startSolo(p);
     await p.evaluate(()=>document.fonts.ready);
     const shot=name=>p.screenshot({path:dir+"/"+name+"-"+size+".png"});
     if(errors.length) throw Error(errors[0]);

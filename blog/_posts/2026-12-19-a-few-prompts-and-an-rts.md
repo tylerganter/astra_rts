@@ -25,24 +25,16 @@ I gave a few agents a handful of short prompts, mostly to test GPT-6.3 Astra in 
   a.bloom-play:hover { background: #fff7a2; }
   a.bloom-play:focus-visible { outline: 3px solid #66ffcf; outline-offset: 4px; }
   a.bloom-play:active { transform: translateY(3px); box-shadow: 0 1px #1d0b38; }
-  .bloom-game { display: block; width: 100%; height: clamp(420px, 80svh, 820px); border: 0; border-radius: 12px; scroll-margin-top: 74px; }
+  a.bloom-preview { display: block; border-radius: 12px; text-decoration: none; }
+  a.bloom-preview img { display: block; width: 100%; height: auto; margin: 0; cursor: pointer; }
+  a.bloom-preview:hover, a.bloom-preview:focus-visible { outline: 3px solid #fff273; outline-offset: 3px; }
   .dawnford-original { margin: 2rem 0 0; }
   .dawnford-original img { margin: 0 auto .6rem; }
   .dawnford-original figcaption { font-size: .92em; text-align: center; }
-  @media (min-width: 640px) { .bloom-game { height: auto; aspect-ratio: 3 / 2; } }
-  @media (orientation: landscape) and (max-height: 500px) {
-    body:has(.bloom-game) .site-header { position: relative; }
-    .bloom-game { height: calc(100svh - 24px); aspect-ratio: auto; scroll-margin-top: 0; }
-  }
 </style>
-<iframe
-  class="bloom-game"
-  src="{{ '/assets/bloom-vs-gloam.html' | relative_url }}"
-  title="AI is getting ridiculous! A fantasy strategy game"
-  width="720"
-  height="480"
-  loading="lazy"
-></iframe>
+<a class="bloom-preview" href="{{ '/assets/bloom-vs-gloam.html' | relative_url }}" aria-label="Play the full game">
+  <img src="{{ '/assets/images/bloom-vs-gloam-battle.webp' | relative_url }}" width="1920" height="1033" alt="A Sun dragon breathes fire over the rainbow bridge as Bloom and Gloam clash beneath a falling meteor.">
+</a>
 
 <figure class="dawnford-original">
   <img src="{{ '/assets/images/battle-of-dawnford-original.jpg' | relative_url }}" width="1440" height="900" loading="lazy" alt="Battle of Dawnford's original green battlefield, with blue and red armies facing each other across three bridges.">

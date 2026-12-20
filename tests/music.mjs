@@ -1,3 +1,4 @@
+import {startSolo} from "./start-solo.mjs";
 import {launchChrome} from "./peer-browser.mjs";
 import {build} from 'esbuild';
 import assert from 'node:assert/strict';
@@ -79,10 +80,11 @@ async function verifyControls(browser,asset,width,height) {
   };
   try {
     await page.goto(url);
-    await page.waitForSelector("#pause");
+    await page.waitForSelector("#soloSetup #start");
     assert.equal(await page.locator("nav button:not(.time)").count(),1);
     assert.equal((await state()).contexts,0,"no audio on first load");
     assert.equal((await state()).timers,0);
+    await startSolo(page);
     await tap("pause");
     await button("music",false);
     await check(false);
@@ -131,8 +133,9 @@ async function verifyControls(browser,asset,width,height) {
     await tap("forgeBack");
     await check(true);
     await page.reload();
-    await page.waitForSelector("#pause");
+    await page.waitForSelector("#soloSetup #start");
     assert.equal((await state()).contexts,0,"restoring opt-in still waits for a gesture");
+    await startSolo(page);
     await tap("all");
     await check(true);
     await tap("pause");
