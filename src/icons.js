@@ -30,7 +30,6 @@ const paths={
   close:'<path d="M5.6 4l14.5 14.5-1.6 1.6L4 5.6zM4 18.5L18.5 4l1.6 1.6L5.6 20z"/>',
   shield:'<path d="M12 1L3 5v5c0 7 5 11.3 9 13 4-1.7 9-6 9-13V5zm0 3l6.5 2.6c0 7-2.4 10.4-6.5 13.3z"/>',
   target:'<circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M11 0h2v8h-2zM0 11h8v2H0zm11 5h2v8h-2zm5-5h8v2h-8z"/>',
-  eclipse:'<path d="M13 1.5A10.6 10.6 0 1 0 22.5 14 8.6 8.6 0 0 1 13 1.5Z"/><path d="M19 1l1.2 3.8L24 6l-3.8 1.2L19 11l-1.2-3.8L14 6l3.8-1.2z"/>',
   hourglass:'<path d="M5 2h14v2h-1v2c0 3-2 4.5-4 6 2 1.5 4 3 4 6v2h1v2H5v-2h1v-2c0-3 2-4.5 4-6-2-1.5-4-3-4-6V4H5zm3 2v2l.4 1.3h7.2L16 6V4zm0 16h8v-1.3l-4-4-4 4z" fill-rule="evenodd"/>'
 };
 export function icon(type) {

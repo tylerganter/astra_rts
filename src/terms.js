@@ -14,13 +14,27 @@ const units={
   moth:["Falena lunare","Sorvola il fiume e rallenta le prede con la luce della luna. Evita gli arcieri."]
 };
 const stages=["Forte di Wildwave","Sala di Roseglass"];
-const spells={meteor:"Meteora",heal:"Cura"};
+const spells={
+  heal:["Bosco curativo","Heal allies over time while they stay in the grove.","Cura gli alleati finché restano nel bosco."],
+  scout:["Lanterna magica","See through the shroud, even deep behind enemy lines.","Svela la zona anche oltre le linee nemiche."],
+  mirage:["Allucinazioni","Enemies in the mist waste every other attack on decoys.","Nella nebbia, i nemici sprecano un attacco su due contro illusioni."],
+  roots:["Radici avvolgenti","Trap enemy ground troops and damage them over time.","Immobilizza e ferisce le truppe nemiche a terra."],
+  rain:["Pioggia acida","Slow enemies and burn them with every drop.","Rallenta i nemici e li brucia a ogni goccia."],
+  meteor:["Meteora","Smash enemy squads after a short delay. Aim ahead of them.","Colpisce i nemici dopo un breve ritardo. Anticipa le loro mosse."],
+  stampede:["Carica di lumache","Hurl ground troops back and hurt them on impact.","Respinge e ferisce le truppe nemiche a terra."],
+  swarm:["Falene spettrali","Damage enemies, slow them and weaken their attacks.","Ferisce e rallenta i nemici, indebolendo i loro attacchi."],
+  ward:["Scudo stellare","Allies in the starlight take half damage.","Gli alleati sotto le stelle subiscono metà dei danni."],
+  solar:["Soffio solare","Burn enemies and make their castle more vulnerable to attack.","Brucia i nemici e rende il castello più vulnerabile agli attacchi."],
+  eclipse:["Eclissi totale","Silence enemy towers and castles. Weaken troops in the dark.","Ferma il fuoco di torri e castelli nemici. Indebolisce le truppe nel buio."],
+  siege:["Coro d’assedio","Allies in the chorus deal extra damage to the enemy castle.","Gli alleati nel coro infliggono più danni al castello nemico."]
+};
 const upgrades={weapon:"Corpo a corpo",arrow:"Frecce",armor:"Armatura",castle:"Castello"};
 
 export const unitName=type=>t(ROSTER[type].name,units[type][0]);
 export const unitHint=type=>t(ROSTER[type].hint,units[type][1]);
 export const stageName=side=>t(STAGES[side],stages[side]);
-export const magicName=id=>t(MAGIC[id].name,spells[id]);
+export const magicName=id=>t(MAGIC[id].name,spells[id][0]);
+export const magicHint=id=>t(spells[id][1],spells[id][2]);
 export const upgradeName=id=>t(UPGRADES[id].name,upgrades[id]);
 export const goldNeeded=n=>t("Need "+n+" more gold",n===1?"Ti manca 1 moneta":"Ti mancano "+n+" monete");
 

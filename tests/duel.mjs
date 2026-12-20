@@ -1,7 +1,7 @@
 // Run after npm run build. Both browser contexts use an ephemeral loopback server.
 import assert from "node:assert/strict";
 import {once} from "node:events";
-import {launchChrome,research,setRallyAndRefund,clearRally,verifyLiveSettings} from "./peer-browser.mjs";
+import {launchChrome,research,setRallyAndRefund,clearRally,verifyLiveSettings,verifyLockedPowers,verifyCombatPowers} from "./peer-browser.mjs";
 import QRCode from "qrcode";
 import {createGameServer} from "../server.mjs";
 import {LANES} from "../src/battle.js";
@@ -28,6 +28,7 @@ async function phone(width,height) {
     seen.bow??=state.units.find(row=>row[1]===0 && row[2]==="bow");
     seen.shot??=state.shots.find(row=>row[0]==="arrows");
     seen.acid??=state.units.find(row=>row[1]===1 && row[17]>0);
+    seen.ownZone??=state.zones.find(row=>state.powers.includes(row[0]));
   }));
   p.setDefaultTimeout(14000);
   return p;
@@ -60,13 +61,6 @@ async function inviteFrom(host) {
   if (Array.isArray(result)) assert.deepEqual(result,Array.from(modules.data));
   else assert.equal(result,link);
   return link;
-}
-
-async function cast(p,spell) {
-  await p.tap("#"+spell);
-  await p.waitForSelector("#aim");
-  await p.tap("#field");
-  await p.waitForFunction(id=>+document.querySelector("#"+id+" span").textContent>0,spell);
 }
 
 async function waitForFrame(page,condition,description) {
@@ -131,6 +125,8 @@ try {
   assert.equal(host.observations.latest.rally,null);
   await clearRally(guest);
   assert.equal(guest.observations.latest.rally,null);
+  await verifyLockedPowers(host,guest);
+  assert.deepEqual(guest.observations.initial.shrines.map(s=>s[0]),[null,null,0,1]);
   await sendScout(guest);
   await host.tap("#bow");
   await guest.tap("#pike");
@@ -167,10 +163,11 @@ try {
   assert.equal(view.shot?.[8],2,"the launched arrow retains the correct rank");
   assert.ok(view.acid?.[17]>0,"the target receives a corrosion timer");
   assert.deepEqual(view.latest.upgrades,[0,0,0,0]);
-  await cast(host,"meteor");
-  await cast(guest,"heal");
-  assert.equal(await host.textContent("#heal span"),"");
-  assert.equal(await guest.textContent("#meteor span"),"");
+  await verifyCombatPowers(host,guest,{edge:true});
+  assert.deepEqual(host.observations.latest.powers,["heal"]);
+  assert.deepEqual(guest.observations.latest.powers,["mirage"]);
+  assert.equal(host.observations.ownZone[3],-15,"portrait left edge clamps to the northern bank");
+  assert.equal(guest.observations.ownZone[2],26,"landscape right edge clamps to the eastern bank");
   await guest.tap("#pause");
   assert.equal(await guest.locator("#friend").count(),0);
   await guest.tap("#leave");

@@ -65,6 +65,8 @@ async function check(page,session,width) {
         points[key+"Badge"]=[Math.round(m.x),Math.round(m.by)];
       }
       points.site=w.screen(0,b.towers[1].z).map(Math.round);
+      const fruit=game.overlay.postMarks[3];
+      points.grove=[fruit.x,fruit.y].map(Math.round);
       for(const [x,z] of [[-6,-12],[-6,12],[-5,0],[0,0],[4.7,6]]) {
         const xy=w.screen(x,z).map(Math.round),{hit,site}=game.overlay.pick(...xy,true);
         if(!hit && !site && document.elementFromPoint(...xy)===game.overlay.canvas) {
@@ -154,7 +156,11 @@ async function check(page,session,width) {
 
   p=await setup("a");
   await down(p.aBadge,p.bBadge);
-  for(const d of [4,17,35]) await move([p.aBadge[0]-d,p.aBadge[1]],[p.bBadge[0]+d,p.bBadge[1]]);
+  // Pull apart along the actual axis. Rotating the field or moving a
+  // badge clear of the grove can put the first finger on the right.
+  const delta=p.bBadge.map((n,i)=>n-p.aBadge[i]);
+  for(const d of [.03,.09,.17]) await move(
+    p.aBadge.map((n,i)=>n-d*delta[i]),p.bBadge.map((n,i)=>n+d*delta[i]));
   await up();
   assert.ok((await verify("a")).zoom>1.15,"Pinch should zoom without sending an order");
   p=await setup("a",1.65);
@@ -218,6 +224,15 @@ async function check(page,session,width) {
     const {x,z,target}=units.a.order,site=game.b.towers[1];
     return !target && x===site.x && z===site.z;
   }),"Drag onto a neutral flag should snap to its capture point");
+
+  p=await setup("a");
+  assert.equal(await pick(p.grove),"site");
+  await down(p.aBadge);await move(p.grove);await preview("capture");
+  await up();await verify("a","a");
+  assert.ok(await page.evaluate(()=>{
+    const {x,z,target}=units.a.order,site=game.b.towers[3];
+    return !target && x===site.x && z===site.z;
+  }),"Drag onto an enemy grove should snap to its clearing");
 
   p=await setup("ac");
   await down(p.a);await move(p.bBadge);await preview("move");

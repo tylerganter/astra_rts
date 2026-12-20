@@ -2,10 +2,10 @@ import {Luce} from "./luce.js";
 import {reinforcements,armyUI,rallyOrder} from "./reinforce.js";
 import {SitePanel} from "./sites.js";
 import {Groove} from "./groove.js";
-import {spellIcons} from "./spells.js";
+import {setupPowers,refreshPowers} from "./power-ui.js";
 import {forge,forgeUI,researchHUD,upgradeComplete} from "./upgrade.js";
 import {hasInvite} from "./lobby.js";
-import {Battle, DRAW, ECLIPSE, eclipsed, rosterFor, ROSTER, REALMS, MAGIC, TOWER, clamp, groundPoint, onMap} from "./battle.js";
+import {Battle, DRAW, SITE_INCOME, rosterFor, ROSTER, REALMS, TOWER, clamp, groundPoint, onMap} from "./battle.js";
 import {World} from "./world.js";
 import {troops} from "./troops.js";
 import {Overlay} from "./overlay.js";
@@ -15,7 +15,7 @@ import {showEvent} from "./visibility.js";
 import {controls} from "./input.js";
 import {t} from "./i18n.js";
 import {unitName,unitHint,stageName,magicName,recruitMessage} from "./terms.js";
-import {cardTip,fieldText,aimLabel,eclipseTip} from "./field-text.js";
+import {cardTip,fieldText,aimLabel,economyTip} from "./field-text.js";
 import {paused,finished,multiplayer} from "./menus.js";
 
 const $=id=>document.getElementById(id);
@@ -48,16 +48,13 @@ class Game {
     for(const el of document.querySelectorAll("[data-icon]")) el.outerHTML=icon(el.dataset.icon);
     $("upgrades").onclick=()=>forge(this);
     $("supply").onclick=()=>reinforcements(this);
-    for(const id of Object.keys(MAGIC)) {
-      $(id).querySelector(".charm").innerHTML=spellIcons[id];
-      $(id).onclick=()=>this.setAim(id);
-    }
+    setupPowers(this);
     $("all").onclick=()=>this.all();
     $("attack").onclick=()=>this.attack();
     $("hold").onclick=()=>this.hold();
     $("clear").onclick=()=>this.select([]);
     $("aim").querySelector("button").onclick=()=>this.setAim(null);
-    $("clock").parentElement.addEventListener("click",()=>this.notify(eclipseTip(),4300));
+    $("clock").parentElement.addEventListener("click",()=>this.notify(economyTip(),4300));
     $("pause").onclick=()=>this.pause();
     for(const event of ["pointerdown","keydown"]) window.addEventListener(event,()=>this.sound.unlock(),{capture:true});
     const tip=$("tip");
@@ -133,7 +130,6 @@ class Game {
     this.setupCards();
     this.w.resize();this.overlay.resize();
     fieldText(this);
-    this.phase=0;
     this.networkState="ready";$("duel").hidden=true;
     this.acc=0;this.endTime=null;this.shown=false;this.blocked=false;
     this.w.zoom=1;this.w.cameraUpdate();
@@ -202,6 +198,7 @@ class Game {
   setAim(id) {
     this.lastTap=null;
     this.site.close();
+    if(id && id!=="rally" && !this.b.powers[this.b.player].includes(id)) return;
     if(id && this.b.cooldowns[id]>0) return this.notify(magicName(id)+t(" ready in "," disponibile tra ")+Math.ceil(this.b.cooldowns[id])+"s");
     this.aim=this.aim===id?null:id;
     this.cursor=null;
@@ -210,7 +207,7 @@ class Game {
       aimLabel(this.aim);
       this.sound.play("select");
     }
-    for(const name of Object.keys(MAGIC)) $(name).classList.toggle("aiming",this.aim===name);
+    refreshPowers(this);
     this.orderUI();
   }
   recruit(type) {
@@ -274,22 +271,19 @@ class Game {
   }
   tap(x,y,{shift,touch,button,pick,siteOwner}) {
     const {b}=this;
-    const {hit,site}=pick??this.overlay.pick(x,y,touch);
     const priorTap=this.lastTap;
     this.lastTap=null;
     if(this.aim) {
       if(button!==2) {
-        const p=this.w.at(x,y);
-        const point={x:clamp(p.x,-26,26),z:clamp(p.z,-15,15)};
-        if(this.aim==="rally") {
-          const site=this.overlay.towerAt(b,x,y,touch);
-          rallyOrder(this,site||point);
-        } else if(this.session) this.session.send({kind:"cast",name:this.aim,point});
+        const point=this.overlay.aimPoint(this.aim,x,y,touch);
+        if(this.aim==="rally") rallyOrder(this,point);
+        else if(this.session) this.session.send({kind:"cast",name:this.aim,point});
         else b.cast(this.aim,point);
       }
       this.setAim(null);
       return;
     }
+    const {hit,site}=pick??this.overlay.pick(x,y,touch);
     if(hit && !this.activeTarget(hit)) return;
     // A flag lost between press and release must not become a march order.
     if(site && siteOwner===b.player && site.side!==b.player && button!==2) return;
@@ -316,7 +310,12 @@ class Game {
     }
     if(site && !this.selected.size) {
       if(site.built) this.notify(t("Hold the bridge alone for "+TOWER.dismantle+"s to tear down the tower.","Presidia il ponte senza nemici per "+TOWER.dismantle+"s per demolire la torre."));
-      else this.notify(t("Send a squad to hold the flag for "+TOWER.capture+"s and earn +1 gold/s.","Presidia la bandiera per "+TOWER.capture+"s per ottenere +1 oro/s."));
+      else {
+        const siteName=site.grove?t("grove","bosco"):t("flag","vessillo");
+        const duration=TOWER.capture*(site.side===null?1:2);
+        this.notify(t("Hold the "+siteName+" alone for "+duration+"s to earn +"+SITE_INCOME+" gold/s.",
+          "Presidia il "+siteName+" senza nemici per "+duration+"s per ottenere +"+SITE_INCOME+" oro/s."));
+      }
       return;
     }
     if(!this.selected.size) {
@@ -346,19 +345,6 @@ class Game {
       "Gestisci rinforzi. Squadre in campo "+count+", in addestramento "+queue.length);
     if($("supply").getAttribute("aria-label")!==supplyLabel) $("supply").setAttribute("aria-label",supplyLabel);
     put($("clock"),clock(b.time+1e-8));
-    const phase=eclipsed(b.time)?2:b.time>=ECLIPSE.start-ECLIPSE.warning?1:0;
-    const timer=$("clock").parentElement;
-    timer.classList.toggle("soon",phase===1);
-    timer.classList.toggle("night",phase===2);
-    if(phase>this.phase && b.winner===null) {
-      const warning=t("Eclipse in "+Math.ceil(ECLIPSE.start-b.time)+"s · Strike their castle to expose it",
-        "Eclissi tra "+Math.ceil(ECLIPSE.start-b.time)+"s · Colpisci il castello nemico per renderlo vulnerabile");
-      this.notify(phase===1?warning:t(
-        "Eclipse · Damaged castles lose "+ECLIPSE.loss+" HP per fallen squad",
-        "Eclissi · I castelli danneggiati perdono "+ECLIPSE.loss+" PV per ogni squadra caduta"),4300);
-      if(phase===2) this.sound.play("night");
-    }
-    this.phase=phase;
     researchHUD(b);
     this.site.refresh();
     if(this.menu.dataset.forge && $("treasury")) forgeUI(this);
@@ -380,14 +366,7 @@ class Game {
       card.classList.toggle("poor",!lock && !!b.recruitError(side,id));
       if(ROSTER[id].flying) card.dataset.tip=lock ? t("Upgrade your castle to recruit ","Potenzia il castello per reclutare ")+unitName(id) : cardTip(id);
     }
-    for(const [id,s] of Object.entries(MAGIC)) {
-      const label=$(id).querySelector("span"), cd=Math.ceil(b.cooldowns[id]);
-      if(label.dataset.cd!==String(cd)) {
-        label.dataset.cd=cd;
-        put(label,cd||"");
-        label.style.background=cd?`conic-gradient(#081023c9 ${cd/s.cd*360}deg,#10172360 0)`:"transparent";
-      }
-    }
+    refreshPowers(this);
     this.orderUI();
   }
   processEvents() {
@@ -395,14 +374,21 @@ class Game {
     for(const e of b.events) {
       if(!showEvent(b,e)) continue;
       this.overlay.push(e,this.now);
-      if(e.side===b.player || !["capture","lost","built","upgrade"].includes(e.kind)) this.sound.play(e.kind);
+      if(e.side===b.player || !["capture","lost","built","upgrade"].includes(e.kind)) this.sound.play(e.kind,e.name);
       if(e.kind==="upgrade" && e.side===b.player) upgradeComplete(this,e);
-      if(e.kind==="capture" && e.side===b.player) {
-        if(this.aim) this.notify(t("Flag claimed · +1 gold/s","Bandiera presa · +1 oro/s"));
-        else this.site.open(b.towers.find(s=>s.z===e.z));
+      if(e.side!==b.player) continue;
+      if(e.kind==="unlock" && b.powers[b.player].length<e.tier)
+        this.notify(t("Power ready! Choose a path in Powers","Potere pronto! Scegli in Poteri"),3300);
+      if(e.kind==="capture" || e.kind==="lost") {
+        const site=b.towers.find(s=>s.x===e.x && s.z===e.z);
+        const captured=e.kind==="capture";
+        const description=site?.grove
+          ? captured?t("Grove claimed","Bosco conquistato"):t("Grove lost","Bosco perso")
+          : captured?t("Flag claimed","Bandiera presa"):t("Flag lost","Bandiera persa");
+        if(captured && !site?.grove && !this.aim) this.site.open(site);
+        else this.notify(description+" · "+(captured?"+":"−")+SITE_INCOME+t(" gold/s"," oro/s"));
       }
-      if(e.kind==="built" && e.side===b.player) this.notify(t("Watchtower ready · Sight extended","Torre di guardia pronta · Visuale ampliata"));
-      if(e.kind==="lost" && e.side===b.player) this.notify(t("Flag lost · −1 gold/s","Bandiera persa · −1 oro/s"));
+      if(e.kind==="built") this.notify(t("Watchtower ready · Sight extended","Torre di guardia pronta · Visuale ampliata"));
     }
     b.events.length=0;
     const keep=b.keeps[b.player];

@@ -5,7 +5,7 @@ import {mkdir} from "node:fs/promises";
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 import {launchChrome} from "./peer-browser.mjs";
-import {UPGRADES,ROSTER,TOWER} from "../src/battle.js";
+import {UPGRADES,ROSTER,TOWER,BASE_INCOME,SITE_INCOME,POWER_TIERS} from "../src/battle.js";
 
 const file=pathToFileURL(resolve(process.env.FILE || "index.html")).href;
 const output=process.env.SCREENSHOTS;
@@ -23,7 +23,7 @@ const key=(page,name)=>page.keyboard.press(name);
 const amount=async p=>Number(await text(p,"goldCount"));
 const advance=(p,seconds)=>p.evaluate(n=>window.advanceFrames(n),Math.round(seconds*5));
 async function save(p,gold) {
-  // Check the rendered HUD, including the shared income ramp and bridge bonus.
+  // Read the rendered HUD so enemy raids and bridge income count.
   const saved=await p.evaluate(goal=>{
     const wallet=document.querySelector("#goldCount");
     for(let i=0;i<500 && Number(wallet.textContent)<goal;i++) window.advanceFrames(1);
@@ -87,7 +87,7 @@ async function newBattle(p,side,mobile=false) {
   assert.equal(await text(p,"clock"),"00:00");
   await training(p,1);
   assert.equal(await amount(p),180);
-  assert.equal(await text(p,"income"),"+6/s");
+  assert.equal(await text(p,"income"),"+"+(BASE_INCOME+SITE_INCOME)+"/s");
   assert.deepEqual(await p.locator("#cards button").evaluateAll(cards=>cards.map(c=>c.id)),
     ["sword","pike","horse","bow",support,beast]);
   assert.ok(await p.locator("#"+beast+" > .lock").isVisible());
@@ -206,7 +206,7 @@ async function claimTower(p,side) {
   await key(p,"a");
   await p.mouse.click(x,y);
   await advance(p,12);
-  assert.equal(await text(p,"income"),"+7/s");
+  assert.equal(await text(p,"income"),"+"+(BASE_INCOME+2*SITE_INCOME)+"/s");
   assert.match(await text(p,"siteName"),/flag claimed/i);
   assert.equal(await text(p,"towerPrice"),String(TOWER.cost));
   const before=await amount(p);
@@ -221,7 +221,7 @@ async function claimTower(p,side) {
   assert.match(await text(p,"siteName"),/Building/);
   await advance(p,1.2);
   assert.equal(await text(p,"siteName"),"Watchtower");
-  assert.equal(await text(p,"income"),"+7/s");
+  assert.equal(await text(p,"income"),"+"+(BASE_INCOME+2*SITE_INCOME)+"/s");
   assert.match(await text(p,"toast"),/watchtower ready/i);
   await shot(p,factions[side].beast+"-tower");
   await button(p,"closeSite");
@@ -303,15 +303,30 @@ async function orders(p,side) {
   assert.match(await text(p,"toast"),/holding position/i);
   await key(p,"f");
   assert.equal(await p.locator("#hold.active").count(),0);
+  // Use the regular economy and the advancing army to earn the first
+  // two tiers. Q/E open the unlearned tier, then aim its chosen spell.
+  for (const [i,id] of ["scout","meteor"].entries()) {
+    for(let wave=0;wave<12 && !await p.isVisible("#powers.ready");wave++) {
+      if (await amount(p)>=ROSTER.bow.cost) await key(p,"4");
+      if (!await p.isVisible("#all.selected")) await key(p,"a");
+      await key(p,"f");
+      await advance(p,5);
+    }
+    assert.ok(await p.isVisible("#powers.ready"),"combat points required for "+id);
+    await key(p,i?"e":"q");
+    assert.ok(Number(await text(p,"combatPoints"))>=POWER_TIERS[i]);
+    await p.locator('[data-learn="'+id+'"]').click();
+    assert.ok(await p.isVisible("#"+id));
+  }
   await key(p,"q");
-  assert.match(await text(p,"aim"),/meteor/i);
-  await p.mouse.click(683,350);
-  await advance(p,.2);
-  assert.match(await p.locator("#meteor span").innerText(),/^\d+$/);
-  await key(p,"e");
-  assert.match(await text(p,"aim"),/heal/i);
+  assert.match(await text(p,"aim"),/Lantern Sight/i);
   await key(p,"Escape");
   assert.ok(await p.locator("#aim").isHidden());
+  await key(p,"e");
+  assert.match(await text(p,"aim"),/meteor/i);
+  await p.mouse.click(5,350);
+  await advance(p,.2);
+  assert.match(await p.locator("#meteor span").innerText(),/^\d+$/);
   console.log(factions[side].name+" recruitment queue and order shortcuts passed.");
 }
 

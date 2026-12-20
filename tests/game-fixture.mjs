@@ -12,7 +12,7 @@ export async function gameFixture({duels=false}={}) {
   const production=await read(file);
   assert.doesNotMatch(production,/window\.(game|authority)=new /);
   const styles=production.match(/<style>[\s\S]+?<\/style>/)?.[0];
-  assert.ok(styles?.includes(".time.night"),"Build the game before running the browser checks");
+  assert.ok(styles?.includes("#commandDeck"),"Build the game before running the browser checks");
   assert.equal(entry.split("new Game();").length,2,"Expected a single game startup");
   const {outputFiles}=await build({
     stdin:{contents:entry.replace("new Game();","window.game=new Game();"),resolveDir:resolve("src")},

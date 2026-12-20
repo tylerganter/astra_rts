@@ -1,4 +1,4 @@
-import {ECLIPSE,REALMS,CASTLE_SIGHT,TYPES,ROSTER,rosterFor,MAGIC,MAX_SQUADS,UPGRADES,TOWER,BUFF} from "./battle.js";
+import {SIEGE_BONUS,POWER_TIERS,SITE_INCOME,BASE_INCOME,REALMS,CASTLE_SIGHT,TYPES,ROSTER,rosterFor,MAGIC,MAX_SQUADS,UPGRADES,TOWER,BUFF} from "./battle.js";
 import {t} from "./i18n.js";
 import {unitName,unitHint,stageName,magicName,upgradeName} from "./terms.js";
 import {techName} from "./upgrade.js";
@@ -26,8 +26,8 @@ function introduction({b,session}) {
     <p class="dim">${status}</p>`+
     paragraph(`You command ${realm}. Defend ${castle(player)} and destroy ${castle(enemy)} to win.`,
       `Comandi la fazione ${realm}. Difendi ${castle(player)} e distruggi ${castle(enemy)} per vincere.`)+
-    paragraph(`At ${ECLIPSE.start/60}:00 the <strong>Eclipse</strong> begins. Once a castle has taken a hit, it loses ${ECLIPSE.loss} HP for each squad it loses during the Eclipse. Undamaged castles are safe. If both fall together, it’s a draw.`,
-      `Al minuto ${ECLIPSE.start/60}:00 inizia l’<strong>eclissi</strong>. Un castello già colpito perde ${ECLIPSE.loss} PV per ogni sua squadra che cade durante l’eclissi. I castelli intatti sono al sicuro. Se cadono insieme, la partita finisce in pareggio.`);
+    paragraph(`Your castle brings in ${BASE_INCOME} gold per second. You each start with one gold grove. Take the bridge flags or raid the enemy grove to pay for a bigger army. Win fights to unlock powers, then lead your army into the enemy castle. If both castles fall together, it’s a draw.`,
+      `Il castello rende ${BASE_INCOME} monete d’oro al secondo. All’inizio ognuno ha un bosco d’oro. Conquista le bandiere o razzia il bosco nemico per finanziare un esercito più grande. Vinci gli scontri per sbloccare i poteri e assalta il castello nemico. Se i castelli cadono insieme è un pareggio.`);
 }
 
 function orders(touch) {
@@ -81,15 +81,16 @@ function upgrades(player) {
 }
 
 function towersAndSpells() {
-  const meteor=strong(magicName("meteor")),heal=strong(magicName("heal"));
-  return heading("Bridge flags &amp; watchtowers","Bandiere e torri di guardia")+
-    paragraph(`Hold a flag on either outer bridge for ${TOWER.capture} seconds without enemies nearby. Each flag reveals the area and earns 1 extra gold per second.`,
-      `Presidia la bandiera di un ponte laterale per ${TOWER.capture} secondi senza nemici vicini. Ogni bandiera rivela la zona e rende una moneta d’oro in più al secondo.`)+
+  return heading("Groves, flags &amp; watchtowers","Boschi, bandiere e torri")+
+    paragraph(`Hold a gold grove or outer bridge flag alone for ${TOWER.capture} seconds to claim it. Each site reveals nearby ground and earns ${SITE_INCOME} extra gold per second. An enemy in the ring stops the income immediately. Take a defended site by clearing the ring and staying to neutralize it, then claim it.`,
+      `Presidia un bosco d’oro o la bandiera di un ponte laterale per ${TOWER.capture} secondi senza nemici. Ogni sito rivela la zona e rende ${SITE_INCOME} monete d’oro in più al secondo. Un nemico nel cerchio blocca le entrate. Scaccia i difensori e resta nel cerchio per neutralizzare il sito e poi conquistarlo.`)+
     paragraph(`Select your flag to build a <strong>watchtower</strong> for ${TOWER.cost} gold. Construction takes ${TOWER.build} seconds and pauses while enemies contest the flag. Towers see farther and shoot nearby enemies. An unopposed squad can tear one down in ${TOWER.dismantle} seconds, then claim the flag.`,
       `Seleziona la tua bandiera e spendi ${TOWER.cost} monete d’oro per costruire una <strong>torre di guardia</strong>. I lavori durano ${TOWER.build} secondi e si fermano se arrivano nemici. Le torri estendono la visuale e colpiscono i nemici vicini. Una squadra incontrastata può demolire una torre in ${TOWER.dismantle} secondi, poi conquistare la bandiera.`)+
-    heading("Spells &amp; recovery","Incantesimi e recupero")+
-    paragraph(`Choose a spell, then its target area. ${meteor} strikes enemy squads after a short delay and recharges in ${MAGIC.meteor.cd}s. ${heal} restores nearby allies and recharges in ${MAGIC.heal.cd}s.`,
-      `Scegli un incantesimo e indica l’area da colpire. ${meteor} colpisce i nemici dopo un breve ritardo e si ricarica in ${MAGIC.meteor.cd}s. ${heal} restituisce punti vita agli alleati vicini e si ricarica in ${MAGIC.heal.cd}s.`)+
+    heading("Powers &amp; recovery","Poteri e recupero")+
+    paragraph(`Your troops earn points for damage and kills. Losing troops earns a smaller share. At ${POWER_TIERS.join(" / ")} points, open <strong>Powers</strong> and pick one of two spells. Your choice lasts for the battle. You can cast again after a cooldown. Each tier adds ${SIEGE_BONUS}% damage against castles.`,
+      `Le truppe guadagnano punti infliggendo danni ed eliminando nemici. Le perdite fruttano una quota minore. A ${POWER_TIERS.join(" / ")} punti, apri <strong>Poteri</strong> e scegli uno dei due incantesimi. La scelta dura tutta la battaglia. Puoi riutilizzarlo dopo la ricarica. Ogni livello aggiunge il ${SIEGE_BONUS}% di danni ai castelli.`)+
+    paragraph(`Choose a spell, then its target area. Move out of the orange ring before ${strong(magicName("meteor"))} lands in ${MAGIC.meteor.duration}s. Powers can turn a siege, but it takes troops to destroy a castle.`,
+      `Scegli un incantesimo e indica il bersaglio. Esci dal cerchio arancione prima che cada ${strong(magicName("meteor"))} dopo ${String(MAGIC.meteor.duration).replace(".",",")}s. I poteri aiutano durante un assedio, ma servono truppe per distruggere un castello.`)+
     paragraph("Wounded squads recover near your castle after four seconds without taking damage.",
       "Vicino al tuo castello le squadre ferite recuperano punti vita dopo quattro secondi senza subire danni.");
 }
@@ -109,7 +110,7 @@ function shortcuts() {
   return heading("Keyboard shortcuts","Scorciatoie da tastiera")+`<p>
     <strong>1–6</strong> ${t("Recruit","Recluta")} · <strong>U</strong> ${t("Upgrades","Potenziamenti")} · <strong>A</strong> ${t("Select all","Seleziona tutto")}<br>
     <strong>F</strong> ${t("Attack keep","Attacca il castello")} · <strong>H</strong> ${t("Hold","Difendi")}<br>
-    <strong>Q</strong> ${magicName("meteor")} · <strong>E</strong> ${magicName("heal")} · <strong>R</strong> ${t("Rally point","Punto di raduno")}<br>
+    <strong>P</strong> ${t("Powers","Poteri")} · <strong>Q E D C</strong> ${t("Cast","Lancia")} · <strong>R</strong> ${t("Rally point","Punto di raduno")}<br>
     <strong>Esc</strong> ${t("Cancel","Annulla")} · <strong>${t("Space","Spazio")}</strong> ${t("Settings","Impostazioni")}</p>`;
 }
 

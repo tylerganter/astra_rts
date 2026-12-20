@@ -93,7 +93,8 @@ async function check(p,input,side,width,touch) {
     const wall=w.portrait ? side?offset(2.62,.9):offset(-2.7,2.46)
       : side?offset(2.65,-.1):offset(-2.6,1.42);
     const at=(x,z,h=0)=>w.screen(x,z,h).map(Math.round);
-    const ground=at(-8*sign,-7);
+    // The old (-8,-7) target is now inside a gold grove.
+    const ground=at(-9*sign,-4.25);
     const plus=overlay.siteMarks.find(m=>m.z===b.towers[0].z);
     return {castle:{wall,roof,badge:[home.bx-home.r,home.by+home.bar.h/2].map(Math.round),health:hp(home)},
       sword:badge(own),bow:badge(bow),ground,groundAt:w.at(...ground),

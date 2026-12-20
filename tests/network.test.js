@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Battle, MAGIC, ROSTER, rosterFor, UPGRADES, TOWER, BUFF, KEEP_HP } from "../src/battle.js";
+import { Battle, MAGIC, POWER_TIERS, ROSTER, rosterFor, UPGRADES, TOWER, BUFF, KEEP_HP } from "../src/battle.js";
 import { CommanderView, frame, applyFrame, joinCode, probeServer } from "../src/network.js";
 import { perform } from "../server.mjs";
 
@@ -11,6 +11,11 @@ function client(side) {
 }
 const wire=(b,view)=>JSON.parse(JSON.stringify(frame(b,0,view)));
 const finish=(b,side)=>b.advanceResearch(side,b.research[side].remaining);
+function learnMeteor(b,side) {
+  b.points[side]=POWER_TIERS[1];
+  assert.ok(perform(b,side,{kind:"learn",name:"scout"}));
+  assert.ok(perform(b,side,{kind:"learn",name:"meteor"}));
+}
 
 test("only a commander's own sword squad is sent until scouting reveals the opponent",()=>{
   for (const side of [0,1]) {
@@ -94,6 +99,8 @@ test("commander frames retain selections, upgrade stats, targets and spells",()=
   b.gold[1]=ROSTER.spore.cost+b.upgradeCost(1,"armor");
   const friendly=b.army(1)[0],foe=b.army(0)[0];
   foe.x=0;
+  learnMeteor(b,1);
+  b.events.length=0;
   applyFrame(guest,wire(b,view));
   const selected=guest.army(1)[0],seen=guest.army(0)[0];
   // Target references form cycles but the wire format must remain acyclic.
@@ -150,8 +157,9 @@ test("orders, purchases, spells and effects behind fog leave no wire trace",()=>
         const x=b.keeps[enemy].x*.92,z=11;
         b.recruit(enemy,rosterFor(enemy)[4]);
         const hidden=b.spawn(enemy,rosterFor(enemy)[4],x,z);
-        b.cast("heal",{x,z},enemy);
-        b.cast("meteor",{x,z},enemy);
+        learnMeteor(b,enemy);
+        assert.ok(b.cast("scout",{x,z},enemy));
+        assert.ok(b.cast("meteor",{x,z},enemy));
         b.event("pulse",hidden,{side:enemy});
         b.event("clash",hidden);
         b.event("fall",hidden,{side:enemy});
@@ -500,7 +508,9 @@ test("authoritative server accepts only legal orders from each commander",()=>{
   assert.equal(u.order.target,b.keeps[1]);
   perform(b,0,{kind:"order",ids:[u.id],hold:true});
   assert.equal(u.hold,true);
-  perform(b,0,{kind:"cast",name:"meteor",point,side:1});
+  for (const side of [0,1]) learnMeteor(b,side);
+  assert.ok(!perform(b,0,{kind:"cast",name:"meteor",point,side:1}));
+  assert.equal(b.shots.length,0);
   perform(b,0,{kind:"cast",name:"meteor",point});
   assert.equal(b.shots.length,1);
   assert.equal(b.shots[0].side,0);
@@ -518,7 +528,7 @@ test("offline game never attempts to start an online room",async t=>{
   assert.equal(await probeServer(),false);
 });
 
-test("a loss under Eclipse never reports a hidden keep's state or damage to the rival",()=>{
+test("late-game troop losses no longer decay the castle or disclose its state",()=>{
   for(const side of [0,1]) {
     const b=new Battle(0,1,true),opponent=1-side;
     b.started=true;b.time=201;
@@ -528,12 +538,12 @@ test("a loss under Eclipse never reports a hidden keep's state or damage to the 
     b.step(1/30);
     const view=new CommanderView(side);
     const own=wire(b,new CommanderView(opponent)),blind=wire(b,view);
-    assert.equal(own.events.filter(e=>e.kind==="eclipse").length,1);
+    assert.equal(own.keeps[opponent][0],KEEP_HP-2);
+    assert.ok(!own.events.some(e=>e.kind==="eclipse"));
     assert.equal(blind.keeps[opponent],null);
     assert.ok(!blind.events.some(e=>e.kind==="eclipse"));
     b.army(side)[0].x=b.keeps[opponent].x*.4;
     const scouted=wire(b,view);
-    assert.ok(scouted.keeps[opponent]);
-    assert.ok(scouted.events.some(e=>e.kind==="eclipse"));
+    assert.equal(scouted.keeps[opponent][0],KEEP_HP-2);
   }
 });

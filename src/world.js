@@ -48,7 +48,7 @@ export class World {
     const top=document.querySelector("nav").getBoundingClientRect().bottom;
     const foot=document.getElementById("cards").getBoundingClientRect().top;
     if(this.portrait) {
-      const bottom=foot-document.getElementById("meteor").offsetHeight-9;
+      const bottom=foot-document.getElementById("commandDeck").offsetHeight-9;
       this.centerY=(top+bottom)/2+4;
       this.scale=Math.min(w/31,(bottom-top-18)/47.5);
     } else {
@@ -84,8 +84,8 @@ export class World {
     const dx=(px-this.width/2)/this.ppu, dz=(py-this.centerY)/this.ppu/this.sine;
     return {x:this.cx+(this.portrait?-dz:dx),z:this.cz+(this.portrait?dx:dz)};
   }
-  pickKeep(x,y,touch=false) {
-    return this.castles.pick(this,x,y,touch);
+  pickKeep(x,y,touch=false,modelOnly=false) {
+    return this.castles.pick(this,x,y,touch,modelOnly);
   }
   pickPost(x,y,touch=false) {
     return this.castles.pickPost(this,x,y,touch);

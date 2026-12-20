@@ -7,6 +7,57 @@ export async function save(page,cost) {
   await page.waitForFunction(n=>Number(document.querySelector("#goldCount").textContent)>=n,cost,{timeout:90000});
 }
 
+export async function verifyLockedPowers(host,guest) {
+  await Promise.all([host,guest].map(async(p,i)=>{
+    assert.equal(await p.locator("#spells button").count(),0);
+    await p.tap("#powers");
+    assert.equal(await p.textContent("#combatPoints"),"0");
+    assert.equal(await p.locator("#powerBook [data-tier]").count(),4);
+    assert.equal(await p.locator("[data-learn]:disabled").count(),2);
+    assert.ok(await p.locator('[data-learn="'+(i?"mirage":"heal")+'"]').isDisabled());
+    await p.tap("#powerBack");
+  }));
+}
+
+// Fight with the regular command buttons until both players earn their
+// first power. No accelerated score, console commands or debug state.
+export async function verifyCombatPowers(host,guest,{edge=false}={}) {
+  const pages=[host,guest],spells=["heal","mirage"];
+  const limit=Date.now()+100000;
+  while (!(await Promise.all(pages.map(p=>p.isVisible("#powers.ready")))).every(Boolean)) {
+    const scores=await Promise.all(pages.map(p=>p.textContent("#powerPoints")));
+    assert.ok(Date.now()<limit,"Both sides should earn a power in combat, scores "+scores);
+    await Promise.all(pages.map(async p=>{
+      if (await p.isVisible("#closeSite")) await p.tap("#closeSite");
+      if (+await p.textContent("#goldCount")>=ROSTER.bow.cost) await p.tap("#bow");
+      if (+await p.textContent("#squadCount")===0) return;
+      // In compact portrait the selected All button is intentionally
+      // tucked away behind the active orders.
+      if (!await p.locator("#all.selected").count()) {
+        if (!await p.isVisible("#all") && await p.isVisible("#clear")) await p.tap("#clear");
+        await p.tap("#all");
+      }
+      if (await p.isVisible("#attack")) await p.tap("#attack");
+    }));
+    await guest.waitForTimeout(2100);
+  }
+  await Promise.all(pages.map(async(p,i)=>{
+    const id=spells[i];
+    await p.tap("#powers");
+    await p.tap('[data-learn="'+id+'"]');
+    await p.tap("#"+id);
+    await p.waitForSelector("#aim");
+    if (edge) {
+      const {width,height}=p.viewportSize();
+      await p.touchscreen.tap(i?width-2:2,height/2);
+    } else await p.tap("#field");
+    await p.waitForSelector("#"+id+".cooling");
+    assert.ok(+await p.textContent("#"+id+" span")>0);
+    assert.equal(await p.locator("#"+spells[1-i]).count(),0);
+  }));
+  console.log("Both players earned, chose and cast different powers through the live duel UI.");
+}
+
 export async function verifyLiveSettings(guest,host) {
   const locale=await host.getAttribute("html","lang");
   await guest.tap("#pause");

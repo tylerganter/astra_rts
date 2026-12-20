@@ -13,7 +13,7 @@
     "playwright-core": "^1.56.1"
   },
   "name": "wildwave-rts",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
@@ -47,7 +47,9 @@
     "test:sites": "node tests/sites.mjs",
     "test:picking": "node tests/keep-picking.mjs",
     "test:crowd": "node tests/crowd.mjs",
-    "test:eclipse": "node tests/eclipse.mjs",
+    "test:powers": "node tests/powers.mjs",
+    "test:power-layout": "node tests/power-layout.mjs",
+    "test:groves": "node tests/groves.mjs",
     "balance:solo": "node tests/balance-solo.mjs",
     "balance:duels": "node tests/balance-duels.mjs",
     "balance:rally": "node tests/balance-rally.mjs",

@@ -25,7 +25,7 @@ export class Sound {
     if(this.master) this.master.gain.value=this.enabled?.36:0;
     this.play("select");
   }
-  play(kind) {
+  play(kind,spell) {
     const c=this.ctx;
     if(!c || !this.enabled || document.hidden || c.state!=="running") return;
     const now=c.currentTime;
@@ -67,10 +67,33 @@ export class Sound {
         const pitch=1270+Math.random()*1030;
         note("noise",2400,390,.18,.19);note("sine",pitch,pitch*.97,.19,.054);note("sine",pitch*1.73,pitch*1.7,.15,.024);break;
       }
-      case "impale":case "trample":case "fall":note("noise",640,140,.24,.19);note("triangle",120,40,.21,.26);break;
+      case "impale":
+        note("noise",2400,720,.18,.24);note("triangle",440,125,.22,.12);
+        note("sine",1280,840,.31,.09,.03);break;
+      case "trample":
+        for(const t of [0,.065,.15]) {
+          note("noise",980,240,.16,.17,t);note("sine",133,47,.2,.25,t);
+        }
+        break;
+      case "fall":note("noise",640,140,.24,.19);note("triangle",120,40,.21,.26);break;
       case "incoming":note("noise",4300,320,.85,.5);break;
       case "meteor":note("sine",155,31,.8,.72);note("noise",1650,140,.94,.85);break;
-      case "night": bell(523.25,0,.17);bell(392,.23,.18);bell(261.63,.46,.2);break;
+      case "unlock":
+        [330,494,660,988].forEach((p,i)=>bell(p,.09*i,.21));
+        note("triangle",110,220,.64,.14);break;
+      case "learn": bell(523.25,0,.16);bell(784,.09,.18);break;
+      case "power": {
+        const heavy=["solar","eclipse","siege","stampede"].includes(spell);
+        const friendly=["heal","ward","scout"].includes(spell);
+        const notes=friendly?[523,660,784]:heavy?[220,330,494,165]:[494,370,330];
+        notes.forEach((p,i)=>bell(p,.095*i,.15));
+        note("noise",friendly?680:1900,friendly?4200:220,.65,.13);
+        if(heavy) {
+          note("sine",101,43,.6,.38);
+          note("triangle",87,49,.35,.16,.15);note("triangle",87,49,.32,.12,.43);
+        }
+        break;
+      }
       case "alarm": [0,.26,.5].forEach(t=>note("triangle",240,165,.34,.43,t));break;
       case "victory":case "defeat":case "draw":
         (kind==="draw"?[392,523,587,523,392]:kind==="victory"?[392,523,659,784,1047]:[392,349,311,261,196]).forEach((n,i)=>{

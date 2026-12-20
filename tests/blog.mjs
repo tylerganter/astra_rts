@@ -9,10 +9,12 @@ const site=process.argv[2];
 const base="http://localhost:4000/blog/";
 const gameURL=base+"assets/bloom-vs-gloam.html";
 const postURL=base+"2026/12/19/a-few-prompts-and-an-rts/";
+const classicURL=base+"assets/bloom-vs-gloam-v1.html";
 const beforeURL=base+"assets/images/battle-of-dawnford-original.jpg";
 const game=await readFile("blog/assets/bloom-vs-gloam.html");
 if(site) assert.ok(game.equals(await readFile(join(site,"assets/bloom-vs-gloam.html"))),"Jekyll game file differs from the latest build");
-const embed=(await readFile("blog/embed.md","utf8")).replaceAll("{{ '/assets/bloom-vs-gloam.html' | relative_url }}","/blog/assets/bloom-vs-gloam.html");
+const embed=(await readFile("blog/embed.md","utf8")).replaceAll("{{ '/assets/bloom-vs-gloam.html' | relative_url }}","/blog/assets/bloom-vs-gloam.html")
+  .replaceAll("{{ '/assets/bloom-vs-gloam-v1.html' | relative_url }}","/blog/assets/bloom-vs-gloam-v1.html");
 const fixture='<meta name="viewport" content="width=device-width"><article style="margin:auto;max-width:720px">'+embed+"</article>";
 const errors=[];
 const b=await launchChrome(["--enable-unsafe-swiftshader"]);
@@ -38,6 +40,9 @@ try {
     });
     await p.goto(postURL);
     const play=p.locator("a.bloom-play");
+    const classic=p.locator("a.bloom-classic");
+    assert.equal(await classic.evaluate(el=>el.href),classicURL);
+    assert.equal(await classic.innerText(),"Play V1");
     await play.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
     assert.deepEqual(await play.evaluate(el=>[el.href,el.innerText.trim(),getComputedStyle(el).backgroundColor,
       getComputedStyle(el).color,el.getBoundingClientRect().height>=44,el.getBoundingClientRect().right<=innerWidth]),
@@ -57,6 +62,10 @@ try {
     await p.screenshot({path:"test-output/blog-"+width+".png"});
     assert.equal(await frame.locator("nav button:not(.time)").count(),1);
     assert.equal(await frame.locator("#pause").getAttribute("aria-label"),"Settings");
+    assert.equal(await frame.locator("#income").innerText(),"+8/s");
+    await frame.locator("#powers")[click]();
+    assert.ok(await frame.locator('[data-learn="heal"]').isDisabled());
+    await frame.locator("#powerBook #dismiss")[click]();
     await frame.locator("#upgrades")[click]();
     assert.equal(await frame.locator(".upgradeRow").count(),4);
     await frame.locator("#upgrade-arrow")[click]();

@@ -1,14 +1,14 @@
-// Build first, then run node tests/eclipse.mjs. Only the in-memory bundle
+// Build first, then run node tests/powers.mjs. Only the in-memory bundle
 // exposes the renderer and duel authority. No public signaling is contacted.
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {resolve} from "node:path";
 import {gameFixture} from "./game-fixture.mjs";
-import {DRAW,ECLIPSE} from "../src/battle.js";
+import {DRAW,MAGIC,POWER_TIERS,SIEGE_BONUS,powerChoices} from "../src/battle.js";
 import {launchChrome} from "./peer-browser.mjs";
 
 const html=await gameFixture({duels:true});
-const folder=process.env.SCREENSHOTS||"test-output/eclipse",url="https://eclipse.invalid/play";
+const folder=process.env.SCREENSHOTS||"test-output/powers",url="https://powers.invalid/play";
 await mkdir(folder,{recursive:true});
 const issues=[],layout=[],browser=await launchChrome(["--enable-unsafe-swiftshader"]);
 const text=async(p,s)=>(await p.textContent(s)).trim();
@@ -85,11 +85,14 @@ async function inspect(page,tag,selectors) {
   for(const error of errors) layout.push(tag+" "+error);
   await page.screenshot({path:resolve(folder,tag+".png")});
 }
-const hud=["#resources",".time","#pause","#upgrades","#toast"];
+const hud=["#resources",".time","#pause","#upgrades","#powers"];
 const draw=(b,loss)=>{
   // A real simultaneous loss on the next simulation tick. Do not assign
   // winner, open the dialog, or call the rematch handler directly.
-  for(const k of b.keeps) b.hurt(k,k.hp-loss);
+  for(const k of b.keeps) {
+    b.hurt(k,k.hp-loss);
+    b.shots.push({kind:"arrows",to:k,side:1-k.side,from:{x:0,z:0},damage:loss,start:b.time,end:b.time+1/30});
+  }
   for(const u of b.units) {u.hp=.1;u.acid=1}
 };
 async function finish(p,it,duel,tag) {
@@ -111,49 +114,26 @@ async function solo(p,it,width,height) {
     const b=new game.b.constructor(side,2);
     game.reset(b);
     b.started=true;b.nextThink=Infinity;
-    while(b.time<164.94) b.step(1/30);
+    b.time=179.9;
+    b.hurt(b.keeps[side],10);
+    game.damaged=true;
     game.updateUI();
     game.frame(game.last);
   },+it);
-  assert.equal(await text(p,"#clock"),"02:44");
-  assert.ok(!await p.isVisible(".time.soon,.time.night,#toast.show"));
-  await p.evaluate(()=>game.frame(game.last+125));
-  assert.equal(await text(p,"#clock"),"02:45");
-  assert.ok(await p.isVisible(".time.soon"));
-  assert.match(await text(p,"#toast.show"),it?/Eclissi tra 15s.*castello/:/Eclipse in 15s.*castle/);
-  await inspect(p,tag+"-warning",hud);
-  await p.evaluate(()=>{
-    const b=game.b;
-    while(b.time<179.80) b.step(1/30);
-    b.hurt(b.keeps[b.player],120);
-    game.frame(game.last+125);
-  });
   assert.equal(await text(p,"#clock"),"02:59");
-  assert.ok(await p.isVisible(".time.soon"));
-  await p.evaluate(()=>game.frame(game.last+125));
+  assert.equal(await text(p,"#income"),"+8/s");
+  await p.evaluate(()=>game.frame(game.last+175));
   assert.equal(await text(p,"#clock"),"03:00");
-  assert.ok(await p.isVisible(".time.night"));
-  assert.equal(await p.isVisible(".time .hourglass"),false);
-  if(width>=320) assert.ok(await p.isVisible(".time .eclipse"));
-  const damage=ECLIPSE.loss+(it?" PV":" HP");
-  assert.ok((await text(p,"#toast.show")).includes(damage));
-  await inspect(p,tag+"-eclipse",hud);
-  assert.ok(await p.isVisible("button.time"));
-  if(width>=1000) {
-    await p.focus("button.time");
-    await p.keyboard.press("Enter");
-  } else await press(p,"button.time");
-  const help=await text(p,"#toast.show");
-  assert.equal(help,await p.getAttribute(".time","data-tip"));
-  assert.equal(help,await p.getAttribute(".time","aria-description"));
-  assert.ok(help.includes(damage) && help.includes("3:00"));
-  assert.match(help,it?/castello danneggiato/:/damaged castle/);
+  assert.equal(await p.locator("#spells button").count(),0);
+  assert.ok(!await p.isVisible("#toast.show"));
+  await press(p,".time");
+  assert.match(await text(p,"#toast.show"),it?/6 oro.*2 oro/:/6 gold.*2 gold/);
   await inspect(p,tag+"-tip",hud);
   await press(p,"#pause");
   await press(p,"#help");
   const guide=await text(p,"#menu");
-  assert.ok(guide.includes("3:00") && guide.includes(damage));
-  assert.match(guide,it?/castelli intatti.*pareggio/:/Undamaged castles.*draw/);
+  assert.ok(guide.includes(SIEGE_BONUS+"%") && guide.includes(POWER_TIERS.join(" / ")));
+  assert.match(guide,it?/castelli cadono insieme.*pareggio/:/castles fall together.*draw/);
   await inspect(p,tag+"-guide",["#menu h2","#back"]);
   await press(p,"#back");
   await press(p,"#resume");
@@ -164,9 +144,12 @@ async function solo(p,it,width,height) {
     game.frame(game.last+125);
     return prev-k.hp;
   });
-  assert.equal(loss,ECLIPSE.loss);
+  assert.equal(loss,0);
   await p.screenshot({path:resolve(folder,tag+"-loss.png")});
-  await p.evaluate(amount=>window.triggerDraw(game.b,amount),ECLIPSE.loss);
+  await p.evaluate(()=>{
+    game.b.kills=[0,0];
+    window.triggerDraw(game.b,30);
+  });
   await finish(p,it,false,tag);
   await press(p,"#settings");
   assert.equal(await text(p,"#resume"),it?"Risultati":"Results");
@@ -175,11 +158,58 @@ async function solo(p,it,width,height) {
   await press(p,"#again");
   assert.deepEqual(await p.evaluate(()=>[game.b.player,game.b.difficulty,game.b.started,game.b.winner,game.menu.open]),[+it,2,false,null,false]);
   assert.equal(await text(p,"#clock"),"00:00");
-  assert.ok(!await p.isVisible(".time.soon,.time.night,#toast.show"));
+  assert.ok(!await p.isVisible("#toast.show"));
   await press(p,"#bow");
   await p.evaluate(()=>game.frame(game.last+150));
   assert.ok(await p.isVisible("#bow.training"));
-  console.log(tag+" warning, Eclipse, help, casualty, draw and replay passed");
+  console.log(tag+" economy, guide, casualty, siege draw and replay passed");
+}
+async function effects(page,side,mobile) {
+  const w=mobile?390:1366, h=mobile?844:768;
+  const tag=w+"-"+(side?"it":"en");
+  await page.setViewportSize({width:w,height:h});
+  await wait(page,width=>game.w.width===width,w);
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  for (let path=0;path<2;path++) {
+    await page.evaluate(side=>{
+      const b=new game.b.constructor(side,1,true);
+      game.reset(b);
+      b.started=true;
+      b.earn(side,1600);
+      game.frame(game.last+150);
+    },side);
+    for (const [tier,options] of powerChoices(side).entries()) {
+      const id=options[path];
+      if(mobile) await press(page,"#powers");
+      else await page.keyboard.press("p");
+      assert.ok(await page.locator('[data-learn="'+id+'"]').isEnabled());
+      await press(page,'[data-learn="'+id+'"]');
+      assert.equal(await page.locator("#spells button").count(),tier+1);
+      if(mobile) await press(page,"#"+id);
+      else await page.keyboard.press("qedc"[tier]);
+      assert.equal(await page.evaluate(()=>game.aim),id);
+      const [x,y]=await page.evaluate(()=>game.w.screen(0,0));
+      if(mobile) await page.touchscreen.tap(x,y);
+      else await page.mouse.click(x,y);
+      await page.evaluate(id=>{
+        for(let i=0;i<(id==="stampede"?6:4);i++)game.frame(game.last+190);
+      },id);
+      assert.equal(await page.evaluate(()=>game.aim),null);
+      assert.ok(Number(await text(page,"#"+id+" span"))>0);
+      const active=await page.evaluate(id=>id==="meteor" ? game.b.shots.some(s=>s.kind===id)
+        :game.b.zones.some(z=>z.name===id),id);
+      assert.ok(active,id+" wasn't active in the match");
+      if(!path || !side) await page.screenshot({path:resolve(folder,tag+"-"+id+".png")});
+      await page.evaluate(duration=>{
+        for(let i=0;i<=duration*30;i++)game.b.step(1/30);
+        game.frame(game.last+150);
+      },MAGIC[id].duration);
+      assert.equal(await page.evaluate(()=>game.b.zones.length),0);
+      assert.deepEqual(issues,[]);
+    }
+    assert.deepEqual(await page.evaluate(()=>game.b.powers[game.b.player]),powerChoices(side).map(pair=>pair[path]));
+  }
+  console.log(tag+" both power paths, targeting, live effects and recharge passed");
 }
 async function duel() {
   const context=await browser.newContext({viewport:{width:320,height:568},hasTouch:true,isMobile:true,reducedMotion:"reduce"});
@@ -197,7 +227,7 @@ async function duel() {
   await host.evaluate(({start,loss})=>{
     authority.time=start;
     window.triggerDraw(authority,loss);
-  },ECLIPSE);
+  },{start:180,loss:30});
   await both(p=>wait(p,()=>game.b.winner!==null));
   await both((p,i)=>finish(p,!!i,true,i?"duel-it":"duel-en"));
   await press(host,"#again");
@@ -209,7 +239,7 @@ async function duel() {
   for(const p of [host,guest]) {
     await p.evaluate(()=>game.frame(game.last+150));
     assert.equal(await text(p,"#squadCount"),"1");
-    assert.ok(!await p.isVisible(".time.night,#duel"));
+    assert.ok(!await p.isVisible("#duel"));
   }
   await context.close();
   console.log("Both players saw a draw and voted into a fresh duel in their own language");
@@ -219,6 +249,7 @@ try {
     const context=await browser.newContext({hasTouch:mobile,isMobile:mobile,reducedMotion:"reduce"});
     const page=await load(context,lang);
     for(const [w,h] of mobile?[[320,568],[568,320],[290,454],[523,296],[480,320]]:[[1280,800]]) await solo(page,lang==="it",w,h);
+    await effects(page,+(lang==="it"),mobile);
     await context.close();
   }
   await duel();

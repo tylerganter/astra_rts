@@ -1,3 +1,4 @@
+import {planPower} from "./strategy-powers.mjs";
 // Reproducible solo stress test. No renderer, debugging API, hidden targets,
 // accelerated economy, custom spawns or skipped simulation ticks.
 //
@@ -99,20 +100,8 @@ function player(b,policy,seed) {
     if(b.recruit(side,pick)) trained++;
   }
   function magic() {
-    // A casual player aims at a visible squad. Experienced players pick the
-    // center of a group and heal only when the spell replaces real casualties.
-    const allies=b.army(side),foes=seen();
-    for(const name of ["meteor","heal"]) {
-      if(b.cooldowns[name]>0) continue;
-      const heal=name==="heal",targets=heal?allies:foes,range=MAGIC[name].radius;
-      const value=u=>heal?Math.min(160,u.max-u.hp):Math.min(155,u.hp);
-      const score=p=>targets.reduce((n,u)=>n+(distance(p,u)<=range?value(u):0),0);
-      const useful=targets.filter(u=>!heal || value(u)>=(smart?60:95));
-      if(!useful.length || (!smart && !heal && foes.length<2)) continue;
-      const aim=smart?useful.sort((a,b)=>score(b)-score(a))[0]:useful[0];
-      if(smart && score(aim)<(heal?120:150)) continue;
-      if(b.cast(name,{x:aim.x,z:aim.z})) return;
-    }
+    const cast=planPower(b,side,MAGIC,distance,seed,smart);
+    if(cast) b.cast(cast.spell,cast.point,side);
   }
   function march() {
     const army=b.army(side);
@@ -122,6 +111,14 @@ function player(b,policy,seed) {
     if(danger && !army.some(u=>distance(u,goal)<10)) {
       b.command(army,null,danger);
       return;
+    }
+    if (policy==="veteran" && b.towers.length>=4 && army.length>=3 && !army.some(u=>distance(goal,u)<10)) {
+      const site=b.towers.find(s=>s.side!==side && !s.built && (s.grove ? s.x*home.x>0 : true));
+      const raider=army.find(u=>u.type==="horse")||army.find(u=>u.type==="sword");
+      if (site && raider) {
+        b.command([raider],site);
+        army.splice(army.indexOf(raider),1);
+      }
     }
     if(army.length<=(patient?4:2) && !army.some(u=>distance(u,goal)<12)) committed=false;
     if(!committed && army.length<(policy==="beast"?3:patient?7+seed%2:4+seed%2)) return;
@@ -133,7 +130,7 @@ function player(b,policy,seed) {
   return tick=>{
     if(!tick) {
       if(smart) b.setRally(side,bank);
-      if(policy==="towers") b.command(b.army(side),b.towers[flank]);
+      if(policy==="towers" || policy==="veteran") b.command(b.army(side),b.towers[flank]);
       else if(firstBeast || policy==="idle") b.command(b.army(side),null,null,true);
     }
     if(tick>=nextBuy) {buy();nextBuy+=shopDelay(spec.buy)}
@@ -147,7 +144,7 @@ function play(policy,level,side,seed) {
   const b=new Battle(side,level),act=player(b,policy,seed);
   // Observations are collected after each step and never passed to the policy.
   const flags=()=>({firstDamage:null,damage:0,spawns:{},casts:0,flags:0,towers:0,beast:null,
-    firstUpgrade:null,upgrades:0,worstStuck:0,spare:0,banked:0});
+    firstUpgrade:null,unlocks:[],upgrades:0,worstStuck:0,spare:0,banked:0});
   const stats=[flags(),flags()],prev=[0,0];
   let lastDamage=0,lastCombat=0,firstFight=null,peakQuiet=0;
   if(trace) console.log(policy,difficulty[level],REALMS[side],"seed",seed);
@@ -159,7 +156,8 @@ function play(policy,level,side,seed) {
     for(const e of b.events) {
       const s=stats[e.side];
       switch(e.kind) {
-        case "incoming": case "heal": s.casts++;break;
+        case "unlock": s.unlocks.push(round(time));break;
+        case "incoming": case "power": case "heal": s.casts++;break;
         case "capture": s.flags++;break;
         case "built": s.towers++;break;
         case "upgrade": s.upgrades++;s.firstUpgrade??=round(time);break;

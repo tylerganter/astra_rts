@@ -120,13 +120,14 @@ async function solo() {
   await click("bow");
   await waitForTime(p,18);
   await visibleTeams(p,[true,true]);
-  await click("meteor");
-  await p.mouse.click(992,349);
-  await p.waitForFunction(()=>!!document.querySelector("#meteor span").textContent);
+  await p.keyboard.press("p");
+  await p.locator("#powerBook").waitFor();
+  assert.equal(await p.locator(".powerPath button").count(),4);
+  await p.locator('[data-tier="3"]').click();
+  assert.ok(await p.locator('[data-learn="solar"]').isDisabled());
+  await click("powerBack");
   await waitForTime(p,20);
   await shot(p,"melee");
-  await click("heal");await p.mouse.click(969,352);
-  await p.waitForFunction(()=>!!document.querySelector("#heal span").textContent);
   await click("clear");
   await p.mouse.move(240,130);
   await p.mouse.down();
@@ -145,11 +146,17 @@ async function solo() {
       if(+await val("goldCount")>=ROSTER.sword.cost) await p.keyboard.press("1");
       if(await p.locator("#all span").textContent()==="Select all") await p.keyboard.press("a");
       await p.keyboard.press("f");
-      if(!await val("heal") || !(await p.locator("#heal span").textContent())) {
-        await p.keyboard.press("e");await p.mouse.click(1035,338);
+      if(await p.locator("#powers.ready").count()) {
+        await click("powers");
+        const choose=p.locator("[data-learn]:enabled").first();
+        if(await choose.count()) await choose.click();
+        else if (await p.locator("#powerBack").isVisible()) await click("powerBack");
       }
-      if(!await p.locator("#meteor span").textContent()) {
-        await p.keyboard.press("q");await p.mouse.click(1055,338);
+      if(await p.locator("#heal:not(.cooling)").count()) {
+        await p.keyboard.press("q");await p.mouse.click(1035,338);
+      }
+      if(await p.locator("#roots:not(.cooling)").count()) {
+        await p.keyboard.press("e");await p.mouse.click(1055,338);
       }
       i++;
       await p.waitForTimeout(3800);
@@ -164,8 +171,8 @@ async function solo() {
     await visibleTeams(p,[true,false]);
     assert.equal(await val("goldCount"),"180");
     assert.equal(await p.locator(".queued").count(),0);
-    assert.equal(await p.locator("#meteor span").textContent(),"");
-    assert.equal(await p.locator("#heal span").textContent(),"");
+    assert.equal(await p.locator("#spells button").count(),0);
+    assert.equal(await val("powerPoints"),"0/200");
   }
   await p.close();
 }
@@ -189,11 +196,12 @@ async function touch() {
   assert.ok(await p.locator("#sword.training").isVisible());
   await tap("all");
   await tap("attack");
-  await tap("meteor");
-  await p.touchscreen.tap(191,277);
-  await p.waitForFunction(()=>!!document.querySelector("#meteor span").textContent);
-  await tap("heal");await p.touchscreen.tap(197,402);
-  await p.waitForFunction(()=>!!document.querySelector("#heal span").textContent);
+  await tap("powers");
+  await p.waitForSelector("#powerBook");
+  assert.ok(await p.locator('[data-learn="heal"]').isDisabled());
+  assert.ok(await p.locator('[data-learn="scout"]').isDisabled());
+  await tap("powerBack");
+  assert.equal(await p.locator("#spells button").count(),0);
   await shot(p,"melee-phone");
   await tap("pause");
   await tap("friend");
@@ -205,7 +213,7 @@ async function touch() {
   await p.waitForTimeout(400);
   await shot(p,"rotated");
   await p.close();
-  console.log("Touch, spells, offline invite, orientation ✓");
+  console.log("Touch, powers, offline invite, orientation ✓");
 }
 try {
   await touch();

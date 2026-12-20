@@ -108,7 +108,20 @@ try {
   await tap("#resume");
   assert.equal(await p.isVisible("#orders"),true);
   await inspect(p,"orders-it");
-  await tap("#meteor");
+  await tap("#powers");
+  assert.match(await label(p,"powerBook"),/Poteri Bloom/);
+  assert.equal(await p.locator("[data-learn]:disabled").count(),2);
+  await tap('[data-tier="1"]');
+  assert.match(await label(p,"powerBook"),/Meteora/);
+  assert.ok(await p.locator('[data-learn="meteor"]').isDisabled());
+  await tap('[data-tier="1"]');
+  assert.equal(await p.locator("[data-learn]:disabled").count(),2);
+  await tap("#powerBack");
+  // Rally is available immediately and retains its targeting mode when
+  // the player pauses and changes the language.
+  await tap("#supply");
+  await tap("#setRally");
+  assert.match(await label(p,"aim"),/punto di raduno/);
   await tap("#pause");
   await tap('[data-lang="en"]');
   await tap("#resume");
@@ -150,6 +163,9 @@ try {
   await d.waitForTimeout(100);
   await inspect(d,"desktop-luce");
   await d.keyboard.press("KeyP");
+  assert.match(await label(d,"powerBook"),/Poteri Bloom/);
+  await d.keyboard.press("Escape");
+  await d.keyboard.press("Space");
   assert.equal(await d.getAttribute("#luce","aria-pressed"),"true");
   await d.close();
   assert.deepEqual(errors,[]);

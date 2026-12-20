@@ -48,6 +48,8 @@ function sample({side,rank,zoom}) {
       const ground=kind==="ground";
       if(ground && !clear(i,j)) continue;
       if(w.pickKeep(x,y,ground)!==(ground?null:keep)) throw Error(`Wrong ${kind} hit at ${x},${y}`);
+      if(kind==="surface" && w.pickKeep(x,y,false,true)!==keep) throw Error(`Spell missed a wall at ${x},${y}`);
+      if(kind==="footprint" && clear(i,j) && w.pickKeep(x,y,true,true)) throw Error(`Spell snapped through grass at ${x},${y}`);
       counts[kind]++;
     }
   }
@@ -65,7 +67,7 @@ try {
   await page.setContent(`<meta name="viewport" content="width=device-width,initial-scale=1">
     <style>body{margin:0;overflow:hidden}canvas{position:fixed;inset:0}</style>
     <nav style="height:7vh"></nav><canvas></canvas>
-    <div id="cards" style="position:fixed;bottom:0;height:17vh"></div><div id="meteor" style="height:6vh"></div>`);
+    <div id="cards" style="position:fixed;bottom:0;height:17vh"></div><div id="commandDeck" style="height:6vh"></div>`);
   await page.addScriptTag({content:bundle.outputFiles[0].text});
   const totals={surface:0,footprint:0,ground:0};
   for(const [width,height] of [[390,844],[844,390],[1439,832],[320,568]]) {

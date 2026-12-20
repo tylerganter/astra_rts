@@ -1,15 +1,20 @@
-import {TOWER} from "./battle.js";
+import {SITE_INCOME,TOWER} from "./battle.js";
 import {t} from "./i18n.js";
 import {goldNeeded} from "./terms.js";
 
 const $=id=>document.getElementById(id);
 const put=(element,value)=>{if(element.textContent!==value) element.textContent=value};
 
-// The site is a public landmark. Only its owner can turn it into a tower.
+// The bridge is a public landmark. Only its owner can build a tower.
 // Use the same point for the model, the screen target and the bolt emitter.
 // In portrait the army crosses vertically. Leave enough room beside the
 // deck to tap a tower past the cavalry without clipping the outer flag.
 export const postZ=(z,portrait)=>z+(portrait?Math.sign(z)*2.25:-1.83);
+export const FRUIT_HEIGHT=2.56;
+export const groveAnchor=({x,z},portrait)=>portrait?[x+1.73,z]:[x-.86,z-1.3];
+export const siteAnchor=(site,portrait)=>site.grove?groveAnchor(site,portrait):[site.x,postZ(site.z,portrait)];
+const rate=site=>site.contested?t("Income paused","Entrate sospese"):"+"+SITE_INCOME+t(" gold/s"," oro/s");
+export const groveName=site=>t("Gold grove","Bosco d’oro")+" · "+rate(site);
 
 export class SitePanel {
   constructor(game) {
@@ -20,7 +25,7 @@ export class SitePanel {
     $("towerPrice").textContent=TOWER.cost;
     this.button.onclick=()=>{
       const {b,session,blocked}=game;
-      if(blocked || b.winner!==null || this.index===null) return;
+      if(blocked || b.winner!==null || this.index===null || b.towers[this.index]?.grove) return;
       if(session) session.send({kind:"tower",index:this.index});
       else if(!b.buildTower(b.player,this.index)) return this.refresh();
       this.close();
@@ -48,12 +53,27 @@ export class SitePanel {
     const {b,now,blocked}=this.game;
     const site=b.towers[this.index];
     if(!site || site.side!==b.player || b.winner!==null || now>this.until) return this.close();
+    const title=site.grove?t("Gold grove","Bosco d’oro"):t("Bridge flag","Bandiera del ponte");
+    if(this.panel.getAttribute("aria-label")!==title) this.panel.setAttribute("aria-label",title);
+    if(site.grove) {
+      this.button.hidden=this.button.disabled=true;
+      put($("siteName"),groveName(site));
+      put($("siteEffect"),site.contested?t("Drive out the raiders!","Respingi gli assalitori!"):
+        t("Keep enemies outside the ring.","Tieni i nemici fuori dal cerchio."));
+      return;
+    }
     const need=Math.max(0,TOWER.cost-Math.floor(b.gold[b.player]));
     this.button.hidden=site.built || !!site.remaining;
     this.button.disabled=blocked || site.contested || need>0;
     put($("siteName"),site.built?t("Watchtower","Torre di guardia"):
       site.remaining?t("Building · ","Costruzione · ")+Math.ceil(site.remaining)+"s":
-        t("Flag claimed · +1 gold/s","Bandiera presa · +1 oro/s"));
+        t("Flag claimed · ","Bandiera presa · ")+rate(site));
+    // Short embeds put the build action just above the far keep.
+    if(!this.button.hidden) {
+      const short=site.contested?t("Contested","Contesa"):
+        need?t("Need "+need,"−"+need+" oro"):t("Sight + fire · ","Vista e tiro · ")+TOWER.build+"s";
+      if($("siteEffect").dataset.short!==short) $("siteEffect").dataset.short=short;
+    }
     put($("siteEffect"),site.contested ?
       (site.remaining?t("Contested · Build paused","Sotto attacco · Lavori fermi"):t("Drive away the attackers!","Respingi gli assalitori!")):
       need && !this.button.hidden ? goldNeeded(need):

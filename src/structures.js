@@ -3,8 +3,9 @@ import * as T from "three";
 import {stage} from "./stages.js";
 import {keepPicker} from "./keep-picking.js";
 import {outpost} from "./outposts.js";
+import {grove} from "./groves.js";
 import {Ink, acid, cream, ink, plum} from "./ink.js";
-import {LANES, KEEP_X, EDGE, KEEP_HP, BUFF, direction} from "./battle.js";
+import {GROVES, LANES, KEEP_X, EDGE, KEEP_HP, BUFF, direction} from "./battle.js";
 import {bridgeHeight,contactShadow} from "./land.js";
 const reduce=matchMedia("(prefers-reduced-motion: reduce)");
 function castle(scene,side) {
@@ -30,13 +31,15 @@ function castle(scene,side) {
     root.scale.y=keep.hp?(foreground?.875-.037*growth:portrait?1-.043*growth:1):Math.max(.12,root.scale.y*.84);
     lights(time,level,portrait,work);
   };
-  return {animate,pick:(world,x,y,touch)=>
-    keepGroup.visible && keep.hp>0 && contains(world,keep,x,y,touch)?keep:null};
+  return {animate,pick:(world,x,y,touch,modelOnly)=>
+    keepGroup.visible && keep.hp>0 && contains(world,keep,x,y,touch,modelOnly)?keep:null};
 }
 
 export function strongholds(scene,_material,shade) {
   const castles=[0,1].map(side=>castle(scene,side));
-  const towers=LANES.filter(Boolean).map(z=>outpost(scene,z));
+  // Keep the same indices as Battle.towers for direct model picking.
+  const towers=LANES.filter(Boolean).map(z=>outpost(scene,z))
+    .concat(GROVES.map(p=>grove(scene,p,shade)));
   const k=new Ink();
   for (const lane of LANES) {
     const main=lane===0, width=main?3.9:3.1, n=main?13:15, step=2*EDGE/n;
@@ -73,7 +76,7 @@ export function strongholds(scene,_material,shade) {
       castles.forEach(c=>c.animate(time,battle,portrait));
       towers.forEach((tower,i)=>tower.animate(time,battle.towers[i],portrait));
     },
-    pick:(world,x,y,touch)=>castles[0].pick(world,x,y,touch) || castles[1].pick(world,x,y,touch),
+    pick:(world,x,y,touch,modelOnly)=>castles[0].pick(world,x,y,touch,modelOnly) || castles[1].pick(world,x,y,touch,modelOnly),
     pickPost:(world,x,y,touch)=>towers.findIndex(tower=>tower.pick(world,x,y,touch))
   };
 }

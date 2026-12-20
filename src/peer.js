@@ -2,8 +2,8 @@
 // an invite does not contact a third party. The lobby requests consent first.
 import Peer from "peerjs";
 import QRCode from "qrcode/lib/browser.js";
-import {Battle, DRAW, ROSTER, MAX_SQUADS, UPGRADES} from "./battle.js";
-import {CommanderView, DUEL_VERSION, frame, perform, applyFrame, startView, validRally, versionMessage} from "./network.js";
+import {Battle} from "./battle.js";
+import {CommanderView, DUEL_VERSION, frame, perform, applyFrame, startView, validState, versionMessage} from "./network.js";
 import {t} from "./i18n.js";
 
 const options={secure:true,debug:0,config:{iceServers:[
@@ -57,36 +57,7 @@ export function createPeerRound(side,round=1) {
   };
 }
 
-const rank=n=>Number.isInteger(n) && n>=0 && n<=2;
-const timer=n=>Number.isFinite(n) && n>=0;
-function validProject(row) {
-  return row===null || Array.isArray(row) && row.length===3
-    && typeof row[0]==="string" && Object.prototype.hasOwnProperty.call(UPGRADES,row[0])
-    && timer(row[1]) && row[1]>0 && timer(row[2]) && row[2]<=row[1];
-}
-export function validState(f) {
-  return f?.kind==="frame" && f.version===DUEL_VERSION && Number.isFinite(f.time) && Number.isFinite(f.countdown)
-    && (f.winner===null || f.winner===0 || f.winner===1 || f.winner===DRAW)
-    && Array.isArray(f.keeps) && f.keeps.length===2
-    && f.keeps.every(row=>row===null || Array.isArray(row) && row.length===3 && row.every(Number.isFinite))
-    && Array.isArray(f.shrines) && f.shrines.length===2
-    && f.shrines.every(row=>Array.isArray(row) && row.length===5 && [null,0,1].includes(row[0])
-      && Number.isFinite(row[1]) && Math.abs(row[1])<=1 && typeof row[2]==="boolean"
-      && timer(row[3]) && typeof row[4]==="boolean")
-    && Array.isArray(f.units) && f.units.length<=MAX_SQUADS*2
-    && f.units.every(row=>Array.isArray(row) && row.length===21 && typeof row[2]==="string"
-      && Number.isFinite(row[17]) && row[17]>=0 && rank(row[18]) && rank(row[19]) && rank(row[20])
-      && Object.prototype.hasOwnProperty.call(ROSTER,row[2]) && [0,1].includes(row[1]))
-    && Array.isArray(f.upgrades) && f.upgrades.length===4 && f.upgrades.every(rank)
-    && validProject(f.research)
-    && (f.rally===null || Array.isArray(f.rally) && f.rally.length===2 && validRally(...f.rally))
-    && Array.isArray(f.queue) && f.queue.length<=MAX_SQUADS
-    && f.queue.every((row,i)=>Array.isArray(row) && row.length===3 && typeof row[0]==="string"
-      && Object.prototype.hasOwnProperty.call(ROSTER,row[0]) && timer(row[1]) && row[1]<=ROSTER[row[0]].build
-      && Number.isSafeInteger(row[2]) && row[2]>(i?f.queue[i-1][2]:0))
-    && Array.isArray(f.events) && Array.isArray(f.shots)
-    && f.shots.every(s=>Array.isArray(s) && (s[0]==="arrows"?s.length===9 && rank(s[8]):s.length===8));
-}
+export {validState} from "./network.js";
 
 export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onConnection,onRematch,onError}) {
   // The random public ID and the private ticket are independent. Neither the
@@ -206,6 +177,10 @@ export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onCon
     if (!m || typeof m.kind!=="string") return;
     if (host && m.kind==="join") {
       if (active===c || !pending.delete(c)) return;
+      if (m.version!==DUEL_VERSION) {
+        transmit(c,{kind:"version"});
+        return setTimeout(()=>c.close(),150);
+      }
       const valid=m.secret===secret && typeof m.nonce==="string" && /^[a-f0-9]{24}$/.test(m.nonce);
       if (!valid || (seat && seat!==m.nonce)) {
         transmit(c,{kind:valid?"busy":"expired"});
@@ -223,6 +198,7 @@ export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onCon
       return;
     }
     if (!host && !active && pending.has(c)) {
+      if (m.kind==="version") return fail(versionMessage());
       if (m.kind==="busy") return fail(t("Two commanders are already playing here.","In questa stanza ci sono già due giocatori."));
       if (m.kind==="expired") return fail(expired());
       if (m.kind!=="start" || ![0,1].includes(m.side)) return;
@@ -239,7 +215,7 @@ export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onCon
     }
     const state=m.kind==="frame"?m:m.kind==="start"?m.state:null;
     if (state) {
-      if (!validState(state)) return fail(versionMessage());
+      if (!validState(state,side)) return fail(versionMessage());
       try {consume(state,m.kind==="start"?m.round:round);}
       catch {return fail(t("The match update could not be read. Please refresh both tabs.","Impossibile leggere i dati della partita. Ricaricate entrambe le schede."));}
     }
@@ -256,7 +232,7 @@ export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onCon
     pending.add(c);
     const timer=setTimeout(()=>{if(pending.delete(c)) c.close();},15000);
     conn.on("open",()=>{
-      if (!host && !active) transmit(c,{kind:"join",secret,nonce});
+      if (!host && !active) transmit(c,{kind:"join",version:DUEL_VERSION,secret,nonce});
     });
     conn.on("data",raw=>message(c,raw));
     const lost=()=>{
@@ -356,7 +332,7 @@ export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onCon
       if (host) localBus.onmessage=e=>{
         if (typeof e.data!=="string" || !/^[a-f0-9]{24}$/.test(e.data) || pending.size>=4) return;
         const c=localChannel(e.data);
-        message(c,JSON.stringify({kind:"join",secret,nonce:e.data}));
+        message(c,JSON.stringify({kind:"join",version:DUEL_VERSION,secret,nonce:e.data}));
       };
     } catch { /* Embedded browsers can disable same-origin tab messaging. */ }
     heartbeat=setInterval(watch,1200);

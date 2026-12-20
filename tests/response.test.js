@@ -215,8 +215,10 @@ test("a tower shot still in flight after dismantling cannot lure guards",()=>{
 
 test("a meteor does not manufacture a target or issue a movement order",()=>{
   const b=field(),guard=b.spawn(0,"sword",-4,0);
+  b.earn(1,500);
+  assert.ok(b.learn(1,"mirage") && b.learn(1,"meteor"));
   assert.ok(b.cast("meteor",guard,1));
-  advance(b,2);
+  advance(b,3);
   assert.ok(guard.hp<guard.max);
   assert.equal(guard.target,null);
   assert.equal(guard.x,-4);

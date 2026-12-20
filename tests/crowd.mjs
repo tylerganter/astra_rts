@@ -1,4 +1,4 @@
-// Full armies in both orientations, on flags, in the field and at the keep.
+// Full armies in both orientations, on flags, in groves, in the field and at the keep.
 // Also try ZOOM=1.7 for the same layouts up close. Test badges and bridge
 // controls with touchscreen events. Probe the surrounding pixels and
 // soldiers with the same hit detector without tapping over 20,000 times.
@@ -19,6 +19,7 @@ const scenarios=[
   {id:"left-magic",lane:-1,n:8,wing:true},{id:"right-cap",lane:1,n:10},
   {id:"left-plus",lane:-1,n:6,tower:"plus",solo:true,weak:true},{id:"right-plus",lane:1,n:6,tower:"plus",solo:true},
   {id:"meadow",field:true,n:6},{id:"meadow-low",field:true,n:6,weak:true},
+  {id:"north-grove",grove:2,n:4},{id:"south-grove",grove:3,n:5,wing:true},
   {id:"siege",field:true,keep:true,n:5},{id:"siege-wing",field:true,keep:true,n:9,wing:true}
 ];
 const browser=await launchChrome(["--enable-unsafe-swiftshader"]),issues=[],results=[];
@@ -34,8 +35,9 @@ try {
     await page.waitForFunction(x=>game.w.width===x,width,{polling:20});
     for(const scene of scenarios) for(const player of [0,1]){
       const row=await page.evaluate(({scene,player,zoom})=>{
-        const {lane,n,field,keep,weak,solo,wing,tower}=scene,z=(lane||0)*11.6;
+        const {lane,n,field,keep,weak,solo,wing,tower,grove}=scene;
         const b=new game.b.constructor(player,1,true),{w,overlay:o}=game;
+        const site=b.towers[grove],z=site?.z??(lane||0)*11.6;
         b.units.length=0;
         for(let i=0;i<n;i++) for(const side of [0,1]){
           if(solo && side!==player)continue;
@@ -43,7 +45,11 @@ try {
           const special=wing && i===n-1;
           const type=special?(side?"moth":"dragon"):["pike","sword","bow","horse",side?"spore":"sage"][i%5];
           let x=0,y=0;
-          if(field) {
+          if(site) {
+            const k=special?0:i;
+            x=site.x+dir*(1.14+3.14*Math.floor(k/3));
+            y=site.z+((k+1)%3-1)*3.15;
+          } else if(field) {
             const k=special?0:i,depth=1.14+3.14*Math.floor(k/3);
             x=keep?-12.65+dir*depth:-11+(k%3-1)*3.15;
             y=keep?(k%3-1)*3.15:dir*depth;
@@ -60,11 +66,11 @@ try {
         if(lane){
           const t=b.towers[lane>0?1:0];
           if(tower)Object.assign(t,{side:player,progress:player?-1:1,built:tower==="built",remaining:tower==="building"?3.3:0});
-          b.capture(1/30);
         }
+        b.capture(1/30);
         game.reset(b);
         if(zoom>1){
-          w.zoom=zoom;w.cx=field?(keep?-12.65:-11):0;w.cz=z;
+          w.zoom=zoom;w.cx=site?.x??(field?(keep?-12.65:-11):0);w.cz=z;
           w.cameraUpdate();
         }
         game.draw(.1);
@@ -149,7 +155,7 @@ try {
             if(s.side===game.b.player) return game.site.index===index && u?.hold;
             return u?.order?.x===s.x && u?.order?.z===s.z;
           },index);
-          assert.ok(ok,width+" "+scene.id+" bridge control "+index);
+          assert.ok(ok,width+" "+scene.id+" site control "+index);
         }
         for(const {friend,id,x,y} of badges) {
           await page.evaluate(friend=>{
@@ -184,7 +190,7 @@ for(const w of [320,390,844]) {
   const rows=results.filter(r=>r.width===w);
   const s=aggregate(rows);
   console.log(w,"px",s.badge_ok+"/"+s.badges,"badges,",s.ring_ok+"/"+s.ring,"edge samples,",
-    s.clear_ok+"/"+s.clear,"unobstructed soldier centers,",s.control_ok+"/"+s.controls,"tower controls");
+    s.clear_ok+"/"+s.clear,"unobstructed soldier centers,",s.control_ok+"/"+s.controls,"site controls");
   for(const r of rows) {
     const tag=w+" "+r.id+" seat "+r.player;
     assert.equal(r.stats.badge_ok,r.stats.badges,tag+" badge");

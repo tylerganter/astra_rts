@@ -4,7 +4,8 @@
 // loopback candidates only. TABS=1 uses a shared browser for the two-tab path.
 // FULL=1 adds a siege through victory, then a two-vote rematch.
 import assert from "node:assert/strict";
-import {launchChrome,research,save,setRallyAndRefund,clearRally,verifyLiveSettings} from "./peer-browser.mjs";
+import {launchChrome,research,save,setRallyAndRefund,clearRally,verifyLiveSettings,verifyLockedPowers,verifyCombatPowers} from "./peer-browser.mjs";
+import {DUEL_VERSION} from "../src/network.js";
 import {ROSTER} from "../src/battle.js";
 import {readFile,mkdir} from "node:fs/promises";
 import QRCode from "qrcode";
@@ -12,6 +13,7 @@ import QRCode from "qrcode";
 const live=process.env.LIVE==="1",tabs=process.env.TABS==="1";
 const localICE=!tabs && (!live || process.env.LOCAL_ICE==="1");
 const source=await readFile("blog/assets/bloom-vs-gloam.html","utf8");
+assert.ok(source.includes('id="commandDeck"'),"Rebuild the static game before testing peer duels");
 const game="https://bloom-game.test/blog/assets/bloom-vs-gloam.html";
 const errors=[],signals=[],requests=[],sockets=new Map(),pages=[],browsers=[];
 const localArgs=["--enable-unsafe-swiftshader","--allow-loopback-in-peer-connection"];
@@ -108,6 +110,10 @@ async function phone(browser,width,height,context) {
           const message=JSON.parse(data);
           const frame=message.kind==="start"?message.state:message;
           if(frame.kind!=="frame")return;
+          // Forget observed troops only at a new round. A reconnect
+          // resumes the same match with the same discovery history.
+          if(message.kind==="start" && window.observations.round!==message.round)
+            window.observations={round:message.round};
           const seen=window.observations;
           seen.initial??=frame;
           seen.latest=frame;
@@ -193,6 +199,9 @@ try {
     assert.ok(signals.some(m=>m.type==="ANSWER"));
     for(const p of pages)assert.ok((await p.evaluate(()=>rtcState)).includes("connected"));
     const start=await guest.evaluate(()=>observations.initial);
+    assert.equal(start.version,DUEL_VERSION);
+    assert.deepEqual(start.shrines.map(s=>s[0]),[null,null,0,1]);
+    assert.deepEqual(start.powers,[]);
     assert.equal(start.keeps[0],null);
     assert.equal(start.units.length,1);
     assert.equal(start.units[0][1],1);
@@ -232,12 +241,7 @@ try {
     await p.waitForFunction(()=>document.querySelector("#squadCount").textContent==="2");
     assert.equal(await p.textContent("#reserved"),"");
   }
-  await host.tap("#meteor");await host.tap("#field");
-  await guest.tap("#heal");await guest.tap("#field");
-  await guest.waitForFunction(()=>+document.querySelector("#heal span").textContent>0);
-  await host.waitForFunction(()=>+document.querySelector("#meteor span").textContent>0);
-  assert.equal(await guest.textContent("#meteor span"),"");
-  assert.equal(await host.textContent("#heal span"),"");
+  await verifyLockedPowers(host,guest);
   if (!live) {
     const outsider=await phone(b,390,844,shared);
     pages.pop();
@@ -259,6 +263,22 @@ try {
         await outsider.tap("#lobbyGo");
         await alert.waitFor();
         assert.match(await alert.textContent(),/invito non è più valido/);
+        // A client using the wrong protocol cannot claim an existing seat.
+        await outsider.goto("about:blank");
+        await outsider.addInitScript(()=>{
+          const send=RTCDataChannel.prototype.send;
+          RTCDataChannel.prototype.send=function(raw) {
+            if (typeof raw==="string") {
+              const m=JSON.parse(raw);
+              if (m.kind==="join") raw=JSON.stringify({...m,version:m.version-1});
+            }
+            return send.call(this,raw);
+          };
+        });
+        await outsider.goto(link);
+        await outsider.tap("#lobbyGo");
+        await alert.waitFor();
+        assert.match(await alert.textContent(),/versioni del gioco sono diverse/);
       }
     } finally {await outsider.close();}
     console.log("Additional players rejected.");
@@ -285,12 +305,25 @@ try {
     console.log("Data channel reconnect and resumed match passed.");
   }
   assert.ok(!JSON.stringify(signals).includes(privatePart));
+  await verifyCombatPowers(host,guest);
+  if(!tabs) {
+    const state=await guest.evaluate(()=>observations.latest);
+    assert.deepEqual(state.powers,["mirage"]);
+    assert.ok(state.zones.some(z=>z[0]==="mirage"));
+  }
   if (process.env.FULL==="1") {
     const started=Date.now();
     while (!await guest.isVisible("#again") && Date.now()-started<240000) {
-      if (+await guest.textContent("#goldCount")>=ROSTER.sword.cost) await guest.keyboard.press("1");
-      if (await guest.textContent("#all span")==="Select all") await guest.keyboard.press("a");
-      await guest.keyboard.press("f");
+      // Archers counter the dragon. Group the cheaper swords around them
+      // before crossing so the castle cannot pick them off one at a time.
+      const gold=+await guest.textContent("#goldCount");
+      const size=+await guest.textContent("#squadCount");
+      if (size<2 && gold>=ROSTER.bow.cost) await guest.keyboard.press("4");
+      else if (size>=2 && gold>=ROSTER.sword.cost) await guest.keyboard.press("1");
+      if (size>=5) {
+        if (!await guest.locator("#all.selected").count()) await guest.keyboard.press("a");
+        await guest.keyboard.press("f");
+      }
       await guest.waitForTimeout(2400);
     }
     for (const p of pages) await p.waitForSelector("#again");
@@ -304,6 +337,8 @@ try {
       await p.waitForFunction(()=>!document.querySelector("#menu").open && document.querySelector("#squadCount").textContent==="1");
       await p.waitForFunction(()=>document.querySelector("#duel").hidden);
     }
+    console.log("Guest victory and accepted rematch passed.");
+    await verifyLockedPowers(host,guest);
     assert.equal(await host.locator("#dragon.locked").count(),1);
     for(const rank of [1,2]) await research(host,"arrow",rank);
     await save(host,ROSTER.bow.cost);

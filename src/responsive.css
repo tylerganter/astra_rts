@@ -385,3 +385,187 @@ html:lang(it) #realms small {text-wrap:balance}
   #preferences #friend .icon,#blogLink svg {display:none}
   #preferences #friend,#preferences #blogLink {font-size:14px;padding-inline:3px}
 }
+
+/* Keep the book clear of the bridge panel and the clock on narrow fields. */
+@media (max-width:850px),(max-height:560px) {
+  #powers {top:calc(var(--top) + var(--circle) + 9px);font-size:13px;--power-height:39px}
+}
+@media (max-width:405px),(max-height:440px) {
+  #powers {padding-right:.65em;font-size:12px;gap:.35em}
+  #powers .powerText {gap:3px .42em}
+  #powers .powerText strong {font-size:11px}
+}
+@media (max-width:325px) {
+  #powers {--power-height:36px}
+  #powers .powerText {gap:3px .3em}
+  #upgrades {padding-inline:.45em;font-size:12px}
+}
+@media (min-aspect-ratio:10/11) and (min-width:601px),
+       (min-aspect-ratio:10/11) and (max-height:499px),
+       (max-height:790px) {
+  #game:has(#sitePanel:not([hidden])) #powers {
+    width:40px;height:40px;--power-height:40px;padding:0;top:calc(var(--top) + var(--circle) + 12px)
+  }
+  #game:has(#sitePanel:not([hidden])) #powers.ready {outline:2px solid var(--gold)}
+  #game:has(#sitePanel:not([hidden])) #powers .powerText {display:none}
+}
+@media (min-aspect-ratio:10/11) and (min-width:601px),
+       (min-aspect-ratio:10/11) and (max-height:499px) {
+  #sitePanel {right:calc(var(--right) + 48px);max-width:calc(50vw - var(--right) - 82px)}
+}
+@media (min-aspect-ratio:10/11) and (max-height:499px) and (max-width:570px) {
+  #game:has(#sitePanel:not([hidden])) #upgrades {width:40px;padding:0}
+  #game:has(#sitePanel:not([hidden])) #upgrades span {display:none}
+  #game:has(#sitePanel:not([hidden])) #powers {left:calc(var(--left) + 46px);top:calc(var(--top) + var(--circle) + 8px)}
+  #sitePanel {right:var(--right);max-width:calc(50vw - var(--right) - 15px)}
+}
+@media (max-aspect-ratio:10/11) and (max-height:790px),
+       (max-width:600px) and (min-height:500px) and (max-height:790px) {
+  #sitePanel {max-width:calc(100vw - var(--left) - var(--right) - 92px)}
+}
+@media (max-height:515px) and (max-aspect-ratio:10/11) {
+  #game:has(#sitePanel:not([hidden])) #powers {top:calc(var(--top) + var(--circle) + 3px)}
+}
+@media (max-width:310px) and (max-height:480px) {
+  #sitePanel {max-height:40px;padding-inline:5px 1px;gap:2px}
+  #sitePanel #siteEffect {font-size:10px}
+  #sitePanel:has(#buildTower:not([hidden])) #siteEffect {font-size:0}
+  #sitePanel:has(#buildTower:not([hidden])) #siteEffect[data-short]::before {
+    content:attr(data-short);font-size:10px;line-height:1.1
+  }
+  #sitePanel #buildTower {padding-inline:4px;font-size:11px;height:34px}
+}
+
+/* On desktop the spells grow leftwards from Select all. If the cards
+   leave too little space, add a second row above the first pair. */
+@media (min-aspect-ratio:10/11) and (min-width:601px),
+       (min-aspect-ratio:10/11) and (max-height:499px) {
+  #spells {
+    --spell-size:min(var(--orb),calc((50vw - var(--right) - var(--card)*3.205 - 9px)/4.42));
+    gap:calc(var(--spell-size)*.14)
+  }
+  #spells .spell {width:var(--spell-size);height:var(--spell-size)}
+}
+@media (min-aspect-ratio:10/11) and (max-width:795px) and (min-height:500px),
+       (min-aspect-ratio:10/11) and (max-width:795px) and (max-aspect-ratio:2/1),
+       (min-aspect-ratio:10/11) and (max-width:586px) and (max-height:499px) {
+  #spells {
+    --spell-size:var(--orb);width:calc(var(--orb)*2.12);gap:calc(var(--orb)*.12);
+    flex-wrap:wrap-reverse;justify-content:flex-end
+  }
+  #all {min-width:0}
+}
+@media (min-aspect-ratio:10/11) and (min-width:587px) and (max-width:709px) {
+  html:lang(it) #all {font-size:13px;padding:0 .6em}
+  html:lang(it) #all .icon {display:none}
+}
+@media (max-aspect-ratio:10/11),(max-width:600px) and (min-height:500px) {
+  #all {min-width:0}
+  #spells {height:var(--orb);width:auto;gap:5px;flex-wrap:nowrap}
+  #game:has(#spells .spell:nth-child(3)) #title {display:none}
+}
+@media (max-aspect-ratio:10/11) and (max-width:709px),(max-width:600px) and (min-height:500px) {
+  #commandDeck:has(#spells .spell:nth-child(3)) #spells .spell {
+    width:min(var(--orb),11vw);height:min(var(--orb),11vw)
+  }
+  #spells:has(.spell:nth-child(3)) {gap:.9vw}
+  #commandDeck:has(#spells .spell:nth-child(3)) #all {font-size:14px;padding:0 .7em}
+  #commandDeck:has(#spells .spell:nth-child(3)) #aim {font-size:clamp(11px,3vw,14px);padding-left:6px;gap:2px}
+  #commandDeck:has(#spells .spell:nth-child(3)):has(#orders:not([hidden])) {
+    --size:min(11vw,var(--orb));gap:.9vw
+  }
+  #commandDeck:has(#spells .spell:nth-child(3)) #orders {gap:.9vw}
+  #commandDeck:has(#spells .spell:nth-child(3)):has(#orders:not([hidden])) :is(#attack,#hold,#clear,#all) {
+    width:var(--size);height:var(--size);min-height:0;min-width:0;padding:0
+  }
+  #commandDeck:has(#spells .spell:nth-child(3)):has(#orders:not([hidden])) :is(#all span,#attack span,#attack b,#hold span) {display:none}
+  #commandDeck:has(#spells .spell:nth-child(3)):has(#orders:not([hidden])) #all::after {content:none}
+  #commandDeck:has(#spells .spell:nth-child(3)):has(#orders:not([hidden])) .icon {display:block;width:18px;height:18px}
+}
+@media (max-width:340px) and (max-aspect-ratio:10/11) {
+  html:lang(it) #commandDeck #all {font-size:12px;padding:0 .35em}
+  #title {width:30vw}
+  #spells {gap:3px}
+}
+
+/* The two choices should stay visible together when the phone rotates. */
+#powerBook .dismiss:focus-visible {outline-width:2px;outline-offset:-3px}
+@media (max-width:470px),(max-height:680px) {
+  dialog:has(#powerBook) {padding:15px 12px 12px}
+  #powerBook h2 {font-size:23px;margin-bottom:5px}
+  .powerScore {font-size:16px}
+  .powerPath {margin-top:10px}
+  .powerPath b {width:42px;height:42px;font-size:17px}
+  .powerPath::before {top:19px}
+  #powerStatus {font-size:14px;margin:10px auto 8px}
+  #powerPair {gap:7px}
+  .powerCard {padding:10px 7px 8px;border-radius:15px}
+  .powerCard h3 {font-size:17px}
+  .powerCard p {font-size:14px;margin-bottom:7px}
+  .powerArt {width:72px;height:72px}
+  #powerBack,.powerCard .action {margin-top:8px;font-size:16px}
+}
+@media (max-width:360px),(max-height:590px) {
+  #powerBook h2 {font-size:20px}
+  #powerBook .powerHelp,#powerBook .powerLive,.powerCard p {font-size:13px}
+  .powerArt {width:56px;height:56px}
+  .powerCard h3 {font-size:16px}
+  .powerCard small {font-size:12px}
+  #powerBook .dismiss {top:3px;right:4px}
+}
+@media (max-height:610px) {
+  dialog:has(#powerBook) {padding:11px 8px 9px}
+  #powerStatus {margin:7px 0}
+  #powerBook .powerHelp {font-size:12px}
+  .powerCard {padding:7px}
+  .powerCard h3 {margin:8px 0 4px}
+  .powerCard p {margin-bottom:5px}
+  #powerBook .action {height:40px;min-height:40px;margin-top:6px}
+}
+@media (max-height:520px) and (min-width:460px) {
+  dialog:has(#powerBook) {width:min(96vw,810px);padding:13px}
+  #powerBook {display:grid;grid-template-columns:34% 1fr;align-items:center;gap:5px 12px}
+  #powerBook h2 {margin:0}
+  #powerBook .dismiss {top:2px;right:4px}
+  #powerBook .powerHelp {margin:0}
+  .powerPath {margin-top:4px}
+  .powerPath button {gap:4px}
+  .powerPath b {width:36px;height:36px}
+  .powerPath::before {top:16px}
+  .powerPath span {font-size:12px}
+  #powerStatus {grid-area:1/2/2/3;margin:0 24px 0 0}
+  #powerPair {grid-area:2/2/7/3;align-self:stretch}
+  #powerBook:not(:has(.powerLive)) #powerPair {grid-row-end:6}
+  #powerBack {margin-top:4px;height:40px}
+  .powerCard {padding-top:8px}
+  .powerCard h3 {margin-top:9px}
+  #powerBook .powerLive {margin-top:1px}
+}
+@media (max-height:350px) and (min-width:460px) {
+  dialog:has(#powerBook) {padding:9px}
+  #powerBook {grid-template-columns:31% 1fr;gap:3px 7px}
+  #powerBook .powerHelp,#powerBook .powerLive,.powerCard p {line-height:1.12}
+  .powerArt {width:45px;height:45px}
+  .powerCard h3 {font-size:15px;margin:8px 0 3px}
+  #powerBook .action {min-height:38px;height:38px}
+}
+
+/* The narrow inline blog game has only 454px of height. Its top-right
+   close control remains in reach while the two choices fit side by side. */
+@media (max-width:459px) and (max-height:540px) {
+  #powerBack {display:none}
+  #powerBook h2 {font-size:17px;margin-bottom:2px}
+  #powerBook .powerScore {font-size:14px}
+  #powerBook .powerHelp,#powerBook .powerLive {font-size:11.5px;margin-top:3px;line-height:1.1}
+  .powerPath {margin-top:7px}
+  .powerPath button {gap:4px}
+  .powerPath b {width:33px;height:33px;font-size:15px}
+  .powerPath span {font-size:12px}
+  .powerPath::before {top:14px}
+  .powerArt {width:43px;height:43px}
+  #powerStatus {font-size:12px;margin:6px 0}
+  .powerCard {padding:6px 4px}
+  .powerCard h3 {font-size:15px}
+  .powerCard p {font-size:12px;line-height:1.12}
+  #powerBook .action {min-height:36px;height:36px}
+}

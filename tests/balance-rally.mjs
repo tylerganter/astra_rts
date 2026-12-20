@@ -1,3 +1,4 @@
+import {planPower} from "./strategy-powers.mjs";
 // Compare both seats using the same legal orders on rotated coordinates.
 // All plans face an opponent that trains swords for the whole skirmish.
 // An archer is B (bow) and cavalry is H (horse).
@@ -43,19 +44,8 @@ function player(b,side,plan,point) {
     },
     launch(){ b.command(b.army(side),null,b.keeps[1-side]); },
     magic(casts) {
-      for(const spell of ["meteor","heal"]) {
-        if(b.cooldownsBySide[side][spell]>0) continue;
-        const heal=spell==="heal",candidates=heal?b.army(side):enemies();
-        let best,highest=0;
-        for(const c of candidates) {
-          let score=0;
-          for(const u of candidates) if(distance(c,u)<=MAGIC[spell].radius) {
-            score+=heal?Math.min(u.max-u.hp,160):Math.min(155,u.hp);
-          }
-          if(score>highest) {highest=score;best=c}
-        }
-        if(highest>=(heal?110:230)) casts.push([spell,{x:best.x,z:best.z},side]);
-      }
+      const cast=planPower(b,side,MAGIC,distance,0);
+      if(cast) casts.push([cast.spell,cast.point,side]);
     }
   };
 }

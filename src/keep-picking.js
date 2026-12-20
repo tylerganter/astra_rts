@@ -68,7 +68,8 @@ export function modelPicker(root) {
 
 export function keepPicker(root) {
   const onModel=modelPicker(root);
-  return (world,keep,x,y,touch)=>{
+  return (world,keep,x,y,touch,modelOnly=false)=>{
+    if(modelOnly) return onModel(world,x,y,touch);
     // The near portrait keep shifts toward the player, but its blocked
     // footprint stays at the same location in the simulation.
     const point=world.at(x,y);

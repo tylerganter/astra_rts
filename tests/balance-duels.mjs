@@ -1,3 +1,4 @@
+import {planPower} from "./strategy-powers.mjs";
 // Run from the game folder. Single-process deterministic comparisons at 30 Hz.
 //   node tests/balance-duels.mjs test-output/baseline/battle.js --tag=baseline
 //   node tests/balance-duels.mjs src/battle.js --tag=candidate
@@ -104,23 +105,8 @@ function controller(b,side,name) {
       if(group.length) { b.command(group,null,b.keeps[other]); waves++; }
     },
     magic(casts) {
-      // Spells use only currently visible enemies. Aim at the largest amount
-      // of recoverable health or clustered damage. No motion prediction.
-      const cd=b.cooldownsBySide[side];
-      for(const spell of ["meteor","heal"]) {
-        if(cd[spell]>0)continue;
-        const healing=spell==="heal";
-        const units=healing?b.army(side):b.army(other).filter(u=>b.visible(side,u));
-        let best=null,score=0;
-        for(const p of units) {
-          let value=0;
-          for(const u of units)if(distance(p,u)<=MAGIC[spell].radius) {
-            value+=healing?Math.min(160,u.max-u.hp):Math.min(155,u.hp);
-          }
-          if(value>score) {best=p;score=value;}
-        }
-        if(score>=(healing?110:230)) casts.push({spell,point:{x:best.x,z:best.z},side});
-      }
+      const cast=planPower(b,side,MAGIC,distance,0);
+      if(cast) casts.push(cast);
     },
     summary() {return {trained,waves,built};}
   };
@@ -152,7 +138,7 @@ function play(names,profile,flipSeparation=false) {
   b.started=true;
   const spec=profiles[profile],players=pair(i=>controller(b,i,names[i]));
   const first=pair(i=>spec.first*hz+(spec.lag?.[i]||0));
-  const mirrored=names[0]===names[1]&&!unique(names[0])&&!spec.lag;
+  const mirrored=!(b.powers && spec.magic) && names[0]===names[1]&&!unique(names[0])&&!spec.lag;
   const firstSiege=[null,null],captures=[0,0],beasts=[0,0];
   let lastFight=0,lastSiege=0,drift=null,siege=[0,0],tick=0;
   for(;tick<seconds*hz&&b.winner===null;tick++) {

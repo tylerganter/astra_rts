@@ -1,3 +1,4 @@
+import {powerKey,openPowers} from "./power-ui.js";
 import {t} from "./i18n.js";
 import {rosterFor,clamp} from "./battle.js";
 
@@ -57,7 +58,7 @@ export function controls(game) {
       const touch=e.pointerType!=="mouse";
       start={x,y,button,touch,shift:e.shiftKey,pan:button===1 || e.altKey || touch,
         battle:game.b,aim:game.aim,id};
-      if(game.aim) game.cursor=w.at(x,y);
+      if(game.aim) game.cursor=overlay.aimPoint(game.aim,x,y,touch);
       else {
         // Lock the intended target at press time for mice and fingers alike.
         // A squad may move, die or leave sight before the button is released.
@@ -83,7 +84,7 @@ export function controls(game) {
   canvas.onpointermove=e=>{
     if(blocked()) return;
     const {clientX:x,clientY:y,pointerId:id}=e;
-    if(game.aim) game.cursor=w.at(x,y);
+    if(game.aim) game.cursor=overlay.aimPoint(game.aim,x,y,e.pointerType!=="mouse");
     if(!pointers.has(id)) {
       if(e.pointerType==="mouse") {
         overlay.pointer=game.aim?null:{x,y};
@@ -151,7 +152,7 @@ export function controls(game) {
   window.addEventListener("keyup",e=>keys.delete(e.code));
   window.addEventListener("keydown",e=>{
     if(e.ctrlKey||e.metaKey||e.altKey||game.menu.open || e.repeat || game.blocked) return;
-    if(e.code==="Space" || e.code==="KeyP") {e.preventDefault();game.pause();return}
+    if(e.code==="Space") {e.preventDefault();game.pause();return}
     if(e.code==="Escape") {
       if(game.site.index!==null) game.site.close();
       else if(game.aim) game.setAim(null);
@@ -161,7 +162,8 @@ export function controls(game) {
       return;
     }
     if(/^Digit[1-6]$/.test(e.code)) game.recruit(rosterFor(game.b.player)[parseInt(e.code[5])-1]);
-    else if(e.code==="KeyQ" || e.code==="KeyE") game.setAim(e.code==="KeyQ"?"meteor":"heal");
+    else if(e.code==="KeyP") openPowers(game);
+    else if(/^Key[QEDC]$/.test(e.code)) powerKey(game,"QEDC".indexOf(e.code.at(-1)));
     else if(e.code==="KeyR") game.setAim("rally");
     else if(e.code==="KeyU") document.getElementById("upgrades").click();
     else if(e.code==="KeyA") game.all();

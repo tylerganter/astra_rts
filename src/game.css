@@ -67,13 +67,6 @@ h1:after {transform:rotate(14deg);background:#ff97bf}
   padding:0 .96em;height:calc(var(--circle)*.85);line-height:1;width:max-content;
   border-radius:40px;font-size:clamp(14px,1.1vw,20px);font-variant-numeric:tabular-nums}
 .time svg {width:1em;height:1em;color:var(--gold)}
-.time:not(.night) .eclipse,.time.night .hourglass {display:none}
-.time.night {box-shadow:var(--cast),inset 0 0 0 1.5px #ff92c6;background:#4b1c62;color:#ffe8fa}
-.time.night .icon.eclipse {display:block;color:#fff58d}
-.time.soon {color:#ffdb9e}
-@media(max-width:319px) {
-  .time.night .icon.eclipse {display:none}
-}
 #barracks {position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%)}
 #cards {display:flex;gap:calc(var(--card)*.082)}
 .card {width:var(--card);height:var(--cardH);border-radius:calc(var(--card)*.151);flex-direction:column;
@@ -438,3 +431,81 @@ dialog .medallion {display:grid;place-items:center;margin:0 auto 15px;width:76px
 #blogLink:active {transform:scale(.95)}
 #preferences #resume {font-size:20px;min-height:49px;margin-top:4px}
 #preferences .action:not(.primary) .icon {color:#fff2b3}
+
+/* The power book is always reachable. Only chosen spells enter the command deck. */
+#powers {
+  --power-height:clamp(42px,calc(var(--circle)*.98),60px);
+  top:calc(var(--top) + var(--circle)*1.28);right:var(--right);
+  height:var(--power-height);gap:.42em;padding:0 .9em 0 0;border-radius:99px;
+  font-size:clamp(14px,1.16vw,22px)
+}
+#powers .grimoire {
+  border-radius:50%;width:var(--power-height);height:var(--power-height);
+  box-shadow:0 0 0 2px var(--ink);display:block;flex:none
+}
+.powerText {
+  display:grid;grid-template-columns:1fr auto;align-items:baseline;
+  gap:4px .52em;text-align:left;min-width:6.4em
+}
+.powerText b {font:400 1em/1 var(--serif)}
+.powerText strong {font-size:.85em;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+.powerTrack {grid-column:span 2;height:5px;border-radius:99px;background:#1f0b37;overflow:hidden}
+.powerTrack::before {
+  content:"";display:block;width:100%;height:100%;border-radius:inherit;transform:scaleX(var(--progress,0));
+  transform-origin:left;background:linear-gradient(90deg,var(--accent),#fff38f)
+}
+#powers.ready {background:var(--gold);color:var(--ink);box-shadow:var(--cast),0 0 13px #ffe9657a}
+#powers.ready strong {color:#822058}
+#powers.ready .powerTrack::before {background:linear-gradient(90deg,#fa4686,#7a30ac)}
+#game:has(#duel:not([hidden])) #powers {pointer-events:none}
+@media (prefers-reduced-motion:no-preference) {
+  .powerTrack::before {transition:transform .32s}
+  #powers.ready .grimoire {animation:pageTurn .48s ease-out 2 alternate}
+  @keyframes pageTurn {to{transform:rotate(-13deg) scale(1.09)}}
+}
+#actions {align-items:flex-end;pointer-events:none}
+#game:has(#duel[hidden]) #actions :is(#spells,#all) {pointer-events:auto}
+#all {min-width:calc(var(--orb)*2.14)}
+#spells {gap:calc(var(--orb)*.14)}
+.spell.cooling span {background:conic-gradient(#200b37df var(--cooldown),#1c08397a 0)}
+.spell.cooling .charm {filter:saturate(.7)}
+.spell[aria-pressed=true] span {box-shadow:inset 0 0 0 2px #fffda8}
+
+dialog:has(#powerBook) {
+  width:min(540px,95vw);max-height:95dvh;padding:23px 22px 20px;
+  background:radial-gradient(ellipse at top,#59226b,transparent 55%),#331550
+}
+#powerBook h2 {margin:0 26px 8px}
+.powerScore {color:var(--accent);font:400 18px/1.15 var(--serif)}
+.powerScore strong {font-weight:inherit;font-variant-numeric:tabular-nums}
+#powerBook .powerHelp,#powerBook .powerLive {
+  color:#ead5ef;font-size:14px;line-height:1.25;margin:6px auto 0;text-wrap:balance
+}
+.powerPath {width:100%;margin:15px auto 0;display:grid;grid-template-columns:repeat(4,1fr);position:relative}
+.powerPath::before {content:"";position:absolute;top:23px;left:12%;right:12%;height:4px;background:#9654aa}
+.powerPath button {flex-direction:column;gap:6px;color:#edd3f2;font-variant-numeric:tabular-nums}
+.powerPath b {
+  display:grid;place-items:center;width:50px;height:50px;
+  color:inherit;font:400 20px/1 var(--serif);border-radius:100%;
+  background:#3d1b5f;border:2px solid var(--ink);box-shadow:inset 0 0 0 2px #a66ac3
+}
+.powerPath span {font-size:14px;line-height:1;font-weight:bold}
+.powerPath .available b {background:var(--accent);color:var(--ink);box-shadow:none}
+.powerPath button[aria-pressed=true] {color:var(--gold)}
+.powerPath button[aria-pressed=true] b {box-shadow:0 0 0 3px var(--gold),0 0 14px #ffdb7060;background:#7b358c;color:var(--gold)}
+.powerPath button.available[aria-pressed=true] b {background:var(--gold);color:var(--ink)}
+#powerStatus {color:var(--gold);line-height:1.15;margin:13px auto 10px;text-wrap:balance}
+#powerPair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.powerCard {
+  display:grid;grid-template-rows:auto auto 1fr auto auto;justify-items:center;
+  padding:15px 13px 13px;border-radius:18px;border:2px solid var(--ink);
+  background:linear-gradient(#59277d,#401e61);box-shadow:inset 0 0 0 1.5px #814498
+}
+.powerCard.chosen {box-shadow:inset 0 0 0 2px var(--accent)}
+.powerArt {width:92px;height:92px;border-radius:50%;box-shadow:0 0 0 3px var(--ink),0 5px 0 1px var(--ink)}
+.powerCard h3 {margin:12px 0 5px;font-size:20px}
+.powerCard p {margin:0 0 9px;line-height:1.23;text-wrap:balance}
+.powerCard small {font-size:13px;line-height:1.25;color:#f0cff8}
+.powerCard .action {margin-top:12px;font-size:17px;height:44px;background:var(--gold)}
+.powerCard button:disabled {color:#dfc8eb;background:#532875;box-shadow:none}
+#powerBack {margin-top:14px;height:45px}

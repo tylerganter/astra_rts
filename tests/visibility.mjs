@@ -51,7 +51,7 @@ async function run(mobile) {
       const top=document.querySelector("nav").getBoundingClientRect().bottom;
       const foot=document.querySelector("#cards").getBoundingClientRect().top;
       if(mobile) {
-        const bottom=foot-document.querySelector("#meteor").offsetHeight-9;
+        const bottom=foot-document.querySelector("#commandDeck").offsetHeight-9;
         return {scale:Math.min(innerWidth/31,(bottom-top-18)/47.5),center:(top+bottom)/2+4};
       }
       const scale=Math.min(innerWidth/62,innerHeight/33);

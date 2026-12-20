@@ -12,7 +12,8 @@ try {
   await mkdir("test-output",{recursive:true});
   for(const [width,height] of [[390,844],[1366,768]]) {
     const mobile=width<600;
-    const p=await b.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile});
+    const context=await b.newContext({viewport:{width,height},hasTouch:mobile,isMobile:mobile});
+    const p=await context.newPage();
     p.setDefaultTimeout(22000);
     p.on("websocket",ws=>errors.push("unexpected connection "+ws.url()));
     p.on("pageerror",e=>errors.push(e.message));
@@ -25,6 +26,14 @@ try {
     assert.equal(post.status(),200);
     assert.equal(await p.locator("h1.post-title").innerText(),"A Few Prompts and an RTS");
     const play=p.locator("a.bloom-play");
+    const archive=origin+"/blog/assets/bloom-vs-gloam-v1.html";
+    assert.equal(await p.locator("a.bloom-classic").evaluate(el=>el.href),archive);
+    const v1=await p.context().newPage();
+    assert.equal((await v1.goto(archive)).status(),200);
+    await v1.locator("#sword").waitFor();
+    assert.equal(await v1.locator("#powers").count(),0);
+    assert.equal(await v1.locator("#income").innerText(),"+6/s");
+    await v1.close();
     await p.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
     assert.deepEqual(await play.evaluate(el=>[el.href,el.innerText.trim(),getComputedStyle(el).backgroundColor,
       el.getBoundingClientRect().height>=44]),[game,"Play the full game","rgb(255, 242, 115)",true]);
@@ -50,7 +59,12 @@ try {
     await frame.locator("#forgeBack")[act]();
     assert.equal(await frame.locator("nav button:not(.time)").count(),1);
     await frame.locator("button.time")[act]();
-    assert.match(await frame.locator("#toast").innerText(),/Eclipse at 3:00.*80 HP/);
+    assert.match(await frame.locator("#toast").innerText(),/6 gold.*2 gold/);
+    assert.equal(await frame.locator("#income").innerText(),"+8/s");
+    await frame.locator("#powers")[act]();
+    assert.equal(await frame.locator(".powerPath button").count(),4);
+    assert.ok(await frame.locator('[data-learn="heal"]').isDisabled());
+    await frame.locator("#powerBook #dismiss")[act]();
     await frame.locator("#pause")[act]();
     assert.equal(await frame.locator("#blogLink").innerText(),"Tyler’s blog");
     assert.equal(await frame.locator("#blogLink").getAttribute("href"),origin+"/blog/");
@@ -112,7 +126,7 @@ try {
     await p.locator(".refund")[act]();
     assert.equal(await p.locator(".refund").count(),0);
     assert.ok(Number(await p.locator("#armyGold").innerText())>=180);
-    await p.close();
+    await context.close();
     console.log(width+"px published embed, first screenshot, standalone, castle selection, bilingual settings, Luce, training and refund passed.");
   }
   assert.deepEqual(errors,[]);

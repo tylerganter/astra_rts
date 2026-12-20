@@ -35,8 +35,10 @@ try {
         game.all();
         game.hold();
         game.draw(0);
-        const marks=game.overlay.siteMarks;
-        return marks.map(m=>[m.x,m.y].map(Math.round));
+        return b.towers.slice(0,3).map((s,i)=>{
+          const m=s.grove?game.overlay.postMarks[i]:game.overlay.siteMarks.find(m=>m.site===s);
+          return [m.x,m.y].map(Math.round);
+        });
       });
       const frames=async()=>{
         await p.evaluate(()=>{game.draw(0);game.now+=.3;game.draw(0)});
@@ -45,10 +47,10 @@ try {
         await frames();
         await p.screenshot({path:out+"/"+name+suffix+".png"});
       };
-      for(const i of [1,0,1]) {
+      for(const i of [1,2,0,1]) {
         const el=await p.evaluate(xy=>document.elementFromPoint(...xy)?.id,points[i]);
         if(el!=="field") {
-          errors.push([name,"covered flag",i,points[i],el]);
+          errors.push([name,"covered site",i,points[i],el]);
           await shot("-blocked");
           break;
         }
@@ -57,10 +59,10 @@ try {
         const state=await p.evaluate(()=>{
           const panel=document.querySelector("#sitePanel"),r=panel.getBoundingClientRect();
           return {index:game.site.index,holding:game.selected.size===1&&[...game.selected][0].hold,
-            spent:game.b.gold[0]<180,
+            spent:game.b.gold[0]<180,canBuild:!document.querySelector("#buildTower").hidden,
             fits:r.left>=0 && r.right<=innerWidth && panel.scrollWidth<=panel.clientWidth+1};
         });
-        if(state.index!==i || !state.holding || state.spent || !state.fits) errors.push([name,i,state]);
+        if(state.index!==i || !state.holding || state.spent || !state.fits || state.canBuild!==(i<2)) errors.push([name,i,state]);
         if(i===0) await shot("-open");
       }
       // Switch from a friendly bridge to home with one press. Both centers
@@ -128,4 +130,4 @@ try {
   }
 } finally {await browser.close()}
 assert.deepEqual(errors,[]);
-console.log("Direct flag switching preserved the army and gold across",sizes.length,"screen sizes in both languages.");
+console.log("Flag and grove switching preserved the army and gold across",sizes.length,"screen sizes in both languages.");

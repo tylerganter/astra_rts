@@ -1,12 +1,12 @@
 // Both browsers read the same authoritative simulation. A local
 // Battle is kept only as a render model, preserving squad identities for taps.
-import { Battle, rosterFor, MAX_SQUADS, KEEP_HP } from "./battle.js";
+import { Battle, DRAW, ROSTER, rosterFor, MAX_SQUADS, KEEP_HP, UPGRADES, MAGIC, POWER_TIERS, powerChoices, GROVES } from "./battle.js";
 import {t} from "./i18n.js";
-import {showEvent, showShot} from "./visibility.js";
+import {showEvent, showShot, showZone} from "./visibility.js";
 
 // Increment when a snapshot or order becomes incompatible. Public peer IDs
 // and same-tab invite channels also carry this version before a seat is taken.
-export const DUEL_VERSION=5;
+export const DUEL_VERSION=6;
 export const versionError="These games use different versions. Refresh both games and create a new invite.";
 export const versionMessage=()=>t(versionError,"Le versioni del gioco sono diverse. Ricaricate entrambe le pagine e create un nuovo invito.");
 
@@ -48,6 +48,65 @@ export async function probeServer() {
 export const validRally=(x,z)=>Number.isFinite(x) && Number.isFinite(z)
   && Math.abs(x)<=26 && Math.abs(z)<=15;
 
+const spellNames=Object.keys(MAGIC);
+const spellSchools=[0,1].map(side=>powerChoices(side).flat());
+
+const rank=n=>Number.isInteger(n) && n>=0 && n<=2;
+const timer=n=>Number.isFinite(n) && n>=0;
+function validProject(row) {
+  return row===null || Array.isArray(row) && row.length===3
+    && typeof row[0]==="string" && Object.prototype.hasOwnProperty.call(UPGRADES,row[0])
+    && timer(row[1]) && row[1]>0 && timer(row[2]) && row[2]<=row[1];
+}
+// LAN and WebRTC use the same wire format. Ability IDs are data, never
+// arbitrary object keys supplied by the remote player.
+function validZone(name,caster,side,powers) {
+  if (name==="meteor" || ![0,1].includes(caster) || !spellSchools[caster].includes(name)) return false;
+  return side===undefined || (caster===side ? powers.includes(name) : name!=="scout");
+}
+function validPowers(f,side) {
+  if (!Number.isSafeInteger(f.points) || f.points<0 ||
+      !Array.isArray(f.powers) || f.powers.length>POWER_TIERS.length) return false;
+  const choicesFit=s=>[0,1].includes(s) && f.powers.every((id,i)=>f.points>=POWER_TIERS[i] && powerChoices(s)[i].includes(id));
+  if (side===undefined ? !choicesFit(0) && !choicesFit(1) : !choicesFit(side)) return false;
+  return Array.isArray(f.spells) && f.spells.length===spellNames.length &&
+    f.spells.every((cd,i)=>timer(cd) && cd<=MAGIC[spellNames[i]].cd && (cd===0 || f.powers.includes(spellNames[i]))) &&
+    Array.isArray(f.zones) && f.zones.length<=POWER_TIERS.length*2 &&
+    f.zones.every(row=>Array.isArray(row) && row.length===6 && validZone(row[0],row[1],side,f.powers) &&
+      validRally(row[2],row[3]) && timer(row[4]) && timer(row[5]) && row[5]>row[4]);
+}
+function validEvent(e,side,powers) {
+  if (typeof e?.kind!=="string") return false;
+  if (e.kind==="power") return validZone(e.name,e.side,side,powers) && validRally(e.x,e.z);
+  if (e.kind!=="unlock" && e.kind!=="learn") return true;
+  return (side===undefined || e.side===side) && Number.isInteger(e.tier) && e.tier>=1 &&
+    e.tier<=POWER_TIERS.length && (e.kind==="unlock" || powers[e.tier-1]===e.name);
+}
+export function validState(f,side) {
+  return f?.kind==="frame" && f.version===DUEL_VERSION && Number.isFinite(f.time) && Number.isFinite(f.countdown)
+    && (f.winner===null || f.winner===0 || f.winner===1 || f.winner===DRAW)
+    && Array.isArray(f.keeps) && f.keeps.length===2
+    && f.keeps.every(row=>row===null || Array.isArray(row) && row.length===3 && row.every(Number.isFinite))
+    && validPowers(f,side)
+    && Array.isArray(f.shrines) && f.shrines.length===2+GROVES.length
+    && f.shrines.every((row,i)=>Array.isArray(row) && row.length===5 && [null,0,1].includes(row[0])
+      && Number.isFinite(row[1]) && Math.abs(row[1])<=1 && typeof row[2]==="boolean"
+      && timer(row[3]) && typeof row[4]==="boolean" && (i<2 || !row[2] && !row[3]))
+    && Array.isArray(f.units) && f.units.length<=MAX_SQUADS*2
+    && f.units.every(row=>Array.isArray(row) && row.length===21 && typeof row[2]==="string"
+      && Number.isFinite(row[17]) && row[17]>=0 && rank(row[18]) && rank(row[19]) && rank(row[20])
+      && Object.prototype.hasOwnProperty.call(ROSTER,row[2]) && [0,1].includes(row[1]))
+    && Array.isArray(f.upgrades) && f.upgrades.length===4 && f.upgrades.every(rank)
+    && validProject(f.research)
+    && (f.rally===null || Array.isArray(f.rally) && f.rally.length===2 && validRally(...f.rally))
+    && Array.isArray(f.queue) && f.queue.length<=MAX_SQUADS
+    && f.queue.every((row,i)=>Array.isArray(row) && row.length===3 && typeof row[0]==="string"
+      && Object.prototype.hasOwnProperty.call(ROSTER,row[0]) && timer(row[1]) && row[1]<=ROSTER[row[0]].build
+      && Number.isSafeInteger(row[2]) && row[2]>(i?f.queue[i-1][2]:0))
+    && Array.isArray(f.events) && f.events.every(e=>validEvent(e,side,f.powers)) && Array.isArray(f.shots)
+    && f.shots.every(s=>Array.isArray(s) && (s[0]==="arrows"?s.length===9 && rank(s[8]):s.length===8));
+}
+
 // Only relay player intent. The match host owns prices, targets, spell timers,
 // army limits, capture progress, combat, victory and both realms' treasury.
 export function perform(b,side,action,view=null) {
@@ -68,12 +127,15 @@ export function perform(b,side,action,view=null) {
   }
   if (kind==="upgrade" && ["weapon","armor","arrow","castle"].includes(type)) return b.upgrade(side,type);
   if (kind==="tower" && (index===0 || index===1)) return b.buildTower(side,index);
-  const valid=Number.isFinite(point?.x) && Number.isFinite(point?.z)
-    && Math.abs(point.x)<64 && Math.abs(point.z)<64;
-  if (kind==="cast" && valid && (name==="meteor" || name==="heal")) {
+  if (kind==="learn" || kind==="cast") {
+    if (!spellNames.includes(name) || (action.side!==undefined && action.side!==side)) return false;
+    if (kind==="learn") return b.learn(side,name);
+    if (!validRally(point?.x,point?.z)) return false;
     return b.cast(name,{x:point.x,z:point.z},side);
   }
   if (kind!=="order" || !Array.isArray(ids) || !ids.length || ids.length>MAX_SQUADS) return;
+  const valid=Number.isFinite(point?.x) && Number.isFinite(point?.z)
+    && Math.abs(point.x)<64 && Math.abs(point.z)<64;
   // A selected squad may fall while its order is in transit. Still let the
   // survivors march. Foreign or stale unit IDs can never select a new target.
   const id=u=>view?view.id(u):u.id;
@@ -120,6 +182,10 @@ export function frame(b,countdown,view) {
   const cds=b.cooldownsBySide[side],levels=b.upgrades[side],project=b.research[side];
   const shots=b.shots.filter(s=>showShot(b,s,side));
   const events=b.events.filter(e=>showEvent(b,e,side)).map(e=>{
+    if (e.kind==="power" || e.kind==="unlock" || e.kind==="learn") {
+      const {kind,x,z,side,name,tier}=e;
+      return {kind,x,z,side,name,tier};
+    }
     // An arrow can land after its shooter vanishes into the fog. The impact
     // stays visible, but cannot advertise an unseen archer's equipment.
     if (e.kind==="hit" && e.source==="arrows" && e.side!==side && !archerInSight) {
@@ -149,7 +215,9 @@ export function frame(b,countdown,view) {
     gold:Math.floor(b.gold[side]),kills:b.winner===null?0:b.kills[side],recruited:b.recruited[side],
     queue:b.queues[side].map(({type,remaining,id})=>[type,round(remaining),id]),
     rally:b.rallies[side]?xy(b.rallies[side]):null,
-    spells:[positive(cds.meteor),positive(cds.heal)],
+    points:Math.floor(b.points[side]+1e-7),powers:[...b.powers[side]],
+    spells:spellNames.map(name=>positive(cds[name])),
+    zones:b.zones.filter(z=>showZone(b,z,side)).map(z=>[z.name,z.side,...xy(z),round(z.start),round(z.end)]),
     upgrades:[levels.weapon,levels.armor,levels.castle,levels.arrow||0],
     research:project?[project.type,project.duration,remaining(project.remaining)]:null,
     events
@@ -169,7 +237,10 @@ export function applyFrame(b,f) {
   b.research[player]=f.research && {type:f.research[0],duration:f.research[1],remaining:f.research[2]};
   const levels=b.upgrades[player];
   [levels.weapon,levels.armor,levels.castle,levels.arrow]=f.upgrades;
-  [b.cooldowns.meteor,b.cooldowns.heal]=f.spells;
+  b.points[player]=f.points;
+  b.powers[player]=[...f.powers];
+  spellNames.forEach((name,i)=>{b.cooldowns[name]=f.spells[i];});
+  b.zones=f.zones.map(([name,side,x,z,start,end])=>({name,side,x,z,start,end}));
   for (const side of [0,1]) {
     // Forget previous sightings on retreat. Preserve a neutral, targetable
     // object for the attack button without retaining damage or castle levels.
@@ -264,7 +335,7 @@ export function connectMatch({
         onConnection?.(msg.state);
         break;
       case "start":
-        if (msg.state?.version!==DUEL_VERSION) return end(versionMessage());
+        if (!validState(msg.state,side)) return end(versionMessage());
         if (msg.round!==round) {
           round=msg.round;
           battle=startView(side,msg.state);
@@ -278,7 +349,7 @@ export function connectMatch({
         break;
       case "frame":
         if (!battle) break;
-        if (msg.version!==DUEL_VERSION) return end(versionMessage());
+        if (!validState(msg,side)) return end(versionMessage());
         applyFrame(battle,msg);
         session.countdown=msg.countdown;
         onFrame?.(battle);

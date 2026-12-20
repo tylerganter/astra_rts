@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {Battle,BUFF,CASTLE_SIGHT,MAGIC,MAX_SQUADS,REALMS,ROSTER,TOWER,UPGRADES,rosterFor} from "../src/battle.js";
+import {Battle,BUFF,CASTLE_SIGHT,POWER_TIERS,MAX_SQUADS,REALMS,ROSTER,TOWER,UPGRADES,rosterFor} from "../src/battle.js";
 import {guideBody} from "../src/guide.js";
 import {getLanguage,setLanguage} from "../src/i18n.js";
 import {magicName,stageName,unitHint,unitName,upgradeName} from "../src/terms.js";
@@ -50,7 +50,7 @@ for(const language of ["it","en"]) for(const side of [0,1]) for(const touch of [
     assert.ok(html.includes((it?"reclutare "+(side?"la":"il"):"recruit a")+" <strong>"+unitName(order[5])+"</strong>"));
     for(const term of [BUFF.weapon+"%",BUFF.armor+"%",BUFF.arrow+"%",2*BUFF.arrow+"%",CASTLE_SIGHT.join(" → "),
       UPGRADES.castle.costs[0],MAX_SQUADS+(it?" squadre":" squads"),TOWER.cost,TOWER.build+(it?" secondi":" seconds"),
-      upgradeName("armor"),upgradeName("weapon"),magicName("heal"),MAGIC.heal.cd+"s",magicName("meteor"),MAGIC.meteor.cd+"s"]) {
+      upgradeName("armor"),upgradeName("weapon"),POWER_TIERS.join(" / "),magicName("meteor"),it?"Poteri":"Powers",it?"bosco":"grove"]) {
       assert.ok(html.includes(term),String(term));
     }
   });

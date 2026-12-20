@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createPeerRound,validState} from "../src/peer.js";
 import {startView,applyFrame,DUEL_VERSION} from "../src/network.js";
-import {ROSTER, DRAW, TOWER, UPGRADES, BUFF, KEEP_HP} from "../src/battle.js";
+import {ROSTER, DRAW, TOWER, UPGRADES, BUFF, KEEP_HP, POWER_TIERS, MAGIC} from "../src/battle.js";
 
 function until(match,predicate,label) {
   for(let i=0;i<30*120;i++) {
@@ -59,15 +59,18 @@ test("static host uses the LAN rules for countdown, rosters and per-side fog",()
     }
     until(match,s=>s.gold>=ROSTER.dragon.cost && s.upgrades[2]===1,"finished castle and flying beast savings");
     for(const player of [0,1]) match.order(player,{kind:"recruit",type:player?"moth":"dragon"});
-    match.order(other,{kind:"cast",name:"heal",point:{x:other?20:-20,z:5}});
+    match.order(other,{kind:"learn",name:"scout",points:9999});
+    match.order(other,{kind:"cast",name:"scout",point:{x:other?20:-20,z:5}});
     match.order(side,{kind:"order",ids:[selected.id],target:side?-1:-2});
     update();
     assert.equal(clients[0].army(side)[0],selected);
     assert.equal(selected.order.target,clients[0].keeps[other]);
     match.order(side,{kind:"order",ids:[selected.id],hold:true});
-    assert.equal(clients[0].cooldowns.heal,0);
-    assert.ok(clients[1].cooldowns.heal>0);
     for(const c of clients) {
+      assert.equal(c.cooldowns.scout,0,"saving gold never unlocks a power");
+      assert.deepEqual(c.points,[0,0]);
+      assert.deepEqual(c.powers,[[],[]]);
+      assert.deepEqual(c.zones,[]);
       assert.equal(c.army(c.player).length,1);
       assert.deepEqual(c.queues[c.player],[{type:c.player?"moth":"dragon",remaining:10,id:1}]);
       assert.deepEqual(c.queues[c.enemy],[]);
@@ -161,7 +164,7 @@ test("static peers validate equipment, site and research packets before acceptin
     assert.ok(!validState({...mine,research}));
   }
   for(const shrine of [[null,0],[2,0,false,0,true],[0,-2,false,0,false],[1,1,true,-1,false],[0,1,0,0,false]]) {
-    assert.ok(!validState({...mine,shrines:[mine.shrines[0],shrine]}));
+    assert.ok(!validState({...mine,shrines:[mine.shrines[0],shrine,...mine.shrines.slice(2)]}));
   }
   assert.ok(!validState({...mine,shots:[["arrows",1,5,6,4,0,0,0,3]]}));
   const archer=mine.units.find(row=>row[2]==="bow");
@@ -205,6 +208,38 @@ test("static guests can capture and build a tower from a real squad order",()=>{
   }
 });
 
+test("a real middle-lane fight unlocks different powers privately on both peers",()=>{
+  const match=createPeerRound(0);
+  for(let i=0;i<90;i++) match.advance();
+  let step=0;
+  const states=until(match,(...states)=>{
+    if(states.every(s=>s.points>=POWER_TIERS[0])) return true;
+    if(step++%120===0) states.forEach((s,side)=>{
+      const ids=s.units.filter(row=>row[1]===side).map(row=>row[0]);
+      match.order(side,{kind:"recruit",type:"sword"});
+      match.order(side,{kind:"order",ids,point:{x:0,z:0}});
+    });
+  },"combat credit for both sides");
+  const spells=["heal","mirage"];
+  const peers=states.map((s,side)=>startView(side,s));
+  for (const [side,name] of spells.entries()) {
+    match.order(side,{kind:"learn",name});
+    match.order(side,{kind:"cast",name,point:{x:0,z:0}});
+  }
+  match.states().forEach((s,side)=>{
+    assert.ok(validState(s,side));
+    const b=peers[side],name=spells[side];
+    applyFrame(b,JSON.parse(JSON.stringify(s)));
+    assert.deepEqual(b.powers[side],[name]);
+    assert.deepEqual(b.powers[1-side],[]);
+    assert.equal(b.points[1-side],0);
+    assert.equal(b.cooldowns[name],MAGIC[name].cd);
+    assert.equal(b.cooldowns[spells[1-side]],0);
+    assert.deepEqual(b.zones.map(z=>z.name),spells);
+    assert.deepEqual(b.events.filter(e=>e.kind==="learn").map(e=>e.name),[name]);
+  });
+});
+
 test("a guest can win a complete duel and both players can agree to a clean rematch",()=>{
   const match=createPeerRound(1);
   for(let i=0;i<90;i++)match.advance();
@@ -213,10 +248,8 @@ test("a guest can win a complete duel and both players can agree to a clean rema
   for(let step=0;step<30*240 && !match.complete;step++) {
     if(step%120===0) {
       for(const type of ["sword","bow","horse","pike"])match.order(0,{kind:"recruit",type});
-      const army=guest.army(0), enemy=guest.army(1);
+      const army=guest.army(0);
       match.order(0,{kind:"order",ids:army.map(u=>u.id),target:-2});
-      if(enemy.length)match.order(0,{kind:"cast",name:"meteor",point:enemy[0]});
-      if(army.length)match.order(0,{kind:"cast",name:"heal",point:army[0]});
     }
     match.advance();
     match.states().forEach((s,i)=>{
@@ -248,6 +281,11 @@ test("a guest can win a complete duel and both players can agree to a clean rema
     assert.deepEqual(s.queue,[]);
     assert.equal(s.rally,null);
     assert.equal(s.research,null);
-    assert.ok(s.shrines.every(row=>row[0]===null && !row[2] && row[3]===0));
+    assert.deepEqual(s.shrines.map(row=>row[0]),[null,null,0,1]);
+    assert.ok(s.shrines.every(row=>!row[2] && row[3]===0));
+    assert.equal(s.points,0);
+    assert.deepEqual(s.powers,[]);
+    assert.deepEqual(s.zones,[]);
+    assert.ok(s.spells.every(cd=>cd===0));
   }
 });

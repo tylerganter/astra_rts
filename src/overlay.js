@@ -1,12 +1,13 @@
 import {pickMarker} from "./targeting.js";
-import {postZ} from "./sites.js";
+import {siteAnchor,FRUIT_HEIGHT,groveName} from "./sites.js";
 import {showKeep,showEvent,showShot} from "./visibility.js";
 import {t} from "./i18n.js";
 import {weapons} from "./icons.js";
 import {TAU} from "./geometry.js";
-import {clamp, MAGIC, TOWER, eclipsed, CASTLE_SIGHT, KEEP_HP, BUFF, ROSTER, waypoint, distance} from "./battle.js";
+import {clamp, MAGIC, TOWER, SITE_INCOME, CASTLE_SIGHT, KEEP_HP, BUFF, ROSTER, waypoint, distance} from "./battle.js";
 import {floorAt,riverX} from "./land.js";
 import {projectile,impact,ailments} from "./missiles.js";
+import {drawPowers} from "./power-fx.js";
 
 // Search nearby badge slots first. Extra slots let two full armies fit at
 // the edges of a bridge, where one side of the formation is off screen.
@@ -15,9 +16,11 @@ const positions=[0,1,-1,2,-2,3,-3].flatMap(dy=>
 ).sort((a,b)=>a[2]-b[2]);
 const paths=Object.fromEntries(Object.entries(weapons).map(([k,d])=>[k,new Path2D(d)]));
 paths.flag=new Path2D("M3 1h2v21H3z M6 3Q10 1 14 3T23 3L19 9L23 15Q18 17 14 15T6 15Z");
+paths.gem=new Path2D("M12 0L20 12L12 24L4 12Z");
 const team=["#35efce","#ff5d9f"],deep=["#0f9185","#bc285e"],hi=["#acfff4","#ffafc9"];
 const gold="#ffd46b";
 const fine="#fff3c8";
+const friendlyPowers=new Set(["heal","scout","ward","siege"]);
 function circle(c,x,y,r,fill,edge,line=1) {
   c.beginPath();c.arc(x,y,r,0,TAU);
   if(fill){c.fillStyle=fill;c.fill()}
@@ -39,6 +42,15 @@ function glow(c,x,y,r,color) {
   circle(c,x,y,r,g);
 }
 const ink="#200e3c";
+function groveCoin(c,site,x,y,r) {
+  const tint=site.side===null?fine:team[site.side];
+  circle(c,x,y,r+1,tint,ink,2);
+  circle(c,x,y,r*.72,site.contested?ink:gold,ink,1.6);
+  if(site.contested) {
+    c.fillStyle="#ffb074";
+    for(const dx of [-.27,.05]) c.fillRect(x+r*dx,y-r*.32,r*.22,r*.64);
+  } else sprite(c,"gem",x,y,r*1.03,"#a95611");
+}
 function pill(c,x,y,w,h,fill) {
   if(w<=0) return;
   c.fillStyle=fill;
@@ -100,7 +112,7 @@ export class Overlay {
     // These controls can change width with language, income and research.
     // Cache their rectangles so badge placement never queries layout in
     // the inner search loop.
-    this.panels=document.querySelectorAll("#resources, #upgrades, nav, #sitePanel, #atlas, #zoom, #spells");
+    this.panels=document.querySelectorAll("#resources, #upgrades, nav, #sitePanel, #atlas, #zoom, #spells, #powers");
     const observer=new ResizeObserver(()=>this.measureControls());
     for(const el of this.panels) observer.observe(el);
     this.paintMap();
@@ -150,20 +162,36 @@ export class Overlay {
     if (!this.map.offsetWidth) return;
     const c=this.map.getContext("2d"), sx=408/56,sy=270/38;
     c.drawImage(this.miniGround,0,0);
+    // The fog itself uses Battle.vision below, including Lantern Sight.
+    // Give its caster a matching footprint and countdown on the small map.
+    for(const z of b.zones) {
+      if(z.name!=="scout" || z.side!==b.player || z.end<=b.time) continue;
+      const x=204+z.x*sx,y=135+z.z*sy,{radius,duration}=MAGIC.scout;
+      const fraction=clamp((z.end-b.time)/duration,0,1);
+      c.beginPath();c.ellipse(x,y,radius*sx,radius*sy,0,0,TAU);
+      c.fillStyle="#ffdc6d30";c.fill();
+      c.strokeStyle="#fff5b771";c.lineWidth=3;c.stroke();
+      c.beginPath();c.ellipse(x,y,radius*sx,radius*sy,0,-Math.PI/2,TAU*fraction-Math.PI/2);
+      c.strokeStyle="#ffed95";c.lineWidth=4;c.stroke();
+    }
     for(const k of b.keeps) {
       if(!showKeep(b,k)) continue;
       const x=204+k.x*sx;
       circle(c,x,135,23,deep[k.side],"#ffe1a8",2.5);
       sprite(c,"keep",x,134,30,"#fff0bf");
     }
-    for(const s of b.shrines) {
-      const y=135+s.z*sy;
-      if(s.built) {
-        circle(c,204,y,14,team[s.side],ink,2);
-        sprite(c,"keep",204,y,18,ink);
+    for(const s of b.towers) {
+      const x=204+s.x*sx,y=135+s.z*sy;
+      if(s.grove) {
+        groveCoin(c,s,x,y,15);
         continue;
       }
-      c.save();c.translate(204,y);c.rotate(Math.PI/4);
+      if(s.built) {
+        circle(c,x,y,14,team[s.side],ink,2);
+        sprite(c,"keep",x,y,18,ink);
+        continue;
+      }
+      c.save();c.translate(x,y);c.rotate(Math.PI/4);
       c.fillStyle=s.side===null?gold:team[s.side];c.fillRect(-7,-7,14,14);
       c.strokeStyle="#352516";c.lineWidth=2;c.strokeRect(-7,-7,14,14);c.restore();
     }
@@ -258,9 +286,6 @@ export class Overlay {
       bar(c,hp.x,hp.y,hp.w,hp.h,u,selected);
     }
     for(const {u,bx,by,r,bar:hp} of keeps) {
-      if(eclipsed(b.time) && u.hp<u.max) {
-        pill(c,hp.x-r-4,by-4,hp.w+8,hp.h+8,"#ff9be3");
-      }
       bar(c,hp.x,by,hp.w,hp.h,u,false);
       circle(c,bx-r,by+3*s,12*s,team[u.side],ink,2);
       sprite(c,"keep",bx-r,by+2*s,16*s,ink);
@@ -281,7 +306,7 @@ export class Overlay {
     const mark=this.siteMarks.find(m=>Math.hypot(x-m.x,y-m.y)<=Math.max(pad,m.r+4));
     if(mark) return mark.site;
     return b.towers.find(s=>{
-      const [tx,ty]=w.screen(s.x,postZ(s.z,w.portrait),2.14);
+      const [tx,ty]=w.screen(...siteAnchor(s,w.portrait),s.grove?FRUIT_HEIGHT:2.14);
       const [mx,my]=w.screen(s.x,s.z,.24);
       return Math.min(Math.hypot(x-tx,y-ty),Math.hypot(x-mx,y-my))<Math.max(pad,1.34*w.ppu);
     });
@@ -302,17 +327,17 @@ export class Overlay {
       c.restore();
     };
     for(const u of b.vision(b.player)) reveal(...w.screen(u.x,u.z,.3),w.ppu*u.r,w.sine);
-    // Bridge flags are public objectives. Castles use the same fog as troops.
+    // Groves and flags are public objectives. Castles use the same fog as troops.
     c.globalAlpha=.87;
-    for(const u of b.towers) reveal(...w.screen(u.x,postZ(u.z,w.portrait),1.71),w.ppu*2.55,.98,.54);
+    for(const u of b.towers) reveal(...w.screen(...siteAnchor(u,w.portrait),1.71),w.ppu*2.55,.98,.54);
     c.restore();
     this.c.drawImage(mask,0,0,w.width,w.height);
   }
-  pick(x,y,touch=false) {
+  pick(x,y,touch=false,modelOnly=false) {
     const b=this.battle;
     const {hit,direct,solid}=pickMarker(this.markers,x,y,touch,
       u=>u.hp>0 && (u.type==="keep"?showKeep(b,u):b.visible(b.player,u)));
-    if(direct) return {hit,site:null};
+    if(direct) return {hit:modelOnly?null:hit,site:null};
     // The plus and the countdown are painted in front of soldiers. An
     // individual soldier on the bridge still beats an expanded touch area.
     const control=this.siteControl(x,y);
@@ -320,9 +345,22 @@ export class Overlay {
     if(solid) return {hit,site:null};
     const post=b.towers[this.w.pickPost(x,y,touch)];
     if(post) return {hit:null,site:post};
-    const keep=this.w.pickKeep(x,y,touch);
+    const keep=this.w.pickKeep(x,y,touch,modelOnly);
     if(keep && showKeep(b,keep)) return {hit:keep,site:null};
+    if(modelOnly) return {hit:null,site:null};
     return {hit,site:hit?null:this.nearSite(b,x,y,touch)};
+  }
+  aimPoint(aim,x,y,touch=false) {
+    // Map elevated geometry to the ground it protects. A spell on the
+    // grass beside it stays precise, even inside a tap's larger hit pad.
+    let target;
+    if(aim==="rally") target=this.towerAt(this.battle,x,y,touch);
+    else {
+      const {hit,site}=this.pick(x,y,touch,true);
+      target=site || (hit?.type==="keep" && hit);
+    }
+    const p=target||this.w.at(x,y);
+    return {x:clamp(p.x,-26,26),z:clamp(p.z,-15,15)};
   }
   updateHover(selected,time) {
     const {x,y}=this.pointer;
@@ -355,6 +393,7 @@ export class Overlay {
     const {x,y}=this.pointer;
     const label=u.type==="keep" ? own?t("Upgrades","Potenziamenti"):
       selected.size?t("Attack","Attacca"):t("Castle health","Salute del castello"):
+      u.grove ? !own && selected.size?t("Capture grove · +","Conquista il bosco · +")+SITE_INCOME+t(" gold/s"," oro/s"):groveName(u):
       own ? u.built?t("Tower range","Gittata della torre"):u.remaining?t("Construction","Costruzione"):
         u.contested?t("Contested","Contesa"):t("Build tower","Costruisci torre"):
       !selected.size?t("Bridge info","Info sul ponte"):u.built?t("Dismantle","Demolisci"):t("Capture","Conquista");
@@ -437,7 +476,7 @@ export class Overlay {
     for(const site of b.towers) {
       const {side,progress,remaining,contested,built}=site;
       const [x,y]=w.screen(site.x,site.z,.45);
-      const [fx,fy]=w.screen(site.x,postZ(site.z,w.portrait),3.43);
+      const [fx,fy]=w.screen(...siteAnchor(site,w.portrait),site.grove?FRUIT_HEIGHT:3.43);
       const r=clamp(w.ppu*.85,11,19);
       // Reserve a badge-free spot on every pennant and tower, including
       // contested sites without a plus sign or construction countdown.
@@ -453,8 +492,18 @@ export class Overlay {
       }
       if(this.rangeSite===site && !aim) {
         c.save();c.setLineDash([7,5]);c.globalAlpha=.72;
-        aura(c,w,site,TOWER.range,team[b.player]);
+        aura(c,w,site,site.grove?TOWER.radius:TOWER.range,team[b.player]);
         c.restore();
+      }
+      if(site.grove) {
+        // The fruit itself is the control. Only pin a foreground coin if
+        // a garrison could hide it, or the grove has stopped paying out.
+        if(contested || b.units.some(u=>distance(u,site)<TOWER.radius && b.visible(b.player,u))) {
+          const size=clamp(.89*w.ppu,10,19);
+          const [mx,my]=this.siteMark(site,fx,fy,size);
+          groveCoin(c,site,mx,my,size);
+        }
+        continue;
       }
       if(remaining) {
         const [mx,my]=this.siteMark(site,fx,fy,r);
@@ -485,6 +534,7 @@ export class Overlay {
     const c=this.c,w=this.w;
     c.clearRect(0,0,w.width,w.height);
     this.drawFog(b);
+    drawPowers(c,w,b,time,aim,cursor);
     const point=b.rallies[b.player];
     if(point) {
       const [x,y]=w.screen(point.x,point.z,floorAt(point.x,point.z)+.19);
@@ -505,7 +555,6 @@ export class Overlay {
     for(const k of b.keeps) if(showKeep(b,k)) this.siege(k,time);
     for(const s of b.shots) {
       if(!showShot(b,s)) continue;
-      if(s.kind==="meteor") aura(c,w,s.to,MAGIC.meteor.radius,"#ff9f56");
       const f=clamp((b.time-s.start)/(s.end-s.start),0,1);
       // Network snapshots provide a visible endpoint without a target ID.
       const same=u=>u.x===s.to.x && u.z===s.to.z;
@@ -516,7 +565,7 @@ export class Overlay {
     if (aim==="rally" && cursor) {
       const [x,y]=w.screen(cursor.x,cursor.z,.3);
       sprite(c,"flag",x+8,y-10,25,fine);
-    } else if (aim && cursor) aura(c,w,cursor,MAGIC[aim].radius,aim==="heal"?"#83ffd4":"#ffae6c");
+    } else if (aim && cursor) aura(c,w,cursor,MAGIC[aim].radius,friendlyPowers.has(aim)?"#83ffd4":"#ffae6c");
     this.makeMarkers(b,selected,time,people);
     if(this.pointer && !aim && !gesture && !box) this.hover(b,selected,time);
     else this.hovered=null;
@@ -596,9 +645,6 @@ export class Overlay {
         const rank=e.arrow && (e.side===b.player || b.units.some(u=>
           u.side===e.side && u.type==="bow" && b.visible(b.player,u)))?e.arrow:0;
         impact(c,w,e,x,y,f,rank);
-      } else if(e.kind==="eclipse") {
-        const rise=w.ppu*(w.reduceMotion.matches?2.4:1.9+f*2.1);
-        text(c,"−"+e.amount,x,y-rise,"#ffbce5",this.compact?16:22);
       } else if(e.kind==="upgrade" && e.upgrade==="castle") {
         // Show the scouting ring sweeping out to its new radius.
         const r=CASTLE_SIGHT[e.level]*w.ppu*(1-Math.pow(1-f,3));
@@ -632,7 +678,7 @@ export class Overlay {
   }
   push(e,start) {
     if(["bow","capture","lost","incoming"].includes(e.kind)) return;
-    const duration=({eclipse:1.23,meteor:.88,upgrade:1.37,pulse:.74,heal:1.14,trample:1.05,impale:1.05,float:1.02,order:.78,spawn:.65,fall:.43})[e.kind]||.26;
+    const duration=({meteor:.88,upgrade:1.37,pulse:.74,heal:1.14,trample:1.05,impale:1.05,float:1.02,order:.78,spawn:.65,fall:.43})[e.kind]||.26;
     this.fx.push({...e,start,duration});
   }
 }

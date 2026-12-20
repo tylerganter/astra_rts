@@ -2,7 +2,9 @@
 
 [Play the published game](https://tylerganter.com/blog/assets/bloom-vs-gloam.html) · [Read the post and see the original](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/)
 
-A Three.js skirmish between Bloom and Gloam. Destroy the other castle to win. Solo play starts with your first order, recruitment or spell. Change sides or choose Easy, Normal or Hard under Settings → New battle.
+A Three.js skirmish between Bloom and Gloam. Destroy the other castle to win. Solo play starts with your first order or recruitment. Change sides or choose Easy, Normal or Hard under Settings → New battle.
+
+[Play V1](https://tylerganter.com/blog/assets/bloom-vs-gloam-v1.html) · [Version history and rollback](RELEASES.md). The early experiments under `design/` use the V1 engine.
 
 ## Play
 
@@ -11,12 +13,14 @@ A Three.js skirmish between Bloom and Gloam. Destroy the other castle to win. So
 - On a phone, drag a selected soldier or badge to preview a move, attack or capture. Release to give the order, or slide back to cancel. Drag open ground to pan when zoomed in.
 - Use the portraits to train squads. Hover or press and hold to inspect a unit. Tap the squad count to set a rally point or refund a recruit before it deploys.
 - Swords counter pikes, pikes stop cavalry and cavalry trample swords. Protect archers behind the line. Bloom adds a healing toad and a Sun dragon. Gloam adds a Sporeling and a Moon moth.
-- Hold a bridge flag unopposed for three seconds to gain a little sight and one extra gold per second. Tap your flag to buy an optional watchtower. An enemy can dismantle it by holding the bridge alone for five seconds.
+- Your castle makes 6 gold per second. Each player starts with one of the two gold groves. Every uncontested grove or bridge flag adds 2 gold per second. Send a squad to hold a site alone for three seconds to claim it. Raids interrupt income immediately.
+- Tap a captured bridge flag to build a watchtower. It takes five seconds of enemy occupation to dismantle it before capture can begin.
 - Upgrades take time and share one research slot. The training queue keeps running separately. The first castle expansion unlocks your flying beast, and both levels improve sight, health and defensive fire. Troops change equipment as soon as research finishes.
 - The gear opens Settings. Choose English or Italiano, change sound and music, read the field guide or open a QR invite. Tyler’s blog opens in a new tab. Solo battles pause in menus. A friend duel continues while you use a menu. Music is opt-in and the browser saves your preferences when storage is available.
 - The enemy castle and its defenders disappear beyond your sight. Swordsmen can scout the other bank. The attack command can still send squads toward the castle through the fog.
 - Idle squads under fire pursue nearby shooters, try to dismantle hostile towers and evade fliers they can't hit. Hold keeps a squad on its spot. Archers need to enter castle bolt range to attack the walls.
-- The Eclipse starts at 3:00. Each squad lost after that costs its side 80 castle HP if its castle is damaged. An untouched castle is safe until it gets hit. Tap the clock to check the rule. Both castles falling in the same combat step is a draw.
+- Earn points from direct squad attacks. Wounding an enemy earns up to half its training cost, and finishing it earns the other half. The losing side gets a quarter of those points. Healing cannot refill the reward.
+- At 200, 500, 1,000 and 1,600 points choose one of two new powers for the rest of the match. Each tier also adds 40% of base damage to your squads’ attacks against the castle. Send in an army while its defenses are weak. The clock never damages a castle. Both castles falling in one combat step is a draw.
 - The paw print in Settings reveals a local option to let Luce roam. She appears only within sight. She has no effect on combat, scouting, flags or other players.
 
 | Shortcut | Action |
@@ -24,7 +28,8 @@ A Three.js skirmish between Bloom and Gloam. Destroy the other castle to win. So
 | 1–6 | Recruit in portrait order |
 | A / F / H | Select all, attack the enemy castle, hold position |
 | U / R | Upgrades, place a rally point |
-| Q / E | Meteor, heal |
+| P | Open the power book |
+| Q / E / D / C | Aim your first, second, third or fourth power |
 | Arrow keys / Alt-drag | Pan while zoomed |
 | Mouse wheel / pinch | Zoom |
 | Escape / Space | Cancel, open Settings |
@@ -59,7 +64,9 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:sites` | Switch between bridge flags and home without obscuring targets on phone and blog layouts |
 | `npm run test:picking` | Compare castle hit areas to the rendered shapes at different upgrade levels and zoom settings |
 | `npm run test:crowd` | Both armies at full strength, tap accuracy, markers and tower controls |
-| `npm run test:eclipse` | Bilingual warning, damage rule, draw, results and rematch |
+| `npm run test:groves` | Grove capture, income and visibility |
+| `npm run test:powers` | Bilingual powers, effects, draw, results and rematch |
+| `npm run test:power-layout` | Power book, cooldowns and controls across screen sizes |
 | `npm run test:upgrade` | Capture, construction, paid research, both factions and flying beasts |
 | `npm run test:reinforcements` | Rally orders, targeted refunds, troop timers and reset |
 | `npm run test:settings` | Language switching, audio controls, QR navigation, preferences, Luce and denied storage |

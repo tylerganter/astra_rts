@@ -8,7 +8,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { WebSocket } from "ws";
 import { createGameServer } from "../server.mjs";
 import { connectMatch, DUEL_VERSION, probeServer, joinCode } from "../src/network.js";
-import { ROSTER, TOWER, UPGRADES, BUFF, KEEP_HP } from "../src/battle.js";
+import { ROSTER, TOWER, UPGRADES, BUFF, KEEP_HP, POWER_TIERS } from "../src/battle.js";
 
 async function until(condition,label,max=4000) {
   const end=Date.now()+max;
@@ -46,11 +46,12 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   assert.equal((await fetch(base+"/src/battle.js")).status,404);
   assert.equal((await fetch(base+"/package.json")).status,404);
   const client=(options={})=>{
-    const p={starts:0,status:[],error:null,leave:null};
+    const p={starts:0,status:[],error:null,leave:null,sawScout:false};
     p.session=connectMatch({
       ...options,
       onRoom:invite=>p.invite=invite,
       onStart:(battle,session)=>{p.b=battle;p.starts++;assert.equal(p.session,session);},
+      onFrame:b=>{p.sawScout ||= b.zones.some(z=>z.name==="scout");},
       onLeave:message=>p.leave=message,
       onRematch:(me,them)=>p.vote=[me,them],
       onConnection:state=>p.status.push(state),
@@ -91,6 +92,9 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
     assert.deepEqual(b.rallies,[null,null]);
     assert.ok(b.units.every(u=>b.visible(b.player,u)));
     assert.equal(b.gold[b.enemy],null);
+    assert.deepEqual(b.towers.map(s=>s.side),[null,null,0,1]);
+    assert.deepEqual(b.powers,[[],[]]);
+    assert.deepEqual(b.points,[0,0]);
   }
   const selected=guest.b.army(0)[0];
   const flag={x:-10.25,z:4.5};
@@ -127,8 +131,11 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   host.session.send({kind:"recruit",type:"sage"});
   host.session.send({kind:"recruit",type:"spore"});
   host.session.send({kind:"upgrade",type:"arrow"});
-  host.session.send({kind:"cast",name:"heal",point:{x:21,z:0}});
-  await until(()=>host.b.queues[1].length && guest.b.research[0] && host.b.cooldowns.heal>0,"reserve research, queue and cast");
+  host.session.send({kind:"learn",name:"mirage",points:9000});
+  host.session.send({kind:"cast",name:"mirage",point:{x:21,z:0}});
+  await until(()=>host.b.queues[1].length && guest.b.research[0],"reserve research and queue");
+  assert.deepEqual(host.b.powers,[[],[]],"a client cannot award itself combat points");
+  assert.equal(host.b.cooldowns.mirage,0);
   assert.deepEqual(host.b.queues.map(q=>q.map(item=>item.type)),[[],["spore"]]);
   assert.deepEqual(guest.b.queues,[[],[]],"flying beasts remain locked until the castle project finishes");
   assert.deepEqual(host.b.research.map(p=>p?.type??null),[null,"arrow"]);
@@ -139,7 +146,7 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
     assert.ok(p.b.research[p.b.player].remaining>0);
     assert.ok(!p.b.events.some(e=>e.kind==="spawn"));
   }
-  assert.equal(guest.b.events.some(e=>e.kind==="heal"),false);
+  assert.equal(guest.b.events.some(e=>e.kind==="power"),false);
   assert.equal(host.b.events.some(e=>e.kind==="upgrade" && e.side===0),false);
   assert.equal(guest.b.events.some(e=>e.kind==="upgrade" && e.side===1),false);
   assert.equal(host.b.upgrades[0].castle,0);
@@ -188,16 +195,23 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   assert.equal(host.b.army(0).some(u=>u.type==="dragon"),false);
   assert.equal(host.starts,1);
   assert.equal(guest.starts,1);
-  let next=0;
+  // Send the defenders into open ground so both armies can earn points
+  // from squad combat before the attackers reach the castle.
+  host.session.send({kind:"recruit",type:"spore"});
+  await until(()=>host.b.army(1).length===3,"second spore squad");
+  host.session.send({kind:"order",ids:host.b.army(1).map(u=>u.id),point:{x:0,z:0}});
+  let next=0,learned=false;
   await until(()=>{
     const b=guest.b,send=guest.session.send;
+    if (!learned && b.points[0]>=POWER_TIERS[0]) {
+      send({kind:"learn",name:"scout"});
+      send({kind:"cast",name:"scout",point:{x:21,z:0}});
+      learned=true;
+    }
     if (b.time>=next) {
       next=b.time+4;
       for(const type of ["sword","bow","horse","pike"]) send({kind:"recruit",type});
-      const army=b.army(0), enemy=b.army(1);
-      send({kind:"order",ids:army.map(u=>u.id),target:-2});
-      if (enemy.length) send({kind:"cast",name:"meteor",point:{x:enemy[0].x,z:enemy[0].z}});
-      if (army.length) send({kind:"cast",name:"heal",point:{x:army[0].x,z:army[0].z}});
+      send({kind:"order",ids:b.army(0).map(u=>u.id),target:b.army(1)[0]?.id??-2});
     }
     return host.b.winner!==null && guest.b.winner!==null;
   },"siege",15000);
@@ -208,7 +222,12 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   assert.equal(guest.b.gold[1],null);
   assert.equal(host.b.gold[0],null);
   assert.ok(guest.b.kills[0]>0);
-  assert.equal(host.b.recruited[1],1,"no bot");
+  assert.deepEqual(guest.b.powers,[["scout"],[]],"scout learned at "+guest.b.points[0]+" combat points");
+  assert.ok(guest.sawScout);
+  assert.ok(!host.sawScout);
+  assert.deepEqual(host.b.powers,[[],[]]);
+  assert.equal(host.b.points[0],0);
+  assert.equal(host.b.recruited[1],2,"no bot");
   assert.equal(host.session.rematch(),true);
   await until(()=>host.vote && guest.vote,"first rematch vote");
   assert.deepEqual(host.vote,[true,false]);
@@ -221,6 +240,9 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   assert.equal(guest.b.upgrades[0].castle,0);
   assert.equal(host.b.upgrades[1].arrow,0);
   assert.deepEqual(guest.b.queues,[[],[]]);
+  assert.deepEqual(guest.b.points,[0,0]);
+  assert.deepEqual(guest.b.powers,[[],[]]);
+  assert.equal(guest.b.cooldowns.scout,0);
   assert.equal(guest.b.army(0).length,1);
   assert.equal(guest.b.army(1).length,0);
   assert.equal(host.b.army(0).length,0);
