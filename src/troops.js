@@ -1,4 +1,5 @@
 import * as T from "three";
+import {bodyHeight} from "./targeting.js";
 import {floorAt} from "./land.js";
 import {ROSTER, members, MAX_SQUADS, clamp} from "./battle.js";
 import {creature, creaturePaint, equip} from "./creatures.js";
@@ -10,13 +11,13 @@ const layouts={
   horse:[[0,.786],[-1.29,-.588],[1.29,-.588]],
   bow:[[0,.635],[-.627,-.663],[.627,-.663],[-1.186,.584],[1.186,.559]],
   spore:[[0,.62],[-1.024,-.536],[1.024,-.536]],
-  smith:[[-.837,.218],[.837,-.218]],
+  smith:[[0,0]],
   sage:[[0,0]],dragon:[[0,0]],moth:[[0,0]],jelly:[[0,0]],leviathan:[[0,0]],phoenix:[[0,0]]
 };
 const amount={sword:1.019,pike:1.01,horse:1.015,bow:1.067,spore:1.064,sage:1.06,dragon:1.003,moth:1.003,
-  smith:1.082,jelly:1.032,leviathan:.987,phoenix:.961};
+  smith:1,jelly:1.032,leviathan:1,phoenix:1};
 const radii={sword:.626,pike:.629,horse:.796,bow:.608,spore:.716,sage:1.28,dragon:1.359,moth:1.469,
-  smith:.841,jelly:1.097,leviathan:1.319,phoenix:1.389};
+  smith:1.686,jelly:1.152,leviathan:1.674,phoenix:1.088};
 const pos=new T.Vector3(), scale=new T.Vector3(), q=new T.Quaternion(), e=new T.Euler();
 const local=new T.Matrix4(),tmp=new T.Matrix4(),base=new T.Matrix4(),torso=new T.Matrix4(),head=new T.Matrix4();
 const attach=new T.Matrix4(),spine=new T.Matrix4(),tint=new T.Color(),sides=[-1,1];
@@ -129,39 +130,80 @@ function cavalry(g,u,idle,walk,hop,strike,lean,look,turn,faction) {
     .083+wind+.128*Math.sin(idle*1.935)+.08*walk,w*(.411+.193*Math.cos(idle))));
 }
 
-function smith(g,u,idle,walk,hop,strike,lean,look,turn) {
+function titan(g,u,idle,walk,hop,strike,lean,look,turn) {
   const w=u.side?1:-1;
-  pose(base,0,.041*Math.sin(idle)+.08*hop,.19*strike,.131*walk,lean+.118*strike,.051*walk,1,torso);
+  // Weight settles on the leading foot as the hammer comes down.
+  const blow=strike*strike,near=Math.max(0,w*turn);
+  pose(base,0,.026*Math.sin(idle)+.079*hop-.099*blow,.227*blow,
+    .117*walk+w*.143*strike,lean+.125*blow,.069*walk,1,torso);
   place(g.body,torso);
-  for(const i of sides) place(g.leg,pose(base,i*.237,.483+.091*hop,.087*walk*i,0,.74*walk*i));
-  place(g.head,pose(torso,0,1.381,.159,turn-w*.29*strike,look*.922+.22*strike,.093*walk));
-  place(g.weapon,pose(torso,w*.547,.719,.746+.319*strike,0,.683+1.128*strike+.086*walk,
-    -w*(.256+.097*Math.sin(idle))));
+  for(const i of sides) place(g.leg,pose(base,i*.326,.532+.119*hop,.127*walk*i,0,.533*walk*i));
+  place(g.head,pose(torso,0,1.609,.283,turn-w*.246*strike,look*.867+.19*strike,.076*walk));
+  place(g.weapon,pose(torso,w*(.968+.249*near),.832-.239*near+.203*strike,.91+.214*near+.167*blow,
+    -w*.338*strike,.348+1.45*blow+.511*near*(1-blow)+.092*walk,-w*(.244+.074*Math.sin(idle))));
 }
 
-function jelly(g,idle,walk,strike,turn) {
+function jelly(g,idle,walk,strike,turn,facing) {
   const pulse=Math.sin(idle*1.46);
-  pose(base,0,1.757+.127*pulse+.137*strike,.221*strike,turn*.794,-.172+.112*strike,.05*walk,1,torso);
+  pose(base,0,1.782+.149*pulse+.137*strike,.221*strike,turn*1.22,
+    -.341-.329*Math.max(0,-facing)+.112*strike,.05*walk,1,torso);
+  const swell=1+.061*pulse-.058*strike;
+  torso.scale(scale.set(swell,1-.073*pulse,swell));
   place(g.body,torso);
   for(let j=0;j<6;j++) {
     const a=j*Math.PI/3,shiver=Math.sin(idle*1.316+a);
-    place(g.thread,pose(torso,.581*Math.sin(a),-.276,.559*Math.cos(a),a,
-      .106*pulse+.157*shiver-.494*strike,.14*shiver,.967-.137*pulse-.23*strike));
+    place(g.thread,pose(torso,.513*Math.sin(a),-.262,.504*Math.cos(a),a,
+      .099*pulse+.14*shiver-.494*strike,.158*shiver,.967-.137*pulse-.23*strike));
   }
 }
 
-function flier(g,u,idle,travel,strike,bank,turn) {
-  const serpent=u.type==="leviathan",dragon=u.type==="dragon"||serpent;
-  const phase=idle*(serpent?1.233:dragon?1.881:u.type==="phoenix"?2.084:2.812);
+function swim(g,u,idle,strike,turn,facing,map) {
+  const phase=idle*1.156+u.walk*.327,pulse=Math.sin(phase);
+  // The visible water lies below the bridges, so the floor height
+  // gives us a continuous transition at both banks.
+  const immersion=clamp(-base.elements[13]*3,0,1);
+  const surge=u.moving?1:.38;
+  place(g.wave,pose(base,0,.037,.198*strike+.031*pulse,0,0,0,.957+.094*surge+.211*immersion+.115*strike));
+  pose(base,0,.714+.052*pulse+.092*strike-.188*immersion,.228*strike,
+    .091*Math.cos(phase),-.026*pulse+.106*strike,.064*pulse,1,torso);
+  place(g.body,torso);
+  for(const i of sides) {
+    const fan=i===1?g.wingR:g.wingL;
+    place(fan,pose(torso,.349*i,.213,.037,i*(.188*pulse+.143*surge),
+      -.11*pulse,i*(.124+.199*Math.sin(phase-.77))));
+  }
+  place(g.head,pose(torso,0,1.197,1.113,turn*.731+.139*Math.sin(idle*.898),
+    -.461-.313*Math.max(0,-facing)+.301*strike,.067*Math.sin(idle),1,head));
+  place(g.jaw,pose(head,0,-.317,.318,0,.088+.066*Math.sin(idle)+.586*strike));
+  // Swim through the banks. Each vertebra follows the terrain with a
+  // limited rise so that crossing a raised bridge can't tear the body.
+  spine.copy(torso);
+  let size=1;
+  for(let j=0;j<8;j++) {
+    const wave=phase-.911*j;
+    pose(spine,0,0,j?-.487:-.818,(.411+.206*surge+.081*immersion)*Math.sin(wave),
+      0,.086*Math.cos(wave),.9,spine);
+    size*=.9;
+    const m=spine.elements;
+    const floor=Math.max(-.327,floorAt(m[12],m[14],map));
+    m[13]+=clamp(floor+size*(.548+.079*Math.sin(wave))-m[13],-.211,.211);
+    place(g.tail,spine);
+  }
+  place(g.fin,pose(spine,0,.016,-.266,.271*Math.sin(phase),.144,.154*Math.cos(phase),1.143));
+}
+
+function flier(g,u,idle,travel,strike,bank,turn,facing) {
+  const dragon=u.type==="dragon",bird=u.type==="phoenix";
+  const phase=idle*(dragon?1.881:bird?3.359:2.812);
   const lift=Math.cos(phase);
   const glide=u.moving?1:.42;
-  const height=(dragon?2.465:2.243)+Math.sin(idle*.657)*.17-.182*lift-.38*strike;
-  pose(base,0,height,.393*strike,.081*Math.cos(idle+travel),.029*lift+.163*strike,bank,1,torso);
+  const height=(dragon?2.465:bird?1.993:2.243)+Math.sin(idle*.657)*.17-.182*lift-(bird?.659:.38)*strike;
+  pose(base,0,height,.393*strike,.081*Math.cos(idle+travel),.029*lift+.163*strike,bank,bird?.668:1,torso);
   place(g.body,torso);
-  const flap=Math.sin(phase)*(serpent?.245:dragon?.562:u.type==="phoenix"?.635:.79)+(serpent?.016:.25);
+  const flap=Math.sin(phase)*(dragon?.562:bird?.465:.79)+(bird?.091:.25);
   for(const i of sides) {
     const wing=i===1?g.wingR:g.wingL;
-    place(wing,pose(torso,i*.258,.181,-.094,i*((serpent?.257:.046)*lift+.13*glide),-lift*.12,i*flap));
+    place(wing,pose(torso,i*.258,.181,-.094,i*(.046*lift+.13*glide),-lift*.12,i*flap));
   }
   if(dragon) {
     place(g.head,pose(torso,0,.954,1.127,turn*.27+.126*Math.sin(idle*.898),-.324+.362*strike,
@@ -170,18 +212,19 @@ function flier(g,u,idle,travel,strike,bank,turn) {
     // Each tail joint follows the preceding joint. Phase lags create a
     // traveling S curve without stretching the seams between the segments.
     spine.copy(torso);
-    for(let i=0;i<(serpent?8:5);i++) {
+    for(let i=0;i<5;i++) {
       const wave=idle*.986+travel*.144-i*.811;
-      pose(spine,0,0,i?-.582:-.961,((serpent?.44:.206)+.101*glide)*Math.sin(wave),
-        -.031+Math.cos(wave*.91)*.149,.048*Math.cos(wave),serpent?.918:i?.873:.895,spine);
+      pose(spine,0,0,i?-.582:-.961,(.206+.101*glide)*Math.sin(wave),
+        -.031+Math.cos(wave*.91)*.149,.048*Math.cos(wave),i?.873:.895,spine);
       place(g.tail,spine);
     }
     place(g.fin,pose(spine,0,.013,-.352,.116*Math.sin(idle),0,.199*Math.cos(idle),1.266));
-  } else if(u.type==="phoenix") {
-    place(g.head,pose(torso,0,.591,.864,turn*.635+.081*Math.sin(idle),-.411+.496*strike,.096*lift));
+  } else if(bird) {
+    place(g.head,pose(torso,0,.591,.864,turn*.806+.081*Math.sin(idle),
+      -.457-.322*Math.max(0,-facing)+.423*strike,.096*lift));
     for(let k=-1;k<=1;k++) {
-      place(g.tail,pose(torso,.184*k,.047,-.637,-.344*k+.13*Math.sin(idle*.98+k),
-        .129*Math.sin(idle*1.229+k)-.092,.163*Math.sin(idle+k),k?.841:1.046));
+      place(g.tail,pose(torso,.22*k,.047,-.637,-.421*k+.159*Math.sin(idle*.98+k),
+        .181*Math.sin(idle*1.229+k)-.092,.163*Math.sin(idle+k),k?.841:1.046));
     }
   } else {
     place(g.tail,pose(torso,0,-.039,-.545,.125*Math.sin(idle*.832),.23*lift-.186));
@@ -265,7 +308,7 @@ export function troops(scene) {
         type==="bow" ? u.arrow??upgrades?.arrow??0 : 0;
       tint.setRGB(clamp(u.hit/.19,0,1)*.74,weapon,type==="bow"?0:u.armor??upgrades?.armor??0);
       const faction=factions[side],g=groups[side][type]??assemble(side,type,faction);
-      const mounted=type==="horse",flying=ROSTER[type].flying;
+      const mounted=type==="horse",{flying,amphibious}=ROSTER[type];
       const poses=layouts[type], n=members(u);
       if(!people.has(u)) people.set(u,{angle:u.angle,points:[]});
       const record=people.get(u);
@@ -278,7 +321,7 @@ export function troops(scene) {
       const a=Math.cos(angle),b=Math.sin(angle);
       const facing=portrait?-b:a,look=gaze(facing);
       const glance=.576*Math.sin((portrait?-Math.PI/2:0)-angle);
-      const lane=!flying && battle.nav.laneAt(u),span=lane?.main?1.44:1.16;
+      const lane=!flying && !amphibious && battle.nav.laneAt(u),span=lane?.main?1.44:1.16;
       const margin=battle.nav.margin(u);
       const tight=1-clamp((.75-margin)*.59,0,.233);
       // Leave room for shields and shoulder guards along the banks.
@@ -292,13 +335,13 @@ export function troops(scene) {
         const px=prev.x;
         const pz=lane && Math.abs(u.z-lane.z)<2.1
           ?clamp(prev.z,lane.z-span,lane.z+span):prev.z;
-        const y=Math.max(flying?-.327:-.13,floorAt(px,pz,battle.map));
+        const y=Math.max(flying||amphibious?-.327:-.13,floorAt(px,pz,battle.map));
         // Retain the rendered positions for picking. A turning formation
         // can be a full body width behind the simulation for a few frames.
         prev.renderZ=pz;
-        prev.height=flying?2.68:y+(mounted||type==="smith"?1.21:type==="sage"||type==="jelly"?1.5:.87);
+        prev.height=bodyHeight(type,y);
         prev.radius=radii[type];
-        const phase=u.walk*(mounted?3.7:5.43)+j*4.04+u.id*7;
+        const phase=u.walk*(type==="smith"?2.986:mounted?3.7:5.43)+j*4.04+u.id*7;
         const idle=time*2.85+j*45+u.id*29;
         const walk=u.moving?Math.cos(phase):0;
         const strike=Math.sin(Math.PI*clamp(u.attack/.42,0,1));
@@ -314,10 +357,14 @@ export function troops(scene) {
         if(flying){
           // A smooth altitude independent of the cliffs and banks below.
           base.elements[13]=0;
-          flier(g,u,idle,u.walk,strike,clamp(-turn*.32,-.37,.37),glance);
+          flier(g,u,idle,u.walk,strike,clamp(-turn*.32,-.37,.37),glance,facing);
         } else if(mounted) cavalry(g,u,idle,walk,Math.abs(walk),strike,lean,look,glance,faction);
-        else if(type==="jelly") jelly(g,idle,walk,strike,glance);
-        else if(type==="smith") smith(g,u,idle,walk,Math.abs(walk),strike,lean,look,glance);
+        else if(type==="jelly") jelly(g,idle,walk,strike,glance,facing);
+        else if(type==="leviathan") swim(g,u,idle,strike,glance,facing,battle.map);
+        else if(type==="smith") {
+          base.scale(scale.setScalar(1.647));
+          titan(g,u,idle,walk,Math.abs(walk),strike,lean,look,glance);
+        }
         else footsoldier(g,u,idle,walk,Math.abs(walk),strike,lean,look,glance,facing);
       }
     }

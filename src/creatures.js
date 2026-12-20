@@ -599,6 +599,7 @@ export function creature(side,type,faction=side) {
   } else if(["dragon","moth","leviathan","phoenix"].includes(type)) {
     make("head","wingL","wingR","tail");
     if(type==="dragon" || type==="leviathan") make("jaw","fin");
+    if(type==="leviathan") make("wave");
     if(type==="moth") make("feelers");
     const draw={dragon,moth,leviathan,phoenix};
     draw[type](model,pal);

@@ -1,5 +1,19 @@
 # Bloom vs Gloam releases
 
+## V3.3.0 · Four champions and keyboard panning
+
+Use WASD or the arrows to pan, X to select all, and Q, E, Z and C for powers. Home returns to your own castle. The Sun dragon burns formations, the Moon moth captures sites, the Leviathan swims across unbridged water and the Kiln Titan breaks fortifications. Cinder can now recruit the lighter Phoenix before Castle I. This build also replaces the Tide and Cinder battlefield models and equipment previews.
+
+The release tag is `v3.3.0`. It uses duel protocol 10. Both players should reload before starting a match. To roll back to the previous build, restore just `assets/bloom-vs-gloam.html` from the V3.2.1 blog commit below.
+
+## V3.2.1 · Illustrated Tide and Cinder
+
+| Source tag | Game commit | Blog commit on main |
+| --- | --- | --- |
+| v3.2.1 | `31bd36d8d10c88956e213cb1ba5a0962e640838f` | `ea80cb4c26931c71d5fd8400af4a8ee879ee26f9` |
+
+The [illustration notes](assets/ART.md) cover the new recruitment portraits and crests. The web build has SHA-256 `16755a8c96ccbd8d23ef97a624f5d867f5cc0a2562713ff9ecd32ad86103d8bd` and uses duel protocol 9.
+
 ## V3.2.0 · Large battlefields
 
 Firefly Fen, Amber Crown and Starfall Rift have four times the playable area at the original zoom. Both solo players and duel hosts can choose **Large · 4×**. The minimap shows your current view. Drag to explore and tap the faction crest or press Home to return. The two hidden groves move on each rematch. [Scripted balance results](BALANCE.md) cover the new maps.

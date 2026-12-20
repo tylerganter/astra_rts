@@ -1,3 +1,12 @@
+// Hit areas, health badges and projectile impacts share the model centers.
+// The flying rigs ignore the terrain. A swimmer rides the surface of the water.
+const stature={smith:2.036,horse:1.21,sage:1.5,jelly:1.5,leviathan:1.5};
+export function bodyHeight(type,floor) {
+  if(type==="phoenix") return 2.276;
+  if(type==="dragon" || type==="moth") return 2.68;
+  return Math.max(type==="leviathan"?-.327:-.13,floor)+(stature[type]??.87);
+}
+
 // All distances here are CSS pixels. Test visible marks before their touch
 // padding so that a generous target can never cover a neighbour's icon.
 export function pickMarker(markers,x,y,touch,eligible) {

@@ -131,7 +131,7 @@ function stat(samples) {
 const label=(l,r)=>(l+" vs "+r+" ("+cost(l)+"/"+cost(r)+")").padEnd(27);
 console.log(path,JSON.stringify(tune),"· 30 Hz · left survivor edge in points, wins, draws");
 console.log("S sword, P pike, C cavalry, A archer, H sage, F spore, D dragon, M moth");
-if(courts.length===4) console.log("J jelly, L Leviathan, K smith, X phoenix");
+if(courts.length===4) console.log("J jelly, L Leviathan, K Kiln Titan, X phoenix");
 function fixed() {
   console.log("\nDuel gaps (edge at rank 0)     2.3  5.6  8.5 11.5 15.5   Rank 1 /10   Rank 2 /10");
   for(const pair of ["SP","PC","CS","CA","AS","AP","AH","AF","AD","AM","PD","PM","HF","DM"]) {
@@ -175,7 +175,7 @@ function factions() {
   };
   console.log("\nAll opponents, both seats. 40 trials per rank. Rank 0 / 1 / 2");
   for(const f of courts) {
-    const support="HFJK"[f],beast="DMLX"[f];
+    const support="HFJX"[f],beast="DMLK"[f];
     for(const [l,r] of ["SP","PC","CS","CA","AS","AP",support+"A"])
       row(REALMS[f]+" "+l+" vs "+r,oppose(l,r,f,duel));
     for(const r of ["AA","PPP"]) row(REALMS[f]+" "+beast+" vs "+r,oppose(beast,r,f,formations));
@@ -186,7 +186,7 @@ function factions() {
     for(const r of ["SSSSSSS","SPPAA","SAAAA","SCCC","SSCAA"])
       row(label(stack,r),oppose(stack,r,f,formations));
     row(REALMS[f]+" stacks vs stacks",[0,1,2].map(k=>courts.flatMap(g=>
-      group(stack,"S"+"HFJK"[g].repeat(3),k,formations,"press",[f,g]))));
+      group(stack,"S"+"HFJX"[g].repeat(3),k,formations,"press",[f,g]))));
   }
 }
 

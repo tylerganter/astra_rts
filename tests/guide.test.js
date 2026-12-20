@@ -61,6 +61,7 @@ function checkGuide(b,player,enemy,map,touch,it) {
   assert.match(html,it?/Frecce scintillanti.*Frecce acide/:/Spark arrows.*Acid arrows/);
   const keyboard=it?"Scorciatoie da tastiera":"Keyboard shortcuts";
   assert.equal(html.includes(keyboard),!touch);
+  for(const key of ["X","WASD","Q E Z C"]) assert.equal(html.includes(strong(key)),!touch);
   if(touch) assert.match(html,it?/Tocca due volte.*Tieni premuto.*due dita/:/Double-tap.*Press and hold.*Pinch/);
   else assert.match(html,it?/doppio clic.*Maiusc.*Alt/:/Double-click.*Shift-click.*Alt/);
   assert.doesNotMatch(html,/(undefined|\[object Object\]|NaN)/);

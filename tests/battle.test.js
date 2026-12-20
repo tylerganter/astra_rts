@@ -84,9 +84,9 @@ test("both factions start with one sword squad near the castle and can train all
 test("training uses each side's own FIFO and only the front recruit counts down",()=>{
   const b=field();
   b.gold[0]=220;
-  for(const side of [0,1]) {
-    const list=rosterFor(side);
-    assert.deepEqual(list.map(id=>ROSTER[id].build),[3,4,6,5,7,10]);
+  for(const [faction,signature] of [[7,10],[7,8],[6.5,9],[6.5,12]].entries()) {
+    const list=rosterFor(faction);
+    assert.deepEqual(list.map(id=>ROSTER[id].build),[3,4,6,5,...signature]);
   }
   const sword=b.recruit(0,"sword"),horse=b.recruit(0,"horse");
   b.recruit(1,"pike");
@@ -807,11 +807,12 @@ test("180 starting gold can fund a mixed opening or be saved for technology",()=
   assert.equal(b.gold[1],0);
 });
 
-test("saving from the opening unlocks one flying beast per army after construction",()=>{
+test("saving from the opening unlocks one champion per army after construction",()=>{
   assert.deepEqual(REALMS,["Bloom","Gloam","Tide","Cinder"]);
-  for(const side of [0,1]) {
-    const b=new Battle(side,1,true);
-    const beast=rosterFor(side).at(-1),enemy=rosterFor(1-side).at(-1);
+  for(const side of [0,1]) for(const faction of REALMS.keys()) {
+    const rival=(faction+1)%REALMS.length;
+    const b=new Battle(side,1,true,{factions:side?[rival,faction]:[faction,rival]});
+    const beast=rosterFor(faction).at(-1),enemy=rosterFor(rival).at(-1);
     const initial=b.gold[side];
     assert.match(b.recruitError(side,beast),/castle/i);
     assert.equal(b.recruit(side,beast),null);
@@ -824,22 +825,27 @@ test("saving from the opening unlocks one flying beast per army after constructi
     assert.match(b.recruitError(side,beast),/castle/i);
     b.step(dt);
     assert.match(b.recruitError(side,beast),/gold/i);
-    advance(b,34);
+    const saving=(ROSTER[beast].cost-b.gold[side])/b.income(side);
+    advance(b,saving-dt);
+    assert.match(b.recruitError(side,beast),/gold/i);
+    b.step(dt);
     assert.equal(b.recruitError(side,beast),null);
     const before=b.gold[side];
     const order=b.recruit(side,beast);
-    assert.ok(ROSTER[order.type].flying);
+    assert.ok(ROSTER[order.type].elite);
     assert.equal(b.gold[side],before-ROSTER[beast].cost);
     b.gold[side]=800;
     assert.equal(b.recruit(side,enemy),null);
     assert.equal(b.recruit(side,beast),null);
     assert.match(b.recruitError(side,beast),/training/);
     assert.equal(b.gold[side],800);
-    advance(b,10);
+    advance(b,ROSTER[beast].build-dt);
+    assert.ok(!b.army(side).some(u=>u.type===beast));
+    b.step(dt);
     const unit=b.army(side).find(u=>u.type===beast);
     assert.ok(unit);
     assert.equal(b.recruit(side,beast),null);
-    assert.match(b.recruitError(side,beast),/one flying beast/);
+    assert.match(b.recruitError(side,beast),/one champion/);
     b.hurt(unit,unit.hp);
     assert.ok(b.recruit(side,beast));
   }
@@ -1422,7 +1428,7 @@ test("each bot can build its castle and send both exclusive recruits",()=>{
   }
 });
 
-test("Hard regroups after a failed raid and saves enough gold to launch a flying beast",()=>{
+test("Hard regroups after a failed raid and saves enough gold to launch a champion",()=>{
   for (const side of [0,1]) {
     const b=new Battle(side,2), enemy=b.enemy;
     b.units=b.army(enemy);
@@ -1447,7 +1453,7 @@ test("Hard regroups after a failed raid and saves enough gold to launch a flying
     b.gold[enemy]=ROSTER[beast].cost;
     b.time=53;
     b.think();
-    assert.deepEqual(b.queues[enemy],[{id:1,type:beast,remaining:10}]);
+    assert.deepEqual(b.queues[enemy],[{id:1,type:beast,remaining:ROSTER[beast].build}]);
     assert.ok(b.army(enemy).some(u=>u.order?.target===b.keeps[side]));
     assert.equal(b.gold[enemy],0);
   }

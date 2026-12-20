@@ -121,11 +121,11 @@ try {
     // Exercise the real standalone bundle, with no simulation handles.
     for(const [f,m,rival,ally,beast,power] of [
       [2,1,3,"jelly","leviathan","current"],
-      [3,2,3,"smith","phoenix","kindle"],
+      [3,2,3,"phoenix","smith","kindle"],
       [1,0,2,"spore","moth","mirage"],
       [0,3,1,"sage","dragon","heal"],
       [2,4,3,"jelly","leviathan","current"],
-      [3,5,2,"smith","phoenix","kindle"]
+      [3,5,2,"phoenix","smith","kindle"]
     ]) {
       await p.locator("#pause")[act]();
       await p.locator("#new")[act]();

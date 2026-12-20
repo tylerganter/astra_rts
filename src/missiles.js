@@ -1,3 +1,4 @@
+import {bodyHeight} from "./targeting.js";
 import {postZ} from "./sites.js";
 import {clamp, ROSTER} from "./battle.js";
 import {floorAt} from "./land.js";
@@ -163,7 +164,7 @@ const launch={
   // height, forward offset from the source, arc relative to ground distance
   arrows:[1.028,.84,.164], bolt:[4.16,.79,.083], tower:[3.48,0,.061], breath:[2.68,2.08,.045],
   moon:[2.77,1,.108], sage:[2.01,.86,.122], spores:[1.16,.64,.362], meteor:[15,0,0],
-  sting:[1.72,.78,.046], surge:[2.69,1.87,.077], flare:[2.88,1.27,.126]
+  sting:[1.72,.78,.046], surge:[1.48,1.18,.06], flare:[2.27,.84,.126]
 };
 const scale=w=>clamp(w.ppu/18,.63,2.15);
 
@@ -175,13 +176,13 @@ export function projectile(c,w,s,progress,time,target=s.to) {
   if(!Array.isArray(launch[kind])) return;
   const [height,offset,lift]=launch[kind];
   const length=Math.hypot(to.x-from.x,to.z-from.z),ahead=Math.min(.56,offset/(length||1));
-  const h=kind==="meteor"?.21:target.type==="keep"?2.8:ROSTER[target.type]?.flying?2.55:floorAt(to.x,to.z,w.terrain)+.93;
+  const h=kind==="meteor"?.21:target.type==="keep"?2.8:bodyHeight(target.type,floorAt(to.x,to.z,w.terrain));
   const [x0,y0]=w.screen(from.x+(to.x-from.x)*ahead,from.z+(to.z-from.z)*ahead,height);
   const [x1,y1]=w.screen(to.x,to.z,h);
   const f=progress,peak=lift*length*w.ppu*w.cosine;
   // Opposing flying spells curve past one another and around the squad
   // badges, which sit directly in their line of fire on upright phones.
-  const airborne=kind==="moon"||kind==="breath"||kind==="flare"||kind==="surge";
+  const airborne=kind==="moon"||kind==="breath"||kind==="flare";
   const bend=w.portrait && airborne?(s.side?1:-1)*w.ppu*Math.min(1.59,length*.22):0;
   const x=x0+(x1-x0)*f+4*f*(1-f)*bend,y=y0+(y1-y0)*f-4*f*(1-f)*peak;
   const a=Math.atan2(y1-y0-(4-8*f)*peak,x1-x0+(4-8*f)*bend),r=scale(w);

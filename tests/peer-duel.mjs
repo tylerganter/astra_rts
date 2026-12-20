@@ -441,7 +441,7 @@ async function runMatch() {
       if (size<2 && gold>=ROSTER.bow.cost) await guest.keyboard.press("4");
       else if (size>=2 && gold>=ROSTER.sword.cost) await guest.keyboard.press("1");
       if (size>=5) {
-        if (!await guest.locator("#all.selected").count()) await guest.keyboard.press("a");
+        if (!await guest.locator("#all.selected").count()) await guest.keyboard.press("x");
         await guest.keyboard.press("f");
       }
       await guest.waitForTimeout(2400);

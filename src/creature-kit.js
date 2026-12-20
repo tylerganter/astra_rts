@@ -35,7 +35,7 @@ class Form {
     this.frame=old;
   }
   add(geo,m,paint,stroke=0,tier=0) {
-    const {position,normal:n}=geo.attributes, count=position.count,index=geo.index;
+    const {position,normal:n,color:paintStops}=geo.attributes, count=position.count,index=geo.index;
     if(tier&&!this.gear.has(tier)) this.gear.set(tier,[]);
     const indices=tier?this.gear.get(tier):this.i;
     m.premultiply(this.frame);
@@ -47,6 +47,7 @@ class Form {
         normal.fromBufferAttribute(n,j).applyMatrix3(normals).normalize();
         this.p.push(v.x,v.y,v.z);
         this.n.push(normal.x,normal.y,normal.z);
+        if(paintStops) color.fromBufferAttribute(paintStops,j);
         this.c.push(color.r,color.g,color.b);
         this.fx.push(outline?stroke:0,tier);
       }
@@ -77,6 +78,38 @@ class Form {
   curve(p,pts,r,stroke=0,tier=0,segments=8) {
     const path=new T.CatmullRomCurve3(pts.map(([x,y,z])=>new T.Vector3(x,y,z)));
     this.add(new T.TubeGeometry(path,segments,r,5),mat.identity(),p,stroke,tier);
+  }
+  // A tapered lock of flame, coral or silk. Sweep an ellipse along the
+  // artist's spine, with one radius and optional color stop at each knot.
+  // Six vertices per loop, baked into the joint alongside the other shapes.
+  sweep(points,face,depth,stroke=0,tier=0) {
+    const g=new T.BufferGeometry(),p=[],indices=[],colors=[];
+    const side=new T.Vector3(),top=new T.Vector3(),front=new T.Vector3(...face);
+    for(let k=0;k<points.length;k++) {
+      const [x,y,z,r,hue]=points[k],from=points[k-1]||points[k],to=points[k+1]||points[k];
+      axis.set(to[0]-from[0],to[1]-from[1],to[2]-from[2]).normalize();
+      side.crossVectors(front,axis).normalize();
+      top.crossVectors(axis,side);
+      if(hue) color.set(hue);
+      for(let j=0;j<6;j++) {
+        const a=j*PI/3;
+        v.set(x,y,z).addScaledVector(side,Math.cos(a)*r).addScaledVector(top,Math.sin(a)*depth*r);
+        p.push(v.x,v.y,v.z);
+        colors.push(color.r,color.g,color.b);
+        if(k) {
+          const a=(k-1)*6+j,b=(k-1)*6+(j+1)%6;
+          indices.push(a,b,a+6,b,b+6,a+6);
+        }
+      }
+    }
+    const n=(points.length-1)*6;
+    for(let j=1;j<5;j++) indices.push(0,j+1,j,n,n+j,n+j+1);
+    g.setIndex(indices);
+    g.setAttribute("position",new T.Float32BufferAttribute(p,3));
+    g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+    g.computeVertexNormals();
+    this.add(g,mat.identity(),points[0][4],stroke,tier);
+    g.dispose();
   }
   finish() {
     const g=new T.BufferGeometry();
@@ -130,6 +163,19 @@ function eye(f,x,y,z,r,iris,turn=0,up=.4,star=false) {
       f.jewel(sun,.07*r,0,r*1.091,r*.456,r*.136,r*.061);
       f.jewel(sun,.07*r,0,r*1.091,r*.132,r*.47,r*.065);
     }
+  });
+}
+
+// Concentric bands of ink match the Tide and Cinder portraits. Offsetting
+// each smaller pupil upward makes the gaze visible from a tilted camera.
+function ringEye(f,x,y,z,r,turn=0,up=.2) {
+  f.group(x,y,z,turn,-up,0,()=>{
+    f.ball(milk,0,0,0,r,r*1.04,.824*r,0,0,0,.145*r);
+    f.ball("#ff3984",0,.123*r,.521*r,.793*r,.819*r,.421*r);
+    f.ball(sun,0,.159*r,.682*r,.658*r,.699*r,.369*r);
+    f.ball("#25e7ab",0,.22*r,.808*r,.492*r,.522*r,.326*r);
+    f.ball("#76258e",0,.263*r,.979*r,.289*r,.301*r,.208*r);
+    if(r>.217) f.ball(pearl,-r*.122,r*.387,r*1.105,r*.09);
   });
 }
 
@@ -330,5 +376,5 @@ export function creaturePaint() {
 export {
   Form,PI,TAU,sides,quat,matrix,dark,ink,violet,milk,sun,mango,jade,hot,
   palettes,W1,W2,A1,A2,W1ONLY,W0,alloy,pearl,gold,flame,acid,poison,lime,
-  eye,shoes,overcoat,plate,mantle,shield,helmet,largeHelm,blade,star
+  eye,ringEye,shoes,overcoat,plate,mantle,shield,helmet,largeHelm,blade,star
 };

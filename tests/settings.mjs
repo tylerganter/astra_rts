@@ -110,7 +110,7 @@ try {
   await tap('#lobby button[data-faction="3"]');
   await tap('#lobby button[data-map="1"]');
   await tap('#lobby button[data-seat="1"]');
-  assert.match(await label(p,"stageInfo"),/Ashen smiths/);
+  assert.match(await label(p,"stageInfo"),/Phoenix.*Kiln Titan/);
   await inspect(p,"lobby-setup-en");
   await tap("#lobbyExit");
   await tap('[data-lang="it"]');

@@ -22,7 +22,7 @@ function describe(id,side,level) {
     case "arrow": return level===1 ? "+"+BUFF.arrow+t("% archer damage.","% danni degli arcieri.") :
       "+"+2*BUFF.arrow+t("% total damage. Acid burns for "+BUFF.acid+" HP/s for "+BUFF.acidDuration+"s.",
         "% danni totali. L’acido infligge "+BUFF.acid+" danni/s per "+BUFF.acidDuration+"s.");
-    case "castle": return (level===1?t("Unlock ","Sblocca "+(side%2?"la ":"il "))+beast(side)+". ":
+    case "castle": return (level===1?t("Unlock ","Sblocca "+(side===1?"la ":"il "))+beast(side)+". ":
       t("Stronger, longer-range bolts. ","Dardi più potenti e a lungo raggio. "))+
       "+"+level*BUFF.castle+t(total+" HP, sight "," PV"+total+", visuale ")+CASTLE_SIGHT[level]+".";
   }
@@ -59,7 +59,7 @@ export function upgradeComplete(game,event) {
   const {upgrade:id,level}=event,side=game.b.factions[event.side];
   const label=techName(id,level);
   const result=id!=="castle"?t(" equipped!"," · Potenziamento attivo!"):
-    level===1?" · "+beast(side)+t(" unlocked!",side%2?" sbloccata!":" sbloccato!"):
+    level===1?" · "+beast(side)+t(" unlocked!",side===1?" sbloccata!":" sbloccato!"):
       t(" · Sight expanded!"," · Visuale ampliata!");
   game.notify(label+result,2300);
 }

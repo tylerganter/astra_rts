@@ -150,7 +150,7 @@ async function solo() {
       if(i===2) await shot(p,"full-battle");
       if(await p.locator("dialog[open]").count()) break;
       if(+await val("goldCount")>=ROSTER.sword.cost) await p.keyboard.press("1");
-      if(await p.locator("#all span").textContent()==="Select all") await p.keyboard.press("a");
+      if(await p.locator("#all span").textContent()==="Select all") await p.keyboard.press("x");
       await p.keyboard.press("f");
       if(await p.locator("#powers.ready").count()) {
         await click("powers");

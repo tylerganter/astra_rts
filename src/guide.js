@@ -3,6 +3,7 @@ import {t} from "./i18n.js";
 import {unitName,unitHint,stageName,magicName,upgradeName} from "./terms.js";
 import {mapName,trait} from "./picker.js";
 import {techName} from "./upgrade.js";
+import {powerKeys} from "./power-ui.js";
 
 const signature=faction=>rosterFor(faction).slice(TYPES.length);
 const strong=text=>`<strong>${text}</strong>`;
@@ -61,8 +62,8 @@ function orders(touch,large) {
       "Trascina con il tasto destro del mouse per spostare la visuale anche con lo zoom al minimo.")):"")+
     (touch?paragraph("Double-tap a squad to select all of its kind. Press and hold to add or remove one squad. Drag a selected squad to give an order, or drag it onto your castle to regroup. Slide back to cancel. Pinch to zoom, then drag empty ground to pan.",
       "Tocca due volte una squadra per selezionare tutte quelle dello stesso tipo. Tieni premuto per aggiungerne o rimuoverne una. Trascina una squadra selezionata per dare un ordine o trascinala sul tuo castello per farla rientrare. Torna al punto di partenza per annullare. Allarga due dita per ingrandire e trascina il terreno libero per spostare la visuale."):
-    paragraph("Double-click a squad to select all of its kind. Drag a box or Shift-click to select several squads. Right-click your castle to regroup or a friendly flag to guard it. Scroll to zoom, then use the arrow keys or Alt-drag to pan.",
-      "Fai doppio clic su una squadra per selezionare tutte quelle dello stesso tipo. Traccia un rettangolo o fai clic con Maiusc per selezionarne più di una. Fai clic destro sul tuo castello per far rientrare le squadre o su una tua bandiera per presidiarla. Usa la rotellina per ingrandire. Spostati con le frecce o trascina tenendo premuto Alt."));
+    paragraph("Double-click a squad to select all of its kind. Drag a box or Shift-click to select several squads. Right-click your castle to regroup or a friendly flag to guard it. Scroll to zoom. Pan with WASD, the arrow keys or Alt-drag.",
+      "Fai doppio clic su una squadra per selezionare tutte quelle dello stesso tipo. Traccia un rettangolo o fai clic con Maiusc per selezionarne più di una. Fai clic destro sul tuo castello per far rientrare le squadre o su una tua bandiera per presidiarla. Usa la rotellina per ingrandire. Spostati con WASD, con le frecce o trascinando con Alt premuto."));
 }
 
 function training(touch) {
@@ -80,8 +81,8 @@ function training(touch) {
 }
 
 function upgrades(player) {
-  const flying=signature(player)[1],beast=strong(unitName(flying));
-  const price=ROSTER[flying].cost,cost=UPGRADES.castle.costs[0];
+  const champion=signature(player)[1],beast=strong(unitName(champion));
+  const price=ROSTER[champion].cost,cost=UPGRADES.castle.costs[0];
   const weapon=strong(upgradeName("weapon")),armor=strong(upgradeName("armor"));
   const spark=strong(techName("arrow",1)),acid=strong(techName("arrow",2));
   const castle=strong(upgradeName("castle")),first=strong(techName("castle",1)),sight=CASTLE_SIGHT.join(" → ");
@@ -95,7 +96,7 @@ function upgrades(player) {
     paragraph(`${castle} adds ${BUFF.castle} health, ${BUFF.bolt} bolt damage and ${BUFF.reach} range per level. Sight grows with each level (${sight}).`,
       `Ogni livello di ${castle} aggiunge ${BUFF.castle} punti vita, ${BUFF.bolt} danni per dardo e ${BUFF.reach} di gittata. La visuale aumenta a ogni livello (${sight}).`)+
     paragraph(`Spend ${cost} gold on ${first}. Once it’s ready, recruit a ${beast} for ${price} gold. You can field one at a time.`,
-      `Investi ${cost} monete d’oro in ${first}. A lavori finiti puoi reclutare ${flying==="moth" || flying==="phoenix"?"la":"il"} ${beast} per ${price} monete. Puoi schierare una sola creatura volante alla volta.`);
+      `Investi ${cost} monete d’oro in ${first}. A lavori finiti puoi reclutare ${champion==="moth"?"la":"il"} ${beast} per ${price} monete. Puoi schierare un solo campione alla volta.`);
 }
 
 function towersAndSpells(touch) {
@@ -132,9 +133,10 @@ function settings(session) {
 
 function shortcuts() {
   return heading("Keyboard shortcuts","Scorciatoie da tastiera")+`<p>
-    <strong>1–6</strong> ${t("Recruit","Recluta")} · <strong>U</strong> ${t("Upgrades","Potenziamenti")} · <strong>A</strong> ${t("Select all","Seleziona tutto")}<br>
+    <strong>1–6</strong> ${t("Recruit","Recluta")} · <strong>U</strong> ${t("Upgrades","Potenziamenti")} · <strong>X</strong> ${t("Select all","Seleziona tutto")}<br>
     <strong>F</strong> ${t("Attack keep","Attacca il castello")} · <strong>H</strong> ${t("Hold","Difendi")}<br>
-    <strong>P</strong> ${t("Powers","Poteri")} · <strong>Q E D C</strong> ${t("Cast","Lancia")} · <strong>R</strong> ${t("Rally point","Punto di raduno")}<br>
+    <strong>P</strong> ${t("Powers","Poteri")} · <strong>${powerKeys.join(" ")}</strong> ${t("Cast","Lancia")} · <strong>R</strong> ${t("Rally point","Punto di raduno")}<br>
+    <strong>WASD</strong> ${t("or arrow keys to pan","o frecce per spostare la visuale")}<br>
     <strong>Home</strong> ${t("Return to your castle","Torna al castello")} · <strong>Esc</strong> ${t("Cancel","Annulla")} · <strong>${t("Space","Spazio")}</strong> ${t("Settings","Impostazioni")}</p>`;
 }
 

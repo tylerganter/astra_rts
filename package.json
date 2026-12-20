@@ -13,7 +13,7 @@
     "playwright-core": "^1.56.1"
   },
   "name": "wildwave-rts",
-  "version": "3.2.1",
+  "version": "3.3.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
@@ -34,6 +34,7 @@
     "test:mix": "node tests/mix.mjs",
     "test:river": "node tests/river.mjs",
     "record:river": "RECORD=1 node tests/river.mjs",
+    "test:champions": "node tests/champions.mjs",
     "test:castles": "node tests/castles.mjs",
     "art:equipment": "node tests/equipment.mjs",
     "test:firefox": "node tests/firefox-lobby.mjs",
@@ -57,6 +58,7 @@
     "balance:units": "node tests/balance-units.mjs",
     "balance:sieges": "node tests/balance-sieges.mjs",
     "test:published": "node tests/published.mjs",
+    "balance:elite": "node tests/balance-elite.mjs",
     "balance:v3": "node tests/balance-v3.mjs",
     "test:picker": "node tests/solo-picker.mjs",
     "test:large-picker": "node tests/large-picker.mjs",

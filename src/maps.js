@@ -135,6 +135,9 @@ function closest(items,score) {
 }
 const nearestLane=(channel,z)=>closest(channel.lanes,l=>Math.abs(l.z-z));
 
+// Swimming bypasses bridge routing without granting immunity to melee attacks.
+export const crossesWater=spec=>!!(spec?.flying || spec?.amphibious);
+
 export function navigation(map,roster) {
   const terrain=mapFor(map);
   const {channels,maxX,maxZ,keepX}=terrain;
@@ -158,6 +161,10 @@ export function navigation(map,roster) {
     const c=channelAt(p.x);
     return c?nearestLane(c,p.z):null;
   }
+  function inWater(p) {
+    const lane=laneAt(p);
+    return !!lane && Math.abs(p.z-lane.z)>lane.half;
+  }
   function groundPoint(x,z) {
     const p=bound(x,z), c=channelAt(p.x);
     if(!c) return p;
@@ -170,7 +177,7 @@ export function navigation(map,roster) {
     u.x=clamp(u.x,-maxX,maxX);
     u.z=clamp(u.z,-maxZ,maxZ);
     const c=channelAt(u.x);
-    if(c && !roster[u.type].flying) {
+    if(c && !crossesWater(roster[u.type])) {
       const l=nearestLane(c,oldZ);
       if(Math.abs(oldZ-l.z)>l.half+.01) u.x=c.x+Math.sign(u.x-c.x||1)*c.edge;
       else u.z=clamp(u.z,l.z-l.half,l.z+l.half);
@@ -203,13 +210,13 @@ export function navigation(map,roster) {
     return {c,lane,sign};
   }
   function waypoint(a,b,type=a.type) {
-    if(roster[type]?.flying) {
+    if(crossesWater(roster[type])) {
       const cx=nearKeep(a);
       const exit=skirtKeep(a,b,cx);
       return exit===b?skirtKeep(a,b,-cx):exit;
     }
     const water=channelAt(b.x);
-    if(water && roster[b.type]?.flying) {
+    if(water && crossesWater(roster[b.type])) {
       const bank={x:water.x+Math.sign(a.x-water.x||1)*water.edge,z:b.z};
       b=distance(bank,b)<=roster[type]?.reach?bank:groundPoint(b.x,b.z);
     }
@@ -259,5 +266,5 @@ export function navigation(map,roster) {
     }
     return closest(spots,p=>distance(point,p)+8*crowding(p));
   }
-  return {onMap:bound,groundPoint,waypoint,rallySpot,constrain,laneAt,margin,fileSize};
+  return {onMap:bound,groundPoint,waypoint,rallySpot,constrain,laneAt,inWater,margin,fileSize};
 }

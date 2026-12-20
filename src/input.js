@@ -1,4 +1,4 @@
-import {powerKey,openPowers} from "./power-ui.js";
+import {powerKey,powerKeys,openPowers} from "./power-ui.js";
 import {t} from "./i18n.js";
 import {clamp} from "./battle.js";
 import {projection} from "./atlas.js";
@@ -21,6 +21,11 @@ export function controls(game) {
     overlay.pointer=null;
   }
   function blocked() { return game.menu.open || game.b.winner!==null || game.blocked; }
+  function cameraMoved() {
+    game.lastTap=null;
+    const p=overlay.pointer;
+    if(game.aim) game.cursor=p?overlay.aimPoint(game.aim,p.x,p.y):null;
+  }
   function zoom(factor,x=w.width/2,y=w.centerY) {
     const before=w.at(x,y);
     w.zoom=clamp(w.zoom*factor,1,3.35);
@@ -28,10 +33,12 @@ export function controls(game) {
     const after=w.at(x,y);
     w.cx+=before.x-after.x;w.cz+=before.z-after.z;
     w.cameraUpdate();
+    cameraMoved();
   }
   function pan(x,y,dx,dy) {
     const a=w.at(x-dx,y-dy), b=w.at(x,y);
     w.focus(w.cx+a.x-b.x,w.cz+a.z-b.z);
+    cameraMoved();
   }
   function home() {
     if(blocked()) return;
@@ -59,7 +66,7 @@ export function controls(game) {
   mini.onpointermove=e=>{if(mini.hasPointerCapture(e.pointerId)) focusMap(e)};
   mini.ondblclick=()=>{if(!blocked() && w.terrain.scale===1) zoom(.2)};
   canvas.oncontextmenu=e=>e.preventDefault();
-  canvas.onpointerleave=()=>{overlay.pointer=null};
+  canvas.onpointerleave=()=>{overlay.pointer=null;game.cursor=null};
   canvas.onwheel=e=>{
     if(embedded && !document.hasFocus()) return;
     e.preventDefault();
@@ -105,7 +112,7 @@ export function controls(game) {
     if(game.aim) game.cursor=overlay.aimPoint(game.aim,x,y,e.pointerType!=="mouse");
     if(!pointers.has(id)) {
       if(e.pointerType==="mouse") {
-        overlay.pointer=game.aim?null:{x,y};
+        overlay.pointer={x,y};
         if(game.aim) canvas.style.cursor="crosshair";
         else overlay.updateHover(game.selected,game.now);
       }
@@ -166,13 +173,28 @@ export function controls(game) {
   canvas.onlostpointercapture=e=>{
     if(pointers.has(e.pointerId)) canvas.onpointercancel(e);
   };
-  window.addEventListener("blur",()=>{keys.clear();pointers.clear();cancelGesture();game.lastTap=null});
-  window.addEventListener("resize",()=>{pointers.clear();cancelGesture()});
+  // Solo play stops calling updateInput while a dialog is open. Release
+  // held keys as soon as focus changes, even if no frame runs until resume.
+  const editable=el=>el?.isContentEditable || el?.closest?.("input,textarea,select,[role=textbox]");
+  const stopKeys=()=>keys.clear();
+  const interrupt=()=>{stopKeys();pointers.clear();cancelGesture();game.lastTap=null};
+  for(const event of ["blur","pagehide","resize"]) window.addEventListener(event,interrupt);
+  document.addEventListener("visibilitychange",interrupt);
+  document.addEventListener("focusin",e=>{if(game.menu.open || editable(e.target)) stopKeys()});
+  mini.addEventListener("pointerdown",stopKeys);
+  document.querySelector("#homeView").addEventListener("click",stopKeys);
   window.addEventListener("keyup",e=>keys.delete(e.code));
   window.addEventListener("keydown",e=>{
-    if(e.ctrlKey||e.metaKey||e.altKey||game.menu.open || e.repeat || game.blocked) return;
+    if(e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey ||
+      blocked() || document.hidden || game.offscreen || editable(e.target)) return;
+    if(/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)) {
+      e.preventDefault(); // Include repeats so the page never scrolls behind the game.
+      if(!e.repeat && !mini.matches(":active")) keys.add(e.code);
+      return;
+    }
+    if(e.repeat) return;
     if(e.code==="Space") {e.preventDefault();game.pause();return}
-    if(e.code==="Home") {e.preventDefault();home();return}
+    if(e.code==="Home") {e.preventDefault();stopKeys();home();return}
     if(e.code==="Escape") {
       if(game.site.index!==null) game.site.close();
       else if(game.aim) game.setAim(null);
@@ -181,25 +203,30 @@ export function controls(game) {
       else game.pause();
       return;
     }
+    const spell=e.code.startsWith("Key")?powerKeys.indexOf(e.code.slice(3)):-1;
     if(/^Digit[1-6]$/.test(e.code)) game.recruit(game.b.roster(game.b.player)[parseInt(e.code[5])-1]);
     else if(e.code==="KeyP") openPowers(game);
-    else if(/^Key[QEDC]$/.test(e.code)) powerKey(game,"QEDC".indexOf(e.code.at(-1)));
+    else if(spell>=0) powerKey(game,spell);
     else if(e.code==="KeyR") game.setAim("rally");
     else if(e.code==="KeyU") document.getElementById("upgrades").click();
-    else if(e.code==="KeyA") game.all();
+    else if(e.code==="KeyX") game.all();
     else if(e.code==="KeyF") game.attack();
     else if(e.code==="KeyH") game.hold();
     else if(e.code==="Equal") zoom(1.3);
     else if(e.code==="Minus") zoom(1/1.3);
-    else keys.add(e.code);
   });
   return dt=>{
-    if(blocked()) {if(start || overlay.pointer) cancelGesture();return}
-    const dx=keys.has("ArrowRight")-keys.has("ArrowLeft"),dy=keys.has("ArrowDown")-keys.has("ArrowUp");
+    if(blocked() || document.hidden || game.offscreen) {if(keys.size || start || overlay.pointer) interrupt();return}
+    // Freeze the ground for precise clicks and box selection. A held
+    // camera key resumes on release, including after a mouse command.
+    if(!keys.size || pointers.size) return;
+    const dx=(keys.has("ArrowRight")||keys.has("KeyD"))-(keys.has("ArrowLeft")||keys.has("KeyA"));
+    const dy=(keys.has("ArrowDown")||keys.has("KeyS"))-(keys.has("ArrowUp")||keys.has("KeyW"));
     if(dx||dy) {
-      const speed=dt*(w.terrain.scale>1?32:14)/w.zoom;
-      w.cx+=(w.portrait?-dy:dx)*speed;w.cz+=(w.portrait?dx:dy)*speed;
-      w.cameraUpdate();
+      // Pan by screen pixels, just like dragging. Projection accounts for
+      // portrait rotation, camera pitch and zoom. Diagonals move equally fast.
+      const step=dt*w.scale*(w.terrain.scale>1?32:14)/Math.hypot(dx,dy);
+      pan(w.width/2,w.centerY,-dx*step,-dy*step);
     }
   };
 }

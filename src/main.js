@@ -5,7 +5,7 @@ import {Groove} from "./groove.js";
 import {setupPowers,refreshPowers} from "./power-ui.js";
 import {forge,forgeUI,researchHUD,upgradeComplete} from "./upgrade.js";
 import {hasInvite} from "./lobby.js";
-import {Battle, DRAW, KEEP_X, SITE_INCOME, ROSTER, REALMS, TOWER, clamp, distance} from "./battle.js";
+import {Battle, DRAW, KEEP_X, SITE_INCOME, ROSTER, REALMS, TOWER, clamp, distance, crossesWater} from "./battle.js";
 import {World} from "./world.js";
 import {troops} from "./troops.js";
 import {Overlay} from "./overlay.js";
@@ -78,7 +78,7 @@ class Game {
       card.dataset.tip=cardTip(type);
       card.setAttribute("aria-label",t("Recruit ","Recluta ")+unitName(type)+t(" for "," per ")+s.cost+t(" gold, "," oro, ")+s.build+t(" seconds"," secondi"));
       card.innerHTML=`<div class="portrait ${type}Art"></div><kbd>${i+1}</kbd>
-        ${s.flying?'<i class="lock">'+icon("lock")+'</i>':""}<span class="queueTag"></span><div class="meter"><span></span></div>
+        ${s.elite?'<i class="lock">'+icon("lock")+'</i>':""}<span class="queueTag"></span><div class="meter"><span></span></div>
         <span class="price">${icon("coin")}${s.cost}</span>`;
       let timer,inspected=false;
       card.onpointerdown=e=>{
@@ -209,7 +209,7 @@ class Game {
     put($("all").querySelector("span"),label);
     $("all").classList.toggle("selected",all);
     $("all").setAttribute("aria-label",label);
-    $("all").dataset.tip=all?t("Clear selection • A","Annulla selezione • A"):t("Select all squads • A","Seleziona tutte le squadre • A");
+    $("all").dataset.tip=all?t("Clear selection • X","Annulla selezione • X"):t("Select all squads • X","Seleziona tutte le squadre • X");
     $("hold").classList.toggle("active",chosen && [...this.selected].every(u=>u.hold));
   }
   setAim(id) {
@@ -230,7 +230,7 @@ class Game {
   recruit(type) {
     if(this.blocked || this.b.winner!==null) return;
     const {b}=this,side=b.player;
-    if(ROSTER[type].flying && !b.upgrades[side].castle) return forge(this,"castle");
+    if(ROSTER[type].elite && !b.upgrades[side].castle) return forge(this,"castle");
     const message=b.recruitError(side,type);
     if(message) {
       this.sound.play("deny");
@@ -264,7 +264,7 @@ class Game {
     if(site) return {kind:site.side===this.b.player?"move":site.built?"dismantle":"capture",
       point:{x:site.x,z:site.z}};
     const p=this.w.at(x,y);
-    const project=[...this.selected].every(u=>ROSTER[u.type].flying)?this.b.nav.onMap:this.b.nav.groundPoint;
+    const project=[...this.selected].every(u=>crossesWater(ROSTER[u.type]))?this.b.nav.onMap:this.b.nav.groundPoint;
     return {kind:"move",point:project(p.x,p.z)};
   }
   previewOrder(x,y,start) {
@@ -280,8 +280,10 @@ class Game {
   command(point,target=null,hold=false) {
     this.lastTap=null;
     if(!this.selected.size) return;
-    if(target && ROSTER[target.type]?.flying && [...this.selected].every(u=>!this.b.canHit(u,target))) {
-      return this.notify(t("Use archers, pikes or magic against fliers.","Usa arcieri, picchieri o magia contro le creature volanti."));
+    if(target && [...this.selected].every(u=>!this.b.canHit(u,target))) {
+      return this.notify(ROSTER[target.type]?.flying
+        ? t("Use archers, pikes or magic against fliers.","Usa arcieri, picchieri o magia contro le creature volanti.")
+        : t("Out of reach in deep water. Use ranged attacks.","Troppo lontano dalla riva. Usa attacchi a distanza."));
     }
     if(this.session) this.session.send({kind:"order",ids:[...this.selected].map(u=>u.id),point,target:target?.id??null,hold});
     else this.b.command([...this.selected],point,target,hold);
@@ -425,7 +427,7 @@ class Game {
     this.site.refresh();
     if(this.menu.dataset.forge && $("treasury")) forgeUI(this);
     for(const id of b.roster(side)) {
-      const lock=ROSTER[id].flying && !b.upgrades[side].castle;
+      const lock=ROSTER[id].elite && !b.upgrades[side].castle;
       const card=$(id);
       const pos=queue.findIndex(q=>q.type===id);
       const n=queue.reduce((v,q)=>v+Number(q.type===id),0);
@@ -440,7 +442,7 @@ class Game {
       }
       card.classList.toggle("locked",!!lock);
       card.classList.toggle("poor",!lock && !!b.recruitError(side,id));
-      if(ROSTER[id].flying) card.dataset.tip=lock ? t("Upgrade your castle to recruit ","Potenzia il castello per reclutare ")+unitName(id) : cardTip(id);
+      if(ROSTER[id].elite) card.dataset.tip=lock ? t("Upgrade your castle to recruit ","Potenzia il castello per reclutare ")+unitName(id) : cardTip(id);
     }
     refreshPowers(this);
     this.orderUI();

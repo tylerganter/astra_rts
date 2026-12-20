@@ -141,7 +141,7 @@ test("Cinder melee gains fury below half health and deals extra siege damage",()
   };
   for(const type of ["sword","bow"]) for(const siege of [true,false]) for(const hp of [.5,.49]) {
     const normal=hit(1,type,hp,siege);
-    close(hit(3,type,hp,siege),normal*(type==="bow"?1:(hp<.5?1.2:1)*(siege?1.1:1)));
+    close(hit(3,type,hp,siege),normal*(type==="bow"?1:(hp<.5?1.3:1)*(siege?1.1:1)));
   }
 });
 

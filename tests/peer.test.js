@@ -72,14 +72,15 @@ test("static host uses the LAN rules for countdown, rosters and per-side fog",()
       assert.deepEqual(c.powers,[[],[]]);
       assert.deepEqual(c.zones,[]);
       assert.equal(c.army(c.player).length,1);
-      assert.deepEqual(c.queues[c.player],[{type:c.player?"moth":"dragon",remaining:10,id:1}]);
+      const type=c.player?"moth":"dragon";
+      assert.deepEqual(c.queues[c.player],[{type,remaining:ROSTER[type].build,id:1}]);
       assert.deepEqual(c.queues[c.enemy],[]);
       assert.equal(c.recruited[c.player],0);
       assert.equal(c.events.some(e=>e.kind==="spawn"),false);
     }
     for(let i=0;i<150;i++) match.advance();
     update();
-    for(const c of clients)assert.equal(c.queues[c.player][0].remaining,5);
+    for(const c of clients)assert.equal(c.queues[c.player][0].remaining,ROSTER[c.player?"moth":"dragon"].build-5);
     for(let i=0;i<151;i++) match.advance();
     update();
     for(const c of clients) {

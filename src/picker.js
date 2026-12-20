@@ -1,16 +1,16 @@
 import {MAPS,mapFor} from "./maps.js";
 import {routes} from "./trails.js";
-import {REALMS,rosterFor} from "./battle.js";
+import {REALMS,rosterFor,CINDER_FURY} from "./battle.js";
 import {unitName,stageName} from "./terms.js";
 import {t} from "./i18n.js";
 
 export const mapName=id=>{const map=mapFor(id);return t(map.name,map.it)};
 export const factionName=id=>REALMS[id];
 export const trait=id=>[
-  t("Away from home, squads regain 4 HP/s after 5s without damage.","Lontano dal castello le squadre recuperano 4 PV/s dopo 5 s senza danni."),
-  t("Squads spot enemies and hidden groves from 2 tiles farther away.","Le squadre avvistano nemici e boschi nascosti da 2 caselle più lontano."),
-  t("Ground squads move 12% faster.","Le truppe di terra si muovono il 12% più in fretta."),
-  t("Melee squads hit 20% harder below half health and deal 10% more to castles.","In mischia le truppe infliggono il 20% di danni in più sotto metà vita e il 10% in più ai castelli.")
+  t("Regain 4 HP/s after 5s without damage. The dragon burns groups from above.","Dopo 5 s senza danni recuperi 4 PV/s. Il drago incendia i nemici dall’alto."),
+  t("Spot enemies and groves 2 tiles farther away. The moth captures twice as fast.","Visuale estesa di 2 caselle. La falena conquista i siti in metà tempo."),
+  t("Ground troops move 12% faster. The Leviathan swims past bridges and stops charges.","Truppe di terra più veloci del 12%. Il Leviatano nuota e ferma le cariche."),
+  t(`Melee hits ${CINDER_FURY}% harder below half health and 10% harder vs. castles. The Titan crushes towers.`,`In mischia +${CINDER_FURY}% sotto metà vita e +10% contro i castelli. Il Titano abbatte le torri.`)
 ][id];
 export const crestClass=id=>"magic faction"+id+(id===0?" lion":id===1?" wolf":"");
 const portrait=(id,type)=>'<i class="portrait '+type+'Art" data-faction="'+id+'" aria-hidden="true"></i>';

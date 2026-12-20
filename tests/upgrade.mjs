@@ -16,7 +16,7 @@ const factions=[
   {name:"Bloom",stage:"Wildwave Keep",beast:"dragon",unit:"Sun dragon",support:"sage",hint:/Toad sage.*heals/i},
   {name:"Gloam",stage:"Roseglass Hall",beast:"moth",unit:"Moon moth",support:"spore",hint:/Sporeling.*spores/i},
   {name:"Tide",stage:"Pearlspire",beast:"leviathan",unit:"Leviathan",support:"jelly",hint:/Bell jelly.*lightning/i},
-  {name:"Cinder",stage:"The Black Kiln",beast:"phoenix",unit:"Phoenix",support:"smith",hint:/Ashen smiths.*hammers/i}
+  {name:"Cinder",stage:"The Black Kiln",beast:"smith",unit:"Kiln Titan",support:"phoenix",hint:/Phoenix.*ablaze/i}
 ];
 const errors=[];
 const browser=await launchChrome(["--enable-unsafe-swiftshader"]);
@@ -100,7 +100,7 @@ async function newBattle(p,faction,mobile=false) {
 
 async function startSaving(p,mobile=false) {
   if(mobile) { await p.tap("#all"); await p.tap("#hold"); }
-  else { await key(p,"a"); await key(p,"h"); }
+  else { await key(p,"x"); await key(p,"h"); }
   assert.match(await text(p,"toast"),/holding position/i);
 }
 
@@ -144,8 +144,8 @@ async function checkBusy(p,id) {
 }
 
 // Inspect the lock before funding a castle. The upgrade and recruit both
-// take time, and a second flying beast must be blocked throughout training.
-async function flyingBeast(p,faction,mobile=false) {
+// take time, and a second champion must be blocked throughout training.
+async function champion(p,faction,mobile=false) {
   const {name,stage,beast,unit}=factions[faction];
   const press=id=>mobile ? p.tap("#"+id) : button(p,id);
   if(!mobile) await newBattle(p,faction);
@@ -184,7 +184,7 @@ async function flyingBeast(p,faction,mobile=false) {
   assert.ok(await p.locator("#"+beast+" .meter").isVisible());
   await press(beast);
   assert.match(await text(p,"toast"),/already training/i);
-  await advance(p,9);
+  await advance(p,ROSTER[beast].build-1);
   await training(p,null,beast);
   await shot(p,beast+(mobile?"-training-touch":"-training"));
   await advance(p,1.2);
@@ -193,7 +193,7 @@ async function flyingBeast(p,faction,mobile=false) {
   if(output) {
     await p.locator("#toast.show").waitFor({state:"hidden"});
     if(!mobile) {
-      // Center the keep's gate and the newly deployed flying beast.
+      // Center the keep's gate and the newly deployed champion.
       await p.mouse.move(faction%2?1160:206,faction%2?370:325);
       await p.mouse.wheel(0,-525);
       await p.mouse.move(1220,200);
@@ -201,15 +201,15 @@ async function flyingBeast(p,faction,mobile=false) {
     await advance(p,.4);
     await shot(p,beast+(mobile?"-touch":""));
     if(!mobile) {
-      await key(p,"a");
+      await key(p,"x");
       await key(p,"f");
       await advance(p,2);
-      await shot(p,beast+"-flight");
+      await shot(p,beast+"-advance");
     }
   }
   await press(beast);
-  assert.match(await text(p,"toast"),/one flying beast/i);
-  console.log(name+" "+(mobile?"touch":"desktop")+" castle, "+unit+" and one-beast limit passed.");
+  assert.match(await text(p,"toast"),/one champion/i);
+  console.log(name+" "+(mobile?"touch":"desktop")+" castle, "+unit+" and one-champion limit passed.");
 }
 
 async function claimTower(p,faction) {
@@ -218,7 +218,7 @@ async function claimTower(p,faction) {
   const x=683,y=faction%2?163:539;
   await p.mouse.click(x,y);
   assert.match(await text(p,"toast"),/flag.*3s.*gold/i);
-  await key(p,"a");
+  await key(p,"x");
   await p.mouse.click(x,y);
   await advance(p,12);
   assert.equal(await text(p,"income"),"+"+(BASE_INCOME+SITE_INCOME)+"/s");
@@ -313,7 +313,7 @@ async function orders(p,faction) {
     await training(p,null,...queue.slice(i+1));
   }
   assert.ok(Number(await text(p,"squadCount"))>=4);
-  await key(p,"a");
+  await key(p,"x");
   await key(p,"h");
   assert.match(await text(p,"toast"),/holding position/i);
   await key(p,"f");
@@ -323,7 +323,7 @@ async function orders(p,faction) {
   for (const [i,id] of ["scout","meteor"].entries()) {
     for(let wave=0;wave<12 && !await p.isVisible("#powers.ready");wave++) {
       if (await amount(p)>=ROSTER.bow.cost) await key(p,"4");
-      if (!await p.isVisible("#all.selected")) await key(p,"a");
+      if (!await p.isVisible("#all.selected")) await key(p,"x");
       await key(p,"f");
       await advance(p,5);
     }
@@ -391,13 +391,13 @@ async function touch(p,faction) {
   await shot(p,beast+"-pinch");
   await session.detach();
   console.log(name+" touch inspection and pinch zoom passed.");
-  await flyingBeast(p,faction,true);
+  await champion(p,faction,true);
 }
 
 try {
   const desktop=await open();
   for (const faction of factions.keys()) {
-    await flyingBeast(desktop,faction);
+    await champion(desktop,faction);
     await claimTower(desktop,faction);
     await upgrades(desktop,faction);
     await orders(desktop,faction);

@@ -246,9 +246,9 @@ async function check(page,session,width) {
   // Cinder in the left seat to decouple the army's identity from its color.
   for(const map of [1,2]) {
     const {smith,foe,flag}=await page.evaluate(map=>{
-      const b=new game.b.constructor(0,1,true,{factions:[3,2],map});
+      const b=new game.b.constructor(0,1,true,{factions:[3,1],map});
       b.units.length=0;
-      window.units={a:b.spawn(0,"smith",-14,0),foe:b.spawn(1,"leviathan",-4,0)};
+      window.units={a:b.spawn(0,"smith",-14,0),foe:b.spawn(1,"moth",-4,0)};
       game.reset(b);game.select([units.a]);game.draw(.1);
       const badge=u=>{
         const m=game.overlay.markers.find(m=>m.u===u);
@@ -263,7 +263,7 @@ async function check(page,session,width) {
     await tap(foe);
     await verify("a");
     assert.match(await page.locator("#toast.show").innerText({timeout:750}),/flier|flying/i,
-      "Ground-only smiths should get guidance instead of silently dropping an attack");
+      "Ground-only Titans should get guidance instead of silently dropping an attack");
     await down(smith);await move(flag);await preview("capture");
     await up();await verify("a","a");
     assert.ok(await page.evaluate(()=>{
@@ -283,7 +283,7 @@ async function check(page,session,width) {
     assert.ok(await page.evaluate(()=>{
       const {x,z,target}=units.a.order,site=game.b.towers[1];
       return !target && x===site.x && z===site.z && units.b.order.target===units.foe;
-    }),"Smiths should keep marching while the archers target a flier");
+    }),"Titans should keep marching while the archers target a flier");
   }
   console.log(width+"px moving taps, death, drift, double tap, hold, pinch, pan and orders on every map passed");
 }

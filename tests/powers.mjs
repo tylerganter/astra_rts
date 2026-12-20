@@ -193,8 +193,11 @@ async function effects(page,side,mobile,faction) {
       assert.ok(await page.locator('[data-learn="'+id+'"]').isEnabled());
       await press(page,'[data-learn="'+id+'"]');
       assert.equal(await page.locator("#spells button").count(),tier+1);
+      const hotkey="QEZC"[tier];
+      assert.equal(await page.getAttribute("#"+id,"aria-keyshortcuts"),hotkey);
+      assert.equal(await page.textContent("#"+id+" kbd"),hotkey);
       if(mobile) await press(page,"#"+id);
-      else await page.keyboard.press("qedc"[tier]);
+      else await page.keyboard.press(hotkey.toLowerCase());
       assert.equal(await page.evaluate(()=>game.aim),id);
       const [x,y]=await page.evaluate(()=>game.w.screen(0,0));
       if(mobile) await page.touchscreen.tap(x,y);

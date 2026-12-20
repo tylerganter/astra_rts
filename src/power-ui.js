@@ -5,7 +5,7 @@ import {spellIcon} from "./spells.js";
 import {magicName,magicHint} from "./terms.js";
 
 const $=id=>document.getElementById(id);
-const keys=["Q","E","D","C"];
+export const powerKeys=["Q","E","Z","C"];
 const ranks=["I","II","III","IV"];
 const tierLabel=i=>t("Tier ","Livello ")+ranks[i];
 const scoring=()=>t("Earn points in combat, even from losses. Each tier adds "+SIEGE_BONUS+"% damage against castles.",
@@ -33,9 +33,9 @@ function addSpell(game,id,index) {
   const button=document.createElement("button"), name=magicName(id);
   button.id=id;
   button.className="round spell";
-  button.setAttribute("aria-keyshortcuts",keys[index]);
-  button.dataset.tip=`${name} [${keys[index]}] · ${magicHint(id)} ${recharge(id)}.`;
-  button.innerHTML=`<div class="charm">${spellIcon(id,"bar")}</div><span aria-hidden="true"></span><kbd>${keys[index]}</kbd>`;
+  button.setAttribute("aria-keyshortcuts",powerKeys[index]);
+  button.dataset.tip=`${name} [${powerKeys[index]}] · ${magicHint(id)} ${recharge(id)}.`;
+  button.innerHTML=`<div class="charm">${spellIcon(id,"bar")}</div><span aria-hidden="true"></span><kbd>${powerKeys[index]}</kbd>`;
   button.onclick=()=>powerKey(game,index);
   $("spells").append(button);
   game.hint(button);

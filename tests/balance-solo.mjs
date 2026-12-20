@@ -165,7 +165,7 @@ function play(policy,level,side,seed) {
           const u=b.units.findLast(u=>u.side===e.side);
           if(!u) break;
           s.spawns[u.type]=(s.spawns[u.type]||0)+1;
-          if(ROSTER[u.type].flying) s.beast??=round(time);
+          if(ROSTER[u.type].elite) s.beast??=round(time);
           break;
         }
         case "clash": case "hit": case "fall": case "impale": case "trample":
@@ -226,7 +226,7 @@ function summary(label,sample) {
 }
 console.log("Solo 30 Hz",path,"·",runs,"seed(s) from",offset,"·",limit+"s cap");
 console.log("Player W/L/D/T = wins, losses, draws, timeouts. Med = completed seconds. Dry = timeouts with 90s since either keep took damage.");
-console.log("Beast = bot fielded a flier. Idle = median seconds bot had 300 gold, a free slot and neither training nor research.");
+console.log("Beast = bot fielded a champion. Idle = median seconds bot had 300 gold, a free slot and neither training nor research.");
 for(const level of levels) {
   console.log("\n"+difficulty[level].padEnd(12)+"       W/L/D/T   Win   Med "+
     sides.map(i=>REALMS[i].padStart(6)).join(" ")+"   Dry   Beast  Idle");

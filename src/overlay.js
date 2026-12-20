@@ -1,4 +1,4 @@
-import {pickMarker} from "./targeting.js";
+import {bodyHeight,pickMarker} from "./targeting.js";
 import {atlasX,atlasZ,projection,viewWindow} from "./atlas.js";
 import {siteAnchor,FRUIT_HEIGHT,groveName} from "./sites.js";
 import {showKeep,showEvent,showShot} from "./visibility.js";
@@ -23,7 +23,7 @@ const team=["#35efce","#ff5d9f"],deep=["#0f9185","#bc285e"],hi=["#acfff4","#ffaf
 const gold="#ffd46b";
 const fine="#fff3c8";
 const friendlyPowers=new Set(["heal","scout","ward","siege","current","tidepool","kindle"]);
-const tall=new Set(["sage","jelly","smith"]);
+const tall=new Set(["sage","jelly","leviathan"]);
 function circle(c,x,y,r,fill,edge,line=1) {
   c.beginPath();c.arc(x,y,r,0,TAU);
   if(fill){c.fillStyle=fill;c.fill()}
@@ -282,16 +282,16 @@ export class Overlay {
       .filter(k=>Math.abs(k.x-w.width/2)<w.width/2+6*w.ppu);
     for(const u of b.units) {
       if(!b.visible(b.player,u)) continue;
-      const y0=ROSTER[u.type].flying?1.89:tall.has(u.type)?.73:floorAt(u.x,u.z,b.map);
-      const [x,y]=w.screen(u.x,u.z,y0+.79);
+      const spec=ROSTER[u.type];
+      const [x,y]=w.screen(u.x,u.z,bodyHeight(u.type,floorAt(u.x,u.z,b.map)));
       if(Math.abs(x-w.width/2)>w.width/2+4*w.ppu || Math.abs(y-w.height/2)>w.height/2+4*w.ppu) continue;
       ailments(c,w,u,x,y,time);
       const r=Math.max(this.compact?9.25:0,12.8*s);
       const zLift=w.portrait && u.side===1?1:-1;
-      const offset=(ROSTER[u.type].flying?2.5:u.type==="horse"||tall.has(u.type)?1.87:1.57)*w.ppu;
+      const offset=(spec.amphibious?2.7:spec.elite?2.5:spec.flying?2:u.type==="horse"||tall.has(u.type)?1.87:1.57)*w.ppu;
       const by=y+zLift*(offset+r*1.65);
       list.push({u,x,y,r,by,offset,zLift,selected:selected.has(u),anchor:x,
-        world:w,people:people?.get(u)?.points,size:Math.max(13,w.ppu*(ROSTER[u.type].flying?2.14:1.34))});
+        world:w,people:people?.get(u)?.points,size:Math.max(13,w.ppu*(spec.elite?2.14:1.34))});
     }
     // Give each badge a stable lane clear of the flag and badges already
     // placed. Preserve the original body position even when its icon shifts.
@@ -592,6 +592,17 @@ export class Overlay {
         c.strokeStyle=contested?"#ffb074":hi[+(progress<0)];c.lineWidth=3;
         c.beginPath();c.ellipse(x,y,extent,extent*w.sine,0,-Math.PI/2,TAU*(turning?Math.abs(progress):1)-Math.PI/2);
         c.stroke();
+        // Only a local champion can light the fast-capture ring. Neither
+        // the badge nor the effect discloses a raider under the shroud.
+        if(turning && side!==b.player && !aim && b.units.some(u=>u.side===b.player &&
+          (built?ROSTER[u.type].dismantleRate:ROSTER[u.type].claimRate) &&
+          !u.courtyard && distance(u,site)<TOWER.radius) &&
+          !b.units.some(u=>u.side!==b.player && !u.courtyard && distance(u,site)<TOWER.radius)) {
+          const edge=extent+4, phase=TAU*Math.abs(progress)-Math.PI/2;
+          c.beginPath();c.ellipse(x,y,edge,edge*w.sine,0,-Math.PI/2,phase);
+          c.strokeStyle=gold;c.lineWidth=1.8;c.stroke();
+          sprite(c,"star",x+edge*Math.cos(phase),y+edge*w.sine*Math.sin(phase),clamp(w.ppu*.63,7,15),fine);
+        }
       }
       if(this.rangeSite===site && !aim) {
         c.save();c.setLineDash([7,5]);c.globalAlpha=.72;
@@ -721,7 +732,7 @@ export class Overlay {
       if(u.side!==side || u.hp<=0) continue;
       if(id==="arrow" && u.type!=="bow") continue;
       if(id==="weapon" && !["sword","pike","horse","smith"].includes(u.type)) continue;
-      const [x,y]=w.screen(u.x,u.z,ROSTER[u.type].flying?2.64:floorAt(u.x,u.z,b.map)+.65);
+      const [x,y]=w.screen(u.x,u.z,bodyHeight(u.type,floorAt(u.x,u.z,b.map)));
       const radius=w.ppu*(1.21+.53*f);
       c.globalAlpha=.81*Math.sin(Math.PI*f);
       for(let i=0;i<6;i++) {
@@ -770,7 +781,7 @@ export class Overlay {
         // original altitude instead of snapping it back to the ground.
         const same=u=>u.x===e.x && u.z===e.z;
         const target=b.units.find(same);
-        e.height=ROSTER[target?.type]?.flying?2.55:b.keeps.some(same)?2.8:.87;
+        e.height=b.keeps.some(same)?2.8:bodyHeight(target?.type,floorAt(e.x,e.z,b.map));
       }
       const [x,y]=w.screen(e.x,e.z,e.height??.87);
       c.globalAlpha=Math.min(1,(1-f)*2);
@@ -788,6 +799,17 @@ export class Overlay {
       } else if(e.kind==="upgrade") {
         this.equipment(b,e,f);
       } else if(e.kind==="float" || e.kind==="trample" || e.kind==="impale" || e.kind==="hammer") {
+        if(e.kind==="hammer" && !w.reduceMotion.matches) {
+          // The inner crack flashes under the hammer. The outer ring shows
+          // which neighbouring troops were inside the shock wave.
+          c.save();
+          const spread=1-Math.pow(1-f,5);
+          c.globalAlpha=.92*(1-f);
+          aura(c,w,e,ROSTER.smith.slamRadius*spread,"#ff9350");
+          c.setLineDash([.35*w.ppu,.22*w.ppu]);
+          aura(c,w,e,ROSTER.smith.slamRadius*spread*.81,"#ffef85");
+          c.restore();
+        }
         const label=e.kind==="hammer"?t("Stunned!","Storditi!"):
           e.text || (e.kind==="impale"?t("Impaled!","Infilzati!"):t("Trampled!","Travolti!"));
         text(c,label,x,y-w.ppu*(2.5+f*2.9),e.color||"#ffe488",this.compact?12:16);

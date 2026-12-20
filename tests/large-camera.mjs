@@ -8,6 +8,107 @@ import {MAPS} from "../src/maps.js";
 
 const out="test-output/large-camera";
 await mkdir(out,{recursive:true});
+
+// Hold actual keys across several animation ticks. Measure displacement
+// in screen pixels so a rotated board or a camera pitch change can't hide
+// a direction error. The page's frame loop is disabled by the fixture.
+async function keyboardPan(p,tag,scale,unchanged) {
+  const {keyboard}=p;
+  const advance=()=>p.evaluate(()=>{
+    const {w}=game,before=w.screen(0,0);
+    for(let i=0;i<6;i++) game.updateInput(1/60);
+    return w.screen(0,0).map((v,i)=>before[i]-v);
+  });
+  async function move(keys,x,y) {
+    for(const key of keys) await keyboard.down(key);
+    const [dx,dy]=await advance(),len=scale*3.2/(Math.hypot(x,y)||1);
+    for(const key of keys) await keyboard.up(key);
+    assert.ok(Math.hypot(dx-x*len,dy-y*len)<.01,tag+" "+keys+" moved "+[dx,dy]);
+    assert.deepEqual(await advance(),[0,0],tag+" drift on release");
+  }
+  await p.evaluate(()=>{game.w.focus(0,0,1);game.draw(0)});
+  await move(["w"],0,-1);
+  await p.evaluate(()=>window.addEventListener("keydown",e=>{
+    document.body.dataset.consumed=String(e.defaultPrevented);
+  }));
+  await move(["ArrowDown"],0,1);
+  const consumed=()=>p.evaluate(()=>document.body.dataset.consumed);
+  assert.equal(await consumed(),"true",tag+" arrow consumed on field");
+  await move(["Control","ArrowRight"],0,0);
+  assert.equal(await consumed(),"false",tag+" browser shortcut");
+  await move(["a","ArrowLeft"],-1,0);
+  await move(["d"],1,0);
+  await move(["ArrowRight","w"],1,-1);
+  await move(["a","s"],-1,1);
+  await move(["ArrowUp","s"],0,0);
+  // Hold a pan key across a selection. Never slide the battlefield out
+  // from under a held mouse button or require a second key press.
+  await p.evaluate(()=>{game.w.focus(game.b.keeps[game.b.player].x,0,1);game.draw(0)});
+  const sword=await p.evaluate(()=>{
+    const m=game.overlay.markers.find(m=>m.u.type==="sword" && m.u.side===game.b.player);
+    return [m.x,m.by];
+  });
+  await keyboard.press("x");
+  await p.mouse.move(...sword);
+  const panKey=await p.evaluate(()=>game.w.portrait?"s":"d");
+  await keyboard.down(panKey);
+  await p.mouse.down();
+  assert.deepEqual(await advance(),[0,0],tag+" drift while selecting");
+  await p.mouse.up();
+  const delta=await advance();
+  await keyboard.up(panKey);
+  assert.ok(Math.hypot(...delta)>.1,tag+" camera stopped after selection");
+  await unchanged("mouse selection while panning");
+  await p.evaluate(()=>{game.w.focus(0,0,1);game.draw(0)});
+  await keyboard.press("=");
+  await move(["w","a"],-1,-1);
+  assert.equal(await p.getAttribute("#all","aria-keyshortcuts"),"X");
+  assert.equal(await p.textContent("#all kbd"),"X");
+  await keyboard.press("x");
+  assert.equal(await p.evaluate(()=>game.selected.size),0,tag+" deselect");
+  await keyboard.press("x");
+  await unchanged("keyboard pan");
+  // No tick is delivered while a solo menu is open. A key held across
+  // that gap must not move the camera after the menu closes.
+  await keyboard.down("w");
+  await keyboard.press("p");
+  await p.locator("#menu[open]").waitFor();
+  await keyboard.down("ArrowRight");
+  assert.equal(await consumed(),"false",tag+" let dialogs scroll");
+  await keyboard.press("Escape");
+  await p.locator("#menu").waitFor({state:"hidden"});
+  assert.deepEqual(await advance(),[0,0],tag+" menu");
+  await keyboard.up("ArrowRight");
+  await keyboard.up("w");
+  for(const event of ["blur","visibilitychange"]) {
+    await keyboard.down("d");
+    await p.evaluate(name=>(name==="blur"?window:document).dispatchEvent(new Event(name)),event);
+    await keyboard.down("d"); // repeat after focus returns
+    assert.deepEqual(await advance(),[0,0],tag+" "+event);
+    await keyboard.up("d");
+  }
+  await keyboard.down("s");
+  await p.evaluate(()=>document.body.appendChild(document.createElement("input")).focus());
+  await keyboard.type("wax");
+  await keyboard.down("ArrowLeft");
+  assert.deepEqual(await advance(),[0,0],tag+" typing");
+  assert.equal(await p.evaluate(()=>document.activeElement.value),"wax");
+  await keyboard.up("ArrowLeft");
+  await keyboard.up("s");
+  await p.evaluate(()=>document.activeElement.remove());
+  await keyboard.press("r");
+  const {width,height}=p.viewportSize();
+  await p.mouse.move(width*.6,height*.42);
+  await move(["d"],1,0);
+  const state=await unchanged("camera with rally armed");
+  assert.equal(state.aim,"rally");
+  const pos=await p.evaluate(()=>game.w.screen(game.cursor.x,game.cursor.z));
+  assert.ok(Math.hypot(pos[0]-width*.6,pos[1]-height*.42)<2,tag+" rally cursor "+pos);
+  await keyboard.press("Escape");
+  await keyboard.press("Home");
+  assert.equal((await unchanged("keyboard Home")).zoom,1);
+}
+
 const html=await gameFixture(),errors=[];
 const browser=await launchChrome(["--enable-unsafe-swiftshader"]);
 try {
@@ -69,6 +170,7 @@ try {
     assert.equal(home.rotated,home.portrait);
     assert.ok(home.cx*sign<0 && field(home.keep) && field(home.sword),tag+" home");
     const {portrait}=home;
+    if(width===1440 || width===768) await keyboardPan(p,tag,home.scale,unchanged);
     const overview=await p.locator("#mini").boundingBox();
     assert.ok(overview && overview.width>35 && overview.height>28);
     const mini=(x,z)=>{

@@ -24,6 +24,6 @@ body[data-faction="3"] .portrait:not([data-faction]),.portrait[data-faction="3"]
 .leviathanArt,.phoenixArt {--slot:5}
 .magic:is(.faction2,.faction3) {--slot:6}
 
-/* The fliers look up and right. Keep the lock below their eyes even on
+/* The champions look up and right. Keep the lock below their eyes even on
    the smallest cards, above the price and clear of the shortcut key. */
-.card:is(#leviathan,#phoenix,#smith) i.lock {top:auto;bottom:26%}
+.card:is(#leviathan,#smith) i.lock {top:auto;bottom:26%}

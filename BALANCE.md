@@ -1,5 +1,18 @@
 # Battle balance and controls
 
+## V3.3
+
+A healthy Phoenix now has 190 HP and hits for 27 plus a short burn within 3.45 tiles. Its 3.05 reach keeps it inside the 3.15 reach of stationary pikes. Raising its reach to 3.5 let it win all 48 held-pike trials without taking a hit. At 3.05 it lost all 48. Cinder melee troops deal 30% extra damage below half health.
+
+The team ran 3,024 field fights, 288 team fights, 672 sieges, 288 Phoenix openings and 64 sustained Phoenix attacks. No castle fell in the 352 early Phoenix scenarios. With no escort or equipment, the Titan alone removed an average 86%, 54% and 37% of a castle’s health at levels 0, I and II. A Moon moth claimed an empty post in 1.5 seconds. A Titan took 2.5 seconds to dismantle an occupied tower before capture could begin.
+
+The scripted technology strategy now prefers Moon moths and Phoenixes for raids and saves the Titan for sieges. In 352 games across eleven layouts, the first player won 127, lost 121 and drew 25. Another 79 were still underway at six minutes. Strategy, scouting routes and training order matter. The tuning trials for Cinder against the other three factions returned 62 wins in 132 games with the original openings and 48 wins in 132 with different openings. These results describe the scripts. Human matchups may play out differently.
+
+```sh
+WAVES=1 npm run balance:elite
+MODE=duel MAPS=0,1,2,3,4,5 SEEDS=2 POLICIES=tech npm run balance:v3
+```
+
 ## V3.2
 
 Firefly Fen, Amber Crown and Starfall Rift each have four times the playable area and eight neutral sites. The opening sword squad can claim its nearby grove in 5–6 seconds. A direct march to the undefended enemy walls takes about 28–32 seconds. Normal and Hard recruit local defenders when patrols are too far away to help.

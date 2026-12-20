@@ -63,8 +63,9 @@ function command(b,side,policy,seed) {
       }
     }
     if(raid && sec>=nextRaid && allies.length>=3 && !defenders.length) {
-      const candidates=allies.filter(u=>!scouts.has(u) && !ROSTER[u.type].shot && distance(u,goal)>13);
-      const raider=candidates.find(u=>u.type==="horse")||candidates[0];
+      const candidates=allies.filter(u=>!scouts.has(u) && distance(u,goal)>13 &&
+        ((!ROSTER[u.type].shot && !ROSTER[u.type].elite) || u.type==="phoenix" || u.type==="moth"));
+      const raider=candidates.find(u=>u.type==="phoenix" || u.type==="moth") || candidates.find(u=>u.type==="horse")||candidates[0];
       const site=[lane,...sites].find(s=>b.knownSite(s,side) && b.siteOwner(s,side)!==side &&
         !Array.from(scouts.values()).includes(s) && !visible.some(u=>distance(u,s)<4));
       if(site && raider) {send(raider,site);nextRaid=sec+18}

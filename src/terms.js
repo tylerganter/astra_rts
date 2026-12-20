@@ -12,10 +12,10 @@ const units={
   dragon:["Drago solare","Sorvola il fiume e sputa fuoco sui gruppi di nemici. Evita gli arcieri."],
   spore:["Sporino","Lancia spore esplosive sulle formazioni compatte. Tieni lontana la cavalleria."],
   jelly:["Medusa campana","Scarica un fulmine su due nemici e li rallenta. Perfetta per inseguire le truppe in fuga."],
-  leviathan:["Leviatano","Sorvola i fiumi. Le onde rallentano interi gruppi e spezzano le cariche della cavalleria."],
-  smith:["Fabbri di cenere","I martelli sfondano le porte e stordiscono per poco le truppe di terra. Sono lenti."],
-  phoenix:["Fenice","Vola veloce e incendia anche le truppe vicine al bersaglio. Attenzione agli arcieri."],
-  moth:["Falena lunare","Sorvola il fiume e rallenta le prede con la luce della luna. Evita gli arcieri."]
+  leviathan:["Leviatano","Nuota veloce nei fiumi. Le onde rallentano i gruppi e fermano le cariche. A terra è vulnerabile in mischia."],
+  smith:["Titano della fornace","Sfonda le porte, abbatte le torri in metà tempo e stordisce gruppi di nemici. Teme chi vola."],
+  phoenix:["Fenice","Veloce e fragile. Incendia gruppi di nemici da vicino. Evita picchieri e arcieri."],
+  moth:["Falena lunare","Conquista i siti indifesi in metà tempo. Sorvola i fiumi e rallenta chi la insegue."]
 };
 const stages=["Forte di Wildwave","Sala di Roseglass","Guglia di Perla","Fornace Nera"];
 const spells={
@@ -56,7 +56,7 @@ export function recruitMessage(message) {
     case "Battle ended": return "Battaglia conclusa";
     case "Unavailable to this faction": return "Unità non disponibile per questa fazione";
     case "Upgrade your castle to unlock this unit": return "Potenzia il castello per sbloccare questa unità";
-    case "Only one flying beast at a time": return "Puoi schierare una sola creatura volante alla volta";
+    case "Only one champion at a time": return "Puoi schierare un solo campione alla volta";
     case "All "+MAX_SQUADS+" squad slots are in use": return "Hai raggiunto il limite di "+MAX_SQUADS+" squadre";
   }
   const shortage=message.match(/^Need (\d+) more gold$/);
