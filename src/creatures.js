@@ -5,7 +5,8 @@ import {
   eye,ringEye,frond,cap,shoes,overcoat,plate,mantle,shield,helmet,largeHelm,blade,star
 } from "./creature-kit.js";
 import {face,steed} from "./court-kin.js";
-import {jelly,leviathan,smith,phoenix} from "./elementals.js";
+import {jelly,leviathan} from "./elementals.js";
+import {smith,phoenix} from "./desert.js";
 export {creaturePaint,equip} from "./creature-kit.js";
 
 const rose="#ff3b78",lemon="#ffed53",meadow="#63e994",bud="#c2f64a",leaf="#139c87";
@@ -49,8 +50,8 @@ function flower(model,pal,w) {
   s.ball(pal.light,0,0,0,.13,.14,.147,0,0,0,.026);
   s.line(ink,[0,-.21,0],[0,.21,0],.055);
   s.ball(mango,0,.148,0,.088,.081,.242,.2,0,0,.019);
-  // The blade runs all the way to its tip. A curling wave and a clipped
-  // flame pick out the two elemental courts without changing weapon reach.
+  // The blade runs all the way to its tip. A curling wave and a hooked
+  // scimitar pick out the two elemental courts without changing weapon reach.
   const tide=pal.faction===2,dune=pal.faction===3;
   const spine=[[-.07,.17],[.018,.43],[.047,.71],[.01,.946],[-.076,1.177],
     tide?[-.249,1.443]:dune?[-.207,1.506]:[-.31,1.49]];
@@ -183,13 +184,19 @@ function leafArcher(model,pal,w) {
     s.line(milk,[0,.664*i,-.162],[0,0,-.385],.019);
     s.ball(pal.light,0,.688*i,-.174,.079,.071,.071,0,0,0,.017);
   }
-  s.curve(w<0?hot:pal.accent,[[0,-.693,-.18],[0,-.428,.089],[0,0,.152],[0,.446,.087],[0,.697,-.18]],.061,.025);
+  const finish=pal.faction===3?"#21ead7":pal.faction===1||w<0?hot:pal.accent;
+  s.curve(finish,[[0,-.693,-.18],[0,-.428,.089],[0,0,.152],[0,.446,.087],[0,.697,-.18]],.061,.025);
+  if(pal.faction===1 || pal.faction===3) for(const i of sides) {
+    s.sweep([[0,.623*i,-.117,.063,finish],[0,.734*i,-.212,.073],
+      [0,.793*i,-.18,.056],[0,.797*i,-.096,.046],[0,.744*i,-.073,.023]],
+      [1,0,0],.817,.014,W0,5);
+  }
   s.ball(pal.base,0,-.083,.149,.119,.107,.136,0,0,0,.025);
   s.line(milk,[0,0,-.398],[0,0,.667],.032);
   s.jewel(pal.edge,0,0,.694,.082,.066,.191,0,0,0,.015);
   // A long, fanned quiver, a swept feather and an oversized recurved bow.
   // The golden bow has sun rays. Acid limbs turn into curling barbed leaves.
-  b.line(pal.shade,[w*.237,.583,.157],[w*.35,.699,.819],.091,.093,.019,W0);
+  b.line(pal.shade,[w*.237,.583,.157],[w*.35,.699,.918],.091,.093,.019,W0);
   b.line(pal.enamel,[-w*.214,.417,-.236],[-w*.548,1.061,-.695],.193,.252,.027,W1);
   b.line(pal.shade,[w*.296,.677,.18],[w*.43,.722,.91],.103,.105,.018,W1);
   b.ball(pal.steel,w*.424,.737,.89,.132,.141,.176,0,0,0,.019,W1);
@@ -338,8 +345,9 @@ function cavalry(model,pal,w) {
   fabric.bezierCurveTo(.764,-.542,.408,.042,0,-.206);
   fabric.closePath();
   const ribbon=new T.ExtrudeGeometry(fabric,{depth:.059,bevelEnabled:false,curveSegments:6});
-  scarf.add(ribbon,matrix(-.03,0,0,1,1,1,quat(0,PI/2,0)),pal.base,.031);
-  scarf.curve(pal.accent,[[0,-.061,0],[0,.031,-.32],[0,-.083,-.782],[0,-.068,-1.27]],.059);
+  const ridingSilk=pal.faction===3?rose:pal.faction===1?"#da67c6":pal.base;
+  scarf.add(ribbon,matrix(-.03,0,0,1,1,1,quat(0,PI/2,0)),ridingSilk,.031);
+  scarf.curve(pal.faction===3?hot:pal.accent,[[0,-.061,0],[0,.031,-.32],[0,-.083,-.782],[0,-.068,-1.27]],.059);
   scarf.add(ribbon,matrix(-.074,-.064,-.053,1.186,1.394,1,quat(-.154,PI/2,0)),pal.enamel,.035,A1);
   scarf.add(ribbon,matrix(.022,-.04,-.095,1.249,1.413,.866,quat(.258,PI/2,0)),pal.gem,.037,A2);
   b.ball(pal.base,w*.327,1.493,.033,.183,.114,.293,.28);

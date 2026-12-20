@@ -19,10 +19,12 @@ function field() {
   return b;
 }
 // Isolate combat tests from the rest of the battle clock.
-function equip(b,side,kind) {
-  b.gold[side]+=b.upgradeCost(side,kind);
-  assert.ok(b.upgrade(side,kind));
-  b.advanceResearch(side,b.research[side].duration);
+function equip(b,side,kind,levels=1) {
+  for(let i=0;i<levels;i++) {
+    b.gold[side]+=b.upgradeCost(side,kind);
+    assert.ok(b.upgrade(side,kind));
+    b.advanceResearch(side,b.research[side].duration);
+  }
 }
 function duel(first,second,spacing=10) {
   const b=field();
@@ -58,7 +60,7 @@ test("both factions start with one sword squad near the castle and can train all
     b.gold[side]=0;
     assert.equal(b.recruit(side,"sword"),null);
     b.gold[side]=1500;
-    equip(b,side,"castle");
+    equip(b,side,"castle",2);
     for (const type of [...rosterFor(side),"pike","bow","horse"]) {
       const before=b.gold[side], item=b.recruit(side,type);
       assert.deepEqual(item,{id:b.queues[side].length,type,remaining:ROSTER[type].build});
@@ -178,7 +180,7 @@ test("training IDs are independent and neither canceled nor deployed IDs are reu
 
 test("canceling even a flying beast immediately frees its slot and returns all gold",()=>{
   const b=field();
-  equip(b,0,"castle");
+  equip(b,0,"castle",2);
   b.gold[0]=9999;
   const flying=b.recruit(0,"dragon");
   advance(b,5);
@@ -314,6 +316,7 @@ test("a full queue rallies in two files along any bridge without blocking later 
 
 test("an off-center bridge rally keeps slow reinforcements clear of the opposing bank",()=>{
   const b=field();
+  equip(b,0,"castle");
   b.gold[0]=2000;
   assert.ok(b.setRally(0,{x:1.76,z:-.38}));
   for(const type of ["sword","horse","sage","bow","pike","horse","bow","horse","sage","sage"]) {
@@ -411,7 +414,7 @@ test("a full mixed army can seize either tower and continue to the far bank",()=
     b.units=b.army(side);
     b.keeps[1-side].cooldown=180;
     b.gold[side]=1800;
-    equip(b,side,"castle");
+    equip(b,side,"castle",2);
     for (const type of [...rosterFor(side),"pike","horse","bow"]) assert.ok(b.recruit(side,type));
     advance(b,60);
     assert.equal(b.units.length,MAX_SQUADS);
@@ -607,6 +610,7 @@ test("each bridge can build independently while troops train and equipment upgra
   const b=field();
   for(const s of b.towers.slice(0,2)) b.command([b.spawn(0,"pike",0,s.z)],null,null,true);
   advance(b,3);
+  equip(b,0,"castle");
   b.gold[0]=2*TOWER.cost+ROSTER.sage.cost+UPGRADES.armor.costs[0];
   assert.ok(b.recruit(0,"sage"));
   assert.ok(b.upgrade(0,"armor"));
@@ -821,7 +825,7 @@ test("180 starting gold can fund a mixed opening or be saved for technology",()=
   assert.equal(b.gold[1],0);
 });
 
-test("saving from the opening unlocks one champion per army after construction",()=>{
+test("saving from the opening unlocks one champion per army after both castle projects",()=>{
   assert.deepEqual(REALMS,["Bloom","Gloam","Tide","Dune"]);
   for(const side of [0,1]) for(const faction of REALMS.keys()) {
     const rival=(faction+1)%REALMS.length;
@@ -836,6 +840,16 @@ test("saving from the opening unlocks one champion per army after construction",
     assert.equal(b.gold[side],340);
     assert.ok(b.upgrade(side,"castle"));
     advance(b,11-dt);
+    assert.match(b.recruitError(side,beast),/castle/i);
+    b.step(dt);
+    assert.match(b.recruitError(side,rosterFor(faction)[4]),/gold/i);
+    assert.match(b.recruitError(side,beast),/castle/i);
+    advance(b,(500-b.gold[side])/b.income(side)-dt);
+    assert.equal(b.upgrade(side,"castle"),false);
+    b.step(dt);
+    assert.equal(b.gold[side],500);
+    assert.ok(b.upgrade(side,"castle"));
+    advance(b,16-dt);
     assert.match(b.recruitError(side,beast),/castle/i);
     b.step(dt);
     assert.match(b.recruitError(side,beast),/gold/i);
@@ -1177,20 +1191,50 @@ test("Easy delays fortification and raises wave frequency only after earning the
     b.gold[enemy]=600;
     b.nextBuy=Infinity;
     b.earn(enemy,POWER_TIERS.at(-1)-(complete?0:1));
-    b.time=209;
+    b.time=129;
     b.think();
     assert.equal(b.research[enemy],null);
     assert.equal(b.nextWave-b.time,complete ? 25 : 39);
-    b.time=210;
+    b.time=130;
     b.think();
     assert.equal(b.research[enemy].type,"castle");
+    b.advanceResearch(enemy,11);
+    b.gold[enemy]=1000;
+    b.time=224;
+    b.think();
+    assert.equal(b.research[enemy],null);
+    b.time=225;
+    b.think();
+    assert.equal(b.research[enemy].type,"castle");
+    assert.equal(b.research[enemy].duration,16);
+  }
+});
+
+test("Easy can spend a large reserve between waves only after earning the last rank and lookout",()=>{
+  for (const side of [0,1]) for (const [castle,rank,gold] of [
+    [1,true,550], [2,false,550], [2,true,549], [2,true,550]
+  ]) {
+    const b=new Battle(side,0), enemy=b.enemy, beast=rosterFor(enemy).at(-1);
+    equip(b,enemy,"castle",castle);
+    b.earn(enemy,POWER_TIERS.at(-1)-(rank?0:1));
+    b.time=600;
+    b.nextBuy=b.nextUpgrade=b.time+7;
+    b.gold[enemy]=gold;
+    b.think();
+    if (castle===2 && rank && gold===550) {
+      assert.deepEqual(b.queues[enemy].map(q=>q.type),[beast]);
+      assert.equal(b.gold[enemy],gold-ROSTER[beast].cost);
+    } else {
+      assert.deepEqual(b.queues[enemy],[]);
+      assert.equal(b.gold[enemy],gold);
+    }
   }
 });
 
 test("Normal and Hard spend surplus gold instead of idling during a long siege",()=>{
   for (const side of [0,1]) for(const difficulty of [0,1,2]) {
     const b=new Battle(side,difficulty), enemy=b.enemy, beast=rosterFor(enemy).at(-1);
-    equip(b,enemy,"castle");
+    equip(b,enemy,"castle",2);
     b.time=245;
     for (const t of b.towers.slice(0,3)) t.side=enemy;
     b.nextBuy=b.nextUpgrade=b.time+7;
@@ -1358,7 +1402,8 @@ test("archer volleys counter both fliers while swords and cavalry cannot hit the
     b.command([archers],null,beast);
     advance(b,1);
     assert.ok(beast.hp<beast.max-2*ROSTER.bow.damage);
-    advance(b,11);
+    // A fresh dragon now needs eight volleys. Include the last arrow flight.
+    advance(b,13);
     assert.equal(beast.hp,0);
     assert.equal(archers.hp,archers.max);
   }
@@ -1388,7 +1433,7 @@ test("the toad sage fires magic and its healing pulses do not stack",()=>{
   ally.hp=far.hp=120;
   a.hp=other.hp=95;
   advance(b,.2);
-  assert.equal(ally.hp,146);
+  assert.equal(ally.hp,156);
   assert.equal(far.hp,120);
   assert.equal(a.hp,95);
   assert.equal(other.hp,95);
@@ -1397,7 +1442,7 @@ test("the toad sage fires magic and its healing pulses do not stack",()=>{
   advance(b,1);
   assert.ok(enemy.hp<enemy.max);
   advance(b,3.6);
-  assert.equal(ally.hp,172);
+  assert.equal(ally.hp,192);
 });
 
 test("spores and dragon breath damage nearby enemies but spare allies",()=>{
@@ -1439,7 +1484,7 @@ test("each bot can build its castle and send both exclusive recruits",()=>{
     advance(b,220,()=>{
       for (const u of b.army(1-side)) seen.add(u.type);
     });
-    assert.ok(b.upgrades[1-side].castle>0);
+    assert.equal(b.upgrades[1-side].castle,2);
     assert.ok(b.events.some(e=>e.kind==="built" && e.side===1-side));
     for (const type of rosterFor(1-side)) assert.ok(seen.has(type),type);
   }
@@ -1458,7 +1503,7 @@ test("Hard regroups after a failed raid and saves enough gold to launch a champi
     b.time=50;
     b.nextBuy=52;
     b.nextUpgrade=52;
-    equip(b,enemy,"castle");
+    equip(b,enemy,"castle",2);
     b.think();
     assert.ok(b.units.every(u=>!u.order));
     b.spawn(enemy,"bow",b.keeps[enemy].x*.74,0);

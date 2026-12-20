@@ -96,6 +96,7 @@ export function ward(root,colors,grove=false) {
   [1,2,-1].forEach(plate);
   const whole=k.indices.length;
   const wall=k.finish(root),paint=enamel(wall,colors);
+  wall.name="rampart";
   if(grove) wall.position.z=-.12;
   // A burst of hot chips on impact, or a quiet glow for reduced motion.
   const f=new Ink();
@@ -152,6 +153,7 @@ function makeTower(parent,tints) {
   k.drum(brass,0,3.19,0,.49,.65,.419,8);
   k.drum(dark,0,3.416,0,.42,.45,.164,8);
   const body=k.finish(parent),paint=enamel(body,tints);
+  body.name="watchtower";
   const bow=new Ink();
   bow.pen=.056;
   bow.group(0,0,0,0,()=>{

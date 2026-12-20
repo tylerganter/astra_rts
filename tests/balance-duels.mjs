@@ -37,14 +37,14 @@ const strategies={
   sword:{cycle:["sword"]},pike:{cycle:["pike"]},horse:{cycle:["horse"]},bow:{cycle:["bow"]},
   mixed:{cycle:smooth},
   screen:{cycle:["bow","sword","bow","pike"]},
-  support:{cycle:["support"],unique:true},
-  court:{cycle:["support","sword","bow","pike"],unique:true},
-  beast:{cycle:smooth,unique:true,tech:[[2,"castle"]],beast:true},
+  support:{cycle:["support"],unique:true,tech:[[0,"castle"]]},
+  court:{cycle:["support","sword","bow","pike"],unique:true,tech:[[0,"castle"]]},
+  beast:{cycle:smooth,unique:true,tech:[[2,"castle"],[2,"castle"]],beast:true},
   flag:{cycle:smooth,flag:true},
   tower:{cycle:smooth,flag:true,tower:true},
   steel:{cycle:["sword"],tech:[[4,"weapon"],[7,"armor"],[10,"weapon"]]},
   acid:{cycle:["bow"],tech:[[3,"arrow"],[5,"arrow"]]},
-  flying:{cycle:["sword","pike","bow"],unique:true,tech:[[0,"castle"]],beast:true},
+  flying:{cycle:["sword","pike","bow"],unique:true,tech:[[0,"castle"],[0,"castle"]],beast:true},
   castle:{cycle:smooth,tech:[[4,"castle"],[6,"castle"]]}
 };
 // Both economies act on exactly the same seconds. Offset only attack orders,

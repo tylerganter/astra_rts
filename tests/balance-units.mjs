@@ -45,7 +45,10 @@ function skirmish(left,right,rank,gap,arena,flip,order,matchup) {
   // armies also exchange factions. Specials stay with their correct owner.
   for(const i of flip?[1,0]:[0,1]) {
     const side=i?1-owner:owner,dir=sign*(i?1:-1);
-    Object.assign(b.upgrades[side],{weapon:rank,arrow:rank,armor:rank,castle:[...lines[i]].some(c=>ROSTER[code[c]].elite)?1:0});
+    Object.assign(b.upgrades[side],{weapon:rank,arrow:rank,armor:rank,castle:Math.max(...[...lines[i]].map(c=>ROSTER[code[c]].castle||0))});
+    const rows=[false,true].reduce((n,missile)=>n+Math.ceil([...lines[i]].filter(c=>!!ROSTER[code[c]].shot===missile).length/(bridge?2:4)),0);
+    // Full armies fill an extra row when ranged and melee totals are both odd.
+    const spacing=Math.min(3.15,((bridge?17.8:14.9)-gap/2)/Math.max(1,rows-1));
     let depth=gap/2;
     // Front line then missile screen, respecting the wider formation on land.
     for(const ranged of [false,true]) {
@@ -62,7 +65,7 @@ function skirmish(left,right,rank,gap,arena,flip,order,matchup) {
           u.angle=bridge?-dir*Math.PI/2:dir>0?Math.PI:0;
           teams[i].push(u);
         }
-        depth+=3.15;
+        depth+=spacing;
       }
     }
   }
@@ -193,16 +196,20 @@ function factions() {
 // Run the real production queue with the free sword and no engagement. For
 // each possible launch second, pit *deployed* squads against the opponent's
 // simultaneous roster. Repeated matchups are cached but keep their time weight.
-const starts=6,end=80,openings={};
+const starts=6,end=160,openings={};
 function recruit(pattern) {
   const faction=courts.find(id=>legal(id,pattern));
   assert.notEqual(faction,undefined,"No faction can train "+pattern);
-  assert.ok([...pattern].every(c=>!ROSTER[code[c]].elite),"Opening requires a castle upgrade: "+pattern);
+  assert.ok([...pattern].every(c=>!ROSTER[code[c]].elite),"Opening excludes champions: "+pattern);
   const side=faction%2;
   const b=new Battle(side,1,true,{factions:side?[0,faction]:[faction,1]});
+  // The starter is guarding its gate while we bank for the first castle.
+  b.command(b.army(side),null,null,true);
   const history=[],times=[];
   let purchased=0,army="S";
   for(let k=1;k<=hz*end;k++) {
+    const next=code[pattern[purchased%pattern.length]];
+    if(b.upgrades[side].castle<ROSTER[next].castle) b.upgrade(side,"castle");
     while(b.recruit(side,code[pattern[purchased%pattern.length]])) purchased++;
     b.step(1/hz);
     b.events.length=0;

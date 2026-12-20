@@ -122,8 +122,8 @@ export async function setRallyAndRefund(guest,host) {
   await guest.touchscreen.tap(x,y);
   await guest.waitForSelector("#supply.rallied");
   assert.equal(await host.locator("#supply.rallied").count(),0);
-  await guest.tap("#spore");
-  await guest.waitForSelector("#spore.training");
+  await guest.tap("#horse");
+  await guest.waitForSelector("#horse.training");
   await guest.tap("#supply");
   const item=guest.locator("#trainingList [data-id]");
   const id=Number(await item.getAttribute("data-id"));
@@ -131,7 +131,7 @@ export async function setRallyAndRefund(guest,host) {
   const gold=Number(await guest.textContent("#armyGold"));
   await item.locator(".refund").tap();
   await item.waitFor({state:"detached"});
-  assert.ok(Number(await guest.textContent("#armyGold"))>=gold+ROSTER.spore.cost);
+  assert.ok(Number(await guest.textContent("#armyGold"))>=gold+ROSTER.horse.cost);
   await guest.tap("#armyBack");
   assert.equal(await guest.textContent("#reserved"),"");
   assert.equal(await guest.textContent("#squadCount"),"1");

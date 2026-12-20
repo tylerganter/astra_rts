@@ -8,6 +8,7 @@ const bundle=await build({
     import * as T from "three";
     import {MAPS,navigation} from "./src/maps.js";
     import {ROSTER,KEEP_HP,MAX_SQUADS,rosterFor} from "./src/battle.js";
+    import {mint,pop} from "./src/ink.js";
     import {SEAT_COLORS,teamColors} from "./src/team-colors.js";
     import {Overlay} from "./src/overlay.js";
     import {projection} from "./src/atlas.js";
@@ -15,7 +16,7 @@ const bundle=await build({
     import {outpost} from "./src/outposts.js";
     import {grove} from "./src/groves.js";
     import {lanterns} from "./src/lanterns.js";
-    window.check={T,MAPS,navigation,ROSTER,KEEP_HP,MAX_SQUADS,rosterFor,SEAT_COLORS,teamColors,
+    window.check={artColors:[mint,pop],T,MAPS,navigation,ROSTER,KEEP_HP,MAX_SQUADS,rosterFor,SEAT_COLORS,teamColors,
       Overlay,projection,troops,outpost,grove,lanterns};
   `,loader:"js",resolveDir:process.cwd()},
   bundle:true,write:false,target:"es2020",format:"iife"
@@ -95,10 +96,21 @@ try {
       b.jellies=seats.map(i=>unit("watch",i,-15+10*i,0));
       lantern(1,false,b);
       for(const side of [null,...seats]) {
+        const tower=land.getObjectByName("watchtower"),wall=land.getObjectByName("rampart");
         post.animate(2,{side,built:false},true);
+        check(!tower.visible && wall.visible===(side!==null),"Unexpected guard on flag");
         post.animate(2,{side,built:true},false);
         tree.animate(2,{...point,side},false,true);
-        check(land.children[0].children.slice(3,-1).filter(o=>o.visible).length===Number(side!==null),"Missing tower");
+        check(tower.visible===(side!==null),"Missing tower");
+        if(side!==null) {
+          const tint=new T.Color(multi?colors[side]:window.check.artColors[side]);
+          const attr=tower.children[0].geometry.attributes.color;
+          let tinted=false;
+          for(let j=0;j<attr.count;j++) {
+            if(Math.abs(attr.getX(j)-tint.r)+Math.abs(attr.getY(j)-tint.g)+Math.abs(attr.getZ(j)-tint.b)<.0001) tinted=true;
+          }
+          check(tinted,"Tower enamel lost its seat color");
+        }
       }
       b.units.length=0;
       for(let faction=0;faction<4;faction++) {

@@ -70,16 +70,17 @@ function command(b,side,policy,seed) {
         !Array.from(scouts.values()).includes(s) && !visible.some(u=>distance(u,s)<4));
       if(site && raider) {send(raider,site);nextRaid=sec+18}
     }
-    const ranks=b.upgrades[side], bankTech=policy==="tech" && total>=4 && !defenders.length;
+    const ranks=b.upgrades[side],next=recruits[order%recruits.length];
+    const bankTech=(policy==="tech" && total>=4 && !defenders.length) || (policy==="special" && !ranks.castle);
     if(bankTech && !b.research[side]) {
-      const tech=["castle","weapon","arrow","armor"].find(k=>!ranks[k]);
+      const tech=ranks.castle<2?"castle":["weapon","arrow","armor"].find(k=>!ranks[k]);
       if(tech) b.upgrade(side,tech);
     }
-    const wantBeast=ranks.castle && !allies.some(u=>u.type===beast) && !queue.some(u=>u.type===beast);
+    const wantBeast=ranks.castle>=ROSTER[beast].castle && !allies.some(u=>u.type===beast) && !queue.some(u=>u.type===beast);
     if (total<MAX_SQUADS && queue.length<2) {
-      const save=bankTech && !b.research[side] && !ranks.castle;
+      const save=bankTech && !b.research[side] && ranks.castle<2;
       if (wantBeast && !defenders.length) b.recruit(side,beast);
-      else if (!save && b.recruit(side,recruits[order%recruits.length])) order++;
+      else if (!save && b.recruit(side,ROSTER[next].castle>ranks.castle?"sword":next)) order++;
     }
     if(sec%3===0 && policy!=="idle") {
       const cast=planPower(b,side,MAGIC,distance,seed%2);

@@ -77,7 +77,7 @@ function player(b,policy,seed) {
     const foes=smart?seen():[],defend=foes.some(nearHome);
     const ranks=b.upgrades[side],count=type=>units.filter(u=>u.type===type).length+queue.filter(q=>q.type===type).length;
     if(firstBeast) {
-      if(!ranks.castle) {b.upgrade(side,"castle");return}
+      if(ranks.castle<ROSTER[beast].castle) {b.upgrade(side,"castle");return}
       if(b.recruit(side,beast)) firstBeast=false;
       return;
     }
@@ -88,7 +88,7 @@ function player(b,policy,seed) {
       if(pick && (b.upgrade(side,pick) || total>=7 || policy==="towers" || (patient && !ranks.armor))) return;
     }
     if(total>=MAX_SQUADS || queue.length>=2) return;
-    if(smart && ranks.castle && !count(beast) && total>=3 && !defend && b.recruit(side,beast)) return;
+    if(smart && ranks.castle>=ROSTER[beast].castle && !count(beast) && total>=3 && !defend && b.recruit(side,beast)) return;
     let pick=plan[trained%plan.length];
     if(smart) {
       const common=type=>foes.filter(u=>u.type===type).length;
@@ -97,6 +97,7 @@ function player(b,policy,seed) {
       else if(threat) pick=counter[threat];
       else if(!count("bow") && total>=3) pick="bow";
     }
+    if(ROSTER[pick].castle>ranks.castle) pick="sword";
     if(b.recruit(side,pick)) trained++;
   }
   function magic() {

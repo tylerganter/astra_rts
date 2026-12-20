@@ -57,7 +57,21 @@ test("static host uses the LAN rules for countdown, rosters and per-side fog",()
       assert.equal(c.upgrades[c.player].castle,0);
       assert.deepEqual(c.queues,[[],[]]);
     }
-    until(match,s=>s.gold>=ROSTER.dragon.cost && s.upgrades[2]===1,"finished castle and flying beast savings");
+    until(match,s=>s.gold>=UPGRADES.castle.costs[1] && s.upgrades[2]===1,"lookout savings");
+    for (const player of [0,1]) {
+      const type=player?"moth":"dragon";
+      match.order(player,{kind:"recruit",type});
+      match.order(player,{kind:"upgrade",type:"castle"});
+      match.order(player,{kind:"recruit",type});
+    }
+    update();
+    for (const c of clients) {
+      assert.equal(c.research[c.player].type,"castle");
+      assert.equal(c.research[c.enemy],null);
+      assert.equal(c.upgrades[c.player].castle,1);
+      assert.deepEqual(c.queues,[[],[]]);
+    }
+    until(match,s=>s.gold>=ROSTER.dragon.cost && s.upgrades[2]===2,"finished lookout and flying beast savings");
     for(const player of [0,1]) match.order(player,{kind:"recruit",type:player?"moth":"dragon"});
     match.order(other,{kind:"learn",name:"scout",points:9999});
     match.order(other,{kind:"cast",name:"scout",point:{x:other?20:-20,z:5}});
@@ -88,10 +102,10 @@ test("static host uses the LAN rules for countdown, rosters and per-side fog",()
       assert.deepEqual(c.queues,[[],[]]);
       assert.equal(c.army(c.player).at(-1).type,c.player?"moth":"dragon");
       assert.ok(c.army(c.enemy).every(u=>u.type!=="dragon" && u.type!=="moth" && u.order===null));
-      assert.equal(c.upgrades[c.player].castle,1);
+      assert.equal(c.upgrades[c.player].castle,2);
       assert.equal(c.upgrades[c.enemy].castle,0);
       assert.equal(c.events.filter(e=>e.side===c.enemy).length,0);
-      assert.equal(c.keeps[c.player].max,KEEP_HP+BUFF.castle);
+      assert.equal(c.keeps[c.player].max,KEEP_HP+2*BUFF.castle);
       assert.equal(c.keeps[c.enemy].max,KEEP_HP);
     }
     assert.deepEqual(match.states().map(s=>s.events),[[],[]]);

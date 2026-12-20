@@ -7,14 +7,14 @@ export const ROSTER = {
   pike:  { name: "Pikemen", cost: 90, build: 4, hp: 275, count: 6, speed: 2.25, reach: 3.15, damage: 26, period: 1.28, sight: 11, strong: "horse", bonus: 3.05, hint: "Impale charging cavalry and strike low fliers. Vulnerable to swordsmen." },
   horse: { name: "Cavalry", cost: 140, build: 6, hp: 355, count: 3, speed: 4.65, reach: 2.65, damage: 31, period: 1.12, sight: 12, strong: "sword", bonus: 1.88, hint: "Trample swordsmen after a running start. Avoid pikes." },
   bow:   { name: "Archers", cost: 100, build: 5, hp: 158, count: 5, speed: 2.5, reach: 8.8, damage: 34, period: 1.62, sight: 11.5, shot:"arrows", hint: "Shoot down fliers from afar. Protect archers from melee attacks." },
-  sage:  { name: "Toad sage", cost: 120, build: 7, hp: 205, count: 1, speed: 2.35, reach: 6.5, damage: 27, period: 1.7, sight: 11, shot:"sage", hint: "Spits magic and heals nearby allies every four seconds, except other sages." },
-  dragon:{ name: "Sun dragon", cost: 265, build: 10, hp: 465, count: 1, speed: 3.8, reach: 6.25, damage: 58, period: 1.5, sight: 13, shot:"breath", flying:true, elite:true, hint: "Flies over the river and breathes fire on groups. Avoid archers." },
-  spore: { name: "Sporeling", cost: 135, build: 7, hp: 190, count: 3, speed: 2.5, reach: 7.1, damage: 38, period: 1.69, sight: 11, shot:"spores", hint: "Lob bursting spores into packed formations. Keep cavalry away." },
-  moth:  { name: "Moon moth", cost: 230, build: 8, hp: 370, count: 1, speed: 4.7, reach: 7.5, damage: 40, period: 1.5, sight: 14, shot:"moon", flying:true, elite:true, claimRate:2, hint: "Captures undefended sites twice as fast. Flies across rivers and slows pursuers." },
-  jelly: { name: "Bell jelly", cost: 130, build: 6.5, hp: 195, count: 1, speed: 2.45, reach: 7.25, damage: 34, period: 1.6, sight: 12, shot:"sting", hint: "Arc lightning to a second enemy and slow both. Excellent for catching fleeing squads." },
-  leviathan: { name: "Leviathan", cost: 270, build: 9, hp: 540, count: 1, speed: 3.15, reach: 3.9, damage: 55, period: 1.55, sight: 13, shot:"surge", amphibious:true, elite:true, swimSpeed:1.65, hint: "Swims swiftly across open water. Waves slow groups and stop cavalry charges. Vulnerable to melee on land." },
-  phoenix: { name: "Sunbird", cost: 145, build: 6.5, hp: 190, count: 1, speed: 4.85, reach: 3.05, damage: 27, period: 1.5, sight: 12, shot:"flare", flying:true, hint: "Fast, fragile flier. Sets clusters of enemies ablaze at close range. Avoid pikes and archers." },
-  smith: { name: "Mesa Titan", cost: 300, build: 12, hp: 590, count: 1, speed: 2.15, reach: 2.95, damage: 62, period: 2, sight: 11, elite:true, slamRadius:3.35, dismantleRate:2, hint: "Smashes gates, deals double damage to sites and stuns groups with hammer blows. Vulnerable to fliers." }
+  sage:  { name: "Toad sage", castle: 1, cost: 150, build: 7, hp: 230, count: 1, speed: 2.35, reach: 6.5, damage: 30, period: 1.7, sight: 11, shot:"sage", hint: "Spits magic and heals nearby allies every four seconds, except other sages." },
+  dragon:{ name: "Sun dragon", castle: 2, cost: 320, build: 10, hp: 560, count: 1, speed: 3.8, reach: 6.25, damage: 68, period: 1.5, sight: 13, shot:"breath", flying:true, elite:true, hint: "Flies over the river and breathes fire on groups. Avoid archers." },
+  spore: { name: "Sporeling", castle: 1, cost: 165, build: 7, hp: 220, count: 3, speed: 2.5, reach: 7.1, damage: 43, period: 1.69, sight: 11, shot:"spores", hint: "Lob bursting spores into packed formations. Keep cavalry away." },
+  moth:  { name: "Moon moth", castle: 2, cost: 285, build: 8, hp: 440, count: 1, speed: 4.7, reach: 7.5, damage: 50, period: 1.5, sight: 14, shot:"moon", flying:true, elite:true, claimRate:2, hint: "Captures undefended sites twice as fast. Flies across rivers and slows pursuers." },
+  jelly: { name: "Bell jelly", castle: 1, cost: 160, build: 6.5, hp: 225, count: 1, speed: 2.45, reach: 7.65, damage: 45, period: 1.6, sight: 12, shot:"sting", hint: "Arc lightning to a second enemy and slow both. Excellent for catching fleeing squads." },
+  leviathan: { name: "Leviathan", castle: 2, cost: 325, build: 9, hp: 720, count: 1, speed: 3.15, reach: 4.5, damage: 75, period: 1.55, sight: 13, shot:"surge", amphibious:true, elite:true, swimSpeed:1.65, hint: "Swims swiftly across open water. Waves slow groups and stop cavalry charges. Vulnerable to melee on land." },
+  phoenix: { name: "Sunbird", castle: 1, cost: 175, build: 6.5, hp: 210, count: 1, speed: 4.85, reach: 3.05, damage: 30, period: 1.5, sight: 12, shot:"flare", flying:true, hint: "Fast, fragile flier. Sets clusters of enemies ablaze at close range. Avoid pikes and archers." },
+  smith: { name: "Mesa Titan", castle: 2, cost: 355, build: 12, hp: 675, count: 1, speed: 2.15, reach: 2.95, damage: 70, period: 2, sight: 11, elite:true, slamRadius:3.75, dismantleRate:2, hint: "Smashes gates, deals double damage to sites and stuns groups with hammer blows. Vulnerable to fliers." }
 };
 export const TYPES = ["sword","pike","horse","bow"];
 const rosters = [["sage","dragon"],["spore","moth"],["jelly","leviathan"],["phoenix","smith"]].map(pair=>[...TYPES,...pair]);
@@ -30,7 +30,7 @@ export const UPGRADES = {
   weapon:{name:"Melee", costs:[300,460], times:[7,10], hint:`All melee squads deal ${BUFF.weapon}% more damage per level.`},
   arrow:{name:"Arrows", costs:[280,420], times:[7,10], hint:`Spark arrows deal ${BUFF.arrow}% more damage. Acid arrows deal ${2*BUFF.arrow}% more and corrode troops for ${BUFF.acidDuration} seconds.`},
   armor:{name:"Armor", costs:[300,460], times:[7,10], hint:`All squads except archers gain ${BUFF.armor}% more health per level.`},
-  castle:{name:"Castle", costs:[340,500], times:[11,16], hint:`Build catapults and unlock your champion, then raise a lookout. Each level adds ${BUFF.castle} health, sight and stronger defensive fire.`}
+  castle:{name:"Castle", costs:[340,500], times:[11,16], hint:`Add catapults and unlock your specialist, then raise a lookout and unlock your champion. Each level adds ${BUFF.castle} health, sight and stronger defensive fire.`}
 };
 export const CATAPULT={radius:2.75,splash:.32};
 export const TOWER = {cost:120,build:8,range:7.5,sight:14,siteSight:6.5,damage:18,period:1.8,radius:3.05,capture:3,wardHP:100,hp:320,repairDelay:9,repair:5};
@@ -176,9 +176,9 @@ export class Battle {
     plan.nextBuy=0;
     plan.nextSpell=14;
     plan.nextBeast=0;
-    // On Easy an early castle and flier can pin a new player in a long
-    // defensive loop. Give them time to learn the sites before fortifying.
-    plan.nextUpgrade=[210,55,38][difficulty];
+    // Leave room for a new player to learn basic counters before the
+    // first specialist, then give Easy a longer road to its champion.
+    plan.nextUpgrade=[130,55,38][difficulty];
     plan.nextTower=[70,55,45][difficulty];
     plan.nextScout=[17,5,0][difficulty];
     plan.patrol=0;
@@ -308,7 +308,7 @@ export class Battle {
     if (!this.active(side) || this.winner!==null) return "Battle ended";
     if (!this.roster(side)?.includes(type)) return "Unavailable to this faction";
     const army=this.army(side),spec=ROSTER[type],queue=this.queues[side];
-    if (spec.elite && !this.upgrades[side].castle) return "Upgrade your castle to unlock this unit";
+    if ((spec.castle??0)>this.upgrades[side].castle) return "Upgrade your castle to unlock this unit";
     if (spec.elite && queue.some(item=>item.type===type)) return spec.name+" is already training";
     if (spec.elite && army.some(u=>u.type===type)) return "Only one champion at a time";
     if (army.length+queue.length>=MAX_SQUADS) return "All "+MAX_SQUADS+" squad slots are in use";
@@ -643,13 +643,13 @@ export class Battle {
           return;
         }
         this.onRangedHit(s.to,s);
-        if (s.kind==="moon" && s.to.type!=="keep") s.to.slow=2.4;
+        if (s.kind==="moon" && s.to.type!=="keep") s.to.slow=Math.max(3,s.to.slow);
         if (s.kind==="sting" && s.to.type!=="keep") {
-          s.to.slow=Math.max(1.2,s.to.slow);
+          s.to.slow=Math.max(1.6,s.to.slow);
           if (!s.chain) {
             const next=near(this.rivals(s.side).filter(u=>u!==s.to),s.to);
             if (next && distance(next,s.to)<=4.25) this.shots.push({...s,
-              start:this.time,end:this.time+.16,from:{x:s.to.x,z:s.to.z},to:next,damage:s.damage*.8,chain:true});
+              start:this.time,end:this.time+.16,from:{x:s.to.x,z:s.to.z},to:next,damage:s.damage*.9,chain:true});
           }
         }
         // Multiple acid volleys refresh the same effect on a living squad.
@@ -665,22 +665,22 @@ export class Battle {
         }
       }
       if (s.kind==="surge" || s.kind==="flare") {
-        for (const u of this.rivals(s.side)) if (distance(u,s.to)<=(s.kind==="flare"?3.45:3.65)) {
+        for (const u of this.rivals(s.side)) if (distance(u,s.to)<=(s.kind==="flare"?3.65:4.15)) {
           if (s.kind==="flare") { u.burn=3;u.burnSide=s.side; }
           else {
-            u.slow=Math.max(1.75,u.slow);u.run=0;
+            u.slow=Math.max(2,u.slow);u.run=0;
             if (u!==s.to) {
-              this.hurt(u,s.damage*.39,true,true,s.side);
+              this.hurt(u,s.damage*.5,true,true,s.side);
               this.onRangedHit(u,s);
             }
           }
         }
       }
       if (s.kind==="breath" || s.kind==="spores") {
-        const radius=s.kind==="breath" ? 3.2 : 3.35;
+        const radius=s.kind==="breath" ? 3.65 : 3.7;
         for (const u of this.rivals(s.side)) {
           if (u!==s.to && distance(u,s.to)<=radius) {
-            this.hurt(u,s.damage*.57,true,true,s.side);
+            this.hurt(u,s.damage*.66,true,true,s.side);
             this.onRangedHit(u,s);
           }
         }
@@ -760,9 +760,9 @@ export class Battle {
     for (const ally of this.units) {
       if (ally.side!==u.side || ally.type==="sage" || ally.hp<=0 || ally.hp>=ally.max) continue;
       // Multiple sages can tend different flanks, but their auras don't stack.
-      if (this.time-ally.lastPulse<4 || distance(u,ally)>5.5) continue;
+      if (this.time-ally.lastPulse<4 || distance(u,ally)>6.5) continue;
       ally.lastPulse=this.time;
-      ally.hp=Math.min(ally.max,ally.hp+26);
+      ally.hp=Math.min(ally.max,ally.hp+36);
       healed=true;
     }
     if (healed) this.event("pulse",u,{side:u.side});
@@ -799,6 +799,9 @@ export class Battle {
       if (this.zone("solar",u.side,t)) damage*=1.85;
       if (this.zone("volcano",u.side,t)) damage*=2.05;
       if (u.type==="smith") damage*=1.1;
+      // The surge is fired from just outside the walls, like a ram. It
+      // should hit masonry harder than a long-range volley.
+      if (u.type==="leviathan") damage*=1.45;
     }
     if (t.type==="site") damage*=spec.dismantleRate ?? (spec.shot ? .85 : 1);
     if (u.type==="bow" && ROSTER[t.type]?.flying) damage*=2.3;
@@ -823,7 +826,7 @@ export class Battle {
         u.brace=5;
         for (const victim of this.units) {
           if (!victim.hp || victim.side===u.side || ROSTER[victim.type].flying || distance(t,victim)>spec.slamRadius) continue;
-          victim.stun=Math.max(.8,victim.stun);
+          victim.stun=Math.max(1,victim.stun);
           victim.run=0;
           if (victim!==t) this.hurt(victim,damage*.5,true,true,u.side);
         }
@@ -1212,17 +1215,21 @@ export class Battle {
     const queue=this.queues[side],total=units.length+queue.length;
     const count=type=>units.filter(u=>u.type===type).length+queue.filter(q=>q.type===type).length;
     const archers=count("bow"),fliers=rivals.some(u=>ROSTER[u.type].flying);
-    const garrison=level===2 ? 4 : 2;
+    const garrison=level===2 && this.time<90 ? 4 : 2;
+    const castle=upgrades.castle, championTier=ROSTER[beast].castle;
     const wantsBeast=this.time>=plan.nextBeast && !count(beast);
-    const saveForBeast=!breach && wantsBeast && !underAttack && (upgrades.castle || this.research[side]?.type==="castle") &&
+    const championReadySoon=castle>=championTier || (castle+1===championTier && this.research[side]?.type==="castle");
+    const saveForBeast=!breach && wantsBeast && !underAttack && championReadySoon &&
       total>=garrison && total<MAX_SQUADS && this.time>=plan.nextBuy;
     // Once the castle is paid for, protect an exposed bridge between raids.
     if (!underAttack && !saveForBeast && total>=3 && this.time>=plan.nextTower && upgrades.castle) {
       const site=this.towers.findIndex(s=>!s.grove && s.side===side && !s.built && !s.remaining && !s.contested);
       if (site>=0 && this.buildTower(side,site)) plan.nextTower=this.time+70;
     }
-    // Easy unlocks its champion, leaving time to learn equipment and spells.
-    if (!breach && !saveForBeast && (level>0 || !upgrades.castle) && this.time>=plan.nextUpgrade && !this.research[side]) {
+    // At first Easy researches only castles. In a long stalemate let
+    // it catch up on gear so waves can breach a fully defended keep.
+    const canResearch=level>0 || castle<championTier || this.time>=420;
+    if (!breach && !saveForBeast && canResearch && this.time>=plan.nextUpgrade && !this.research[side]) {
       const rangedArmy=archers>0 && !units.some(u=>u.type==="horse" || u.type==="pike");
       const favorArrows=archers>=2 || fliers || (rangedArmy && level===2 && this.time>=90);
       const order=rangedArmy ? ["castle","armor","weapon"] : ["castle","weapon","armor"];
@@ -1230,12 +1237,16 @@ export class Battle {
       // A ranged army can specialize before buying the entire first tier.
       const acid=level>0 && archers>0 && upgrades.arrow===1 &&
         (favorArrows || (upgrades.weapon && upgrades.armor));
-      const kind=acid ? "arrow" : order.find(k=>!upgrades[k]) || order.find(k=>this.upgradeCost(side,k));
+      // Bank for a champion after one equipment upgrade or a long siege.
+      // Easy has a fixed delay between the two castle projects instead.
+      const equipped=upgrades.weapon || upgrades.armor || upgrades.arrow;
+      const lookout=castle===1 && (!level || this.time>=155 || (this.time>=90 && equipped));
+      const kind=lookout ? "castle" : acid ? "arrow" : order.find(k=>!upgrades[k]) || order.find(k=>this.upgradeCost(side,k));
       if (kind && (!underAttack || units.length>=4 || this.gold[side]>=this.upgradeCost(side,kind)+ROSTER.bow.cost)) {
-        if (this.upgrade(side,kind)) plan.nextUpgrade=this.time+[46,48,24][level];
+        if (this.upgrade(side,kind)) plan.nextUpgrade=this.time+[95,48,24][level];
         // A full garrison can bank gold instead of spending every last coin
         // on fresh recruits and never affording its first improvement.
-        else if (!underAttack && total>=(upgrades.castle?3:garrison) && !(fliers && archers<2)) return;
+        else if (!underAttack && total>=(kind==="castle"?garrison:3) && !(fliers && archers<2)) return;
       }
     }
     // Raiders several bridges away can't reach the gate in time to defend it.
@@ -1244,7 +1255,11 @@ export class Battle {
       ? level>0 && units.filter(u=>distance(u,this.keeps[side])<14).length<2
       : level===2 && units.length<2);
     // Late in a siege, gold can arrive faster than the normal recruit timer.
-    const surplus=level>0 && this.gold[side]>=ROSTER[beast].cost && (this.income(side)>=12 || this.gold[side]>=320);
+    // In a duel, Easy keeps its slower opening. Once fully ranked and fortified,
+    // let it train from a large reserve instead of hoarding during a siege.
+    const surplus=level===0
+      ? !this.multi && castle>=championTier && this.points[side]>=POWER_TIERS.at(-1) && this.gold[side]>=550
+      : this.gold[side]>=ROSTER[beast].cost && (this.income(side)>=12 || this.gold[side]>=320);
     if (total>=MAX_SQUADS || queue.length || (this.time<plan.nextBuy && !emergency && !surplus)) return;
     const common=near(TYPES,null,(_,type)=>-rivals.filter(u=>u.type===type).length);
     const wanted=counter[common];
@@ -1253,10 +1268,14 @@ export class Battle {
       ? ["bow","sword","sword","horse",support,wanted,"bow","pike"]
       : ["pike","sword",support,"bow","horse",wanted,support,"sword"];
     let pick=sequence[this.recruited[side]%sequence.length];
+    if (!castle && pick===support) pick=archers ? "pike" : "bow";
     if (level && fliers && archers<2) pick="bow";
     else if (level>0 && rivals.filter(u=>u.type===common).length>=3 && count(wanted)<2) pick=wanted;
     else if (level>0 && !archers && total>=3 && !saveForBeast && this.time>=70) pick="bow";
-    else if (saveForBeast || (upgrades.castle && wantsBeast && this.gold[side]>=ROSTER[beast].cost)) pick=beast;
+    else if (saveForBeast || (castle>=championTier && wantsBeast && this.gold[side]>=ROSTER[beast].cost)) {
+      if (castle<championTier) return; // Hold the gold until the lookout is finished.
+      pick=beast;
+    } else if (!underAttack && !breach && castle && !count(support) && total>=2 && this.time>=plan.nextBuy) pick=support;
     if (breach && this.gold[side]<ROSTER[pick].cost) pick="sword";
     if (level===2 && underAttack && !units.length && this.gold[side]<ROSTER[pick].cost) pick="sword";
     if (this.recruit(side,pick)) {
@@ -1381,7 +1400,7 @@ export class Battle {
     }
     for (const u of this.units) if (u.burn>0 && u.hp>0) {
       const elapsed=Math.min(dt,u.burn);
-      this.hurt(u,8*elapsed,false,false,u.burnSide);
+      this.hurt(u,10*elapsed,false,false,u.burnSide);
       u.burn=Math.max(0,u.burn-elapsed);
     }
     for (const j of this.jellies) j.hit=Math.max(0,j.hit-dt);

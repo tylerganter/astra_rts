@@ -97,7 +97,9 @@ test("enemy keeps stay targetable while their state and effects follow the fog",
 test("commander frames retain selections, upgrade stats, targets and spells",()=>{
   const b=new Battle(0,1,true),guest=client(1),view=new CommanderView(1);
   b.started=true;
-  b.gold[1]=ROSTER.spore.cost+b.upgradeCost(1,"armor");
+  b.gold[1]=ROSTER.spore.cost+b.upgradeCost(1,"armor")+b.upgradeCost(1,"castle");
+  assert.ok(perform(b,1,{kind:"upgrade",type:"castle"}));
+  finish(b,1);
   const friendly=b.army(1)[0],foe=b.army(0)[0];
   foe.x=0;
   learnMeteor(b,1);
@@ -110,7 +112,7 @@ test("commander frames retain selections, upgrade stats, targets and spells",()=
   foe.target=friendly;
   friendly.slow=.85;
   perform(b,1,{kind:"cast",name:"meteor",point:{x:foe.x,z:foe.z}});
-  perform(b,1,{kind:"recruit",type:"spore"});
+  assert.ok(perform(b,1,{kind:"recruit",type:"spore"}));
   perform(b,1,{kind:"upgrade",type:"armor"});
   finish(b,1);
   const data=wire(b,view);
@@ -127,6 +129,7 @@ test("commander frames retain selections, upgrade stats, targets and spells",()=
   assert.deepEqual(guest.queues[1],[{type:"spore",remaining:ROSTER.spore.build,id:1}]);
   assert.equal(guest.army(1).at(-1).max,b.army(1).at(-1).max);
   assert.equal(guest.upgrades[1].armor,1);
+  assert.equal(guest.upgrades[1].castle,1);
   assert.equal(guest.cooldowns.meteor,MAGIC.meteor.cd);
   assert.equal(guest.cooldownsBySide[0].meteor,0);
   assert.equal(guest.shots[0].kind,"meteor");
@@ -150,13 +153,13 @@ test("orders, purchases, spells and effects behind fog leave no wire trace",()=>
       assert.equal(start.units.length,b.army(side).length);
       if (extra) {
         b.gold[enemy]=9908;
-        for (const type of ["weapon","arrow"]) {
+        for (const type of ["weapon","arrow","castle"]) {
           assert.ok(b.upgrade(enemy,type));
           finish(b,enemy);
         }
         assert.ok(b.upgrade(enemy,"armor"));
         const x=b.keeps[enemy].x*.92,z=11;
-        b.recruit(enemy,rosterFor(enemy)[4]);
+        assert.ok(b.recruit(enemy,rosterFor(enemy)[4]));
         const hidden=b.spawn(enemy,rosterFor(enemy)[4],x,z);
         learnMeteor(b,enemy);
         assert.ok(b.cast("scout",{x,z},enemy));
@@ -297,7 +300,8 @@ test("both commanders can buy their own creatures and improvements",()=>{
     const recruit=type=>perform(b,side,{kind:"recruit",type});
     const improve=type=>perform(b,side,{kind:"upgrade",type,side:1-side});
     for (const type of foreign.slice(4)) assert.ok(!recruit(type));
-    assert.ok(!recruit(mine[5]),"castle level is required to fly");
+    assert.ok(!recruit(mine[4]),"Castle I is required for specialists");
+    assert.ok(!recruit(mine[5]),"Castle II is required for champions");
     for (const kind of ["missing","constructor",null]) assert.ok(!improve(kind));
     assert.equal(b.gold[side],6000);
     for (const kind of Object.keys(UPGRADES)) {

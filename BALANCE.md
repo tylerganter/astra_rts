@@ -1,5 +1,20 @@
 # Battle balance and controls
 
+## V4.3
+
+The four basic squads are immediately available. The two castle projects give each army a distinct reason to hold its territory. Castle I unlocks specialists, including the Bell jelly whose range of 7.65 narrowly beats a watchtower. Castle II unlocks the champion. A second champion cannot start training until the first falls.
+
+| Army | Specialist | Gold | HP | Champion | Gold | HP |
+| --- | --- | ---: | ---: | --- | ---: | ---: |
+| Bloom | Toad sage | 150 | 230 | Sun dragon | 320 | 560 |
+| Gloam | Sporeling | 165 | 220 | Moon moth | 285 | 440 |
+| Tide | Bell jelly | 160 | 225 | Leviathan | 325 | 720 |
+| Dune | Sunbird | 175 | 210 | Mesa Titan | 355 | 675 |
+
+In 684 simulated matches all battles ended. On Normal and Hard, 94–98% of armies fielded a specialist and 62–81% a champion. First champions arrived roughly four minutes in. At 7.5 range a Moon moth enters a ballista’s firing radius when attacking a tower. Trying a longer range improved its duel results but made defense less effective on maps with several opponents.
+
+Easy duel opponents spend their reserve between waves only after finishing Castle II, reaching 1,600 points and banking 550 gold. The rule stays out of three- and four-player maps. In 396 Easy duels the median length was 536 seconds and the two seats won 200 and 196 times.
+
 ## V4.2
 
 The 100 HP guard resists a lone early raider for several attacks. A watchtower has 320 HP and can defeat a lone sword squad. Archers have 8.8 range against its 7.5, but their attacks and other ranged shots deal 85% damage to site defenses. The Mesa Titan deals double. Income and construction stop when enemies enter or attack. Site health is local intelligence. Damage taken during construction carries forward. Repairs restore 5 HP/s after nine quiet seconds.

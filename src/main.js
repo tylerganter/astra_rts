@@ -84,7 +84,7 @@ class Game {
       card.dataset.tip=cardTip(type);
       card.setAttribute("aria-label",t("Recruit ","Recluta ")+unitName(type)+t(" for "," per ")+s.cost+t(" gold, "," oro, ")+s.build+t(" seconds"," secondi"));
       card.innerHTML=`<div class="portrait ${type}Art"></div><kbd>${i+1}</kbd>
-        ${s.elite?'<i class="lock">'+icon("lock")+'</i>':""}<span class="queueTag"></span><div class="meter"><span></span></div>
+        ${s.castle?'<i class="lock">'+icon("lock")+'</i>':""}<span class="queueTag"></span><div class="meter"><span></span></div>
         <span class="price">${icon("coin")}${s.cost}</span>`;
       let timer,inspected=false;
       card.onpointerdown=e=>{
@@ -237,7 +237,7 @@ class Game {
   recruit(type) {
     if(this.blocked || this.b.winner!==null) return;
     const {b}=this,side=b.player;
-    if(ROSTER[type].elite && !b.upgrades[side].castle) return forge(this,"castle");
+    if(ROSTER[type].castle>b.upgrades[side].castle) return forge(this,"castle");
     const message=b.recruitError(side,type);
     if(message) {
       this.sound.play("deny");
@@ -453,7 +453,7 @@ class Game {
     this.site.refresh();
     if(this.menu.dataset.forge && $("treasury")) forgeUI(this);
     for(const id of b.roster(side)) {
-      const lock=ROSTER[id].elite && !b.upgrades[side].castle;
+      const lock=ROSTER[id].castle>b.upgrades[side].castle;
       const card=$(id);
       const pos=queue.findIndex(q=>q.type===id);
       const n=queue.reduce((v,q)=>v+Number(q.type===id),0);
@@ -468,7 +468,11 @@ class Game {
       }
       card.classList.toggle("locked",!!lock);
       card.classList.toggle("poor",!lock && !!b.recruitError(side,id));
-      if(ROSTER[id].elite) card.dataset.tip=lock ? t("Upgrade your castle to recruit ","Potenzia il castello per reclutare ")+unitName(id) : cardTip(id);
+      if(ROSTER[id].castle && card.dataset.locked!==String(lock)) {
+        card.dataset.locked=lock;
+        card.dataset.tip=cardTip(id,lock);
+        card.setAttribute("aria-label",card.dataset.tip);
+      }
     }
     refreshPowers(this);
     this.orderUI();

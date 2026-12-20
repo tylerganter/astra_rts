@@ -77,8 +77,12 @@ function checkGuide(b,player,enemy,map,touch,it) {
     assert.ok(rows[i][1].includes(unitHint(type)));
     assert.ok(rows[i][1].includes(cost+(it?" oro":" gold")+" · "+(it?String(build).replace(".",",")+" s":build+"s")));
   }
-  const article=["moth","phoenix"].includes(order[5])?"la":"il";
-  assert.ok(html.includes((it?"reclutare "+article:"recruit a")+" "+strong(unitName(order[5]))));
+  for(const i of [4,5]) {
+    const price=UPGRADES.castle.costs[i-4];
+    const unlock=it?"sblocca ":"unlocks ";
+    assert.ok(html.includes(unlock+strong(unitName(order[i]))));
+    assert.ok(html.includes(price+(it?" oro":" gold")));
+  }
   for(const term of [BUFF.weapon+"%",BUFF.armor+"%",BUFF.arrow+"%",2*BUFF.arrow+"%",CASTLE_SIGHT.join(" → "),
     UPGRADES.castle.costs[0],MAX_SQUADS+(it?" squadre":" squads"),TOWER.cost,TOWER.build+(it?" secondi":" seconds"),
     upgradeName("armor"),upgradeName("weapon"),POWER_TIERS.join(" / "),magicName("meteor"),it?"Poteri":"Powers",it?"bosco":"grove"]) {

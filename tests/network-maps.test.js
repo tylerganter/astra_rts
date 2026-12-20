@@ -18,7 +18,7 @@ for (const {id:map,name:title,sites,layout} of variants) {
       for (const side of [0,1]) {
         const faction=factions[side],roster=rosterFor(faction);
         b.gold[side]=10000;
-        b.upgrades[side].castle=1;
+        b.upgrades[side].castle=2;
         const before=wire(b,1-side);
         for (const type of Object.keys(ROSTER))
           assert.equal(!!perform(b,side,{kind:"recruit",type}),roster.includes(type));
@@ -51,7 +51,10 @@ for (const {id:map,name:title,sites,layout} of variants) {
       }
       for (const host of [0,1]) {
         const match=createPeerRound(host,1,setup);
-        for (let i=0;i<90;i++) match.advance();
+        // Let both players earn castle and specialist gold at the base rate.
+        for (let i=0;i<90+30*30;i++) match.advance();
+        for (const side of [0,1]) match.order(side,{kind:"upgrade",type:"castle"});
+        for (let i=0;i<30*30;i++) match.advance();
         for (const side of [0,1]) match.order(side,{kind:"recruit",type:rosterFor(factions[side])[4]});
         for (let i=0;i<240;i++) match.advance();
         for (const [index,state] of match.states().entries()) {
@@ -60,6 +63,7 @@ for (const {id:map,name:title,sites,layout} of variants) {
           assert.deepEqual(state.factions,factions);
           assert.equal(state.map,map);
           assert.equal(state.layout,layout);
+          assert.equal(state.upgrades[2],1);
           assert.equal(state.units.at(-1)[2],rosterFor(factions[side])[4]);
         }
         const next=nextLayout(map,match.layout);
@@ -189,7 +193,7 @@ test("both duel seats receive hammer stuns in sight without sharing translated t
     assert.ok(validState(sent,side));
     const local=startView(side,sent);
     assert.deepEqual(local.events.filter(e=>e.kind==="hammer"),[{kind:"hammer",x:1,z:0}]);
-    assert.equal(local.army(1).at(-1).stun,.8);
+    assert.equal(local.army(1).at(-1).stun,1);
   }
   smith.x=-20;
   assert.ok(!wire(b,0).events.some(e=>e.kind==="hammer"),"the stun event cannot leak through fog");

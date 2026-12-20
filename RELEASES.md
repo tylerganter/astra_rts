@@ -1,6 +1,12 @@
 # Bloom vs Gloam releases
 
+## V4.3.0 · Desert courts and two castle unlocks
+
+Dune fields fennecs, jerboas, scarab riders and desert owls. Gloam’s first four squads take their shapes from mushrooms and night creatures. Castle I unlocks the fifth recruit, Castle II the sixth. Both are more expensive and stronger in combat. The forge shows the two unlocks in English and Italian. Protocol 15 keeps the new prices and recruitment rules consistent across players.
+
 ## V4.2.0 · Breach and capture
+
+Game commit `915208deaaed28cc60f0f027b0d3d94d859fe716` and blog commit `ba9cf341429b8796ef0490893f3bef9fafbb7d0f` are the rollback point before the two recruitment tiers.
 
 Enemy sites need a siege before a claim. Capture a neutral flag or grove to get a small garrison. A paid watchtower adds a ballista, a larger health pool and vision. The ramparts crumble under attack and repair between fights. Castles start with 1,675 HP. Protocol 14 adds targeted site attacks and hides garrison health outside your sight.
 

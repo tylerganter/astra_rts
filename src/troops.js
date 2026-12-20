@@ -86,7 +86,7 @@ function footsoldier(g,u,idle,walk,lift,strike,lean,look,turn,facing) {
   } else if (u.type==="bow") {
     place(g.head,pose(torso,0,1.13,.024,twirl,nod*.886,.056*walk));
     const braced=tint.g>0;
-    place(g.weapon,pose(torso,w*(braced?.449:.357),.793,(braced?.94:.732)+.136*strike,0,
+    place(g.weapon,pose(torso,w*(braced?.449:.357),.793,(braced?.94:.838)+.136*strike,0,
       (braced?.329:.164)+.046*Math.sin(idle)+.137*strike,w*(.1-.627*Math.abs(facing))));
   } else {
     place(g.head,pose(torso,0,1.163,.037,twirl-w*.35*strike,nod,.071*walk+.146*Math.sin(idle*.865)));
@@ -98,14 +98,13 @@ function footsoldier(g,u,idle,walk,lift,strike,lean,look,turn,facing) {
 }
 
 // Strides are measured in world units. The shell glides, the frog bounds,
-// the crab walks on alternating tripods and the boar leads with one hoof.
-const pace=[2.46,2.36,4.37,3.133],footWidth=[.52,.768,.959,1,.991,.833,.58];
+// and both six-legged mounts move in alternating tripods.
+const pace=[2.46,2.36,4.37,3.424],footWidth=[.52,.768,.959,1,.991,.833,.58];
 function cavalry(g,u,idle,walk,lift,drive,spin,strike,lean,look,turn,faction) {
   const w=(u.side&1)?1:-1;
   const jump=faction===1?Math.max(0,.317*drive-.683*walk):0;
-  const bound=faction===3?.5*(drive-walk):0;
-  const bob=.02*Math.sin(idle)+.453*jump+.143*bound+.034*Math.abs(lift);
-  const pitch=faction===1?-.213*jump*lift:faction===3?-.137*lift:.023*walk;
+  const bob=.02*Math.sin(idle)+.453*jump+.034*Math.abs(lift);
+  const pitch=faction===1?-.213*jump*lift:faction===3?-.059*lift:.023*walk;
   const sway=faction===2?.071*walk:0;
   pose(base,sway,bob,.218*strike,.034*walk,pitch+.074*strike,.029*walk-sway,1,torso);
   place(g.body,torso);
@@ -122,25 +121,21 @@ function cavalry(g,u,idle,walk,lift,drive,spin,strike,lean,look,turn,faction) {
       place(g.stalk,pose(torso,.192*i,.854,.932,0,-.16+.127*Math.cos(idle*1.85+i)+.223*lift-.317*strike,
         -i*(.304+.079*Math.cos(idle+i))+.108*walk));
     }
-  } else if(faction===2) {
+  } else if(faction>=2) {
+    const beetle=faction===3;
     for(const i of sides) for(let j=-1;j<=1;j++) {
       const tripod=i*(j===0?1:-1),raise=Math.max(0,tripod*lift);
-      place(g.leg,pose(base,.566*i+sway,.448+.078*raise,.286*j-.182-.044*walk*tripod+.212*strike,
-        i*(1.572-j*.59+.435*walk*tripod),-.19*raise));
+      place(g.leg,pose(base,(beetle?.479:.566)*i+sway,.448+.078*raise,
+        (beetle?.372:.286)*j-.182-.044*walk*tripod+.212*strike,
+        i*(1.572-j*(beetle?.727:.59)+.435*walk*tripod),-.19*raise));
     }
-  } else if(faction===1) {
+  } else {
     // Kick both webbed hind feet back on takeoff. Reach with the front
     // pair on descent, then pull the hind feet under the haunches.
     const kick=Math.max(0,lift)*(.24+.76*jump),reach=Math.min(0,lift)*jump;
     for(const i of sides) {
       place(g.leg,pose(torso,i*.482,.461,.41-.122*reach,i*.217,.207*jump+.649*reach));
       place(g.leg,pose(torso,i*.482,.497,-.514-.254*kick,i*.236,1.582*kick+.81*reach,0,1.152));
-    }
-  } else {
-    for(const i of sides) for(const j of sides) {
-      const swing=j*(walk*.958-lift*.287*i),raise=Math.max(0,j*(lift*.958+walk*.287*i));
-      place(g.leg,pose(base,i*.344,.461-.042*swing*swing+.127*raise+.063*bound,
-        j*.46-.054-.098*swing+.218*strike,i*.217,.618*swing));
     }
   }
   place(g.head,pose(torso,0,1.942-.062*jump,-.093,turn+.081*Math.sin(idle),
@@ -150,12 +145,13 @@ function cavalry(g,u,idle,walk,lift,drive,spin,strike,lean,look,turn,faction) {
   const orbit=Math.sin(spin)*drive,near=Math.max(0,w*turn);
   place(g.weapon,pose(torso,w*(.465+.093*drive),1.801-.231*strike-.069*orbit,
     .538+.369*strike+.065*orbit+.06*tint.g,-w*.141*strike,.051*lift+.223*strike,w*.069,1,attach));
-  const arc=(1.191+.817*orbit+.089*Math.sin(idle))*(1-.83*Math.abs(turn));
-  const whip=-.811-.47*near+drive*(.33+.632*Math.cos(spin))+.078*Math.cos(idle*1.792);
+  const arc=(1.191+.817*orbit+.089*Math.sin(idle))*(1-.96*Math.abs(turn));
+  const whip=-.811+.30*near+drive*(.33+.632*Math.cos(spin))+.078*Math.cos(idle*1.792);
   place(g.flail,pose(attach,0,.238,.212,w*(arc*(1-strike)-.166*strike),
     whip*(1-strike)+.351*strike,.299*Math.sin(idle)+strike*1.12+.53*orbit));
-  place(g.scarf,pose(torso,0,1.622,-.354,.126*Math.sin(idle*1.234)-.137*lift,
-    .083+.213*drive+.128*Math.sin(idle*1.935)+.11*walk,w*(.411+.193*Math.cos(idle))));
+  const streamer=(faction===1 || faction===3)?.371:0;
+  place(g.scarf,pose(torso,0,1.622,-.354,.126*Math.sin(idle*1.234)-.137*lift+streamer*w,
+    .083+.213*drive+.128*Math.sin(idle*1.935)+.11*walk-streamer*.651,w*(.411+.193*Math.cos(idle))));
 }
 
 function titan(g,u,idle,walk,hop,strike,lean,look,turn) {
@@ -289,7 +285,7 @@ function copies(type,part,faction) {
   if(part==="tail") return {dragon:5,leviathan:8,phoenix:3}[type]??1;
   if(part==="thread") return 6;
   if(part==="foot") return footWidth.length;
-  if(part==="leg"&&type==="horse") return faction===2?6:4;
+  if(part==="leg"&&type==="horse") return faction>=2?6:4;
   return ["leg","ear","stalk","feelers"].includes(part)?2:1;
 }
 

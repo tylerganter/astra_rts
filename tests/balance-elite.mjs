@@ -67,12 +67,13 @@ function identity({f,type,slot}) {
   b.units=[];
   b.gold[0]=9999;
   const locked=!!b.recruitError(0,type);
-  assert.equal(locked,slot===TYPES.length+2,`${type} should be gated by roster slot`);
-  fortify(b,0,1);
+  assert.ok(locked,`${type} should require a castle upgrade`);
+  assert.equal(spec.castle,slot-TYPES.length);
+  fortify(b,0,spec.castle);
   assert.equal(b.recruitError(0,type),null);
   const u=b.spawn(0,type,-20,0);
   const unique=!!b.recruitError(0,type);
-  assert.equal(unique,locked,`${type} should be limited to one in the champion slot`);
+  assert.equal(unique,slot===TYPES.length+2,`${type} should be limited to one in the champion slot`);
   const foes=[0,2.3].map(z=>b.spawn(1,"sword",u.x+Math.min(2.4,spec.reach),z));
   const onLand=b.canHit(foes[0],u);
   b.attack(u,foes[0]);

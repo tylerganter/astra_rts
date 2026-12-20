@@ -17,7 +17,13 @@ function world(factions=[2,3],map=0) {
 }
 const same=(n,m)=>assert.ok(Math.abs(n-m)<1e-6,n+" should equal "+m);
 
-test("each faction brings a different champion and a specialist available at the opening",()=>{
+function completeCastle(b,side) {
+  b.gold[side]+=b.upgradeCost(side,"castle");
+  assert.ok(b.upgrade(side,"castle"));
+  b.advanceResearch(side,b.research[side].duration);
+}
+
+test("each faction brings a different specialist at Castle I and champion at Castle II",()=>{
   const champions=["dragon","moth","leviathan","smith"],specialists=["sage","spore","jelly","phoenix"];
   for(const faction of REALMS.keys()) {
     const b=world([faction,faction]);
@@ -28,12 +34,14 @@ test("each faction brings a different champion and a specialist available at the
     assert.equal(ROSTER[champion].elite,true);
     assert.equal(Boolean(ROSTER[champion].flying),faction<2);
     for(const side of [0,1]) {
+      assert.match(b.recruitError(side,special),/castle/);
       assert.match(b.recruitError(side,champion),/castle/);
+      completeCastle(b,side);
       assert.ok(b.recruit(side,special));
       b.gold[side]=1000;
       assert.ok(b.recruit(side,special));
       assert.equal(b.recruit(side,champion),null);
-      b.upgrades[side].castle=1;
+      completeCastle(b,side);
       assert.ok(b.recruit(side,champion));
       assert.match(b.recruitError(side,champion),/training/);
       b.train(side,30);
@@ -43,13 +51,15 @@ test("each faction brings a different champion and a specialist available at the
   }
 });
 
-test("a Sunbird can raid from the start, within pike reach and highly vulnerable to arrows",()=>{
+test("a Castle I Sunbird raids within pike reach and remains highly vulnerable to arrows",()=>{
   const b=world([3,0]);
+  assert.equal(b.recruit(0,"phoenix"),null);
+  completeCastle(b,0);
   assert.ok(b.recruit(0,"phoenix"));
   advance(b,ROSTER.phoenix.build);
   const [bird]=b.army(0);
   assert.equal(bird.type,"phoenix");
-  assert.equal(b.upgrades[0].castle,0);
+  assert.equal(b.upgrades[0].castle,1);
   assert.ok(ROSTER.phoenix.reach<ROSTER.pike.reach);
   assert.ok(ROSTER.phoenix.speed>ROSTER.horse.speed);
   bird.x=-8;bird.z=0;bird.order=null;
@@ -117,13 +127,13 @@ test("the Titan's slam stops clustered ground troops without stunning fliers or 
     b.upgrades[0].weapon=rank;
     const titan=b.spawn(0,"smith",-7,0),target=b.spawn(1,"sword",-5,0);
     const horse=b.spawn(1,"horse",-5,3),flying=b.spawn(1,"dragon",-5,1);
-    const friend=b.spawn(0,"pike",-5,-2),far=b.spawn(1,"bow",-5,-3.5);
+    const friend=b.spawn(0,"pike",-5,-2),far=b.spawn(1,"bow",-5,-ROSTER.smith.slamRadius-.1);
     horse.run=5;
     b.attack(titan,target);
     const damage=ROSTER.smith.damage*(1+rank*BUFF.weapon/100);
     same(target.max-target.hp,damage);
     same(horse.max-horse.hp,damage*.5);
-    same(horse.stun,.8);
+    same(horse.stun,1);
     assert.equal(horse.run,0);
     for(const u of [friend,far,flying]) {
       assert.equal(u.max,u.hp);
@@ -189,6 +199,8 @@ test("a duel keeps swim destinations, champion locks and raider orders intact in
     const u=b.spawn(side,"leviathan",direction(side)*-9,0);
     perform(b,side,{kind:"order",ids:[u.id],point:{x:0,z:0}});
     assert.deepEqual(u.order,{x:0,z:0});
+    assert.ok(!perform(b,1-side,{kind:"recruit",type:"phoenix"}));
+    completeCastle(b,1-side);
     assert.ok(perform(b,1-side,{kind:"recruit",type:"phoenix"}));
     assert.ok(!perform(b,1-side,{kind:"recruit",type:"smith"}));
     advance(b,2.4);

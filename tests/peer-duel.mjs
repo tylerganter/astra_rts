@@ -303,6 +303,8 @@ async function runMatch() {
   assert.ok(!JSON.stringify(signals).includes(privatePart));
   for(const m of signals) assert.ok(["HEARTBEAT","OFFER","ANSWER","CANDIDATE"].includes(m.type));
   if (alternate) {
+    await Promise.all([host,guest].map(p=>research(p,"castle",1)));
+    await Promise.all([host,guest].map((p,i)=>save(p,ROSTER[rosterFor(setup.factions[i?guestSeat:setup.side])[4]].cost)));
     for(const [page,seat] of [[host,setup.side],[guest,guestSeat]]) {
       const roster=rosterFor(setup.factions[seat]);
       for(const id of roster) assert.equal(await page.locator("#"+id).count(),1);
@@ -331,15 +333,17 @@ async function runMatch() {
   console.log("Duel started on",tabs?"two local tabs":live?"two Chrome processes via PeerJS Cloud":"two Chrome processes via isolated signaling");
   await verifyLiveSettings(guest,host);
   const canceled=await setRallyAndRefund(guest,host);
+  await Promise.all([research(guest,"castle",1),research(host,"castle",1)]);
+  await save(guest,ROSTER.spore.cost);
   await guest.tap("#spore");
   await guest.waitForSelector("#spore.training[data-queued='1']");
   assert.equal(await guest.textContent("#reserved"),"+1");
   assert.equal(await host.textContent("#reserved"),"");
   if (!tabs) assert.ok(await guest.evaluate(id=>observations.latest.queue[0][2]>id,canceled));
-  await Promise.all([research(guest,"arrow",1),research(host,"castle",1)]);
+  await Promise.all([research(guest,"arrow",1),research(host,"castle",2)]);
   if (!tabs) {
     const state=await guest.evaluate(()=>observations);
-    assert.deepEqual(state.projects,{arrow:true});
+    assert.deepEqual(state.projects,{castle:true,arrow:true});
     assert.deepEqual(state.spore[14],state.latest.rally);
     assert.ok(state.latest.rally);
   }
@@ -350,7 +354,7 @@ async function runMatch() {
   await host.waitForSelector("#dragon.training[data-queued='1']");
   assert.equal(await host.textContent("#squadCount"),"1");
   assert.equal(await host.textContent("#reserved"),"+1");
-  if (!tabs) assert.deepEqual(await guest.evaluate(()=>observations.latest.upgrades),[0,0,0,1]);
+  if (!tabs) assert.deepEqual(await guest.evaluate(()=>observations.latest.upgrades),[0,0,1,1]);
   for(const p of pages) {
     await p.waitForFunction(()=>document.querySelector("#squadCount").textContent==="2");
     assert.equal(await p.textContent("#reserved"),"");

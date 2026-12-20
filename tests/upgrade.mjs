@@ -146,9 +146,12 @@ async function checkBusy(p,id) {
 // Inspect the lock before funding a castle. The upgrade and recruit both
 // take time, and a second champion must be blocked throughout training.
 async function champion(p,faction,mobile=false) {
-  const {name,stage,beast,unit}=factions[faction];
+  const {name,stage,beast,unit,support}=factions[faction];
   const press=id=>mobile ? p.tap("#"+id) : button(p,id);
   if(!mobile) await newBattle(p,faction);
+  assert.ok(await p.locator("#"+support+" > .lock").isVisible());
+  assert.match(await p.locator("#"+support).getAttribute("data-tip"),/Requires Castle I ·/);
+  assert.match(await p.locator("#"+beast).getAttribute("data-tip"),/Requires Castle II ·/);
   await press(beast);
   assert.equal(await p.locator('.upgradeRow.attention[data-row="castle"]').count(),1);
   assert.ok((await text(p,"menu")).includes(stage));
@@ -170,6 +173,16 @@ async function champion(p,faction,mobile=false) {
     await button(p,beast);
     await checkBusy(p,"castle");
   }
+  await advance(p,1.2);
+  assert.ok(await p.locator("#"+support+" > .lock").isHidden());
+  assert.ok((await text(p,"toast")).includes(ROSTER[support].name+" unlocked!"));
+  assert.ok(await p.locator("#"+beast+" > .lock").isVisible());
+  await save(p,UPGRADES.castle.costs[1]);
+  await press(beast);
+  assert.ok((await text(p,"menu")).includes(unit));
+  await buy(p,"castle",2,mobile);
+  await advance(p,UPGRADES.castle.times[1]-1);
+  assert.ok(await p.locator("#"+beast+" > .lock").isVisible());
   await advance(p,1.2);
   assert.ok(await p.locator("#"+beast+" > .lock").isHidden());
   assert.equal(await p.locator("#upgrades").getAttribute("data-job"),"idle");
@@ -246,7 +259,15 @@ async function claimTower(p,faction) {
 async function upgrades(p,faction) {
   const {name,support}=factions[faction];
   await newBattle(p,faction);
-  await startSaving(p);
+  // Cover both projects with the income from the uncontested bridge.
+  await key(p,"x");
+  await p.mouse.click(683,faction%2?163:539);
+  await advance(p,12);
+  assert.equal(await text(p,"income"),"+"+(BASE_INCOME+SITE_INCOME)+"/s");
+  await save(p,UPGRADES.castle.costs[0]);
+  await key(p,"5");
+  await buy(p,"castle",1);
+  await advance(p,UPGRADES.castle.times[0]+.2);
   await save(p,UPGRADES.weapon.costs[0]+ROSTER[support].cost);
   await key(p,"u");
   await buy(p,"weapon",1);
@@ -272,7 +293,7 @@ async function upgrades(p,faction) {
   await buy(p,"armor",1);
   await advance(p,7.2);
   await button(p,"upgrades");
-  assert.equal(await p.locator(".levels .full").count(),2);
+  assert.equal(await p.locator(".levels .full").count(),3);
   assert.equal(await p.locator('[data-row="armor"] strong').innerText(),"Armor II");
   await key(p,"Escape");
   assert.ok(await p.locator("#menu").isHidden());
@@ -322,7 +343,7 @@ async function orders(p,faction) {
   // two tiers. Q/E open the unlearned tier, then aim its chosen spell.
   for (const [i,id] of [faction===2?"watch":"scout","meteor"].entries()) {
     for(let wave=0;wave<12 && !await p.isVisible("#powers.ready");wave++) {
-      if (await amount(p)>=ROSTER.bow.cost) await key(p,"4");
+      if (await amount(p)>=ROSTER.bow.cost) await key(p,"3");
       if (!await p.isVisible("#all.selected")) await key(p,"x");
       await key(p,"f");
       await advance(p,5);

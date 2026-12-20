@@ -107,7 +107,7 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   const selected=guest.b.army(0)[0];
   const flag={x:-10.25,z:4.5};
   guest.session.send({kind:"rally",point:flag});
-  guest.session.send({kind:"recruit",type:"sage"});
+  guest.session.send({kind:"recruit",type:"horse"});
   await until(()=>guest.b.queues[0].length===1 && guest.b.rallies[0],"private rally and training");
   assert.deepEqual(guest.b.rallies,[flag,null]);
   assert.deepEqual(host.b.rallies,[null,null]);
@@ -123,14 +123,20 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   assert.equal(guest.b.queues[0][0].id,id);
   assert.deepEqual(guest.b.rallies,[flag,null]);
   guest.session.send({kind:"cancel",index:0,id});
-  guest.session.send({kind:"recruit",type:"sage"});
+  guest.session.send({kind:"recruit",type:"horse"});
   guest.session.send({kind:"cancel",index:0,id});
   await until(()=>guest.b.queues[0][0]?.id>id,"replacement recruit with a new private ID");
   guest.session.send({kind:"cancel",index:0,id:guest.b.queues[0][0].id});
   await until(()=>!guest.b.queues[0].length && guest.b.time===host.b.time,"refunded replacement at a shared tick");
-  assert.ok(guest.b.gold[0]>=paid+ROSTER.sage.cost);
+  assert.ok(guest.b.gold[0]>=paid+ROSTER.horse.cost);
   assert.equal(guest.b.gold[0],host.b.gold[1],"the full cost is refunded once");
   const castleCost=UPGRADES.castle.costs[0],arrowCost=UPGRADES.arrow.costs[0];
+  await until(()=>host.b.gold[1]>=castleCost,"host specialist funding",10000);
+  host.session.send({kind:"upgrade",type:"castle"});
+  host.session.send({kind:"recruit",type:"spore"});
+  await until(()=>host.b.upgrades[1].castle===1,"host specialist unlock");
+  assert.deepEqual(host.b.queues[1],[],"no early specialist");
+  assert.ok(!host.b.recruited[1]);
   await until(()=>host.b.gold[1]>=ROSTER.spore.cost+arrowCost && guest.b.gold[0]>=castleCost,"early savings",10000);
   // Only legal recruits and upgrades for each commander reach the simulation.
   assert.equal(guest.session.send({kind:"recruit",type:"spore"}),true);
@@ -189,6 +195,12 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   assert.ok(guest.b.events.some(e=>e.kind==="upgrade" && e.side===0));
   assert.deepEqual(host.b.research,[null,null]);
   assert.deepEqual(guest.b.research,[null,null]);
+  await until(()=>guest.b.gold[0]>=UPGRADES.castle.costs[1],"lookout savings",10000);
+  guest.session.send({kind:"upgrade",type:"castle"});
+  guest.session.send({kind:"recruit",type:"dragon"});
+  await until(()=>guest.b.upgrades[0].castle===2,"lookout completion");
+  assert.equal(guest.b.keeps[0].max,KEEP_HP+2*BUFF.castle);
+  assert.equal(guest.b.queues[0].length,0);
   await until(()=>guest.b.gold[0]>=ROSTER.dragon.cost,"dragon savings",10000);
   guest.session.send({kind:"recruit",type:"dragon"});
   await until(()=>guest.b.queues[0][0]?.type==="dragon","dragon training");
@@ -270,14 +282,17 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
     assert.ok(p.b.events.some(e=>e.kind==="build" && e.side===0));
     assert.ok(p.b.events.some(e=>e.kind==="built" && e.side===0));
   }
-  await until(()=>host.b.gold[1]>=castleCost && guest.b.gold[0]>=ROSTER.sage.cost+ROSTER.bow.cost+arrowCost,"rematch savings",10000);
+  await until(()=>host.b.gold[1]>=castleCost && guest.b.gold[0]>=castleCost,"rematch castle funding",10000);
+  for(const p of [host,guest]) p.session.send({kind:"upgrade",type:"castle"});
+  await until(()=>host.b.upgrades[1].castle===1 && guest.b.upgrades[0].castle===1,"rematch catapults");
+  await until(()=>host.b.gold[1]>=UPGRADES.castle.costs[1] && guest.b.gold[0]>=ROSTER.sage.cost+ROSTER.bow.cost+arrowCost,"rematch savings",10000);
   host.session.send({kind:"upgrade",type:"castle"});
   guest.session.send({kind:"recruit",type:"sage"});
   guest.session.send({kind:"recruit",type:"bow"});
   guest.session.send({kind:"upgrade",type:"arrow"});
   await until(()=>guest.b.queues[0].length===2,"two-unit queue");
   assert.deepEqual(guest.b.queues[0].map(x=>x.type),["sage","bow"]);
-  await until(()=>host.b.upgrades[1].castle===1 && host.b.gold[1]>=ROSTER.moth.cost,"moth unlock and savings",10000);
+  await until(()=>host.b.upgrades[1].castle===2 && host.b.gold[1]>=ROSTER.moth.cost,"moth unlock and savings",10000);
   host.session.send({kind:"recruit",type:"moth"});
   await until(()=>host.b.army(1).at(-1).type==="moth" && guest.b.army(0).at(-1).type==="bow","rematch creatures");
   assert.deepEqual(guest.b.army(0).map(u=>u.type),["sword","sage","bow"]);

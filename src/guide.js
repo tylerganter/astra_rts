@@ -88,8 +88,9 @@ function training(touch) {
 }
 
 function upgrades(player) {
-  const champion=signature(player)[1],beast=strong(unitName(champion));
-  const price=ROSTER[champion].cost,cost=UPGRADES.castle.costs[0];
+  const [special,champion]=signature(player),beast=strong(unitName(champion)),expert=strong(unitName(special));
+  const [cost,finalCost]=UPGRADES.castle.costs,price=ROSTER[champion].cost;
+  const second=strong(techName("castle",2));
   const weapon=strong(upgradeName("weapon")),armor=strong(upgradeName("armor"));
   const spark=strong(techName("arrow",1)),acid=strong(techName("arrow",2));
   const castle=strong(upgradeName("castle")),first=strong(techName("castle",1)),sight=CASTLE_SIGHT.join(" → ");
@@ -102,8 +103,8 @@ function upgrades(player) {
       `Le ${spark} aumentano del ${BUFF.arrow}% i danni degli arcieri. Le ${acid} portano il bonus al ${2*BUFF.arrow}% e infliggono alle truppe ${BUFF.acid} danni extra al secondo per ${BUFF.acidDuration} secondi. Ogni colpo rinnova l’effetto.`)+
     paragraph(`${castle} adds ${BUFF.castle} health, ${BUFF.bolt} damage and ${BUFF.reach} range per level. The first level adds twin catapults that hit nearby ground troops. The second raises a lookout. Sight increases at both levels (${sight}).`,
       `Ogni livello di ${castle} aggiunge ${BUFF.castle} punti vita, ${BUFF.bolt} danni per colpo e ${BUFF.reach} di gittata. Il primo aggiunge due catapulte che colpiscono anche i nemici a terra vicini. Il secondo innalza una torre di vedetta. La visuale aumenta a ogni livello (${sight}).`)+
-    paragraph(`Spend ${cost} gold on ${first}. Once it’s ready, recruit a ${beast} for ${price} gold. You can field one at a time.`,
-      `Investi ${cost} monete d’oro in ${first}. A lavori finiti puoi reclutare ${champion==="moth"?"la":"il"} ${beast} per ${price} monete. Puoi schierare un solo campione alla volta.`);
+    paragraph(`${first} (${cost} gold) unlocks ${expert} for ${ROSTER[special].cost} gold. ${second} (${finalCost} gold) unlocks ${beast} for ${price} gold. You can field one champion at a time.`,
+      `${first} (${cost} oro) sblocca ${expert} per ${ROSTER[special].cost} oro. ${second} (altri ${finalCost} oro) sblocca ${beast} per ${price} oro. Puoi schierare un solo campione alla volta.`);
 }
 
 function towersAndSpells(touch,tide) {

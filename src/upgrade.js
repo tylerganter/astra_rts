@@ -8,7 +8,7 @@ const $=id=>document.getElementById(id);
 const symbols={weapon:"sword",arrow:"bow",armor:"shield",castle:"keep"};
 const levels=["","I","II"];
 const steps=(level,working)=>[1,2].map(n=>'<i class="'+(level>=n?"full":working && n===level+1?"pending":"")+'"></i>').join("");
-const beast=side=>unitName(rosterFor(side)[5]);
+const unlock=(side,level)=>unitName(rosterFor(side)[3+level]);
 export const techName=(id,level)=>id==="arrow"
   ? level===1?t("Spark arrows","Frecce scintillanti"):t("Acid arrows","Frecce acide")
   : upgradeName(id)+" "+levels[level];
@@ -22,8 +22,8 @@ function describe(id,side,level) {
     case "arrow": return level===1 ? "+"+BUFF.arrow+t("% archer damage.","% danni degli arcieri.") :
       "+"+2*BUFF.arrow+t("% total damage. Acid burns for "+BUFF.acid+" HP/s for "+BUFF.acidDuration+"s.",
         "% danni totali. L’acido infligge "+BUFF.acid+" danni/s per "+BUFF.acidDuration+"s.");
-    case "castle": return (level===1?t("Catapults + ","Catapulte + ")+beast(side)+". ":
-      t("Raise the lookout. ","Innalza la vedetta. "))+
+    case "castle": return (level===1?t("Catapults","Catapulte"):t("Lookout","Vedetta"))+
+      " + "+unlock(side,level)+". "+
       "+"+level*BUFF.castle+t(total+" HP, sight "," PV"+total+", visuale ")+CASTLE_SIGHT[level]+".";
   }
 }
@@ -59,8 +59,7 @@ export function upgradeComplete(game,event) {
   const {upgrade:id,level}=event,side=game.b.factions[event.side];
   const label=techName(id,level);
   const result=id!=="castle"?t(" equipped!"," · Potenziamento attivo!"):
-    level===1?" · "+beast(side)+t(" unlocked!",side===1?" sbloccata!":" sbloccato!"):
-      t(" · Sight expanded!"," · Visuale ampliata!");
+    t(" · "+unlock(side,level)+" unlocked!"," · Ora puoi reclutare "+unlock(side,level)+"!");
   game.notify(label+result,2300);
 }
 
