@@ -51,6 +51,7 @@ nav {right:var(--right);display:flex;gap:clamp(6px,.67vw,12px);align-items:cente
 .wealth strong,.supply strong {line-height:1}
 .wealth .icon {width:1.23em;height:1.23em}
 #income {font-size:.78em;color:#9bfdac}
+#income.raided {color:#ffad81;text-decoration:underline dotted;text-underline-offset:3px}
 .supply {margin-left:.78em;padding-left:.78em;height:49%;border-left:1.5px solid #ab74c5}
 .supply .icon {color:var(--accent)}
 .supply span {font-size:.86em;margin-left:-.2em;color:#e9cfee}
@@ -255,7 +256,12 @@ dialog .medallion {display:grid;place-items:center;margin:0 auto 15px;width:76px
   #commandDeck:has(#orders:not([hidden])) #all::after {content:attr(data-short);font:700 13px var(--body)}
   #orders .smallAction {font-size:13px}
   #orders {gap:5px}
-  #attack span {display:none}
+  /* This button commits an immediate attack on the enemy keep. Keep the
+     destination legible even alongside two powers in portrait. */
+  #orders #attack {display:grid;grid-template-rows:1fr 1fr;column-gap:4px;row-gap:0;line-height:1}
+  #orders #attack .icon {grid-row:1 / 3;grid-column:1}
+  #attack b {align-self:end;grid-column:2}
+  #attack span {align-self:start;grid-column:2;margin-left:0}
   #spells {gap:6px}
 }
 @media(max-width:485px) {
@@ -267,7 +273,6 @@ dialog .medallion {display:grid;place-items:center;margin:0 auto 15px;width:76px
   #orders #hold {width:40px}
   #hold span {display:none}
   #orders .icon {width:17px;height:17px}
-  #orders #attack {gap:4px}
   #commandDeck:has(#orders:not([hidden])) #spells .round {width:min(var(--orb),12.7vw);height:min(var(--orb),12.7vw)}
   dialog {padding:24px 13px 18px}
   .upgradeRow {padding:10px 6px;gap:7px}

@@ -164,13 +164,13 @@ test("healing and ward work only inside their rings and never revive a fallen sq
   u.hp=far.hp=95;
   cast(b,0,"heal",u);
   advance(b,3);
-  close(u.hp,170);close(far.hp,95);
+  close(u.hp,131);close(far.hp,95);
   cast(b,0,"ward",u);
   b.hurt(u,100);b.hurt(far,100);
-  close(u.hp,120);close(far.hp,0);
+  close(u.hp,81);close(far.hp,0);
   advance(b,9);
-  close(u.hp,195);close(far.hp,0);
-  b.hurt(u,100);close(u.hp,95);
+  close(u.hp,117);close(far.hp,0);
+  b.hurt(u,100);close(u.hp,17);
 });
 
 test("Hallucinations waste alternating attacks for enemies in the mist",()=>{

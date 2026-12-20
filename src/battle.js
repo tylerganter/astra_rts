@@ -34,7 +34,7 @@ const schools=[
 ];
 export const powerChoices=side=>schools[side];
 export const MAGIC = {
-  heal: {name:"Healing Grove",radius:5.5,cd:34,duration:6},
+  heal: {name:"Healing Grove",radius:5.5,cd:34,duration:6,healing:12},
   scout: {name:"Lantern Sight",radius:10,cd:26,duration:14},
   mirage: {name:"Hallucinations",radius:5.5,cd:34,duration:5},
   roots: {name:"Entangling Roots",radius:5,cd:39,duration:4},
@@ -230,7 +230,9 @@ export class Battle {
     this.nextBuy=0;
     this.nextSpell=14;
     this.nextBeast=0;
-    this.nextUpgrade=[115,55,25][difficulty];
+    // On Easy an early castle and flier can pin a new player in a long
+    // defensive loop. Give them time to learn the sites before fortifying.
+    this.nextUpgrade=[210,55,25][difficulty];
     this.nextTower=[70,55,45][difficulty];
     this.nextScout=[28,13,6][difficulty];
     this.wave=0;
@@ -466,7 +468,7 @@ export class Battle {
       const target=name==="heal" ? z.side : 1-z.side;
       for (const u of this.units) {
         if (u.side!==target || !u.hp || distance(z,u)>MAGIC[name].radius) continue;
-        if (name==="heal") u.hp=Math.min(u.max,u.hp+25*span);
+        if (name==="heal") u.hp=Math.min(u.max,u.hp+MAGIC.heal.healing*span);
         else if (name==="stampede") {
           // One contact per squad as the front sweeps through the circle.
           if (ROSTER[u.type].flying || z.trampled?.has(u.id)) continue;
@@ -1025,7 +1027,8 @@ export class Battle {
         for (const u of troop) u.order={target:foe};
         this.wave++;
       }
-      this.nextWave=this.time+(regroup?3:[39,22,16][this.difficulty]);
+      const easyInterval=this.points[side]>=POWER_TIERS.at(-1) ? 25 : 39;
+      this.nextWave=this.time+(regroup?3:[easyInterval,22,16][this.difficulty]);
     }
     for (const u of units) {
       if (u.order || u.target) continue;

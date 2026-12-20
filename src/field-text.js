@@ -12,6 +12,17 @@ export const economyTip=()=>t(
   "Your castle earns "+BASE_INCOME+" gold/s. Each bridge flag or grove you hold uncontested adds "+SITE_INCOME+" gold/s.",
   "Il castello rende "+BASE_INCOME+" oro/s. Ogni bandiera o bosco d’oro che controlli senza nemici vicini aggiunge "+SITE_INCOME+" oro/s."
 );
+export const startHint=()=>t("Move a squad or recruit to start","Muovi una squadra o recluta per iniziare");
+export function goldBreakdown(b) {
+  const income=b.income(b.player);
+  const bonus=income-BASE_INCOME;
+  const blocked=b.towers.filter(s=>s.side===b.player && s.contested).length*SITE_INCOME;
+  const base=t(`Castle +${BASE_INCOME}/s · Groves and flags +${bonus}/s`,
+    `Castello +${BASE_INCOME}/s · Boschi e bandiere +${bonus}/s`);
+  if(blocked) return base+t(`. Drive off raiders to recover ${blocked} gold/s.`,
+    `. Respingi gli assalitori per recuperare ${blocked} oro/s.`);
+  return base+t(`. Each new site adds ${SITE_INCOME} gold/s.`,`. Ogni nuovo sito rende ${SITE_INCOME} oro/s in più.`);
+}
 export function cardTip(type) {
   return unitName(type)+" · "+ROSTER[type].build+t("s to train · ","s di addestramento · ")+unitHint(type);
 }
@@ -31,7 +42,7 @@ export function fieldText(game) {
   document.title=document.querySelector("h1").textContent=t("AI is getting ridiculous!","L’IA sta esagerando!");
   label("world",t("Battlefield","Campo di battaglia"));
   label("field",t("Select squads and issue orders here","Seleziona le squadre e impartisci ordini"));
-  document.querySelector(".wealth").dataset.tip=t("Gold • ","Oro • ")+economyTip();
+  $("treasure").dataset.tip=t("Gold • ","Oro • ")+economyTip();
   const timer=$("clock").parentElement;
   timer.dataset.tip=economyTip();
   timer.setAttribute("aria-label",t("Battle time and gold income","Tempo di battaglia ed entrate in oro"));
@@ -42,7 +53,6 @@ export function fieldText(game) {
   for(const [id,text] of [["in",t("Zoom in","Ingrandisci")],["out",t("Zoom out","Riduci")]]) label(id,text,text);
   const recruit=t("Recruit troops","Recluta truppe");
   label("barracks",recruit);
-  $("caption").querySelector("span").textContent=recruit;
   label("actions",t("Orders and powers","Ordini e poteri"));
   $("all").dataset.short=t("All","Tutte");
   label("attack",t("Attack keep","Attacca il castello"),t("March on the enemy keep • F","Marcia sul castello nemico • F"));

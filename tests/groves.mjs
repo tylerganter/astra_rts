@@ -22,6 +22,11 @@ try {
     await p.route("**/*",r=>r.fulfill({contentType:"text/html",body:html}));
     await p.goto("https://groves.invalid/");
     await p.evaluate(()=>document.fonts.ready);
+    const act=touch?"tap":"click";
+    await p.locator("#treasure")[act]();
+    assert.match(await p.textContent("#toast"),lang==="it"?/recluta per iniziare.*6 oro.*2 oro/:/recruit to start.*6 gold.*2 gold/);
+    assert.equal(await p.evaluate(()=>game.b.started),false,"Reading gold should not start a match");
+    assert.equal(await p.textContent("#income"),"+8/s");
     const session=touch?await p.context().newCDPSession(p):null;
     const press=async ([x,y])=>{
       assert.equal(await p.evaluate(({x,y})=>document.elementFromPoint(x,y)?.id,{x,y}),"field",width+" "+[x,y]);
@@ -101,6 +106,11 @@ try {
       assert.ok(accessible,tag+" crowded grove");
       assert.match(await p.textContent("#siteName"),/Income paused|Entrate sospese/);
       if(!side) await p.screenshot({path:out+"/"+tag+".png"});
+      assert.ok(await p.locator("#income").evaluate(el=>el.classList.contains("raided")));
+      assert.equal(await p.textContent("#income"),"+6/s");
+      await p.locator("#treasure")[act]();
+      assert.match(await p.textContent("#toast"),lang==="it"?/recuperare 2 oro/:/recover 2 gold/);
+      assert.equal(await p.evaluate(()=>game.site.index),own,tag+" keep the site open");
     }
     await p.close();
   }

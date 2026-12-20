@@ -18,9 +18,9 @@
   <header>
     <div id="resources" class="panel">
       <div class="round crest"><div class="magic lion"></div></div>
-      <div class="wealth" data-tip="">
+      <button class="wealth" id="treasure" type="button" data-tip="">
         <i data-icon="coin"></i><strong id="goldCount">180</strong><span id="income">+8/s</span>
-      </div>
+      </button>
       <button id="supply" class="supply" aria-label="Manage reinforcements" aria-haspopup="dialog" data-tip="Training queue and rally point">
         <i data-icon="people"></i><strong id="squadCount">1</strong><b id="reserved"></b><span>/10</span>
       </button>
@@ -56,7 +56,7 @@
     <button id="all" class="action primary" data-tip="Select all squads • A"><i data-icon="flag"></i><span>Select all</span><kbd>A</kbd></button>
   </section>
   <div id="orders" hidden>
-    <button id="attack" aria-label="Attack keep" class="smallAction" data-tip="March on the enemy keep • F"><i data-icon="sword"></i><b>Attack</b><span> keep</span></button>
+    <button id="attack" aria-label="Attack keep" class="smallAction" data-tip="March on the enemy keep • F"><i data-icon="keep"></i><b>Attack</b><span> keep</span></button>
     <button id="hold" aria-label="Hold position" class="smallAction" data-tip="Stop and guard this position • H"><i data-icon="shield"></i><span>Hold</span></button>
     <button id="clear" class="smallAction" aria-label="Clear selection"><i data-icon="close"></i></button>
   </div>
@@ -64,6 +64,7 @@
   </div>
   <aside id="sitePanel" class="panel" aria-label="Site" hidden>
     <div><strong id="siteName"></strong><span id="siteEffect"></span></div>
+    <button class="smallAction primary" id="defendSite" data-tip="" hidden><i data-icon="shield"></i><span>Defend here</span></button>
     <button class="smallAction" id="buildTower">Build tower <span><i data-icon="coin"></i><b id="towerPrice"></b></span></button>
     <button class="round" id="closeSite" aria-label="Dismiss site"><i data-icon="close"></i></button>
   </aside>

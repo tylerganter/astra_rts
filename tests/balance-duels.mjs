@@ -4,6 +4,7 @@ import {planPower} from "./strategy-powers.mjs";
 //   node tests/balance-duels.mjs src/battle.js --tag=candidate
 //   node tests/balance-duels.mjs --full --seconds=300 --tag=stress
 //   node tests/balance-duels.mjs --cases=waves,magic --plans=sword,bow,mixed
+//   node tests/balance-duels.mjs --cases=magic,mass,pulse --path=1 --tag=faction
 //   node tests/balance-duels.mjs --probes
 //   node tests/balance-duels.mjs --full --cases=rush,waves,magic --seconds=900 --tag=long
 // All full matches use legal commands and unmodified initial resources.
@@ -18,8 +19,10 @@ import {parseArgs} from "node:util";
 
 const {positionals,values:opts}=parseArgs({allowPositionals:true,options:{
   full:{type:"boolean"},probes:{type:"boolean"},seconds:{type:"string",default:"300"},
-  tag:{type:"string"},plans:{type:"string"},cases:{type:"string"}
+  tag:{type:"string"},plans:{type:"string"},cases:{type:"string"},path:{type:"string",default:"0"}
 }});
+assert.match(opts.path,/^[0-3]$/,"Select a power path from 0 through 3");
+const powerPath=Number(opts.path);
 const engine=positionals[0]||"src/battle.js";
 const {Battle,ROSTER,MAX_SQUADS,MAGIC,distance,rosterFor,DRAW=-1}=await import(pathToFileURL(resolve(engine)));
 const hz=30,dt=1/hz,seconds=Number(opts.seconds);
@@ -105,7 +108,7 @@ function controller(b,side,name) {
       if(group.length) { b.command(group,null,b.keeps[other]); waves++; }
     },
     magic(casts) {
-      const cast=planPower(b,side,MAGIC,distance,0);
+      const cast=planPower(b,side,MAGIC,distance,powerPath);
       if(cast) casts.push(cast);
     },
     summary() {return {trained,waves,built};}
@@ -242,7 +245,7 @@ console.table(diagnostics.ties);
 console.table(diagnostics.sieges);
 console.table(diagnostics.collisions);
 await mkdir("test-output",{recursive:true});
-const save=()=>writeFile(path, JSON.stringify({engine,seconds,plans,cases,rows,diagnostics}));
+const save=()=>writeFile(path, JSON.stringify({engine,seconds,plans,cases,powerPath,rows,diagnostics}));
 let wallMs=0;
 if(!opts.probes) for(const profile of cases) {
   const start=performance.now(),offset=rows.length;

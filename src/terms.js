@@ -15,7 +15,7 @@ const units={
 };
 const stages=["Forte di Wildwave","Sala di Roseglass"];
 const spells={
-  heal:["Bosco curativo","Heal allies over time while they stay in the grove.","Cura gli alleati finché restano nel bosco."],
+  heal:["Bosco curativo",`Allies in the grove recover ${MAGIC.heal.healing} HP per second.`,`Nel bosco gli alleati recuperano ${MAGIC.heal.healing} PV al secondo.`],
   scout:["Lanterna magica","See through the shroud, even deep behind enemy lines.","Svela la zona anche oltre le linee nemiche."],
   mirage:["Allucinazioni","Enemies in the mist waste every other attack on decoys.","Nella nebbia, i nemici sprecano un attacco su due contro illusioni."],
   roots:["Radici avvolgenti","Trap enemy ground troops and damage them over time.","Immobilizza e ferisce le truppe nemiche a terra."],

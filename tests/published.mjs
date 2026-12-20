@@ -61,6 +61,9 @@ try {
     await frame.locator("button.time")[act]();
     assert.match(await frame.locator("#toast").innerText(),/6 gold.*2 gold/);
     assert.equal(await frame.locator("#income").innerText(),"+8/s");
+    await frame.locator("#treasure")[act]();
+    assert.match(await frame.locator("#toast").innerText(),/recruit to start/);
+    assert.equal(await frame.locator("#clock").innerText(),"00:00");
     await frame.locator("#powers")[act]();
     assert.equal(await frame.locator(".powerPath button").count(),4);
     assert.ok(await frame.locator('[data-learn="heal"]').isDisabled());

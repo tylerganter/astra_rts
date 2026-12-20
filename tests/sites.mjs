@@ -11,6 +11,57 @@ const browser=await launchChrome(["--enable-unsafe-swiftshader"]),errors=[];
 const sizes=[[290,454],[320,568],[360,675],[375,667],[390,844],[412,915],
   [600,800],[768,1024],[523,296],[568,320],[672,366],[672,448],[844,390],
   [915,412],[1024,768],[1366,768],[1439,832]];
+
+// Exercise the same button that a player taps. Site selection must not
+// interrupt a hold or buy a tower. Only the shield should send the army.
+async function defend(p,tap,name,lang,shot) {
+  for(const [index,stage] of [[2,"grove"],[0,"flag"],[0,"building"],[0,"tower"]]) {
+    const info=await p.evaluate(({index,stage})=>{
+      const {b}=game,site=b.towers[index];
+      Object.assign(site,{contested:stage!=="flag",built:stage==="tower",remaining:stage==="building"?3:0});
+      game.hold();
+      game.site.open(site);
+      const panel=document.querySelector("#sitePanel"),defend=document.querySelector("#defendSite");
+      const r=panel.getBoundingClientRect(),button=defend.getBoundingClientRect();
+      const center=[button.x+button.width/2,button.y+button.height/2].map(Math.round);
+      return {
+        center,point:{x:site.x,z:site.z},gold:b.gold[b.player],build:!document.querySelector("#buildTower").hidden,
+        label:defend.getAttribute("aria-label"),hint:defend.dataset.tip,
+        holding:[...game.selected][0].hold,
+        size:[panel.clientWidth,panel.scrollWidth,panel.clientHeight,panel.scrollHeight,defend.offsetWidth,defend.offsetHeight],
+        fits:r.left>=0 && r.top>=0 && r.bottom<=innerHeight && r.right<=innerWidth &&
+          panel.scrollWidth<=panel.clientWidth+1 && panel.scrollHeight<=panel.clientHeight+1 &&
+          defend.offsetWidth>=34 && defend.offsetHeight>=34 && defend.contains(document.elementFromPoint(...center))
+      };
+    },{index,stage});
+    const tag=name+" "+stage;
+    if(!info.fits) errors.push([tag,"site panel fit",info.size]);
+    assert.ok(info.holding && info.hint,tag+" "+JSON.stringify(info));
+    assert.equal(info.label,lang==="it"?"Difendi qui":"Defend here",tag);
+    assert.equal(info.build,stage==="flag",tag);
+    if(stage==="grove") await shot("-defend");
+    await tap(info.center);
+    const after=await p.evaluate(()=>{
+      const [squad]=game.selected;
+      return {point:squad.order,holding:squad.hold,gold:game.b.gold[game.b.player],panel:game.site.index};
+    });
+    assert.deepEqual(after,{point:info.point,holding:false,gold:info.gold,panel:null},tag);
+  }
+  const guard=await p.evaluate(()=>{
+    const {b}=game,site=b.towers[0],button=document.querySelector("#defendSite");
+    Object.assign(site,{contested:false,built:false});
+    b.towers[2].contested=false;
+    game.select([]);game.site.open(site);
+    const hidden=button.hidden;
+    game.all();game.hold();game.site.open(site);
+    site.side=b.enemy; // Lost since the last HUD update.
+    button.click();
+    const safe=game.site.index===null && [...game.selected][0].hold;
+    site.side=b.player;
+    return {hidden,safe};
+  });
+  assert.deepEqual(guard,{hidden:true,safe:true},name);
+}
 try {
   for(const [lang,mobile] of [["it",true],["en",false]]) {
     const p=await browser.newPage({isMobile:mobile,hasTouch:mobile});
@@ -102,6 +153,7 @@ try {
         });
         assert.equal(await p.evaluate(()=>game.overlay.hovered?.type),undefined);
       }
+      if([290,320,390,523,672,844,1366].includes(width)) await defend(p,tap,name,lang,shot);
       if(width===844 || width===390) {
         // A pole can extend past the top (landscape) or side (portrait)
         // of the viewport while the deck and its garrison are still here.
@@ -130,4 +182,4 @@ try {
   }
 } finally {await browser.close()}
 assert.deepEqual(errors,[]);
-console.log("Flag and grove switching preserved the army and gold across",sizes.length,"screen sizes in both languages.");
+console.log("Friendly site inspection preserved orders across",sizes.length,"screen sizes in both languages. Defend here sent troops without spending gold.");

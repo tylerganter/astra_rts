@@ -21,8 +21,18 @@ export class SitePanel {
     this.game=game;
     this.panel=$("sitePanel");
     this.button=$("buildTower");
+    this.defend=$("defendSite");
     $("closeSite").onclick=()=>this.close();
     $("towerPrice").textContent=TOWER.cost;
+    this.defend.onclick=()=>{
+      // Recheck ownership and selection on release. The site can fall
+      // between a finger pressing the shield and the resulting click.
+      this.refresh();
+      if(this.index===null || this.defend.hidden || this.defend.disabled) return;
+      const {x,z}=game.b.towers[this.index];
+      this.close();
+      game.command({x,z});
+    };
     this.button.onclick=()=>{
       const {b,session,blocked}=game;
       if(blocked || b.winner!==null || this.index===null || b.towers[this.index]?.grove) return;
@@ -53,8 +63,18 @@ export class SitePanel {
     const {b,now,blocked}=this.game;
     const site=b.towers[this.index];
     if(!site || site.side!==b.player || b.winner!==null || now>this.until) return this.close();
-    const title=site.grove?t("Gold grove","Bosco d’oro"):t("Bridge flag","Bandiera del ponte");
+    const title=site.grove?t("Gold grove","Bosco d’oro"):site.built?t("Watchtower","Torre di guardia"):t("Bridge flag","Bandiera del ponte");
     if(this.panel.getAttribute("aria-label")!==title) this.panel.setAttribute("aria-label",title);
+    this.defend.hidden=!this.game.selected.size;
+    this.defend.disabled=blocked;
+    const label=t("Defend here","Difendi qui");
+    if(this.defend.getAttribute("aria-label")!==label) {
+      const hint=t("Send selected squads to defend this site","Invia le squadre selezionate a difendere questa postazione");
+      this.defend.setAttribute("aria-label",label);
+      this.defend.setAttribute("aria-description",hint);
+      this.defend.dataset.tip=hint;
+      put(this.defend.querySelector("span"),label);
+    }
     if(site.grove) {
       this.button.hidden=this.button.disabled=true;
       put($("siteName"),groveName(site));
@@ -63,9 +83,9 @@ export class SitePanel {
       return;
     }
     const need=Math.max(0,TOWER.cost-Math.floor(b.gold[b.player]));
-    this.button.hidden=site.built || !!site.remaining;
+    this.button.hidden=site.built || !!site.remaining || (site.contested && !this.defend.hidden);
     this.button.disabled=blocked || site.contested || need>0;
-    put($("siteName"),site.built?t("Watchtower","Torre di guardia"):
+    put($("siteName"),site.built?title:
       site.remaining?t("Building · ","Costruzione · ")+Math.ceil(site.remaining)+"s":
         t("Flag claimed · ","Bandiera presa · ")+rate(site));
     // Short embeds put the build action just above the far keep.

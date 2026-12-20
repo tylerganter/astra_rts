@@ -4,7 +4,7 @@ import {mkdir} from "node:fs/promises";
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 import {launchChrome} from "./peer-browser.mjs";
-import {ROSTER} from "../src/battle.js";
+import {BASE_INCOME,ROSTER,SITE_INCOME} from "../src/battle.js";
 
 const url=pathToFileURL(resolve(process.env.FILE||"index.html")).href;
 const output=process.env.SCREENSHOTS;
@@ -116,7 +116,7 @@ async function check(mobile) {
   assert.deepEqual(await rows.locator("strong").allTextContents(),[ROSTER.sword.name,ROSTER.bow.name]);
   await shot("reinforcements");
   const balance=await gold("#armyGold");
-  assert.equal(balance,remaining+Math.floor(1.2*6));
+  assert.equal(balance,remaining+Math.floor(1.2*(BASE_INCOME+SITE_INCOME)));
   await advance(3);
   assert.equal(await gold("#armyGold"),balance);
   await refund(1);
@@ -146,7 +146,7 @@ async function check(mobile) {
   assert.equal(await text("#squadCount"),"2");
   assert.equal(await text("#reserved"),"");
   await advance(13);
-  assert.equal(await text("#income"),"+7/s");
+  assert.equal(await text("#income"),"+"+(BASE_INCOME+2*SITE_INCOME)+"/s");
   assert.match(await text("#siteName"),/flag claimed/i);
   await shot("rally-capture");
 
@@ -162,6 +162,17 @@ async function check(mobile) {
   await open();
   assert.deepEqual(await ids(),[]);
   assert.ok(await page.locator("#clearRally").isHidden());
+  // A shortfall notice follows the same displayed balance as the card.
+  // Buy a 140-gold rider, then try to buy a 70-gold sword squad.
+  await press("#armyBack");
+  await press("#horse");
+  await press("#sword");
+  assert.equal(await text("#toast"),"Need 30 more gold");
+  await advance(3.6);
+  assert.equal(await text("#toast"),"Need "+(ROSTER.sword.cost-await gold())+" more gold");
+  await advance(.6);
+  assert.ok(await gold()>=ROSTER.sword.cost);
+  assert.equal(await page.locator("#toast.show").count(),0);
   await page.close();
   console.log(mode+" rally placement, queue refunds, automatic bridge capture and game reset passed.");
 }

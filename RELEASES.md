@@ -28,8 +28,14 @@ git push origin main
 
 ## V2.0.0
 
-Local tag `v2.0.0` corresponds to blog commit `894686f9ac848834abd2307ed91a422aac3b56b1`. The web build SHA-256 is `dbce4bbda6e1e33f97a86185121b0578887587e98073b48b9620e603026d69de`.
+Local tag `v2.0.0` points to `5f9dfa9ac9b80b1f18fa4cc80a577698cafd7dc1` and corresponds to blog commit `894686f9ac848834abd2307ed91a422aac3b56b1`. The web build SHA-256 is `dbce4bbda6e1e33f97a86185121b0578887587e98073b48b9620e603026d69de`.
 
 Two bridge flags and two gold groves fund the battle. Fighting unlocks four permanent choices per match. Attacking squads gain a siege bonus each tier. The old automatic Eclipse damage rule is retired. Total Eclipse is now a Gloam power that temporarily suppresses defensive fire.
 
 The normal play link, blog embed and QR invitations use the current game. V1 remains separately playable. Both players should load the same version before making a fresh room. V2 uses duel protocol 6. A V1 invite opens the V1 page.
+
+## V2.0.1
+
+Local tag `v2.0.1` matches blog commit `dcb5f5d5575a896aa12479bc9662f44dc91a88e9`. The web build SHA-256 is `bd2d67df8218d050db687ab4233bc01eb490dca5a109dd06e4fba915091f6fea`.
+
+This release adds **Defend here**, an income breakdown, opening hints and a clearer attack command. It also adjusts Healing Grove and the Easy bot's fortifications and wave timing. The [balance report](BALANCE.md) includes reproducible comparisons. To undo only this patch in the blog repository, use the same restore procedure above with source `894686f9ac848834abd2307ed91a422aac3b56b1` and only `assets/bloom-vs-gloam.html`. Compare the restored asset with the V2.0.0 hash.

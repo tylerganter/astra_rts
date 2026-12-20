@@ -14,7 +14,7 @@ A Three.js skirmish between Bloom and Gloam. Destroy the other castle to win. So
 - Use the portraits to train squads. Hover or press and hold to inspect a unit. Tap the squad count to set a rally point or refund a recruit before it deploys.
 - Swords counter pikes, pikes stop cavalry and cavalry trample swords. Protect archers behind the line. Bloom adds a healing toad and a Sun dragon. Gloam adds a Sporeling and a Moon moth.
 - Your castle makes 6 gold per second. Each player starts with one of the two gold groves. Every uncontested grove or bridge flag adds 2 gold per second. Send a squad to hold a site alone for three seconds to claim it. Raids interrupt income immediately.
-- Tap a captured bridge flag to build a watchtower. It takes five seconds of enemy occupation to dismantle it before capture can begin.
+- Tap the gold counter for an income breakdown. If a raid interrupts income, the rate turns orange. Select troops, tap the threatened grove, flag or tower, then choose **Defend here** (the shield on narrow screens). Tap a captured bridge flag to build a watchtower. It takes five seconds of enemy occupation to dismantle it before capture can begin.
 - Upgrades take time and share one research slot. The training queue keeps running separately. The first castle expansion unlocks your flying beast, and both levels improve sight, health and defensive fire. Troops change equipment as soon as research finishes.
 - The gear opens Settings. Choose English or Italiano, change sound and music, read the field guide or open a QR invite. Tyler’s blog opens in a new tab. Solo battles pause in menus. A friend duel continues while you use a menu. Music is opt-in and the browser saves your preferences when storage is available.
 - The enemy castle and its defenders disappear beyond your sight. Swordsmen can scout the other bank. The attack command can still send squads toward the castle through the fog.
@@ -67,6 +67,7 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:groves` | Grove capture, income and visibility |
 | `npm run test:powers` | Bilingual powers, effects, draw, results and rematch |
 | `npm run test:power-layout` | Power book, cooldowns and controls across screen sizes |
+| `npm run balance:territory` | Compare map control, raids, armor investment and combat progression against Hard |
 | `npm run test:upgrade` | Capture, construction, paid research, both factions and flying beasts |
 | `npm run test:reinforcements` | Rally orders, targeted refunds, troop timers and reset |
 | `npm run test:settings` | Language switching, audio controls, QR navigation, preferences, Luce and denied storage |

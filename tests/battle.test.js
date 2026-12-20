@@ -1129,6 +1129,22 @@ test("bots prioritize arrow upgrades against spotted fliers and can reach acid a
   }
 });
 
+test("Easy delays fortification and raises wave frequency only after earning the final tier",()=>{
+  for(const side of [0,1]) for(const complete of [false,true]) {
+    const b=new Battle(side,0), enemy=b.enemy;
+    b.gold[enemy]=600;
+    b.nextBuy=Infinity;
+    b.earn(enemy,POWER_TIERS.at(-1)-(complete?0:1));
+    b.time=209;
+    b.think();
+    assert.equal(b.research[enemy],null);
+    assert.equal(b.nextWave-b.time,complete ? 25 : 39);
+    b.time=210;
+    b.think();
+    assert.equal(b.research[enemy].type,"castle");
+  }
+});
+
 test("Normal and Hard spend surplus gold instead of idling during a long siege",()=>{
   for (const side of [0,1]) for(const difficulty of [0,1,2]) {
     const b=new Battle(side,difficulty), enemy=b.enemy, beast=rosterFor(enemy).at(-1);

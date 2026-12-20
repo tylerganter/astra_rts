@@ -15,7 +15,7 @@ import {showEvent} from "./visibility.js";
 import {controls} from "./input.js";
 import {t} from "./i18n.js";
 import {unitName,unitHint,stageName,magicName,recruitMessage} from "./terms.js";
-import {cardTip,fieldText,aimLabel,economyTip} from "./field-text.js";
+import {cardTip,fieldText,aimLabel,economyTip,goldBreakdown,startHint} from "./field-text.js";
 import {paused,finished,multiplayer} from "./menus.js";
 
 const $=id=>document.getElementById(id);
@@ -54,7 +54,9 @@ class Game {
     $("hold").onclick=()=>this.hold();
     $("clear").onclick=()=>this.select([]);
     $("aim").querySelector("button").onclick=()=>this.setAim(null);
-    $("clock").parentElement.addEventListener("click",()=>this.notify(economyTip(),4300));
+    $("treasure").onclick=()=>this.notify(this.session || this.b.started
+      ? goldBreakdown(this.b) : startHint()+". "+economyTip(),4600);
+    $("clock").parentElement.onclick=()=>this.notify(economyTip(),4300);
     $("pause").onclick=()=>this.pause();
     for(const event of ["pointerdown","keydown"]) window.addEventListener(event,()=>this.sound.unlock(),{capture:true});
     const tip=$("tip");
@@ -132,6 +134,7 @@ class Game {
     fieldText(this);
     this.networkState="ready";$("duel").hidden=true;
     this.acc=0;this.endTime=null;this.shown=false;this.blocked=false;
+    this.introAt=this.now+5;
     this.w.zoom=1;this.w.cameraUpdate();
     this.overlay.fx=[];this.lastTap=null;this.lowKeep=false;this.damaged=false;this.box=this.gesture=null;
     this.select([]);
@@ -165,6 +168,7 @@ class Game {
     this.draw(0);
   }
   notify(msg,ms=2000) {
+    this.recruitNotice=null;
     const el=$("toast");
     el.textContent=msg;el.classList.add("show");
     clearTimeout(this.timeout);
@@ -187,6 +191,8 @@ class Game {
     const chosen=this.selected.size>0;
     $("orders").hidden=!chosen||!!this.aim;
     $("caption").hidden=chosen||!!this.aim;
+    put($("caption").firstElementChild,this.b.started || this.session
+      ? t("Recruit troops","Recluta truppe") : startHint());
     const all=chosen && this.selected.size===this.b.army(this.b.player).length;
     const label=all?t("Deselect","Deseleziona"):t("Select all","Seleziona tutto");
     put($("all").querySelector("span"),label);
@@ -215,7 +221,16 @@ class Game {
     const {b}=this,side=b.player;
     if(ROSTER[type].flying && !b.upgrades[side].castle) return forge(this,"castle");
     const message=b.recruitError(side,type);
-    if(message) {this.sound.play("deny");return this.notify(recruitMessage(message))}
+    if(message) {
+      this.sound.play("deny");
+      this.notify(recruitMessage(message));
+      this.recruitNotice=type;
+      return;
+    }
+    if(this.recruitNotice) {
+      this.recruitNotice=null;
+      $("toast").classList.remove("show");
+    }
     if(this.session) this.session.send({kind:"recruit",type});
     else b.recruit(side,type);
     this.setAim(null);
@@ -331,8 +346,27 @@ class Game {
   updateUI() {
     const {b}=this, side=b.player;
     const count=b.army(side).length;
-    put($("goldCount"),Math.floor(b.gold[side]));
-    put($("income"),"+"+b.income(side)+"/s");
+    const gold=Math.floor(b.gold[side]), rate=b.income(side);
+    if(this.recruitNotice) {
+      const error=b.recruitError(side,this.recruitNotice);
+      if(error && $("toast").classList.contains("show")) put($("toast"),recruitMessage(error));
+      else {
+        this.recruitNotice=null;
+        $("toast").classList.remove("show");
+      }
+    }
+    put($("goldCount"),gold);
+    put($("income"),"+"+rate+"/s");
+    $("income").classList.toggle("raided",b.towers.some(s=>s.side===side && s.contested));
+    const goldLabel=t(`${gold} gold, +${rate} per second. Show income`,`${gold} oro, +${rate} al secondo. Mostra entrate`);
+    if($("treasure").getAttribute("aria-label")!==goldLabel) $("treasure").setAttribute("aria-label",goldLabel);
+    // Narrow screens hide the recruiting caption. Offer the same cue once
+    // if the player is still looking around and hasn't issued a command.
+    if(!this.introShown && !this.session && !b.started && this.now>this.introAt) {
+      this.introShown=true;
+      if(!this.selected.size && !this.aim && $("sitePanel").hidden && !$("caption").offsetHeight &&
+         !$("toast").classList.contains("show")) this.notify(startHint(),3200);
+    }
     const queue=b.queues?.[side]||[];
     put($("squadCount"),count);
     put($("reserved"),queue.length?"+"+queue.length:"");
