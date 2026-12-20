@@ -5,7 +5,7 @@ import {Groove} from "./groove.js";
 import {setupPowers,refreshPowers} from "./power-ui.js";
 import {forge,forgeUI,researchHUD,upgradeComplete} from "./upgrade.js";
 import {hasInvite} from "./lobby.js";
-import {Battle, DRAW, SITE_INCOME, rosterFor, ROSTER, REALMS, TOWER, clamp, groundPoint, onMap} from "./battle.js";
+import {Battle, DRAW, SITE_INCOME, ROSTER, REALMS, TOWER, clamp, onMap} from "./battle.js";
 import {World} from "./world.js";
 import {troops} from "./troops.js";
 import {Overlay} from "./overlay.js";
@@ -16,7 +16,8 @@ import {controls} from "./input.js";
 import {t} from "./i18n.js";
 import {unitName,unitHint,stageName,magicName,recruitMessage} from "./terms.js";
 import {cardTip,fieldText,aimLabel,economyTip,goldBreakdown,startHint} from "./field-text.js";
-import {paused,finished,multiplayer} from "./menus.js";
+import {crestClass} from "./picker.js";
+import {paused,finished,multiplayer,battleSetup} from "./menus.js";
 
 const $=id=>document.getElementById(id);
 const put=(el,value)=>{if(el.textContent!==String(value)) el.textContent=value};
@@ -46,6 +47,7 @@ class Game {
   }
   setup() {
     for(const el of document.querySelectorAll("[data-icon]")) el.outerHTML=icon(el.dataset.icon);
+    $("setupBattle").onclick=()=>battleSetup(this,true);
     $("upgrades").onclick=()=>forge(this);
     $("supply").onclick=()=>reinforcements(this);
     setupPowers(this);
@@ -66,7 +68,7 @@ class Game {
   }
   setupCards() {
     $("cards").replaceChildren();
-    for(const [i,type] of rosterFor(this.b.player).entries()) {
+    for(const [i,type] of this.b.roster(this.b.player).entries()) {
       const s=ROSTER[type];
 
       const card=document.createElement("button");
@@ -128,6 +130,8 @@ class Game {
   }
   reset(battle,session=null) {
     this.b=battle;this.session=session;
+    document.body.dataset.faction=String(battle.factions[battle.player]);
+    this.w.setMap(battle.map,battle.factions);
     delete this.menu.dataset.forge;
     this.setupCards();
     this.w.resize();this.overlay.resize();
@@ -141,7 +145,7 @@ class Game {
     this.menu.close();
     this.menu.oncancel=null;
     $("toast").classList.remove("show");
-    $("resources").querySelector(".magic").className="magic "+(battle.player?"wolf":"lion");
+    $("resources").querySelector(".magic").className=crestClass(battle.factions[battle.player]);
     document.body.classList.toggle("red",battle.player===1);
     this.updateUI();
     this.draw(0);
@@ -190,6 +194,7 @@ class Game {
   orderUI() {
     const chosen=this.selected.size>0;
     $("orders").hidden=!chosen||!!this.aim;
+    $("setupBattle").hidden=!!this.session||this.b.started||chosen||!!this.aim;
     $("caption").hidden=chosen||!!this.aim;
     put($("caption").firstElementChild,this.b.started || this.session
       ? t("Recruit troops","Recluta truppe") : startHint());
@@ -249,7 +254,7 @@ class Game {
     if(site) return {kind:site.side===this.b.player?"move":site.built?"dismantle":"capture",
       point:{x:site.x,z:site.z}};
     const p=this.w.at(x,y);
-    const project=[...this.selected].every(u=>ROSTER[u.type].flying)?onMap:groundPoint;
+    const project=[...this.selected].every(u=>ROSTER[u.type].flying)?onMap:this.b.nav.groundPoint;
     return {kind:"move",point:project(p.x,p.z)};
   }
   previewOrder(x,y,start) {
@@ -327,14 +332,14 @@ class Game {
       if(site.built) this.notify(t("Hold the bridge alone for "+TOWER.dismantle+"s to tear down the tower.","Presidia il ponte senza nemici per "+TOWER.dismantle+"s per demolire la torre."));
       else {
         const siteName=site.grove?t("grove","bosco"):t("flag","vessillo");
-        const duration=TOWER.capture*(site.side===null?1:2);
+        const duration=TOWER.capture*(b.siteOwner(site)===null?1:2);
         this.notify(t("Hold the "+siteName+" alone for "+duration+"s to earn +"+SITE_INCOME+" gold/s.",
           "Presidia il "+siteName+" senza nemici per "+duration+"s per ottenere +"+SITE_INCOME+" oro/s."));
       }
       return;
     }
     if(!this.selected.size) {
-      if(hit?.type==="keep") this.notify(stageName(hit.side)+"  ·  "+Math.ceil(hit.hp)+" / "+hit.max+t(" HP"," PV"));
+      if(hit?.type==="keep") this.notify(stageName(b.factions[hit.side])+"  ·  "+Math.ceil(hit.hp)+" / "+hit.max+t(" HP"," PV"));
       else if(hit) this.notify(t("Enemy "+unitName(hit.type).toLowerCase(),"Nemico · "+unitName(hit.type))+"  ·  "+unitHint(hit.type));
       else this.notify(t("Select a "+(b.player?"pink":"mint")+" squad or use Select all",
         "Scegli una squadra "+(b.player?"rosa":"verde acqua")+" o premi Seleziona tutto"));
@@ -382,7 +387,7 @@ class Game {
     researchHUD(b);
     this.site.refresh();
     if(this.menu.dataset.forge && $("treasury")) forgeUI(this);
-    for(const id of rosterFor(side)) {
+    for(const id of b.roster(side)) {
       const lock=ROSTER[id].flying && !b.upgrades[side].castle;
       const card=$(id);
       const pos=queue.findIndex(q=>q.type===id);
@@ -413,6 +418,7 @@ class Game {
       if(e.side!==b.player) continue;
       if(e.kind==="unlock" && b.powers[b.player].length<e.tier)
         this.notify(t("Power ready! Choose a path in Powers","Potere pronto! Scegli in Poteri"),3300);
+      if(e.kind==="discover") this.notify(t("Hidden grove found! Hold it for +2 gold/s","Bosco nascosto scoperto! Conquistalo per +2 oro/s"),3300);
       if(e.kind==="capture" || e.kind==="lost") {
         const site=b.towers.find(s=>s.x===e.x && s.z===e.z);
         const captured=e.kind==="capture";
@@ -457,7 +463,7 @@ class Game {
       const count=Math.ceil(this.session.countdown);
       this.blocked=count>0||this.networkState!=="ready";
       $("duel").hidden=!this.blocked;
-      if(this.blocked) put($("duel"),this.networkState==="waiting"?t("Waiting for your friend…","In attesa del tuo amico…"):this.networkState==="reconnecting"?t("Reconnecting…","Riconnessione in corso…"):REALMS[b.player]+" · "+count);
+      if(this.blocked) put($("duel"),this.networkState==="waiting"?t("Waiting for your friend…","In attesa del tuo amico…"):this.networkState==="reconnecting"?t("Reconnecting…","Riconnessione in corso…"):REALMS[b.factions[b.player]]+" · "+count);
     }
     this.updateInput(dt);
     if(!this.session) {

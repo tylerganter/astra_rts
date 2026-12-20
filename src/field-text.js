@@ -30,7 +30,7 @@ export function aimLabel(aim) {
   const rally=aim==="rally";
   $("aim").querySelector("button").setAttribute("aria-label",rally
     ? t("Cancel rally placement","Annulla il punto di raduno") : t("Cancel spell","Annulla incantesimo"));
-  const allies=["heal","ward","siege"].includes(aim);
+  const allies=["heal","ward","siege","current","tidepool","kindle"].includes(aim);
   $("aim").querySelector("span").textContent=!aim ? "" : rally
     ? t("Tap where new squads should gather","Tocca il punto di raduno")
     : magicName(aim)+" · "+(allies ? t("Tap near allies","Tocca vicino agli alleati")
@@ -40,6 +40,9 @@ export function aimLabel(aim) {
 // Relabel the existing controls in place. No battle, camera or selection changes.
 export function fieldText(game) {
   document.title=document.querySelector("h1").textContent=t("AI is getting ridiculous!","L’IA sta esagerando!");
+  label("setupBattle",t("Map & faction","Mappa e fazione"));
+  $("setupBattle").dataset.short=t("Map","Mappa");
+  $("setupBattle").querySelector("span").textContent=t("Map & faction","Mappa e fazione");
   label("world",t("Battlefield","Campo di battaglia"));
   label("field",t("Select squads and issue orders here","Seleziona le squadre e impartisci ordini"));
   $("treasure").dataset.tip=t("Gold • ","Oro • ")+economyTip();

@@ -1,14 +1,43 @@
 import {TAU,randomStream} from "./geometry.js";
 import {Ink,acid,pop,cream,mint,arc} from "./ink.js";
-import {height,shore,roadDistance} from "./land.js";
-import {laneOf} from "./battle.js";
+import {height as terrainHeight,shore as bank,roadDistance,riverX,riverRadius} from "./land.js";
 import {forest} from "./forest.js";
+
+// Paired springs break the surface of the widest river. Two curling
+// sheets feed the central eddy, leaving the space above clear for fliers.
+function springs(k,channel) {
+  for(const sign of [-1,1]) {
+    const z=3.36*sign,x=riverX(z,channel)+.69*sign;
+    k.group(x,-.39,z,sign<0?Math.PI:0,()=>{
+      k.pen=.044;
+      for(const s of [-1,1]) {
+        k.drum("#443379",s*.67,.28,.17,.46,.86,1.13,6,0,0,-s*.13);
+        k.drum("#9b6cac",s*.73,.84,.17,.43,.54,.21,6);
+        k.drum("#ce8dae",s*.83,1.26,.32,.012,.35,.87,5,.16,0,-s*.27);
+        k.stem("#3768a6",[[s*1.18,.36,.67],[s*.63,.57,1.22],[0,.48,1.29]],.19,.083);
+      }
+      k.drum("#5663ad",0,.32,.38,.98,1.14,.97,8);
+      k.drum("#45dbe5",0,.88,.28,.94,.82,.21,8);
+      k.pen=.016;
+      for(let j=-3;j<=3;j++) {
+        const a=j*.17,l=1.76+.21*Math.cos(j*1.3);
+        k.stem(j%2?"#489ad8":"#4cdbe7",[[a,.97,.21],[a,.91,-.52],[a*.95,.42,-.93],[a*1.12,.12,-l]],.141,.064,6,10);
+        k.orb("#a9f4d7",a*1.4,.12,-l,.135,.15,.21);
+      }
+      k.ring("#9ce6ee",0,.16,-1.61,.48,.038,Math.PI/2);
+    });
+  }
+}
 
 // Thick clusters of dream flora, arranged like the borders of a screenprint.
 // The clumps share a mesh, including their thin outline pass.
-export function wilds(scene,_,__,shade) {
+export function wilds(scene,shade,map) {
   const b=new Ink(), rng=randomStream(91247);
-  const forestView=forest(scene,shade);
+  const forestView=forest(scene,shade,map);
+  const height=(x,z)=>terrainHeight(x,z,map),shore=(x,z)=>bank(x,z,map);
+  // Clear the canopy silhouette behind a grove in both camera rotations.
+  const clearing=(x,z)=>map.sites.some(s=>Math.hypot(x-s.x,z-s.z)<3.15 ||
+    s.grove && (Math.hypot(x-s.x+.86,z-s.z+2.5)<3 || Math.hypot(x-s.x-2.9,z-s.z)<2.3));
   const pick=a=>a[Math.floor(rng()*a.length)];
   const pinks=["#e952a1","#ff846b","#ff7985","#c63db8"];
   const blues=["#4775c5","#8a54c1","#c389dd","#6b53bb"];
@@ -74,11 +103,14 @@ export function wilds(scene,_,__,shade) {
     else fan(x,z,s*.38,blues);
   }
   for (const sign of [-1,1]) {
-    for(const [xx,zz,n,s] of [[23,-8.95,5,.88],[22.85,8.79,6,.84],[14.9,14.32,5,.73],[15.6,-13.9,6,.91],[7.66,14.89,4,.74],[7,-15.25,4,.84]]) {
+    const clumps=[[23,-8.95,5,.88],[22.85,8.79,6,.84],[14.9,14.32,5,.73],[15.6,-13.9,6,.91]];
+    if(map.channels.length===1) clumps.push([7.66,14.89,4,.74],[7,-15.25,4,.84]);
+    for(const [xx,zz,n,s] of clumps) {
       const x=xx*sign,z=zz*sign;
       const ps=pick([greens,blues,pinks]);
       for(let i=0;i<n;i++){
         const a=i*2.69,dx=x+Math.sqrt(i)*Math.cos(a)*1.143,dz=z+Math.sqrt(i)*Math.sin(a);
+        if(clearing(dx,dz) || shore(dx,dz)<.27) continue;
         const r=s*(.41+rng()*.72);
         if(i===0) {
           if(zz<0) sprout(x,z,s*2.96,pick(greens));
@@ -93,19 +125,29 @@ export function wilds(scene,_,__,shade) {
       cap(x+.83,z+.67,.79,[cream,"#e9569c",acid]);
       fan(x-.8,z-.47,.78,greens);
     }
-    for(let j=0;j<20;j++) {
+    for(const channel of map.channels) for(let j=0;j<20;j++) {
       const z=rng()*31-15.5;
-      if(Math.abs(z-laneOf(z))<2.43) continue;
-      const x=sign*3.25+Math.sin(.53*z)*1.32+Math.sin(.94*z)*.44;
-      if(shore(x,z)<.57) continue;
+      if(channel.lanes.some(l=>Math.abs(z-l.z)<2.43)) continue;
+      const x=riverX(z,channel)+sign*(riverRadius(z,channel)+.8);
+      if(shore(x,z)<.57 || clearing(x,z)) continue;
       if(j%4===1) cap(x,z,.51+rng()*.434,[cream,pop,acid]);
       else fan(x,z,.35+rng()*.384,pick([blues,greens]));
+    }
+  }
+  // Scattered amber buds suggest good places to scout. Some of these
+  // clearings are empty, and none display a coin or a faction colour.
+  for(const site of map.sites.filter(s=>s.hidden).concat([{x:-21,z:-11},{x:21,z:11}])) {
+    for(let i=0;i<8;i++) {
+      const a=i*TAU/8+.35,r=2.38+.71*rng();
+      const x=site.x+Math.cos(a)*r,z=site.z+Math.sin(a)*r;
+      if(shore(x,z)<.85 || Math.abs(z)>14.9 || roadDistance(x,z,map)<1.4) continue;
+      cap(x,z,.44+rng()*.33,["#a986bc","#ee915f","#ffec97"]);
     }
   }
   // Small buds and lanky stalks make the ground feel alive without hiding troops.
   for(let i=0;i<365;i++) {
     const x=rng()*56-28,z=rng()*33-16.5;
-    if(shore(x,z)<.65 || roadDistance(x,z)<2.87 || (Math.abs(x)>17 && Math.abs(z)<6)) continue;
+    if(shore(x,z)<.65 || roadDistance(x,z,map)<2.87 || (Math.abs(x)>17 && Math.abs(z)<6)) continue;
     const outer=Math.abs(x)>21 || Math.abs(z)>13.9;
     const y=height(x,z);
     const r=(.176+rng()*.21)*(outer?1.7:.79);
@@ -115,6 +157,7 @@ export function wilds(scene,_,__,shade) {
     if(i%4===0) b.orb(acid,x,y+r*1.59,z,r*.311,r*.37,r*.29,0,0,0,6);
     shade(x,z,r*1.46,.48);
   }
+  if(map.slug==="fork") springs(b,map.channels[0]);
   b.finish(scene);
   forestView(false);
   return forestView;

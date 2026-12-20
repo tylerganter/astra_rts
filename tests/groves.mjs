@@ -2,7 +2,7 @@
 // selected. Check both directions, both cameras and private scouting.
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
-import {SITE_INCOME,POWER_TIERS,MAGIC} from "../src/battle.js";
+import {BASE_INCOME,SITE_INCOME,POWER_TIERS,MAGIC} from "../src/battle.js";
 import {siteAnchor,FRUIT_HEIGHT} from "../src/sites.js";
 import {gameFixture} from "./game-fixture.mjs";
 import {launchChrome} from "./peer-browser.mjs";
@@ -26,7 +26,7 @@ try {
     await p.locator("#treasure")[act]();
     assert.match(await p.textContent("#toast"),lang==="it"?/recluta per iniziare.*6 oro.*2 oro/:/recruit to start.*6 gold.*2 gold/);
     assert.equal(await p.evaluate(()=>game.b.started),false,"Reading gold should not start a match");
-    assert.equal(await p.textContent("#income"),"+8/s");
+    assert.equal(await p.textContent("#income"),"+"+BASE_INCOME+"/s");
     const session=touch?await p.context().newCDPSession(p):null;
     const press=async ([x,y])=>{
       assert.equal(await p.evaluate(({x,y})=>document.elementFromPoint(x,y)?.id,{x,y}),"field",width+" "+[x,y]);
@@ -40,6 +40,9 @@ try {
       const tag=width+"-"+side;
       const {portrait,sites}=await p.evaluate(({side,level})=>{
         const b=new game.b.constructor(side,1,true);
+        // Put both public groves under control so one tap inspects ours
+        // and the next orders a raid against the rival grove.
+        for(const i of [0,1]) Object.assign(b.towers[2+i],{side:i,progress:i?-1:1});
         b.earn(side,level);b.learn(side,"scout");
         game.reset(b);game.all();game.hold();game.draw(0);
         return {portrait:game.w.portrait,sites:b.towers};
@@ -48,7 +51,7 @@ try {
       const anchors=sites.map(s=>[...siteAnchor(s,portrait),s.grove?FRUIT_HEIGHT:2.5]);
       const points=await p.evaluate(anchors=>anchors.map(xyz=>game.w.screen(...xyz).map(Math.round)),anchors);
       const model=await p.evaluate(({points,touch})=>points.map(pt=>game.w.pickPost(...pt,touch)),{points,touch});
-      assert.deepEqual(model,[0,1,2,3],tag+" rendered sites");
+      assert.deepEqual(model,[0,1,2,3,-1,-1],tag+" two unexplored groves must be untappable");
       await tap(points[own]);
       assert.equal(await p.evaluate(()=>game.site.index),own,tag);
       assert.equal(await p.isVisible("#buildTower"),false,tag);
@@ -107,7 +110,7 @@ try {
       assert.match(await p.textContent("#siteName"),/Income paused|Entrate sospese/);
       if(!side) await p.screenshot({path:out+"/"+tag+".png"});
       assert.ok(await p.locator("#income").evaluate(el=>el.classList.contains("raided")));
-      assert.equal(await p.textContent("#income"),"+6/s");
+      assert.equal(await p.textContent("#income"),"+"+BASE_INCOME+"/s");
       await p.locator("#treasure")[act]();
       assert.match(await p.textContent("#toast"),lang==="it"?/recuperare 2 oro/:/recover 2 gold/);
       assert.equal(await p.evaluate(()=>game.site.index),own,tag+" keep the site open");

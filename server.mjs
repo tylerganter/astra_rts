@@ -8,7 +8,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import QRCode from "qrcode";
 import { Battle } from "./src/battle.js";
-import { CommanderView, DUEL_VERSION, frame, perform, versionError } from "./src/network.js";
+import { CommanderView, DUEL_VERSION, frame, perform, versionError, invitationParams, validMap, validFaction, validSeat } from "./src/network.js";
 export {perform};
 
 const letters="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -41,9 +41,9 @@ function localAddresses(server) {
   return sorted.length?sorted:["127.0.0.1"];
 }
 const addressURL=(ip,port)=>"http://"+(ip.includes(":")?"["+ip+"]":ip)+(port===80?"":":"+port);
-async function invitations(server,code) {
+async function invitations(server,code,map) {
   return Promise.all(localAddresses(server).slice(0,5).map(async ip=>{
-    const url=addressURL(ip,server.address().port)+"/?join="+code;
+    const url=addressURL(ip,server.address().port)+"/?"+invitationParams(code,map);
     const svg=await QRCode.toString(url,{type:"svg",errorCorrectionLevel:"M",margin:4,width:320});
     return {url,qr:"data:image/svg+xml;base64,"+Buffer.from(svg).toString("base64")};
   }));
@@ -111,7 +111,7 @@ export function createGameServer({tickMs=1000*dt,countdown=3,reconnectMs=20000}=
   }
   function newRound(room) {
     room.round++;
-    room.game=new Battle(0,1,true);
+    room.game=new Battle(0,1,true,{map:room.map,factions:room.players.map(p=>p.faction)});
     room.ticks=Math.round(countdown/dt);
     room.ready=[false,false];
     room.game.started=room.ticks===0;
@@ -125,14 +125,16 @@ export function createGameServer({tickMs=1000*dt,countdown=3,reconnectMs=20000}=
   async function handshake(ws,msg) {
     if (msg.version!==DUEL_VERSION) return fail(ws,versionError);
     if (msg.kind==="host") {
+      if (!validSeat(msg.side) || !validMap(msg.map) || !validFaction(msg.faction)) return fail(ws,"Could not open this room.");
       if (rooms.size>=32) return fail(ws,"This server is full. Please try again later.");
       const code=codeFor(rooms);
-      const room={code,round:0,players:[null,null]};
+      const room={code,map:msg.map,round:0,players:[null,null]};
       rooms.set(code,room);
-      const {token,side}=attach(ws,room,msg.side===1?1:0);
+      const player=attach(ws,room,msg.side);
+      player.faction=msg.faction;
       try {
-        const links=await invitations(server,code);
-        send(ws,{kind:"room",code,side,token,links});
+        const links=await invitations(server,code,room.map);
+        send(ws,{kind:"room",code,side:player.side,token:player.token,links});
       } catch { dispose(room,"The invitation could not be generated."); }
       return;
     }
@@ -140,8 +142,10 @@ export function createGameServer({tickMs=1000*dt,countdown=3,reconnectMs=20000}=
     if (!room) return fail(ws,"This invite has expired. Ask your friend for a new code.");
     if (msg.kind==="join") {
       if (room.game) return fail(ws,"Two commanders are already playing in this room.");
-      const {token,side}=attach(ws,room,room.players[0]?1:0);
-      send(ws,{kind:"joined",side,code:room.code,token});
+      if (msg.map!==room.map || !validFaction(msg.faction)) return fail(ws,"Could not open this room.");
+      const player=attach(ws,room,room.players[0]?1:0);
+      player.faction=msg.faction;
+      send(ws,{kind:"joined",side:player.side,code:room.code,token:player.token});
       newRound(room);
       if (room.players.some(p=>!p.socket)) send(ws,{kind:"connection",state:"waiting"});
       return;

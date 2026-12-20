@@ -21,18 +21,23 @@ function visibleImpact(b,side,point) {
 export function showShot(b,s,side=b.player) {
   if(s.kind==="meteor") return showZone(b,{name:"meteor",side:s.side,x:s.to.x,z:s.to.z},side);
   if(s.kind==="bolt") return b.keepVisible(side,b.keeps[s.side]) && b.visible(side,s.to);
-  if(s.kind==="tower") return b.visible(side,s.to);
+  if(s.kind==="tower") return visibleSite(b,side,s.from) && b.visible(side,s.to);
   return (s.side===side || b.visible(side,s.from)) && visibleImpact(b,side,s.to);
+}
+
+function visibleSite(b,side,point) {
+  const site=b.towers.find(s=>s.x===point.x && s.z===point.z);
+  return !!site && b.siteVisible(side,site);
 }
 
 // Gate sounds and visual effects together. Check again while drawing an
 // effect in case a squad retreats, or the last scout falls mid-animation.
 export function showEvent(b,e,side=b.player) {
   if(e.kind==="order") return e.side===undefined || e.side===side;
-  if(["upgrade","rally","cancel","unlock","learn"].includes(e.kind)) return e.side===side;
+  if(["upgrade","rally","cancel","unlock","learn","discover"].includes(e.kind)) return e.side===side;
   if(e.kind==="power") return showZone(b,e,side);
   if(e.kind==="incoming" || e.kind==="meteor") return showZone(b,{...e,name:"meteor"},side);
-  if(["capture","lost","build","built"].includes(e.kind)) return true;
+  if(["capture","lost","build","built"].includes(e.kind)) return e.side===side || visibleSite(b,side,e);
   if(e.source==="bolt" && !b.keepVisible(side,b.keeps[e.side])) return false;
   // A hit carries the attacker's side, but its location belongs to the target.
   if(e.kind==="hit") return visibleImpact(b,side,e);

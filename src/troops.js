@@ -1,6 +1,6 @@
 import * as T from "three";
 import {floorAt} from "./land.js";
-import {ROSTER, members, MAX_SQUADS, rosterFor, clamp, laneOf, EDGE} from "./battle.js";
+import {ROSTER, members, MAX_SQUADS, clamp} from "./battle.js";
 import {creature, creaturePaint, equip} from "./creatures.js";
 
 // First entries are the formation center so casualties leave a coherent group.
@@ -10,10 +10,13 @@ const layouts={
   horse:[[0,.786],[-1.29,-.588],[1.29,-.588]],
   bow:[[0,.635],[-.627,-.663],[.627,-.663],[-1.186,.584],[1.186,.559]],
   spore:[[0,.62],[-1.024,-.536],[1.024,-.536]],
-  sage:[[0,0]],dragon:[[0,0]],moth:[[0,0]]
+  smith:[[-.837,.218],[.837,-.218]],
+  sage:[[0,0]],dragon:[[0,0]],moth:[[0,0]],jelly:[[0,0]],leviathan:[[0,0]],phoenix:[[0,0]]
 };
-const amount={sword:1.019,pike:1.01,horse:1.015,bow:1.067,spore:1.064,sage:1.06,dragon:1.003,moth:1.003};
-const radii={sword:.626,pike:.629,horse:.796,bow:.608,spore:.716,sage:1.28,dragon:1.359,moth:1.469};
+const amount={sword:1.019,pike:1.01,horse:1.015,bow:1.067,spore:1.064,sage:1.06,dragon:1.003,moth:1.003,
+  smith:1.082,jelly:1.032,leviathan:.987,phoenix:.961};
+const radii={sword:.626,pike:.629,horse:.796,bow:.608,spore:.716,sage:1.28,dragon:1.359,moth:1.469,
+  smith:.841,jelly:1.097,leviathan:1.319,phoenix:1.389};
 const pos=new T.Vector3(), scale=new T.Vector3(), q=new T.Quaternion(), e=new T.Euler();
 const local=new T.Matrix4(),tmp=new T.Matrix4(),base=new T.Matrix4(),torso=new T.Matrix4(),head=new T.Matrix4();
 const attach=new T.Matrix4(),spine=new T.Matrix4(),tint=new T.Color(),sides=[-1,1];
@@ -80,8 +83,8 @@ function footsoldier(g,u,idle,walk,hop,strike,lean,look,turn,facing) {
   } else if (u.type==="bow") {
     place(g.head,pose(torso,0,1.13,.024,twirl,nod*.886,.056*walk));
     const braced=tint.g>0;
-    place(g.weapon,pose(torso,w*(braced?.449:.357),.815,(braced?.94:.57)+.136*strike,0,
-      (braced?.329:-.1)+.046*Math.sin(idle)+.137*strike,w*(.1-.627*Math.abs(facing))));
+    place(g.weapon,pose(torso,w*(braced?.449:.357),.793,(braced?.94:.732)+.136*strike,0,
+      (braced?.329:.164)+.046*Math.sin(idle)+.137*strike,w*(.1-.627*Math.abs(facing))));
   } else {
     place(g.head,pose(torso,0,1.163,.037,twirl-w*.35*strike,nod,.071*walk+.146*Math.sin(idle*.865)));
     // Turn the wrist towards the camera to show the crescent edge head-on.
@@ -91,15 +94,28 @@ function footsoldier(g,u,idle,walk,hop,strike,lean,look,turn,facing) {
   }
 }
 
-function snail(g,u,idle,walk,hop,strike,lean,look,turn) {
+function cavalry(g,u,idle,walk,hop,strike,lean,look,turn,faction) {
   const w=u.side?1:-1;
-  const bob=.067*hop+.025*Math.sin(idle);
-  // The foot stays on the ground as the shell nods and the rider leans in.
+  const bob=(faction===1?.201:.067)*hop+.025*Math.sin(idle);
   pose(base,0,bob,.213*strike,.04*walk,.052*walk+.047*strike,.038*walk,1,torso);
   place(g.body,torso);
   for(const i of sides) {
-    place(g.stalk,pose(torso,.192*i,.854,.932,0,-.16+.127*Math.cos(idle*1.85+i)+.113*walk,
-      -i*(.304+.079*Math.cos(idle+i))));
+    if(!faction) {
+      place(g.stalk,pose(torso,.192*i,.854,.932,0,-.16+.127*Math.cos(idle*1.85+i)+.113*walk,
+        -i*(.304+.079*Math.cos(idle+i))));
+    } else if(faction===2) {
+      // Alternating tripods carry the crab. Swing the feet horizontally.
+      for(let j=-1;j<=1;j++) {
+        const step=i*walk*(j===0?1:-1);
+        place(g.leg,pose(torso,.566*i,.491,.286*j-.182,i*(1.572-j*.649+.344*step),-.199*step));
+      }
+    } else {
+      for(const j of sides) {
+        const frog=faction===1;
+        place(g.leg,pose(torso,i*(frog?.482:.344),.461,j*.46-.054,i*.217,
+          (frog?1:i)*j*walk*.573,0,frog&&j===-1?1.152:1));
+      }
+    }
   }
   place(g.head,pose(torso,0,1.942,-.093,turn+.081*Math.sin(idle),look*.872+lean+.18*strike,-.073*walk,.831));
   place(g.weapon,pose(torso,w*.379,1.801-.221*strike,.393+.278*strike,.039*walk,
@@ -113,18 +129,39 @@ function snail(g,u,idle,walk,hop,strike,lean,look,turn) {
     .083+wind+.128*Math.sin(idle*1.935)+.08*walk,w*(.411+.193*Math.cos(idle))));
 }
 
+function smith(g,u,idle,walk,hop,strike,lean,look,turn) {
+  const w=u.side?1:-1;
+  pose(base,0,.041*Math.sin(idle)+.08*hop,.19*strike,.131*walk,lean+.118*strike,.051*walk,1,torso);
+  place(g.body,torso);
+  for(const i of sides) place(g.leg,pose(base,i*.237,.483+.091*hop,.087*walk*i,0,.74*walk*i));
+  place(g.head,pose(torso,0,1.381,.159,turn-w*.29*strike,look*.922+.22*strike,.093*walk));
+  place(g.weapon,pose(torso,w*.547,.719,.746+.319*strike,0,.683+1.128*strike+.086*walk,
+    -w*(.256+.097*Math.sin(idle))));
+}
+
+function jelly(g,idle,walk,strike,turn) {
+  const pulse=Math.sin(idle*1.46);
+  pose(base,0,1.757+.127*pulse+.137*strike,.221*strike,turn*.794,-.172+.112*strike,.05*walk,1,torso);
+  place(g.body,torso);
+  for(let j=0;j<6;j++) {
+    const a=j*Math.PI/3,shiver=Math.sin(idle*1.316+a);
+    place(g.thread,pose(torso,.581*Math.sin(a),-.276,.559*Math.cos(a),a,
+      .106*pulse+.157*shiver-.494*strike,.14*shiver,.967-.137*pulse-.23*strike));
+  }
+}
+
 function flier(g,u,idle,travel,strike,bank,turn) {
-  const dragon=u.type==="dragon";
-  const phase=idle*(dragon?1.881:2.812);
+  const serpent=u.type==="leviathan",dragon=u.type==="dragon"||serpent;
+  const phase=idle*(serpent?1.233:dragon?1.881:u.type==="phoenix"?2.084:2.812);
   const lift=Math.cos(phase);
   const glide=u.moving?1:.42;
   const height=(dragon?2.465:2.243)+Math.sin(idle*.657)*.17-.182*lift-.38*strike;
   pose(base,0,height,.393*strike,.081*Math.cos(idle+travel),.029*lift+.163*strike,bank,1,torso);
   place(g.body,torso);
-  const flap=Math.sin(phase)*(dragon?.562:.79)+.25;
+  const flap=Math.sin(phase)*(serpent?.245:dragon?.562:u.type==="phoenix"?.635:.79)+(serpent?.016:.25);
   for(const i of sides) {
     const wing=i===1?g.wingR:g.wingL;
-    place(wing,pose(torso,i*.258,.181,-.094,i*(.046*lift+.13*glide),-lift*.12,i*flap));
+    place(wing,pose(torso,i*.258,.181,-.094,i*((serpent?.257:.046)*lift+.13*glide),-lift*.12,i*flap));
   }
   if(dragon) {
     place(g.head,pose(torso,0,.954,1.127,turn*.27+.126*Math.sin(idle*.898),-.324+.362*strike,
@@ -133,13 +170,19 @@ function flier(g,u,idle,travel,strike,bank,turn) {
     // Each tail joint follows the preceding joint. Phase lags create a
     // traveling S curve without stretching the seams between the segments.
     spine.copy(torso);
-    for(let i=0;i<5;i++) {
+    for(let i=0;i<(serpent?8:5);i++) {
       const wave=idle*.986+travel*.144-i*.811;
-      pose(spine,0,0,i?-.582:-.961,(.206+.101*glide)*Math.sin(wave),
-        -.031+Math.cos(wave*.91)*.149,.048*Math.cos(wave),i?.873:.895,spine);
+      pose(spine,0,0,i?-.582:-.961,((serpent?.44:.206)+.101*glide)*Math.sin(wave),
+        -.031+Math.cos(wave*.91)*.149,.048*Math.cos(wave),serpent?.918:i?.873:.895,spine);
       place(g.tail,spine);
     }
     place(g.fin,pose(spine,0,.013,-.352,.116*Math.sin(idle),0,.199*Math.cos(idle),1.266));
+  } else if(u.type==="phoenix") {
+    place(g.head,pose(torso,0,.591,.864,turn*.635+.081*Math.sin(idle),-.411+.496*strike,.096*lift));
+    for(let k=-1;k<=1;k++) {
+      place(g.tail,pose(torso,.184*k,.047,-.637,-.344*k+.13*Math.sin(idle*.98+k),
+        .129*Math.sin(idle*1.229+k)-.092,.163*Math.sin(idle+k),k?.841:1.046));
+    }
   } else {
     place(g.tail,pose(torso,0,-.039,-.545,.125*Math.sin(idle*.832),.23*lift-.186));
     place(g.head,pose(torso,0,.323,.716,turn*.7+.115*Math.sin(idle*.644),-.558+.307*strike,
@@ -171,26 +214,43 @@ function groundMarks(scene) {
   return {shadows,rings};
 }
 
+function copies(type,part,faction) {
+  if(part==="tail") return {dragon:5,leviathan:8,phoenix:3}[type]??1;
+  if(part==="thread") return 6;
+  if(part==="leg"&&type==="horse") return faction===2?6:4;
+  return ["leg","ear","stalk","feelers"].includes(part)?2:1;
+}
+
 export function troops(scene) {
   const material=creaturePaint();
-  const groups=[{},{}],meshes=[],people=new Map();
+  const groups=[{},{}],factions=[],meshes=new Set(),people=new Map();
   const {shadows,rings}=groundMarks(scene);
-  for(const side of [0,1]) for(const type of rosterFor(side)){
+  // Allocate only the squads this match actually sees. Discard cached
+  // geometry when a player changes faction, preserving other-side batches.
+  function assemble(side,type,faction) {
     const group=groups[side][type]={};
-    for(const [part,geo] of Object.entries(creature(side,type))) {
-      const copies=part==="tail"&&type==="dragon"?5:
-        ["leg","ear","stalk","feelers"].includes(part)?2:1;
-      const mesh=group[part]=new T.InstancedMesh(geo,material,MAX_SQUADS*ROSTER[type].count*copies);
+    for(const [part,geo] of Object.entries(creature(side,type,faction))) {
+      const capacity=MAX_SQUADS*ROSTER[type].count*copies(type,part,faction);
+      const mesh=group[part]=new T.InstancedMesh(geo,material,capacity);
       mesh.count=0;mesh.frustumCulled=false;
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       mesh.setColorAt(0,tint);
       mesh.instanceColor.setUsage(T.DynamicDrawUsage);
       scene.add(mesh);
-      meshes.push(mesh);
+      meshes.add(mesh);
     }
+    return group;
   }
   return function update(battle,time,dt,selection,portrait=false) {
     material.uniforms.time.value=time;
+    for(const side of [0,1]) {
+      const faction=battle.factions[side];
+      if(factions[side]===faction) continue;
+      for(const group of Object.values(groups[side])) for(const mesh of Object.values(group)) {
+        scene.remove(mesh);meshes.delete(mesh);mesh.geometry.dispose();mesh.dispose();
+      }
+      groups[side]={};factions[side]=faction;
+    }
     for(const mesh of meshes) mesh.count=0;
     rings.count=shadows.count=0;
     const active=new Set();
@@ -200,11 +260,12 @@ export function troops(scene) {
       const upgrades=battle.upgrades[side];
       // Network snapshots publish appearance ranks only for visible units.
       // A local battle shares each piece of equipment across its entire army.
-      const melee=type==="sword"||type==="pike"||type==="horse";
+      const melee=type==="sword"||type==="pike"||type==="horse"||type==="smith";
       const weapon=melee ? u.weapon??upgrades?.weapon??0 :
         type==="bow" ? u.arrow??upgrades?.arrow??0 : 0;
-      tint.setRGB(clamp(u.hit/.19,0,1)*.74,weapon,u.armor??upgrades?.armor??0);
-      const g=groups[side][type],mounted=type==="horse",flying=ROSTER[type].flying;
+      tint.setRGB(clamp(u.hit/.19,0,1)*.74,weapon,type==="bow"?0:u.armor??upgrades?.armor??0);
+      const faction=factions[side],g=groups[side][type]??assemble(side,type,faction);
+      const mounted=type==="horse",flying=ROSTER[type].flying;
       const poses=layouts[type], n=members(u);
       if(!people.has(u)) people.set(u,{angle:u.angle,points:[]});
       const record=people.get(u);
@@ -217,24 +278,25 @@ export function troops(scene) {
       const a=Math.cos(angle),b=Math.sin(angle);
       const facing=portrait?-b:a,look=gaze(facing);
       const glance=.576*Math.sin((portrait?-Math.PI/2:0)-angle);
+      const lane=!flying && battle.nav.laneAt(u),span=lane?.main?1.44:1.16;
+      const margin=battle.nav.margin(u);
+      const tight=1-clamp((.75-margin)*.59,0,.233);
+      // Leave room for shields and shoulder guards along the banks.
+      const room=1+.074*tint.b*clamp(margin/2,0,1);
       for(let j=0;j<n;j++) {
         const [w,l]=poses[j];
-        const tight=1-clamp((5.3-Math.abs(u.x))*.59,0,.233);
-        // Leave air around the larger bucklers, plume and shoulder guards
-        // away from the narrow bridges, without altering collision radii.
-        const room=1+.074*tint.b*clamp((Math.abs(u.x)-4.5)/2,0,1);
         const x=u.x+(w*a*tight+l*b)*room, z=u.z+(-w*b*tight+l*a)*room;
         const prev=record.points[j]??={x,z};
         prev.x+=(x-prev.x)*Math.min(1,dt*13);
         prev.z+=(z-prev.z)*Math.min(1,dt*13);
-        const px=prev.x,lane=laneOf(u.z),span=lane===0?1.44:1.16;
-        const pz=!flying && Math.abs(px)<EDGE && Math.abs(u.z-lane)<2.1
-          ?clamp(prev.z,lane-span,lane+span):prev.z;
-        const y=Math.max(flying?-.327:-.13,floorAt(px,pz));
+        const px=prev.x;
+        const pz=lane && Math.abs(u.z-lane.z)<2.1
+          ?clamp(prev.z,lane.z-span,lane.z+span):prev.z;
+        const y=Math.max(flying?-.327:-.13,floorAt(px,pz,battle.map));
         // Retain the rendered positions for picking. A turning formation
         // can be a full body width behind the simulation for a few frames.
         prev.renderZ=pz;
-        prev.height=flying?2.68:y+(mounted?1.21:type==="sage"?1.5:.87);
+        prev.height=flying?2.68:y+(mounted||type==="smith"?1.21:type==="sage"||type==="jelly"?1.5:.87);
         prev.radius=radii[type];
         const phase=u.walk*(mounted?3.7:5.43)+j*4.04+u.id*7;
         const idle=time*2.85+j*45+u.id*29;
@@ -253,7 +315,9 @@ export function troops(scene) {
           // A smooth altitude independent of the cliffs and banks below.
           base.elements[13]=0;
           flier(g,u,idle,u.walk,strike,clamp(-turn*.32,-.37,.37),glance);
-        } else if(mounted) snail(g,u,idle,walk,Math.abs(walk),strike,lean,look,glance);
+        } else if(mounted) cavalry(g,u,idle,walk,Math.abs(walk),strike,lean,look,glance,faction);
+        else if(type==="jelly") jelly(g,idle,walk,strike,glance);
+        else if(type==="smith") smith(g,u,idle,walk,Math.abs(walk),strike,lean,look,glance);
         else footsoldier(g,u,idle,walk,Math.abs(walk),strike,lean,look,glance,facing);
       }
     }

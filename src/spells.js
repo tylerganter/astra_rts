@@ -236,3 +236,63 @@ export function spellIcon(id,location) {
   const prefix=id+"-"+location+"-";
   return spellIcons[id].replaceAll('id="','id="'+prefix).replaceAll('url(#','url(#'+prefix);
 }
+
+// The tidal school uses rippled shells and sea glass. Cinder uses the
+// angular brass silhouette of the Kiln and the same rising sparks.
+const spray=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#54f4ff" stroke-width="2.4"/><circle cx="${x-r*.28}" cy="${y-r*.32}" r="${r*.32}" fill="white" stroke="none"/>`;
+spellIcons.current=disc("#74f0ff","#583aa7",`
+  <path d="M-2 60Q22 70 30 39C36 17 68 3 84 37Q65 30 57 50T95 54V96H0Z" fill="#197de4"/>
+  <path d="M-4 56C33 78 21 15 58 16Q83 14 87 42Q57 29 57 52Q68 41 80 49Q60 56 69 65C34 79 62 19 38 49Q20 80-4 67Z" fill="#42ffd6"/>
+  <path d="M3 75Q40 84 39 55M41 31Q62 9 78 30M60 77Q81 77 94 60" stroke="#fff7ad" fill="none"/>
+  ${spray(22,33,6)}${spray(34,15,3.6)}${spark(46,61,10)}${spark(79,49,8)}
+`);
+spellIcons.undertow=disc("#5ceae7","#2757a9",`
+  <path d="M5 42C9 2 84 4 91 38Q88 59 61 66L52 80 42 87 43 73Q19 69 19 53Z" fill="#5765e5"/>
+  <path d="M43 83Q51 59 29 56C-9 51 13 12 57 16C96 19 97 46 70 52C41 59 21 44 42 33Q57 27 66 36Q42 34 52 43C78 49 86 24 53 25C19 23 11 46 37 48Q73 55 43 83Z" fill="#61ffdf"/>
+  <path d="M29 29Q37 22 52 22M58 66Q82 62 86 46" fill="none" stroke="#ffffa5"/>
+  ${spray(18,60,4)}${spray(72,73,6)}${spark(67,17,9)}${spark(20,45,8)}
+`);
+spellIcons.tidepool=disc("#fff595","#168ec4",`
+  ${mirror('<path d="M47 79Q15 81 9 43Q4 30 18 31Q18 16 30 20Q34 9 49 17V79Z" fill="#fd81b3"/><path d="M17 31 43 65 30 20M11 43 43 70" fill="none" stroke="#ffc499" stroke-width="4"/>')}
+  <circle cx="48" cy="49" r="22" fill="#b6daff"/><circle cx="46" cy="46" r="17" fill="#ecffe8" stroke="none"/>
+  <path d="M42 33H54V43H64V55H54V65H42V55H32V43H42Z" fill="#56f6b8" stroke-width="2.5"/>
+  <path d="M13 65Q48 80 83 65Q48 109 13 65Z" fill="#34ffd6"/>
+  ${spark(27,39,11)}${spark(73,57,10,"white")}
+`);
+spellIcons.tempest=disc("#a163ff","#20418a",`
+  <path d="M17 49C-5 47 5 22 22 25C20 12 41 4 53 20C71 4 84 23 79 32C101 43 87 56 70 54Z" fill="#bd99ff"/>
+  <path d="M9 62Q17 78 35 66T65 66Q79 77 90 61L84 86 41 98 16 88Z" fill="#2be9db"/>
+  <path d="M51 22 25 56H43L33 86 74 42 54 44 68 22Z" fill="#fff273"/>
+  <path d="M22 34 16 43M78 44 69 58M28 22 21 30" stroke="#eafff0" fill="none"/>
+  ${spark(26,59,10)}${spark(73,24,10,"white")}
+`);
+const coal=`<path fill="#f84346" d="M50 85Q11 83 19 42L29 53Q21 34 50 9L47 30Q54 22 63 20Q58 29 70 42L76 34Q90 75 50 85Z"/>
+  <path fill="#ffb63c" stroke="none" d="M49 82Q21 80 26 58L39 65Q25 51 48 32Q48 44 59 51L64 42Q80 72 49 82Z"/>
+  <path fill="#fff872" stroke="none" d="M49 81Q35 78 42 63L47 67 50 50Q69 77 49 81Z"/>`;
+spellIcons.kindle=disc("#ffbe59","#a73a79",`
+  ${coal}<path fill="#fff76d" d="m4 61 19 -2 -6 -12 31 19 29 -19 -5 13 20 2 -44 21Z"/>
+  <path fill="#ff4a82" d="m48 48 11 18 -11 15 -11 -15Z"/>${spark(21,33,9)}${spark(75,26,11)}
+`);
+spellIcons.cinders=disc("#ff6066","#761b74",`
+  <path d="M2 72Q39 89 91 37M1 42Q42 60 86 8M18 88Q44 97 92 65" fill="none" stroke="#fdad58"/>
+  <g transform="translate(0 11) rotate(25 40 49) scale(.75)">${coal}</g>
+  <g transform="translate(45 22) scale(.52)">${coal}</g>
+  ${spark(60,74,12)}${spark(53,20,8,"white")}${spark(14,43,7)}
+`);
+spellIcons.anvil=disc("#ffed5e","#fa446d",`
+  <path d="M9 76 24 77 8 62 39 74 58 67 83 56 72 72 91 73 46 94Z" fill="#fff989"/>
+  <g transform="rotate(32 48 48)">
+    <rect x="42" y="15" width="12" height="71" rx="5" fill="#ffb13a"/>
+    <path fill="#714d99" d="M14 20H81L85 25V44L80 50H14L10 44V26Z"/>
+    <path fill="#ff8443" d="M18 18H27V52H18ZM70 18H79V52H70Z"/>
+    <path fill="#ffed64" d="m48 19 13 16 -13 15 -13 -15Z"/>
+  </g>${spark(20,51,10)}${spark(66,73,9)}
+`);
+spellIcons.volcano=disc("#ffbd56","#e83974",`
+  <path d="M29 46Q7 48 4 21L29 31 26 10 44 23 52 1 60 24 80 10 72 34 92 24 76 49Z" fill="#f44c51"/>
+  <path d="M44 48 30 22 46 32 52 11 57 31 75 25 60 51Z" fill="#fff767" stroke="none"/>
+  <path d="M-2 94 32 40 62 40 98 94Z" fill="#56356d"/>
+  <path d="M8 79 31 38Q48 33 64 38L82 71 61 55 58 74 43 50 28 69 30 52Z" fill="#ff7433"/>
+  <path d="M31 39Q51 33 64 39L64 43Q49 48 31 43Z" fill="#ffff87"/>
+  ${spark(19,41,9)}${spark(40,79,9)}${spark(73,29,8,"white")}
+`);

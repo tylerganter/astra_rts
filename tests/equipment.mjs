@@ -2,7 +2,7 @@
 // Run from the project root with `node tests/equipment.mjs`.
 import {mkdir,writeFile} from "node:fs/promises";
 import {build} from "esbuild";
-import {chromium} from "playwright-core";
+import {launchChrome} from "./peer-browser.mjs";
 
 const bundle=await build({
   stdin:{contents:`
@@ -14,10 +14,7 @@ const bundle=await build({
   `,loader:"js",resolveDir:process.cwd()},
   bundle:true,write:false,target:"es2020",format:"iife"
 });
-const browser=await chromium.launch({
-  channel:process.env.CHROME_CHANNEL||"chrome",headless:true,
-  args:["--enable-unsafe-swiftshader"]
-});
+const browser=await launchChrome(["--enable-unsafe-swiftshader"]);
 try {
   const page=await browser.newPage({reducedMotion:"no-preference"});
   await page.addScriptTag({content:bundle.outputFiles[0].text});
@@ -28,17 +25,17 @@ try {
     renderer.setSize(source,source,false);
     const camera=new T.OrthographicCamera(-1,1,1,-1,.1,120);
     const soldiers=new T.Scene(),pose=troops(soldiers);
-    const keeps=[0,1].map(side=>{
+    const keeps=[0,1,2,3].map(faction=>{
       const scene=new T.Scene(),root=new T.Group();
-      scene.add(root);root.rotation.y=side?-.257:.257;
-      return {scene,pose:stage(root,side)};
+      scene.add(root);root.rotation.y=faction%2?-.257:.257;
+      return {scene,pose:stage(root,faction)};
     });
-    function canvas(size) {
+    function canvas(width,height=width) {
       const surface=document.createElement("canvas");
-      surface.width=surface.height=size;
+      surface.width=width;surface.height=height;
       return surface.getContext("2d",{willReadFrequently:true});
     }
-    const sheet=canvas(4*cell),sample=canvas(source);
+    const width=8*cell,height=4*cell,sheet=canvas(width,height),sample=canvas(source);
     sheet.imageSmoothingQuality="high";
     // Frame each posed model by its visible pixels, not the bounding box of
     // the combined mesh, which includes all unequipped gear and hidden tiers.
@@ -70,11 +67,11 @@ try {
       sheet.drawImage(sample.canvas,l,t,width,height,x,y,w,h);
     }
     // Rows are Melee, Arrows, Armor and Castle. Columns are the two ranks
-    // of Bloom followed by the two ranks of Gloam.
-    for(let col=0;col<4;col++) {
-      const side=col>>1,level=col%2+1;
+    // for each faction in order, Bloom, Gloam, Tide, Cinder.
+    for(let col=0;col<8;col++) {
+      const faction=col>>1,side=faction%2,level=col%2+1;
       for(const [row,branch] of ["weapon","arrow","armor"].entries()) {
-        const b=new Battle(side);
+        const b=new Battle(side,1,false,{factions:[faction,faction]});
         b.units.length=0;
         b.upgrades[side][branch]=level;
         const u=b.spawn(side,["sword","bow","pike"][row],0,0);
@@ -85,7 +82,7 @@ try {
         for(const mesh of soldiers.children) if(!mesh.instanceColor) mesh.visible=false;
         render(soldiers,row,col);
       }
-      const keep=keeps[side];
+      const keep=keeps[faction];
       keep.pose(1.44,level,false);
       // Suppress additive stage lights intended for the dark map background.
       keep.scene.traverse(o=>{if(o.isSprite) o.visible=false});
@@ -95,22 +92,22 @@ try {
     const atlas=sheet.canvas.toDataURL("image/webp",.925);
     if(!atlas.startsWith("data:image/webp;")) throw Error("WebP encoder unavailable");
     const image=new Image();image.src=atlas;await image.decode();
-    sheet.clearRect(0,0,4*cell,4*cell);
+    sheet.clearRect(0,0,width,height);
     sheet.drawImage(image,0,0);
-    const alpha=sheet.getImageData(0,0,4*cell,4*cell).data;
-    for(let y=0;y<4*cell;y++) for(let x=0;x<4*cell;x++) {
+    const alpha=sheet.getImageData(0,0,width,height).data;
+    for(let y=0;y<height;y++) for(let x=0;x<width;x++) {
       const dx=x%cell,dy=y%cell;
-      if(Math.min(dx,dy,cell-1-dx,cell-1-dy)<pad && alpha[4*(x+y*4*cell)+3]!==0)
+      if(Math.min(dx,dy,cell-1-dx,cell-1-dy)<pad && alpha[4*(x+y*width)+3]!==0)
         throw Error("Icon crossed the transparent padding");
     }
-    sheet.fillStyle="#32194e";sheet.fillRect(0,0,4*cell,4*cell);sheet.drawImage(image,0,0);
+    sheet.fillStyle="#32194e";sheet.fillRect(0,0,width,height);sheet.drawImage(image,0,0);
     return {atlas,preview:sheet.canvas.toDataURL()};
   });
   await mkdir("test-output",{recursive:true});
   const data=url=>Buffer.from(url.slice(url.indexOf(",")+1),"base64");
   await writeFile("assets/equipment.webp",data(atlas));
   await writeFile("test-output/equipment-preview.png",data(preview));
-  console.log("Saved 16 equipment portraits in assets/equipment.webp ("+data(atlas).length+" bytes)");
+  console.log("Saved 32 equipment portraits in assets/equipment.webp ("+data(atlas).length+" bytes)");
 } finally {
   await browser.close();
 }

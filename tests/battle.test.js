@@ -25,6 +25,7 @@ function equip(b,side,kind) {
 }
 function duel(first,second,spacing=10) {
   const b=field();
+  b.factions=[1,1]; // Compare the same passive on both seats.
   const a=b.spawn(0,first,-spacing/2,0), c=b.spawn(1,second,spacing/2,0);
   b.command([a],null,c);
   b.command([c],null,a);
@@ -497,16 +498,16 @@ test("contested watchtowers stop converting until a single faction remains",()=>
   assert.equal(s.side,null);
   assert.equal(s.progress,0);
   assert.equal(s.contested,true);
-  b.command([c],{x:10,z:s.z});
+  b.command([c],{x:6.8,z:s.z}); // Clear the flag without claiming the forest beyond it.
   advance(b,6);
   assert.equal(s.side,0);
-  assert.equal(b.income(0),10);
+  assert.equal(b.income(0),8);
   b.command([a],{x:-10,z:s.z});
   b.command([c],s);
   advance(b,11);
   assert.equal(s.side,1);
-  assert.equal(b.income(0),8);
-  assert.equal(b.income(1),10);
+  assert.equal(b.income(0),6);
+  assert.equal(b.income(1),8);
   assert.ok(b.events.some(e=>e.kind==="lost" && e.side===0));
 });
 
@@ -526,7 +527,7 @@ test("a neutral bridge needs three seconds, yields two gold per second and grant
     assert.equal(site.progress,side?-1:1);
     assert.equal(site.built,false);
     assert.equal(site.remaining,0);
-    assert.equal(b.income(side),10);
+    assert.equal(b.income(side),8);
     assert.equal(b.events.filter(e=>e.kind==="capture" && e.side===side).length,1);
     b.hurt(scout,scout.hp);
     const at=x=>({x:side?-x:x,z:site.z});
@@ -538,9 +539,9 @@ test("a neutral bridge needs three seconds, yields two gold per second and grant
     assert.equal(b.buildTower(side,side),false);
     assert.equal(b.gold[side],119);
     advance(b,1);
-    assert.equal(b.gold[side],129);
+    assert.equal(b.gold[side],127);
     assert.equal(b.buildTower(side,side),true);
-    assert.equal(b.gold[side],9);
+    assert.equal(b.gold[side],7);
     assert.equal(site.remaining,8);
     b.gold[side]=500;
     assert.equal(b.buildTower(side,side),false);
@@ -551,7 +552,7 @@ test("a neutral bridge needs three seconds, yields two gold per second and grant
     b.step(dt);
     assert.equal(site.built,true);
     assert.equal(site.remaining,0);
-    assert.equal(b.income(side),10);
+    assert.equal(b.income(side),8);
     assert.equal(b.visible(side,at(14)),true);
     assert.equal(b.visible(side,at(14.01)),false);
     assert.equal(b.buildTower(side,side),false);
@@ -613,7 +614,7 @@ test("each bridge can build independently while troops train and equipment upgra
   assert.ok(b.towers.slice(0,2).every(t=>Math.abs(t.remaining-1)<1e-7));
   advance(b,1);
   assert.ok(b.towers.slice(0,2).every(t=>t.built));
-  assert.equal(b.income(0),12);
+  assert.equal(b.income(0),10);
 });
 
 test("built towers strike nearby foes every 1.8s, including fliers, and never allies",()=>{
@@ -647,19 +648,19 @@ test("built towers strike nearby foes every 1.8s, including fliers, and never al
 
 test("each uncontested site adds two gold, with no subsidies for waiting",()=>{
   const b=field();
-  assert.deepEqual(b.towers.map(s=>s.side),[null,null,0,1]);
+  assert.deepEqual(b.towers.map(s=>s.side),Array(6).fill(null));
   for(const side of [0,1]) {
-    assert.equal(b.income(side),8);
+    assert.equal(b.income(side),6);
     assert.equal(b.buildTower(side,side+2),false);
   }
   b.towers[0].side=1;
   for (const time of [0,44.99,45,90,135,600]) {
     b.time=time;
-    assert.equal(b.income(0),8);
-    assert.equal(b.income(1),10);
+    assert.equal(b.income(0),6);
+    assert.equal(b.income(1),8);
   }
   b.towers[0].contested=true;
-  assert.equal(b.income(1),8);
+  assert.equal(b.income(1),6);
 });
 
 test("duels disable the bot and track earned powers, targets and healing per commander",()=>{
@@ -745,12 +746,20 @@ test("both realms can win a normal game with a supported assault, and victory is
   for (const side of [0,1]) {
     const b=new Battle(side), order=["sword","sword","pike","bow"];
     let next=0;
-    b.command(b.army(side),b.towers[1-side]);
+    b.command(b.army(side),b.towers[2+side]);
     for (let sec=0; sec<360 && b.winner===null; sec++) {
       while (b.recruit(side,order[next%order.length])) next++;
       // Wait until the opening squads assemble, then send reinforcements.
       const army=b.army(side), enemies=b.army(1-side).filter(u=>b.visible(side,u));
-      if (sec>=24 && sec%8===0) b.command(army,null,b.keeps[1-side]);
+      if (sec===5) {
+        b.command([army[1]],{x:side?11:-11,z:side?-12:12});
+      }
+      if (sec>=24 && sec%8===0) {
+        const scout=army.find(u=>u.type==="sword" && !u.target && !u.order);
+        const site=b.towers.find(s=>b.knownSite(s,side) && b.siteOwner(s,side)!==side);
+        if (scout && site && army.length>3) b.command([scout],site);
+        b.command(army.filter(u=>!site || u!==scout),null,b.keeps[1-side]);
+      }
       b.learn(side,[side?"mirage":"heal","meteor","ward","siege"][b.powers[side].length]);
       if (enemies.length>=2) {
         b.cast("meteor",enemies[0]);
@@ -781,14 +790,14 @@ test("180 starting gold can fund a mixed opening or be saved for technology",()=
   assert.equal(b.gold[0],10);
   assert.equal(b.recruit(0,"sword"),null);
   advance(b,20);
-  assert.deepEqual(b.gold,[170,340]);
+  assert.deepEqual(b.gold,[130,300]);
   assert.equal(b.army(0).length,3);
   assert.ok(b.upgrade(1,"weapon"));
-  assert.equal(b.gold[1],40);
+  assert.equal(b.gold[1],0);
 });
 
 test("saving from the opening unlocks one flying beast per army after construction",()=>{
-  assert.deepEqual(REALMS,["Bloom","Gloam"]);
+  assert.deepEqual(REALMS,["Bloom","Gloam","Tide","Cinder"]);
   for(const side of [0,1]) {
     const b=new Battle(side,1,true);
     const beast=rosterFor(side).at(-1),enemy=rosterFor(1-side).at(-1);
@@ -797,14 +806,14 @@ test("saving from the opening unlocks one flying beast per army after constructi
     assert.equal(b.recruit(side,beast),null);
     assert.equal(b.gold[side],initial);
     b.command(b.army(side),null,null,true);
-    advance(b,20);
+    advance(b,26+2/3);
     assert.equal(b.gold[side],340);
     assert.ok(b.upgrade(side,"castle"));
     advance(b,11-dt);
     assert.match(b.recruitError(side,beast),/castle/i);
     b.step(dt);
     assert.match(b.recruitError(side,beast),/gold/i);
-    advance(b,28);
+    advance(b,34);
     assert.equal(b.recruitError(side,beast),null);
     const before=b.gold[side];
     const order=b.recruit(side,beast);
@@ -890,7 +899,7 @@ test("both sides train and research simultaneously, and unfinished projects free
   assert.ok(Math.abs(b.research[1].remaining-6)<1e-7);
   advance(b,3);
   const base=[ROSTER.bow.hp,ROSTER.sword.hp];
-  assert.deepEqual(b.army(0).map(u=>u.max),base.map(hp=>Math.round(hp*(1+BUFF.armor/100))));
+  assert.deepEqual(b.army(0).map(u=>u.max),[base[0],Math.round(base[1]*(1+BUFF.armor/100))]);
   assert.deepEqual(b.army(1).map(u=>u.max),base);
   const remaining=b.research[1].remaining;
   b.hurt(b.keeps[0],5000);
@@ -921,10 +930,11 @@ test("opening choices delay the first upgrade, with no prerequisite beyond its p
 });
 
 test("each equipment tier wins a mirror duel more decisively from either side",()=>{
-  for (const side of [0,1]) for(const type of TYPES) for(const tech of ["armor",type==="bow"?"arrow":"weapon"]) {
+  for (const side of [0,1]) for(const type of TYPES) for(const tech of (type==="bow"?["arrow"]:["armor","weapon"])) {
     let previous=0;
     for(const tier of [1,2]){
       const b=field(),x=side?5:-5;
+      b.factions=[1,1];
       const strong=b.spawn(side,type,x,0),base=b.spawn(1-side,type,-x,0);
       for(let i=0;i<tier;i++) equip(b,side,tech);
       b.command([strong],null,base);
@@ -956,6 +966,7 @@ test("fully equipped troops retain their counters even against fully equipped en
 test("armor preserves damage ratios and weapons affect existing troops and pending recruits",()=>{
   const b=field(), sword=b.spawn(0,"sword",-7,0), foe=b.spawn(1,"sword",7,0);
   b.gold[0]=5000;
+  b.factions=[1,1]; // Isolate armor from Bloom’s passive healing.
   sword.hp=sword.max/2;
   for(let level=1;level<=2;level++) {
     b.recruit(0,"sword");
@@ -1150,7 +1161,7 @@ test("Normal and Hard spend surplus gold instead of idling during a long siege",
     const b=new Battle(side,difficulty), enemy=b.enemy, beast=rosterFor(enemy).at(-1);
     equip(b,enemy,"castle");
     b.time=245;
-    for (const t of b.towers.slice(0,2)) t.side=enemy;
+    for (const t of b.towers.slice(0,3)) t.side=enemy;
     b.nextBuy=b.nextUpgrade=b.time+7;
     b.gold[enemy]=ROSTER[beast].cost-1;
     b.think();
@@ -1257,7 +1268,7 @@ test("a built tower takes five seconds to dismantle, then three more to claim it
   assert.ok(b.buildTower(0,1));
   advance(b,8);
   assert.ok(b.visible(0,spot));
-  assert.equal(b.income(0),10);
+  assert.equal(b.income(0),8);
   const raider=b.spawn(1,"horse",0,tower.z);
   b.command([raider],null,null,true);
   advance(b,5-dt);
@@ -1270,12 +1281,12 @@ test("a built tower takes five seconds to dismantle, then three more to claim it
   assert.equal(tower.built,false);
   assert.equal(tower.remaining,0);
   assert.equal(b.visible(0,spot),false);
-  assert.equal(b.income(0),8);
+  assert.equal(b.income(0),6);
   advance(b,3-dt);
   assert.equal(tower.side,null);
   b.step(dt);
   assert.equal(tower.side,1);
-  assert.equal(b.income(1),10);
+  assert.equal(b.income(1),8);
   assert.equal(tower.built,false);
   b.hurt(raider,raider.hp);
   assert.ok(!b.visible(1,{x:-12,z:tower.z}));
@@ -1339,6 +1350,7 @@ test("the toad sage fires magic and its healing pulses do not stack",()=>{
   const ally=b.spawn(0,"sword",-5.5,0),far=b.spawn(0,"sword",-13,0);
   const enemy=b.spawn(1,"sword",2,0);
   for (const u of b.units) b.command([u],null,null,true);
+  for (const u of b.units) u.lastHurt=b.time;
   ally.hp=far.hp=120;
   a.hp=other.hp=95;
   advance(b,.2);
@@ -1407,7 +1419,7 @@ test("Hard regroups after a failed raid and saves enough gold to launch a flying
     b.spawn(enemy,"pike",b.keeps[enemy].x*.74,-4);
     // With its economy intact it can wait for the fourth member. A bot
     // down to a single site sends a raider during this window instead.
-    b.towers[0].side=enemy;
+    b.towers[0].side=b.towers[2+enemy].side=enemy;
     b.wave=1;
     b.time=50;
     b.nextBuy=52;

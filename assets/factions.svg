@@ -1,0 +1,432 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 576 288" width="1152" height="576" stroke="#491030" stroke-width="1.42" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Every 96-unit tile is drawn to bleed on a field-guide card. A nested
+       viewport clips the ink so the next fighter can use a different ground. -->
+  <defs>
+    <linearGradient id="deep" x2="0" y2="1">
+      <stop stop-color="#491179"/><stop offset="1" stop-color="#24114e"/>
+    </linearGradient>
+    <linearGradient id="sea" x2=".2" y2=".9">
+      <stop stop-color="#90ffd6"/><stop offset="1" stop-color="#15c6db"/>
+    </linearGradient>
+    <linearGradient id="ember" x2=".3" y2="1">
+      <stop stop-color="#ff9237"/><stop offset="1" stop-color="#fc416f"/>
+    </linearGradient>
+    <linearGradient id="dusk" x2=".7" y2="1">
+      <stop stop-color="#e691ec"/><stop offset="1" stop-color="#7949cd"/>
+    </linearGradient>
+    <linearGradient id="solar" x2="0" y2="1">
+      <stop stop-color="#fff658"/><stop offset=".6" stop-color="#ffbb3e"/><stop offset="1" stop-color="#ff6829"/>
+    </linearGradient>
+    <linearGradient id="ice" x2=".3" y2=".9">
+      <stop stop-color="#63f4ff"/><stop offset="1" stop-color="#5d64eb"/>
+    </linearGradient>
+    <g id="star">
+      <path fill="#fff346" d="M0-6Q1-1 5 0Q1 1 0 6Q-1 1-5 0Q-1-1 0-6Z"/>
+    </g>
+    <g id="stars">
+      <use xlink:href="#star" transform="translate(81 10) scale(.84)"/>
+      <use xlink:href="#star" transform="translate(70 19) scale(.64)"/>
+    </g>
+    <g id="eye">
+      <ellipse rx="10.7" ry="10" fill="#ffeec9"/>
+      <g stroke="none">
+        <circle cx="2" cy="-1.3" r="8.45" fill="#ff3c67"/>
+        <circle cx="3" cy="-2.25" r="7.12" fill="#fff549"/>
+        <circle cx="4" cy="-3.12" r="5.5" fill="#23d1bc"/>
+        <circle cx="4.7" cy="-3.8" r="3.16" fill="#62236e"/>
+        <circle cx="3.6" cy="-5" r=".98" fill="#fffbd9"/>
+      </g>
+    </g>
+    <g id="cosmos">
+      <use xlink:href="#eye"/>
+      <path stroke="none" fill="#fff554" d="M4-8L5.5-4.7L9-4L6-2L7 1L4-.7L1 1L2-2L-1-4L2.5-4.7Z"/>
+    </g>
+    <g id="grin">
+      <path fill="#67113c" d="M-7 0Q-5-3 7-4C8 4-2 11-7 0Z"/>
+      <path fill="#fff3cc" stroke-width=".87" d="M-5-1Q-3 5-1-2L1-2.4Q4 3 5-3.4Z"/>
+      <path fill="#ff647f" stroke="none" d="M-3 4Q-2 .3 1 2Q3 .2 4 2Q1 5.6-3 4"/>
+    </g>
+    <g id="moon">
+      <path fill="#fff449" d="M5-5C-4-12-12 2-3 7Q4 10 8 2C0 7-4-3 5-5Z"/>
+      <use xlink:href="#star" transform="translate(6 -3) scale(.54)"/>
+    </g>
+    <g id="sword">
+      <path fill="#ffdc52" d="M67 72Q88 50 78 19Q100 37 76 76Z"/>
+      <path fill="#fff3c6" stroke="none" d="M69 71Q87 50 80 22Q94 46 73 72"/>
+      <path fill="url(#ember)" d="M71 70Q65 60 61 68Q57 74 66 73L75 78Q79 82 82 75Q82 67 71 70Z"/>
+      <path fill="#d278cb" d="M68 73L74 76L66 95Q63 98 60 93Z"/>
+      <path fill="currentColor" d="M51 87Q62 73 64 76Q74 77 72 82Q76 85 71 87Q74 93 67 92Q64 99 59 94L54 96Z"/>
+      <path fill="none" stroke-width=".9" d="M66 81Q70 80 72 82M65 85Q69 85 71 87M63 89Q66 90 67 92"/>
+    </g>
+    <g id="spear">
+      <path fill="#fff4d5" d="M82 19L88 20L75 99L69 99Z"/>
+      <path stroke="none" fill="#ff476c" d="M82 20L87 20L86 25L81 28ZM80 34L86 31L85 37L79 40ZM78 46L84 43L83 49L77 52ZM76 58L82 55L81 61L75 64ZM74 70L80 67L79 73L73 76ZM71 89L76 86L75 93L70 96Z"/>
+      <path fill="#feefd4" d="M89 3L75 30Q83 25 92 32Z"/>
+      <path fill="#ffde71" stroke="none" d="M89 7L86 26L91 30Z"/>
+      <path fill="currentColor" d="M52 98L66 84Q62 74 74 74Q82 76 79 80Q83 84 78 86Q81 90 75 91Q76 97 65 92L63 99Z"/>
+      <path fill="none" stroke-width="1" d="M73 79Q76 78 79 80M72 84Q75 83 78 86M69 89Q72 88 75 91"/>
+    </g>
+    <g id="bow">
+      <path fill="#f169a3" d="M66 21Q66 17 69 18C69 27 88 29 83 51Q76 61 80 68C82 79 68 81 69 92Q66 95 65 90C66 77 78 74 75 65C71 56 80 51 79 42C80 34 63 29 66 21Z"/>
+      <path fill="none" d="M40 60L67 88"/>
+      <path fill="currentColor" d="M54 80L73 66Q69 53 79 53Q86 52 84 58Q88 60 83 63Q86 69 78 69L67 86Z"/>
+      <path fill="#fff4d1" d="M37 59L85 51L82 48L94 51L84 58L85 54L37 62Z"/>
+      <path fill="currentColor" d="M22 84L32 63Q35 53 43 57Q50 61 45 64Q46 70 41 68Q43 72 37 72L35 86Z"/>
+      <path stroke-width=".9" fill="none" d="M40 61Q44 61 45 64M37 65Q40 65 41 68M79 58L84 58M78 62L83 63"/>
+    </g>
+    <g id="cloak">
+      <path fill="currentColor" d="M-5 101Q9 65 32 61L48 58Q59 71 56 100Z"/>
+      <path fill="#fff1ba" d="M17 98Q38 80 37 64L46 61Q56 72 53 99Z"/>
+      <path fill="url(#dusk)" d="M6 74L13 76L8 88L27 75Q35 83 40 71L54 75L51 69L61 70Q57 56 41 53Q21 49 6 74Z"/>
+      <path fill="currentColor" d="M9 98Q11 84 24 83Q38 69 44 95L41 98Z"/>
+    </g>
+    <g id="jockey">
+      <path fill="url(#dusk)" d="M19 57Q21 39 34 31Q46 28 52 45L46 59Z"/>
+      <path fill="#fff1a4" d="M16 43L25 40Q25 48 32 42Q35 51 41 42L50 44L46 34L25 31Z"/>
+      <path fill="#723a9e" d="M34 50Q27 48 29 53L42 64Q52 64 48 58Z"/>
+      <path fill="none" stroke="#4e1437" stroke-width="3.6" d="M42 40Q58 66 66 66L77 60M48 42Q65 62 77 60"/>
+      <path fill="none" stroke="#ffe65f" stroke-width="1.4" d="M42 40Q58 66 66 66L77 60M48 42Q65 62 77 60"/>
+      <path fill="currentColor" d="M38 44Q37 38 44 38Q50 40 47 46L43 45Q40 48 38 44ZM47 42Q46 36 51 37Q57 38 55 44L51 43Q50 46 47 42Z"/>
+    </g>
+  </defs>
+  <!-- Gloam: mooncap duelist, bat guard, frog rider and moth archer. -->
+  <svg x="0" width="96" height="96" overflow="hidden" color="#dda2fa">
+    <rect width="96" height="96" fill="#41efca" stroke="none"/>
+    <use xlink:href="#star" transform="translate(82 10) scale(.8)"/>
+    <use xlink:href="#cloak"/>
+    <path fill="url(#dusk)" d="M12 44Q19 20 46 20C68 20 73 60 55 64Q50 67 46 64Q40 72 34 66Q20 70 18 60Q6 59 12 44Z"/>
+    <path fill="#e9b1fb" d="M27 44Q29 26 54 32C63 31 72 58 55 64Q45 69 31 60Q22 55 27 44" stroke="none"/>
+    <use xlink:href="#eye" transform="translate(39 44) rotate(-9) scale(.97 1.11)"/>
+    <use xlink:href="#eye" transform="translate(58 41) rotate(-18) scale(.74 .92)"/>
+    <path fill="#ffc359" stroke="none" d="M19 54Q21 50 28 52Q29 56 19 54M60 50Q61 47 65 48Q65 52 60 50"/>
+    <use xlink:href="#grin" transform="translate(50 56) scale(.93 .89)"/>
+    <path fill="#452168" d="M1 54Q-1 43 12 31L47 19L69 23Q77 29 66 32Q28 31 19 47Q-2 67 1 54Z"/>
+    <path fill="#7946cc" d="M0 53C4 32 46 24 69 29C75 28 73 17 52 13Q37-4 16 10Q-2 21 0 53Z"/>
+    <path fill="#ac61f4" stroke="none" d="M3 35Q13 2 37 8Q48 9 57 17Q32 10 3 35"/>
+    <path fill="#f9eacf" d="M5 30Q5 20 13 18Q22 19 16 26Q11 33 5 30ZM22 10Q24 7 30 7Q36 10 31 13Q23 16 22 10ZM52 19Q58 15 63 19Q70 27 61 26Q50 25 52 19Z"/>
+    <path fill="#ff89be" d="M1 46Q16 25 46 24Q76 23 70 29Q29 26 2 53Z"/>
+    <use xlink:href="#moon" transform="translate(38 17) rotate(-18) scale(1.25)"/>
+    <use xlink:href="#sword"/>
+  </svg>
+  <svg x="96" width="96" height="96" overflow="hidden" color="#a574ee">
+    <rect width="96" height="96" fill="#ff9260" stroke="none"/>
+    <use xlink:href="#star" transform="translate(65 10) scale(.87)"/>
+    <use xlink:href="#cloak"/>
+    <path fill="#473199" d="M28 69L6 77L11 64L-3 62L0 39Q11 50 26 48ZM19 38Q-1 22 5 1Q24 5 32 35M43 30Q43 12 52 2Q60 6 59 27L55 43"/>
+    <path fill="#fc68ae" d="M18 30Q9 21 9 8Q20 12 26 30ZM48 30L52 9Q59 25 53 32Z"/>
+    <path fill="#835cda" d="M10 42Q8 19 36 25C51 17 66 29 68 38Q71 51 62 58L52 66Q32 75 20 62Q14 66 6 63L11 56L-2 52Z"/>
+    <path fill="#d99aea" stroke="none" d="M20 41Q29 28 45 35Q54 29 63 32Q76 49 55 62Q28 73 20 49Z"/>
+    <use xlink:href="#eye" transform="translate(35 43) rotate(-18) scale(1.13 1.23)"/>
+    <use xlink:href="#eye" transform="translate(58 38) rotate(-18) scale(.835 .991)"/>
+    <path fill="#56206b" d="M46 49Q45 46 50 46Q54 46 53 48L50 52Z"/>
+    <path fill="#ff74a0" stroke="none" d="M16 53Q18 47 24 51Q29 56 21 56Q16 56 16 53M60 48Q65 43 67 48Q64 52 60 48"/>
+    <use xlink:href="#grin" transform="translate(50 56) scale(1.36 1.13)"/>
+    <use xlink:href="#spear"/>
+  </svg>
+  <svg x="192" width="96" height="96" overflow="hidden" color="#e99aff">
+    <rect width="96" height="96" fill="#fff04e" stroke="none"/>
+    <use xlink:href="#stars"/>
+    <path fill="url(#dusk)" d="M3 63Q6 47 29 43Q55 39 69 51L84 61Q79 79 60 85L73 90Q74 93 68 91Q68 96 62 92Q57 96 54 90L44 80Q22 88 7 84Z"/>
+    <path fill="#ffe5ed" d="M36 71Q54 82 75 67L86 55Q96 65 84 77Q78 86 62 83L44 80Z"/>
+    <path fill="#6d42cc" d="M32 54C5 35-14 81 10 86Q27 89 34 83L47 88L53 94Q55 85 49 85Q54 81 47 80L24 78Q43 69 32 54Z"/>
+    <path fill="#46ecd6" d="M6 73Q21 77 27 63Q18 58 12 66Q7 67 6 73ZM55 60L53 67L68 68L66 57Z"/>
+    <path fill="url(#dusk)" d="M41 57Q41 38 60 38L72 36Q85 37 90 47Q103 66 70 76Q43 79 41 57Z"/>
+    <use xlink:href="#cosmos" transform="translate(81 41) scale(.885)"/>
+    <use xlink:href="#cosmos" transform="translate(58 42) rotate(-12) scale(1.18)"/>
+    <path fill="#612355" d="M54 60Q72 65 88 53Q80 73 65 69Q56 67 54 60Z"/>
+    <path fill="#ff73a8" stroke="none" d="M62 66Q71 60 79 64Q75 70 62 66"/>
+    <path fill="none" d="M74 51L74 53M79 50L79 52"/>
+    <use xlink:href="#jockey"/>
+    <path fill="#c183ee" d="M18 26Q24 14 42 17Q55 19 48 32Q42 42 29 37Q19 36 18 26Z"/>
+    <use xlink:href="#eye" transform="translate(38 28) scale(.72 .73)"/>
+    <path fill="url(#deep)" d="M10 34Q9 21 18 18Q19 11 12 14Q4 13 8 8Q24-3 36 13Q54 11 54 21Q36 17 10 34Z"/>
+    <use xlink:href="#moon" transform="translate(29 16) scale(.715)"/>
+  </svg>
+  <svg x="288" width="96" height="96" overflow="hidden" color="#f289d2">
+    <rect width="96" height="96" fill="#52dfe8" stroke="none"/>
+    <use xlink:href="#star" transform="translate(79 10) scale(.91)"/>
+    <path fill="#442683" d="M-7 100Q2 68 31 53L44 62L61 99Z"/>
+    <path fill="#7144c5" d="M20 46C-19 28 2-5 23 21C27 25 31 34 30 41Q44 22 58 17Q76 15 60 35L52 46Q68 68 37 68L26 59Q-2 77 1 55Q1 43 20 46Z"/>
+    <path fill="#ff79ba" d="M7 22Q16 17 25 38Q2 32 7 22ZM49 35Q54 22 62 22Q68 26 49 35ZM6 56Q8 48 25 48Q11 67 6 56Z"/>
+    <path fill="url(#deep)" d="M11 40Q23 21 42 27Q62 23 64 42Q68 59 50 64Q19 70 11 40Z"/>
+    <path fill="#32133f" d="M25 46Q30 34 45 37Q53 31 59 36Q70 51 52 61Q38 67 25 53Z"/>
+    <path fill="#fff344" d="M36 45C40 38 45 49 42 54Q37 59 36 45ZM52 43Q55 34 58 44C58 52 52 55 52 43Z"/>
+    <path fill="#8355d7" d="M3 96Q20 79 33 80Q50 65 45 59L22 53L12 69L24 65L17 73L40 86L41 98Z"/>
+    <path fill="#ff91ca" d="M14 63Q31 66 31 58Q31 67 48 63Q47 69 56 68L47 73Q33 77 31 70Q25 74 14 63Z"/>
+    <path fill="none" stroke-width="2.2" d="M29 27Q22 14 9 12M49 26Q48 12 58 6"/>
+    <circle cx="9" cy="12" r="3" fill="#fff36a"/>
+    <circle cx="58" cy="6" r="3" fill="#fff36a"/>
+    <use xlink:href="#moon" transform="translate(38 27) rotate(-22) scale(.88)"/>
+    <path fill="none" d="M68 24L40 60"/>
+    <use xlink:href="#bow"/>
+  </svg>
+
+  <!-- The other two cells in the first row are the Tide and Cinder crests. -->
+  <svg x="384" width="96" height="96" overflow="hidden">
+    <rect width="96" height="96" fill="url(#deep)" stroke="none"/>
+    <path fill="url(#ice)" d="M5 68Q21 68 16 50C0 7 77-11 82 34C85 49 65 52 68 37Q78 40 73 31Q66 23 64 28C47 60 90 70 92 46Q92 83 61 78Q66 85 79 82Q38 106 18 70Q17 74 5 68Z"/>
+    <path fill="url(#sea)" d="M6 64Q28 58 17 46Q12 37 20 23Q21 37 28 30Q48-7 78 20Q60 13 60 23Q78 17 81 28Q63 24 64 43Q70 73 88 63Q79 77 61 69Q47 62 49 77Q50 88 61 82Q46 97 32 78Q26 69 32 61Q19 70 6 64Z"/>
+    <path fill="#fff2c1" d="M14 48Q23 40 34 37Q47 27 64 34Q71 49 56 60Q28 69 14 48Z"/>
+    <use xlink:href="#cosmos" transform="translate(43 46) rotate(-17) scale(1.54)"/>
+    <path fill="none" stroke="#ffffd2" stroke-width="1.3" d="M23 46Q14 40 12 32M52 18Q37 14 31 24M68 61Q76 69 83 60M25 70Q38 82 40 72"/>
+    <circle cx="14" cy="26" r="3" fill="#64faff"/>
+    <circle cx="85" cy="45" r="4" fill="#fff099"/>
+    <circle cx="79" cy="53" r="2.3" fill="#43eedc"/>
+    <use xlink:href="#star" transform="translate(66 21) scale(.91)"/>
+    <use xlink:href="#star" transform="translate(39 71) scale(.94)"/>
+  </svg>
+  <svg x="480" width="96" height="96" overflow="hidden">
+    <rect width="96" height="96" fill="url(#deep)" stroke="none"/>
+    <path fill="url(#ember)" d="M49 92Q40 83 26 78Q0 61 16 37Q13 60 24 48Q32 41 22 16Q35 23 38 36Q43 30 39 20Q36 11 51 2Q48 20 61 27Q67 29 70 11Q79 30 72 43Q80 51 83 29Q99 67 73 77Q58 83 49 92Z"/>
+    <path fill="url(#solar)" d="M48 84Q43 74 25 75Q10 62 16 56Q28 67 32 57Q37 52 29 40Q35 41 40 48Q49 36 46 23Q59 33 53 48Q68 38 68 27Q75 34 65 54Q78 55 84 44Q84 65 64 70Q54 75 48 84Z"/>
+    <path fill="#fff5ca" d="M12 42L29 50Q43 40 63 44L81 37Q70 70 50 72Q24 74 12 42Z"/>
+    <use xlink:href="#eye" transform="translate(47 56) rotate(-13) scale(1.45 1.42)"/>
+    <path fill="#76325c" d="M15 45L31 51L16 57L36 62L27 67L46 73Q25 77 15 45ZM80 39L64 47L77 51L58 61L66 64L49 73Q69 73 80 39Z"/>
+    <use xlink:href="#star" transform="translate(31 31) scale(.79)"/>
+    <use xlink:href="#star" transform="translate(56 31) scale(.67)"/>
+    <use xlink:href="#star" transform="translate(47 80) scale(.82)"/>
+  </svg>
+  <!-- Tide: axolotl, puffer, coral crab, cuttlefish, bell jelly and leviathan. -->
+  <svg x="0" y="96" width="96" height="96" overflow="hidden" color="#60f9d6">
+    <rect width="96" height="96" fill="#be7cea" stroke="none"/>
+    <use xlink:href="#stars"/>
+    <use xlink:href="#cloak"/>
+    <path fill="url(#ember)" d="M47 19C45 5 60 0 60 8L58 20Q73 4 75 16Q76 25 64 28Q77 26 77 36Q75 48 59 35Z"/>
+    <path fill="#fdf1a2" d="M44 62Q53 71 45 76L38 70L32 78Q24 75 25 71L19 72L20 58Z"/>
+    <path fill="url(#sea)" d="M14 43Q9 17 35 16C56 12 74 30 69 44Q74 54 59 60C36 71 17 61 14 43Z"/>
+    <path fill="#e9ffd2" stroke="none" d="M22 51Q27 43 40 47Q53 51 68 42Q73 54 58 60Q33 69 22 51Z"/>
+    <path fill="url(#ember)" d="M21 31Q2 12 13 6Q22 2 28 24Q29 29 24 31C17 23-5 14-4 28Q-5 36 18 39Q-4 39-3 50Q3 61 21 44Q4 54 9 64Q17 69 25 51Z"/>
+    <path stroke="#ffda54" stroke-width="2" fill="none" d="M16 10L23 23M1 27L16 33M3 48L16 42M13 60L21 48M68 19L61 23"/>
+    <use xlink:href="#eye" transform="translate(35 38) scale(1.06 1.11)"/>
+    <use xlink:href="#eye" transform="translate(59 32) scale(.814 .926)"/>
+    <use xlink:href="#grin" transform="translate(52 51) rotate(-8) scale(1.06)"/>
+    <path fill="#ff6885" stroke="none" d="M23 49Q24 45 31 48Q32 52 24 52ZM61 43Q64 39 68 42Q70 45 63 45Z"/>
+    <path fill="#fff566" d="M42 23L44 11L50 21L46 26Z"/>
+    <circle cx="31" cy="22" r="2" fill="#0eadbc" stroke="none"/>
+    <circle cx="36" cy="19" r="1.4" fill="#0eadbc" stroke="none"/>
+    <use xlink:href="#sword"/>
+  </svg>
+  <svg x="96" y="96" width="96" height="96" overflow="hidden" color="#fff35e">
+    <rect width="96" height="96" fill="#fc5595" stroke="none"/>
+    <use xlink:href="#star" transform="translate(59 8) scale(.871)"/>
+    <use xlink:href="#cloak"/>
+    <path fill="#157ac3" d="M6 33L-4 13L15 25L11 7L33 22L43 5L47 21L64 15L59 29L75 27L61 41Z"/>
+    <path fill="url(#ice)" d="M17 30L1 9Q-4 5 8 4Q17 6 27 22L42 25L46 8Q48 0 54 6L53 22L42 32Z"/>
+    <circle cx="5" cy="8" r="4" fill="#fd9141"/><circle cx="51" cy="8" r="3.7" fill="#fd9141"/>
+    <path fill="url(#solar)" d="M13 23Q41 3 59 26Q74 41 65 58Q43 78 21 65Q-7 54 13 23Z"/>
+    <path fill="#fff6d5" stroke="none" d="M20 47Q29 30 52 37Q69 37 65 57Q53 74 32 68Q7 63 20 47Z"/>
+    <path fill="#48efd6" d="M12 27L0 24L9 36L-2 45L12 47Q8 59 15 60L23 50L21 55L25 59L27 52"/>
+    <use xlink:href="#eye" transform="translate(36 38) rotate(-23) scale(1.1 1.25)"/>
+    <use xlink:href="#eye" transform="translate(58 34) scale(.918 .956)"/>
+    <path fill="#ff7b49" d="M48 49Q58 41 63 49Q65 53 61 54Q64 61 53 61Q42 57 48 49Z"/>
+    <ellipse cx="56.3" cy="52" rx="3.9" ry="3.6" fill="#59204a"/>
+    <path fill="#f4794b" d="M24 51Q32 48 35 53Q35 56 28 57Q23 56 24 51" stroke="none"/>
+    <circle cx="21" cy="28" r="2.5" fill="#ff8c43" stroke="none"/>
+    <circle cx="29" cy="21" r="2.2" fill="#ff8c43" stroke="none"/>
+    <use xlink:href="#spear"/>
+  </svg>
+  <svg x="192" y="96" width="96" height="96" overflow="hidden" color="#52d8ff">
+    <rect width="96" height="96" fill="#5cedd5" stroke="none"/>
+    <use xlink:href="#star" transform="translate(76 12) scale(.827)"/>
+    <path fill="#be3156" d="M9 66Q4 78 7 90Q10 74 17 75Q12 87 19 95Q19 81 28 79Q26 89 33 94Q33 86 40 81Q43 91 52 95Q47 87 53 81L66 83Q77 83 83 92Q83 74 68 68Z"/>
+    <path fill="url(#ember)" d="M6 48L21 51Q36 35 59 46Q77 42 82 65Q88 74 66 81Q37 89 12 73Q-1 66 8 57Z"/>
+    <path fill="#ffcf8d" stroke="none" d="M16 73Q22 68 41 71Q69 75 81 62Q88 73 65 80Q41 88 16 73Z"/>
+    <path fill="#ffbb44" d="M46 61L42 37L48 36L51 58ZM64 57L67 33L72 35L70 56Z"/>
+    <use xlink:href="#eye" transform="translate(45 38) scale(.748)"/>
+    <use xlink:href="#eye" transform="translate(70 32) scale(.752)"/>
+    <use xlink:href="#grin" transform="translate(62 64) rotate(-12) scale(.933)"/>
+    <path fill="url(#ice)" d="M14 26Q12 12 24 12Q40 10 43 27Q47 41 28 40Q15 39 14 26Z"/>
+    <path fill="#ff7a5c" d="M13 28Q1 29 7 13L16 23M34 13L43 8L42 24"/>
+    <path fill="none" d="M29 14Q36-2 49 10"/>
+    <circle cx="49" cy="12" r="4.7" fill="#fff450"/>
+    <use xlink:href="#eye" transform="translate(33 24) scale(.821)"/>
+    <use xlink:href="#grin" transform="translate(33 35) scale(.47)"/>
+    <use xlink:href="#jockey" transform="translate(-4 2)"/>
+    <path fill="url(#ember)" d="M17 75C-3 73-7 57 3 40Q9 59 21 61Q33 62 34 69Q37 75 29 79Q24 82 17 75ZM76 74Q64 68 72 53Q75 47 76 41L82 53Q91 45 86 32Q100 42 96 55Q94 67 81 67Z"/>
+    <path fill="#ffb247" d="M19 68Q5 53 19 43L22 54Q36 57 33 69"/>
+    <path fill="none" stroke="#ffeba9" stroke-width="1.8" d="M3 51Q2 61 11 65M90 42Q94 49 90 55"/>
+  </svg>
+  <svg x="288" y="96" width="96" height="96" overflow="hidden" color="#61e3e4">
+    <rect width="96" height="96" fill="#ffb04e" stroke="none"/>
+    <path fill="none" d="M68 24L40 60"/>
+    <use xlink:href="#star" transform="translate(77 10) scale(.825)"/>
+    <path fill="#365eb5" d="M-4 98Q12 75 14 53Q15 40 41 49Q68 77 64 98Z"/>
+    <path fill="#578ae4" d="M26 47Q18 84 2 83Q-4 83 0 75Q2 71 9 73L26 45M36 46Q24 69 18 69Q3 76 9 60L27 36"/>
+    <path fill="#ff7062" d="M17 38Q2 37 0 24L12 26L2 4Q19 3 22 11Q37 4 52 14L51 27Z"/>
+    <path fill="url(#ice)" d="M20 57Q8 51 16 33Q24 17 10 5Q26-7 55 22C76 43 57 62 50 61Q29 68 20 57Z"/>
+    <path fill="url(#sea)" d="M18 39Q28 26 53 24Q67 33 61 52Q71 67 61 75Q51 80 53 64Q50 79 43 77Q33 77 41 57Q29 81 21 73Q16 68 23 64Q10 67 18 39Z"/>
+    <path fill="#ff7765" d="M15 42Q0 35 5 17L20 34Q26 37 15 42Z"/>
+    <use xlink:href="#eye" transform="translate(34 44) rotate(-15) scale(1.09 1.18)"/>
+    <use xlink:href="#eye" transform="translate(55 38) rotate(-10) scale(.811 .991)"/>
+    <use xlink:href="#star" transform="translate(37 24) rotate(-21) scale(1.13)"/>
+    <circle cx="25" cy="16" r="2" fill="#e6ffbd" stroke="none"/>
+    <circle cx="31" cy="13" r="1.42" fill="#e6ffbd" stroke="none"/>
+    <use xlink:href="#bow"/>
+  </svg>
+  <svg x="384" y="96" width="96" height="96" overflow="hidden">
+    <rect width="96" height="96" fill="url(#deep)" stroke="none"/>
+    <use xlink:href="#star" transform="translate(9 19) scale(.769)"/>
+    <use xlink:href="#star" transform="translate(83 8) scale(.827)"/>
+    <path fill="url(#dusk)" d="M17 43Q12 53 26 61Q29 78 13 72Q2 66 5 80Q9 89 20 89Q11 85 11 81Q33 97 37 71Q48 91 61 85Q42 79 52 63Q64 65 68 75Q74 96 86 89Q68 81 82 63L71 42Z"/>
+    <path fill="none" stroke="#5ce7ee" stroke-width="3.1" d="M28 56Q31 83 17 81Q1 79 1 90M41 62Q48 70 39 77Q31 87 39 94M54 59Q59 80 67 81Q68 91 61 92M75 46Q92 49 85 61Q74 74 91 80"/>
+    <g fill="#fff24b">
+      <circle cx="5" cy="86" r="3.6"/><circle cx="16" cy="82" r="2.4"/><circle cx="38" cy="93" r="3.4"/>
+      <circle cx="37" cy="80" r="2.4"/><circle cx="61" cy="92" r="3.1"/><circle cx="88" cy="76" r="3.3"/>
+    </g>
+    <path fill="url(#ice)" d="M7 51Q6 13 41 7Q76-5 88 31Q98 49 84 50Q86 61 74 56Q69 67 58 62Q54 72 44 67Q36 78 25 68Q10 74 13 61Q3 63 7 51Z"/>
+    <path fill="url(#sea)" d="M14 48Q12 18 44 10Q75 4 84 31Q89 51 65 55Q38 64 14 48Z"/>
+    <path fill="#bcfce9" stroke="none" d="M21 31Q23 14 48 13Q55 15 47 18Q35 17 26 29Q22 34 21 31Z"/>
+    <use xlink:href="#cosmos" transform="translate(43 43) rotate(-17) scale(1.544 1.525)"/>
+    <use xlink:href="#cosmos" transform="translate(72 31) rotate(-23) scale(1.13 1.23)"/>
+    <use xlink:href="#star" transform="translate(54 22) scale(.821)"/>
+    <ellipse cx="64" cy="49" rx="3.8" ry="4.9" fill="#642360"/>
+    <path fill="#ff858b" stroke="none" d="M62 51Q64 48 67 50Q65 54 62 51Z"/>
+    <g fill="#ff65a2" stroke="none">
+      <ellipse cx="19" cy="46" rx="5.3" ry="3"/><ellipse cx="83" cy="42" rx="4" ry="2.6"/>
+      <circle cx="25" cy="54" r="2.2"/><circle cx="77" cy="46" r="1.8"/>
+    </g>
+  </svg>
+  <svg x="480" y="96" width="96" height="96" overflow="hidden">
+    <rect width="96" height="96" fill="#f970ab" stroke="none"/>
+    <use xlink:href="#star" transform="translate(78 10) scale(.836)"/>
+    <path fill="#3153af" d="M-9 101Q21 86 9 64L29 66Q19 80 29 84Q42 89 56 75L75 64Q90 85 73 102L42 105Z"/>
+    <path fill="url(#ice)" d="M12 70Q20 47 29 28Q46 15 60 28Q51 60 72 68Q62 76 66 84Q41 78 35 67Q24 84 2 76Z"/>
+    <path fill="url(#sea)" d="M10 99Q59 76 26 49L44 34Q57 69 72 80Q79 93 65 104L57 95Q54 103 37 102L44 91Q28 103 10 99Z"/>
+    <path fill="#fff3ca" d="M39 47Q41 71 57 74Q80 79 69 96Q77 92 86 85Q84 67 66 61Q51 56 53 38Z"/>
+    <path fill="none" d="M46 65Q49 58 54 56M58 74Q62 64 67 62M72 82Q77 75 81 75"/>
+    <path fill="#ff634b" d="M32 60Q14 76-2 59Q7 60 12 53Q-4 43 1 29Q12 39 21 36L11 16Q30 17 39 39Z"/>
+    <path fill="#ffcb55" d="M26 52L9 56L23 48L8 38L30 44L23 30L37 48Z"/>
+    <path fill="#94f7ea" d="M36 31C14 20 22 1 37 4Q47 6 40 13Q36 8 33 14L47 26ZM53 25Q43 3 56 2Q69 0 65 13Q58 7 57 12L62 22Z"/>
+    <circle cx="38" cy="12" r="3.1" fill="#fff455"/>
+    <circle cx="63" cy="11" r="3.1" fill="#fff455"/>
+    <path fill="url(#sea)" d="M32 59Q13 40 37 25Q48 12 68 27Q94 20 94 37Q94 42 87 45Q77 48 70 42L63 46Q67 57 82 50Q93 58 77 62Q55 65 49 54Q35 71 25 64Z"/>
+    <path fill="#ff927a" d="M64 37Q86 26 93 32Q98 47 84 46Q74 43 70 45L66 53Q82 53 88 49Q96 60 78 64Q57 68 54 50"/>
+    <path fill="#551742" d="M61 44L88 41Q82 49 71 49L85 53Q65 62 57 49Z"/>
+    <path fill="#fff5cc" d="M68 43L72 50L75 42M80 42L84 48L86 41"/>
+    <use xlink:href="#eye" transform="translate(48 36) rotate(-21) scale(1.176 1.145)"/>
+    <path fill="#ffea4c" d="M69 38C54 39 60 73 41 72C29 72 35 59 40 65C35 65 41 72 47 66Q53 58 55 45Q57 34 69 38Z"/>
+    <use xlink:href="#star" transform="translate(32 31) rotate(-13) scale(.66)"/>
+  </svg>
+  <!-- Cinder: horned imp, fire jackal, tusk rider, firecrest, smith and phoenix. -->
+  <svg x="0" y="192" width="96" height="96" overflow="hidden" color="#fa6354">
+    <rect width="96" height="96" fill="#fff058" stroke="none"/>
+    <use xlink:href="#cloak"/>
+    <path fill="url(#deep)" d="M-1 93L3 66L18 69L23 53L44 60L51 69L45 85L27 83L26 98L13 96L13 86Z"/>
+    <path fill="#fc3764" d="M18 75L23 63L32 78L40 67L44 79L34 87L30 96Z"/>
+    <path fill="url(#deep)" d="M5 38C6 14 49 6 63 29Q83 55 52 65Q27 77 15 57Q1 58 0 47L9 48Z"/>
+    <path fill="url(#solar)" d="M15 30Q-3 21 8 2Q12 17 27 18L24 27ZM47 20Q55 9 51 1Q73 8 59 27Z"/>
+    <path fill="url(#ember)" d="M17 47Q17 33 38 31Q56 20 64 29Q77 58 55 63Q42 71 26 59Q11 63 17 47Z"/>
+    <path fill="#5d284e" d="M14 32Q22 17 39 25Q55 17 63 29Q52 27 48 35Q41 30 14 32Z"/>
+    <use xlink:href="#eye" transform="translate(34 44) rotate(-18) scale(1.081 1.151)"/>
+    <use xlink:href="#eye" transform="translate(58 38) rotate(-19) scale(.892 .945)"/>
+    <use xlink:href="#grin" transform="translate(50 56) rotate(-8) scale(1.287)"/>
+    <path fill="#4ee9d3" d="M19 51L4 43Q4 58 21 57"/>
+    <path fill="url(#ember)" d="M31 19Q26 12 33 3Q35 11 40 10L43 4Q47 17 39 24L34 29Z"/>
+    <path fill="#fef340" stroke="none" d="M34 23Q33 17 37 14L39 22L35 26"/>
+    <use xlink:href="#sword"/>
+    <use xlink:href="#star" transform="translate(81 10) scale(.819)"/>
+  </svg>
+  <svg x="96" y="192" width="96" height="96" overflow="hidden" color="#ffb94c">
+    <rect width="96" height="96" fill="#62f9d3" stroke="none"/>
+    <use xlink:href="#star" transform="translate(69 11) scale(.81)"/>
+    <use xlink:href="#cloak"/>
+    <path fill="#462048" d="M6 72Q12 62 33 60L56 64L48 71L53 84L44 79L34 93L32 81L21 87L21 76Z"/>
+    <path fill="url(#ember)" d="M12 29L4-3Q25 3 34 21L42 21L54 0Q65 15 59 29Q72 41 67 56Q53 75 25 61L14 55L-2 53L8 43Q5 36 12 29Z"/>
+    <path fill="#ffed45" d="M17 29L9 7Q25 13 26 25ZM47 21L54 9Q59 20 54 27Z"/>
+    <path fill="#9bd6f7" d="M4 0L14 4L12 8L18 13L9 11L9 16ZM49 7L55-1L58 8L54 5Z"/>
+    <path fill="#ffb039" d="M18 31Q26 20 40 29Q55 19 62 32L71 48L53 55L32 55L10 50Z" stroke="none"/>
+    <path fill="#fff1c9" d="M-1 47L16 41L12 49L23 46Q28 41 44 47Q66 40 71 48Q76 55 66 60Q58 81 24 63Q13 64 8 58L15 57Z"/>
+    <use xlink:href="#eye" transform="translate(35 40) rotate(-18) scale(.927 1.016)"/>
+    <use xlink:href="#eye" transform="translate(58 36) rotate(-18) scale(.75 .853)"/>
+    <path fill="#442145" d="M22 29Q37 24 42 35L29 30L23 33ZM50 31Q51 24 62 24L60 28Z"/>
+    <path fill="#e74c6d" d="M49 57Q48 70 56 69Q61 68 60 55Z"/>
+    <path fill="none" d="M41 55Q45 62 53 54Q60 59 65 53"/>
+    <path fill="#431232" d="M47 48Q49 44 56 45Q62 48 53 54Z"/>
+    <use xlink:href="#spear"/>
+  </svg>
+  <svg x="192" y="192" width="96" height="96" overflow="hidden" color="#ff8765">
+    <rect width="96" height="96" fill="#a17deb" stroke="none"/>
+    <use xlink:href="#stars"/>
+    <path fill="#472143" d="M15 65L19 86L30 88L31 77L49 77L55 92L68 92L68 61Z"/>
+    <path fill="#ff8c3c" d="M20 78L30 78L30 85L20 84ZM54 83L66 83L67 88L56 88Z"/>
+    <path fill="url(#deep)" d="M4 64Q1 42 25 42L44 47L63 39Q77 49 60 70Q52 83 31 81L16 75L13 93L4 92Z"/>
+    <path fill="none" stroke-width="2.38" d="M5 56Q-4 48 3 39Q11 36 7 45Q1 48 4 39"/>
+    <path fill="#f87c2f" d="M5 52L24 41L42 49L33 34L49 41L47 26L65 44L52 61Z"/>
+    <path fill="#48d9d3" d="M9 50L21 48L24 57L31 63L14 72Z"/>
+    <path fill="url(#ember)" d="M49 49L39 29Q52 27 58 42Q67 34 77 35L88 25L85 46Q100 61 87 79Q62 88 47 75Q37 66 49 49Z"/>
+    <path fill="#722349" d="M40 33L53 41L51 48ZM82 39L86 31L84 43"/>
+    <path fill="#faab4f" d="M57 57Q78 48 88 57Q102 69 87 77Q69 84 61 72Z"/>
+    <path fill="#46224a" d="M76 64C80 66 78 72 75 72Q70 69 73 65ZM85 62Q90 60 88 67Q85 71 84 65Z"/>
+    <use xlink:href="#eye" transform="translate(63 51) scale(.744)"/>
+    <path fill="#46143b" d="M51 41L69 48L68 52L53 46Z"/>
+    <path fill="#fff1c1" d="M63 76Q48 67 58 56Q59 69 70 68ZM91 56Q93 54 89 48Q100 50 95 65Z"/>
+    <use xlink:href="#jockey" transform="translate(-7 2)"/>
+    <path fill="#482249" d="M11 28Q8 5 30 8Q45 10 42 26Q41 42 27 39Q14 38 11 28Z"/>
+    <path fill="url(#ember)" d="M15 21Q11 33 27 37Q39 41 39 18Z"/>
+    <path fill="#fff149" d="M17 16Q5 15 9 5Q12 13 21 12ZM31 11L38 1Q50 9 37 20Z"/>
+    <use xlink:href="#eye" transform="translate(30 24) scale(.788)"/>
+    <use xlink:href="#grin" transform="translate(30 34) scale(.487)"/>
+  </svg>
+  <svg x="288" y="192" width="96" height="96" overflow="hidden" color="#ff9753">
+    <rect width="96" height="96" fill="url(#deep)" stroke="none"/>
+    <path fill="none" d="M68 24L40 60"/>
+    <use xlink:href="#star" transform="translate(77 9) scale(.911)"/>
+    <path fill="url(#ember)" d="M-4 98Q1 74 29 52L49 55Q61 70 64 98L33 91L27 98L21 86L7 96ZM13 41Q7 33 15 25L-4 6L17 10L14-4Q23 13 35 15L54 3L55 22Q66 27 65 40Q70 58 52 62Q12 68 1 55L13 53L0 44Z"/>
+    <path fill="#46e9c3" d="M22 38L0 11Q17 16 28 26L35 35Z"/>
+    <path fill="#fff064" d="M24 54Q17 67 7 68L16 71L9 82L27 76L25 83L36 78L44 87L48 75L55 73L52 56Z"/>
+    <path fill="url(#solar)" d="M22 31Q27 19 45 19Q60 16 65 34Q72 53 51 59Q31 67 20 48L8 48L19 42L10 30Z"/>
+    <path fill="#fff344" d="M31 21Q24 1 18 1Q40 4 40 20Q37 23 31 21Z"/>
+    <use xlink:href="#eye" transform="translate(34 38) rotate(-14) scale(1.116 1.203)"/>
+    <use xlink:href="#eye" transform="translate(56 35) rotate(-14) scale(.823 .979)"/>
+    <path fill="#401b48" d="M21 24L39 29L42 34L20 27ZM48 32L51 26L63 22L64 26Z"/>
+    <path fill="#ff8c41" d="M43 46L52 42L62 49L52 59Z"/>
+    <path fill="#fff749" d="M43 46L52 42L62 49L52 51Z"/>
+    <use xlink:href="#bow"/>
+  </svg>
+  <svg x="384" y="192" width="96" height="96" overflow="hidden">
+    <rect width="96" height="96" fill="#ffac4d" stroke="none"/>
+    <use xlink:href="#star" transform="translate(62 15) scale(.746)"/>
+    <path fill="url(#deep)" d="M0 57L21 47L54 52L65 95L6 106Z"/>
+    <path fill="#f64d5d" d="M16 49L2 33L7 12L26 22L36 11L54 25L51 58L31 64Z"/>
+    <path fill="#452143" d="M9 28L30 15L52 24L56 47L44 61L20 60L18 44Z"/>
+    <path fill="url(#solar)" d="M15 32L5 28L8 8L14 20L21 24ZM21 28L23 16L29 0L33 17L39 24L33 31ZM42 21Q50 19 49 5Q62 21 51 29L49 25Z"/>
+    <path fill="#272147" d="M14 25L24 30L36 34L53 25L55 38L39 44L19 39Z"/>
+    <path stroke="none" fill="#fff639" d="M18 31L32 36L27 40L21 38ZM40 37L52 30L50 38L44 41Z"/>
+    <path fill="#46224c" d="M18 39L34 44L52 40L49 55L39 63L24 56Z"/>
+    <path fill="#64fbee" d="M28 48L42 48L38 53Z"/>
+    <path fill="#fc473a" d="M4 97L12 59L29 63L44 73L45 88L33 101L26 80Z"/>
+    <path fill="#fff645" d="M22 78L32 69L37 79L31 91Z"/>
+    <path fill="#2b1d45" d="M0 51L16 41L29 61L25 80L4 82L-3 65Z"/>
+    <path fill="#39e5c3" d="M0 54L14 45L26 60L19 73L6 72Z"/>
+    <path fill="#4d2764" d="M50 64L61 55L75 59L78 74L64 82Z"/>
+    <g transform="rotate(17 73 62)">
+      <path fill="#6d264e" d="M67 38L76 36L77 98L68 97Z"/>
+      <path fill="#ff7d3f" d="M65 55L78 52L78 59L66 62ZM66 83L78 80L79 86L66 89Z"/>
+      <path fill="#321a40" d="M50 24L58 18L91 18L96 24L95 47L86 53L52 50L47 43Z"/>
+      <path fill="url(#solar)" d="M55 19L64 19L61 26L60 46L65 51L52 50L50 45L50 25ZM84 18L91 18L94 24L94 45L88 53L81 52L86 46L86 24Z"/>
+      <path fill="#f85549" d="M63 35L74 21L84 35L73 49Z"/>
+      <use xlink:href="#star" transform="translate(74 35) scale(1.12 1.38)"/>
+      <path fill="#492042" d="M50 72L55 67L66 65L75 67L77 72L74 81L61 84L52 81Z"/>
+      <path fill="none" stroke="#ff8a42" d="M66 71L75 72M65 76L75 77"/>
+    </g>
+  </svg>
+  <svg x="480" y="192" width="96" height="96" overflow="hidden">
+    <rect width="96" height="96" fill="url(#deep)" stroke="none"/>
+    <use xlink:href="#star" transform="translate(80 10) scale(.912)"/>
+    <use xlink:href="#star" transform="translate(86 68) scale(.98)"/>
+    <path fill="url(#ember)" d="M-6 98Q10 75 39 52L47 27Q45 12 34 0Q50-3 66 23L85 18L76 31Q68 45 58 48Q88 81 67 104L21 94Z"/>
+    <path fill="#ffe4a9" d="M47 45Q70 47 76 77L65 72L71 90L59 83L65 101L53 89L42 104L42 78Z"/>
+    <path fill="#fc4542" d="M45 52Q23 49-5 19Q-6 44 5 59L-3 56L6 77L-5 75L4 94L21 77L19 92L34 73L36 84L53 70Z"/>
+    <path fill="url(#solar)" d="M6 35Q20 50 38 54L50 61L29 63L33 67L14 64L17 70L6 72L10 67L2 57L16 61Q8 53 6 35Z"/>
+    <path fill="#66f8ce" d="M15 48L34 55L27 58L40 61L24 62Z"/>
+    <path fill="url(#solar)" d="M64 27Q56 9 34 13L42 19Q34 25 6 3Q8 22 28 29L16 32L33 38L27 45L43 44L38 53Q56 55 63 45L69 48L78 32Z"/>
+    <path fill="#fe6645" d="M46 24Q5 20 14-1Q22 12 43 9Q60 9 70 28Z"/>
+    <path fill="#fff657" d="M52 19Q50 16 34 15Q12 14 19-1Q23 7 37 7Q51 7 62 23Z"/>
+    <use xlink:href="#eye" transform="translate(59 36) rotate(-18) scale(1.12)"/>
+    <path fill="#472045" d="M39 17L67 27L69 32L50 27Z"/>
+    <path fill="#ff9743" d="M67 41Q76 27 89 35Q98 40 92 54L87 47Q81 54 71 52Z"/>
+    <path fill="#fff342" d="M69 39Q86 24 93 37L93 50Q90 40 82 44Z"/>
+    <path fill="#7a1346" d="M69 39L84 44L76 49Z"/>
+    <path fill="#ff5253" d="M35 37L46 36L39 40Z"/>
+  </svg>
+</svg>

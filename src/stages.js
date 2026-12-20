@@ -1,6 +1,15 @@
 import {roseglass} from "./roseglass.js";
+import {kiln} from "./kiln.js";
+import {pearlspire} from "./pearlspire.js";
 import * as T from "three";
 import {wildwave} from "./wildwave.js";
+const castles=[wildwave,roseglass,pearlspire,kiln];
+const washes=[
+  ["#35d0fd","#70fff9","#047eff","#74f8ff"],
+  ["#ff56a5","#ff98e4","#ff2785","#ffa0e3"],
+  ["#47cbff","#9bfff1","#45b5ff","#ffe6ff"],
+  ["#ff3c42","#ffbd58","#ff4733","#ff8a32"]
+];
 const lowMotion=matchMedia("(prefers-reduced-motion: reduce)");
 
 // Concert lights use a soft, prepainted cone instead of per-pixel scene lights.
@@ -29,7 +38,7 @@ export function bloom(parent,x,y,z,s,color,opacity=.48) {
   return light;
 }
 function fan(parent,side,sign) {
-  const tint=side?"#ff56a5":"#35d0fd",light=side?"#ff98e4":"#70fff9";
+  const [tint,light]=washes[side];
   const sprite=paintedSprite(parent,c=>{
     c.translate(.5,1);
     const ray=(angle,width,color,strength,h)=>{
@@ -55,10 +64,10 @@ function fan(parent,side,sign) {
   return sprite;
 }
 export function stage(parent,side) {
-  const sculpt=side?roseglass(parent):wildwave(parent);
-  const halo=bloom(parent,0,6.44,.337,7.31,side?"#ff2785":"#047eff",.252);
+  const sculpt=castles[side](parent);
+  const halo=bloom(parent,0,6.44,.337,7.31,washes[side][2],.252);
   const beams=[-1,1].map(sign=>fan(parent,side,sign));
-  const trim=[-1,1].map(s=>bloom(parent,s*2.48,4.43,-1.31,2.524,side?"#ffa0e3":"#74f8ff",.6));
+  const trim=[-1,1].map(s=>bloom(parent,s*2.48,4.43,-1.31,2.524,washes[side][3],.6));
   return (t,level,portrait,work=0)=>{
     sculpt(t,level,portrait,work);
     if(!lowMotion.matches) level+=work;

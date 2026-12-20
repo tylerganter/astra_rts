@@ -200,7 +200,7 @@ test("equipment appears on first sight, with independent projectile rank and cor
     applyFrame(local,seen);
     const gear=Object.fromEntries(local.army(enemy).map(u=>[u.type,[u.weapon,u.armor,u.arrow]]));
     for(const type of ["sword","pike","horse"]) assert.deepEqual(gear[type],[2,1,0]);
-    assert.deepEqual(gear.bow,[0,1,1]);
+    assert.deepEqual(gear.bow,[0,0,1]);
     for(const type of rosterFor(enemy).slice(4))assert.deepEqual(gear[type],[0,1,0]);
     assert.deepEqual(local.upgrades[enemy],{weapon:0,armor:0,castle:0,arrow:0});
     b.shoot(archer,scout,20);

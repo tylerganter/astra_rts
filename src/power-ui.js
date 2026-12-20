@@ -1,4 +1,4 @@
-import {MAGIC, POWER_TIERS, REALMS, SIEGE_BONUS, powerChoices} from "./battle.js";
+import {MAGIC, POWER_TIERS, REALMS, SIEGE_BONUS} from "./battle.js";
 import {getLanguage,t} from "./i18n.js";
 import {icon} from "./icons.js";
 import {spellIcon} from "./spells.js";
@@ -88,7 +88,7 @@ export function openPowers(game,focus) {
   $("tip").hidden=true;
   menu.innerHTML=`<div id="powerBook">
     <button class="round dismiss" id="dismiss" aria-label="${t("Close","Chiudi")}">${icon("close")}</button>
-    <h2>${t(REALMS[side]+" powers","Poteri "+REALMS[side])}</h2>
+    <h2>${t(REALMS[b.factions[side]]+" powers","Poteri "+REALMS[b.factions[side]])}</h2>
     <div class="powerScore"><strong id="combatPoints"></strong> ${t("combat points","punti battaglia")}</div>
     <p class="powerHelp">${scoring()}</p>
     <div class="powerPath">${POWER_TIERS.map((value,i)=>`
@@ -125,7 +125,7 @@ export function openPowers(game,focus) {
     const pair=$("powerPair");
     if(pair.dataset.level===String(i)) return;
     pair.dataset.level=i;
-    pair.innerHTML=powerChoices(side)[i].map(id=>`
+    pair.innerHTML=b.choices(side)[i].map(id=>`
       <div class="powerCard">
         <div class="powerArt">${spellIcon(id,"choice")}</div>
         <h3>${magicName(id)}</h3>

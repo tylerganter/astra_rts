@@ -19,10 +19,13 @@ const built=await build({
     import {getLanguage,setLanguage} from "./src/i18n.js";
     const m=document.getElementById("menu");
     const cases=[];
-    let attempts=0;
+    let attempts=0,chosen;
     function enter() {
       attempts=0;
       openLobby({onExit(){m.close()}});
+      for (const [name,value] of [["map",1],["faction",3],["seat",1]])
+        m.querySelector("button[data-"+name+"='"+value+"']").click();
+      chosen=["map","faction","seat"].map(name=>m.querySelector("button[data-"+name+"][aria-pressed=true]").textContent);
       m.querySelector("#lobbyGo").click();
     }
     new MutationObserver(()=>{
@@ -30,7 +33,7 @@ const built=await build({
       if(!alert || cases.length===2) return;
       if(++attempts===1) return m.querySelector("#lobbyGo").click();
       cases.push({
-        lang:getLanguage(),title:m.querySelector("h2").textContent,
+        lang:getLanguage(),title:m.querySelector("h2").textContent,chosen,
         message:alert.textContent,attempts,back:m.querySelector("#lobbyExit")?.textContent,
         retry:m.querySelector("#lobbyGo")?.textContent
       });
@@ -83,6 +86,8 @@ try {
     assert.match(c.message,/privacy/i);
   }
   const [en,it]=report.cases;
+  assert.deepEqual(en.chosen,["Split Falls","Cinder","Right"]);
+  assert.deepEqual(it.chosen,["Cascate gemelle","Cinder","Destra"]);
   assert.deepEqual([en.title,en.retry,en.back],["Room unavailable","Try again","Back"]);
   assert.deepEqual([it.title,it.retry,it.back],["Stanza non disponibile","Riprova","Indietro"]);
   assert.match(it.message,/non è disponibile/);

@@ -1,6 +1,6 @@
 import {icon} from "./icons.js";
-import {REALMS} from "./battle.js";
-import {connectMatch, isServer, joinCode, probeServer} from "./network.js";
+import {choicePanel, mapName, factionName} from "./picker.js";
+import {connectMatch, DUEL_VERSION, isServer, joinCode, probeServer, validMap, versionMessage} from "./network.js";
 import {t} from "./i18n.js";
 
 // Blog links carry a private invitation in the fragment. Fragments never
@@ -19,7 +19,7 @@ function clearInvite() {
   if (!hasInvite()) return;
   const url=new URL(location.href);
   if (web) url.hash="";
-  else url.searchParams.delete("join");
+  else for(const key of ["join","v","map"]) url.searchParams.delete(key);
   history.replaceState(history.state,"",url);
 }
 
@@ -57,11 +57,11 @@ async function copyInvite(field,button,status) {
  * dialog again until it calls .rematch() or .leave(). onStart fires per round.
  * onStatus receives 'reconnecting', 'waiting' or 'ready' during a live match.
  */
-export function openLobby({side=0,onStart,onExit,onLeave,onStatus,onRematch}) {
+export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onStatus,onRematch}) {
   const menu=document.getElementById("menu");
   const invite=hasInvite(),code=web?invitation().get("join"):joinCode();
   const notice=typeof __STATIC__!=="undefined" && __STATIC__
-    ? `<p class="dim">${t(
+    ? `<p class="dim disclosure">${t(
         "Public PeerJS signaling and STUN services from Cloudflare and Google use your IP address to pair devices. Gameplay stays between players. Only share the invite with your friend.",
         "Il servizio pubblico di PeerJS e i server STUN di Cloudflare e Google usano il tuo indirizzo IP per collegare i dispositivi. I dati di gioco passano solo tra i giocatori. Condividi l’invito solo con il tuo amico."
       )}</p>`:"";
@@ -111,7 +111,7 @@ export function openLobby({side=0,onStart,onExit,onLeave,onStatus,onRematch}) {
       `<p role="alert"></p>`,invite?playSolo():back(),t("Try again","Riprova"),connect);
     find('[role="alert"]').textContent=reason || t("Check your connection and try again.","Controlla la connessione e riprova.");
   }
-  function hostRoom({url,qr,links,side}) {
+  function hostRoom({url,qr,links}) {
     const choices=links?.length?links:[{url,qr}];
     display(playFriend(),`
       <div class="inviteBody">
@@ -119,7 +119,7 @@ export function openLobby({side=0,onStart,onExit,onLeave,onStatus,onRematch}) {
         <div class="inviteControls">
           <p class="scanHint"></p>
           <p class="inviteStatus" role="status">${waitForFriend()}</p>
-          <p class="dim">${t("You command","Comandi la fazione")} <strong>${REALMS[side]}</strong>.</p>
+          <p class="dim"><strong>${factionName(faction)}</strong> · ${mapName(map)}</p>
           <label class="networkChoice" hidden>${t("Network","Rete")} <select aria-label="${t("Network address","Indirizzo di rete")}"></select></label>
           <div class="copyInvite">
             <input id="inviteURL" type="text" aria-label="${t("Invite link","Link di invito")}" spellcheck="false" readonly>
@@ -201,7 +201,7 @@ export function openLobby({side=0,onStart,onExit,onLeave,onStatus,onRematch}) {
         : connectMatch;
       if(token!==attempt) return;
       session=open({
-        code, side, onRoom:guard(hostRoom),
+        code, side, faction, map, onRoom:guard(hostRoom),
         onStart:guard((battle,active)=>{
           roundStarted=true;
           rematching=false;
@@ -232,24 +232,43 @@ export function openLobby({side=0,onStart,onExit,onLeave,onStatus,onRematch}) {
       t("Leave match","Abbandona la partita"));
     if (!session.rematch()) connection("reconnecting");
   }
-  if (invite) {
-    if (!(web?/^[a-f0-9]{48}$/:/^[A-Z0-9]{8}$/).test(code)) {
-      display(t("Invalid invite","Invito non valido"),`<p>${t("Ask your friend to show a new QR code and scan it again.",
-        "Chiedi al tuo amico di mostrarti un nuovo codice QR e inquadralo.")}</p>`,playSolo());
-    } else {
-      display(t("Join the battle","Entra in battaglia"),`${crests()}
-        <p>${t("Your friend is waiting. Destroy their keep before they take yours.",
-          "Il tuo amico ti aspetta. Distruggi il suo castello prima che conquisti il tuo.")}</p>
-        <p class="dim">${t("Both sides share four troop types. Each also has two unique creatures.",
-          "Le fazioni hanno quattro tipi di truppe in comune e due creature esclusive ciascuna.")}</p>
-        ${notice}`,
-        playSolo(),icon("sword")+" "+joinBattle(),connect);
+  function setup() {
+    if (invite) {
+      const params=invitation(),raw=params.get("map");
+      map=Number(raw);
+      const invalidCode=!(web?/^[a-f0-9]{48}$/:/^[A-Z0-9]{8}$/).test(code);
+      const outdated=params.get("v")!==String(DUEL_VERSION);
+      if (invalidCode || outdated || String(map)!==raw || !validMap(map)) {
+        const hint=!invalidCode && outdated?versionMessage():t("Ask your friend to show a new QR code and scan it again.",
+          "Chiedi al tuo amico di mostrarti un nuovo codice QR e inquadralo.");
+        return display(t("Invalid invite","Invito non valido"),`<p role="alert">${hint}</p>`,playSolo());
+      }
+      faction=1;
     }
-  } else if (web) {
-    display(playFriend(),`${crests()}
-      <p>${t("Create a room and show your friend its QR code. You’ll command",
-        "Crea una stanza e mostra il codice QR al tuo amico. Guiderai la fazione")} <strong>${REALMS[side]}</strong>.</p>
-      ${notice}`,back(),icon("sword")+" "+t("Create room","Crea stanza"),connect);
-  } else connect();
+    const seatChoice=invite?"":`<div class="seatChoice" role="group" aria-label="${t("Starting side","Lato di partenza")}">
+      <span>${t("Start on","Partenza")}</span>
+      <button type="button" data-seat="0">${t("Left","Sinistra")}</button>
+      <button type="button" data-seat="1">${t("Right","Destra")}</button>
+    </div>`;
+    display(invite?t("Join the battle","Entra in battaglia"):playFriend(),
+      `<div id="lobbySetup"></div>${seatChoice}${notice}`,invite?playSolo():back(),
+      icon("sword")+" "+(invite?joinBattle():t("Create room","Crea stanza")),connect);
+    find("#lobbySetup").append(choicePanel({
+      faction,map,onFaction:id=>{faction=id;},onMap:invite?undefined:id=>{map=id;}
+    }));
+    if (!invite) {
+      const seats=menu.querySelectorAll("[data-seat]");
+      function selectSeat(id) {
+        side=id;
+        for (const button of seats) button.setAttribute("aria-pressed",String(+button.dataset.seat===side));
+      }
+      for (const button of seats) button.onclick=()=>selectSeat(+button.dataset.seat);
+      selectSeat(side);
+    }
+  }
+  // A local index.html opened from disk has no LAN server. Explain how to
+  // start one before asking for a map and faction it cannot host.
+  if (!web && !invite && !isServer()) connect();
+  else setup();
   return {leave,rematch};
 }

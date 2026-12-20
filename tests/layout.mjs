@@ -9,7 +9,7 @@ const dir="test-output";
 await mkdir(dir,{recursive:true});
 const sizes=["390x844","844x390","290x454","523x296","675x448","320x568","1440x900"];
 const it=process.env.LANG_TEST==="it";
-const file=pathToFileURL(resolve(process.env.FILE||"index.html")).href;
+const file=pathToFileURL(resolve(process.env.FILE||"blog/assets/bloom-vs-gloam.html")).href;
 const b=await launchChrome(["--enable-unsafe-swiftshader"]);
 const errors=[];
 try {
@@ -39,38 +39,48 @@ try {
         if(el.scrollWidth>el.clientWidth+3 && !el.classList.contains("card") && !el.classList.contains("spell")) issues.push(who+" overflow "+(el.scrollWidth-el.clientWidth));
       }
       if(dialog.open && dialog.scrollWidth>dialog.clientWidth+1) issues.push("dialog horizontal overflow");
+      if(dialog.open && dialog.querySelector("#lobbySetup") && innerWidth>=500 && dialog.scrollHeight>dialog.clientHeight+1)
+        issues.push("lobby controls clipped by "+(dialog.scrollHeight-dialog.clientHeight)+"px");
       return issues;
     });
     if(issues.length) errors.push({name,size,issues});
     await p.screenshot({path:dir+(it?"/it-":"/")+name+"-"+size+".png"});
   };
+  const sizesFor=async name=>{
+    for(const size of sizes) {
+      const [width,height]=size.split("x").map(Number);
+      await p.setViewportSize({width,height});
+      await p.waitForTimeout(150);
+      await shot(name,size);
+    }
+  };
+  await sizesFor("opening");
+  await p.tap("#setupBattle");
+  await p.tap('#soloSetup button[data-faction="2"]');
+  await p.tap('#soloSetup button[data-map="1"]');
+  await sizesFor("battle-setup");
+  await p.tap("#back");
+  await p.tap("#pause");
+  await p.tap("#friend");
+  if (await p.isVisible("#lobbyGo")) {
+    await p.tap('#lobby button[data-faction="3"]');
+    await p.tap('#lobby button[data-map="2"]');
+  } else assert.match(await p.innerText("#lobby"),/npm start/);
+  await sizesFor("host-setup");
+  await p.tap("#lobbyExit");
+  await p.tap("#resume");
   await p.tap("#supply");
   await p.tap("#setRally");
   await p.touchscreen.tap(0.5*p.viewportSize().width,0.4*p.viewportSize().height);
   await p.tap("#bow");
   await p.tap("#sword");
   await p.tap("#supply");
-  for(const size of sizes) {
-    const [width,height]=size.split("x").map(Number);
-    await p.setViewportSize({width,height});
-    await p.waitForTimeout(150);
-    await shot("training-menu",size);
-  }
+  await sizesFor("training-menu");
   await p.tap("#armyBack");
   await p.tap("#upgrades");
-  for(const size of sizes) {
-    const [width,height]=size.split("x").map(Number);
-    await p.setViewportSize({width,height});
-    await p.waitForTimeout(150);
-    await shot("gear-menu",size);
-  }
+  await sizesFor("gear-menu");
   await p.tap("#forgeBack");await p.tap("#all");
-  for(const size of sizes) {
-    const [width,height]=size.split("x").map(Number);
-    await p.setViewportSize({width,height});
-    await p.waitForTimeout(150);
-    await shot("active",size);
-  }
+  await sizesFor("active");
   assert.deepEqual(errors,[]);
-  console.log("Training, upgrades and battlefield controls passed at",sizes.join(", "));
+  console.log(it?"IT":"EN","Opening, setup, lobby, training, upgrades and battlefield controls passed at",sizes.join(", "));
 } finally {await b.close()}

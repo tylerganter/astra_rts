@@ -1,6 +1,7 @@
 import {SIEGE_BONUS,POWER_TIERS,SITE_INCOME,BASE_INCOME,REALMS,CASTLE_SIGHT,TYPES,ROSTER,rosterFor,MAGIC,MAX_SQUADS,UPGRADES,TOWER,BUFF} from "./battle.js";
 import {t} from "./i18n.js";
 import {unitName,unitHint,stageName,magicName,upgradeName} from "./terms.js";
+import {mapName,trait} from "./picker.js";
 import {techName} from "./upgrade.js";
 
 const signature=side=>rosterFor(side).slice(TYPES.length);
@@ -8,16 +9,16 @@ const strong=text=>`<strong>${text}</strong>`;
 const heading=(en,it)=>`<h3>${t(en,it)}</h3>`;
 const paragraph=(en,it)=>`<p>${t(en,it)}</p>`;
 
-function troopRow(type) {
+function troopRow(type,faction) {
   const {cost,build}=ROSTER[type];
-  return `<div class="row"><div class="portrait ${type}Art" aria-hidden="true"></div>
+  return `<div class="row"><div class="portrait ${type}Art" data-faction="${faction}" aria-hidden="true"></div>
     <span>${strong(unitName(type))} · ${cost} ${t("gold","oro")} · ${build}s<br>${unitHint(type)}</span></div>`;
 }
 
 function introduction({b,session}) {
-  const {player,enemy,started,winner}=b;
+  const {started,winner}=b,player=b.factions[b.player],enemy=b.factions[b.enemy];
   const realm=strong(REALMS[player]);
-  const castle=side=>t("",side?"la ":"il ")+strong(stageName(side));
+  const castle=side=>strong(stageName(side));
   const status=winner!=null?t("Battle over.","Battaglia conclusa."):
     session?t("Your duel continues while you read.","Il duello continua mentre leggi."):
     started?t("Your solo battle is paused.","La partita in solitaria è in pausa."):
@@ -26,8 +27,11 @@ function introduction({b,session}) {
     <p class="dim">${status}</p>`+
     paragraph(`You command ${realm}. Defend ${castle(player)} and destroy ${castle(enemy)} to win.`,
       `Comandi la fazione ${realm}. Difendi ${castle(player)} e distruggi ${castle(enemy)} per vincere.`)+
-    paragraph(`Your castle brings in ${BASE_INCOME} gold per second. You each start with one gold grove. Take the bridge flags or raid the enemy grove to pay for a bigger army. Win fights to unlock powers, then lead your army into the enemy castle. If both castles fall together, it’s a draw.`,
-      `Il castello rende ${BASE_INCOME} monete d’oro al secondo. All’inizio ognuno ha un bosco d’oro. Conquista le bandiere o razzia il bosco nemico per finanziare un esercito più grande. Vinci gli scontri per sbloccare i poteri e assalta il castello nemico. Se i castelli cadono insieme è un pareggio.`);
+    paragraph(trait(player),trait(player))+
+    heading(mapName(b.mapId),mapName(b.mapId))+
+    paragraph(b.map.description,b.map.descriptionIt)+
+    paragraph(`Both sides start with ${BASE_INCOME} gold per second. All six sites start neutral. Two gold groves are hidden. Explore the flanks or cast Lantern Sight to find them. Your map remembers their positions, but you need scouts nearby to see who holds them.`,
+      `Entrambi iniziate con ${BASE_INCOME} monete d’oro al secondo. I sei siti sono neutrali e due boschi d’oro sono nascosti. Esplora i fianchi o usa la Lanterna magica per scoprirli. Restano sulla mappa, ma serve un esploratore per sapere chi li controlla.`);
 }
 
 function orders(touch) {
@@ -49,8 +53,8 @@ function orders(touch) {
 
 function training(touch) {
   return heading("Recruit troops","Recluta truppe")+
-    paragraph("You start with one squad of swordsmen. Both factions can train all four basic troop types.",
-      "Inizi con una squadra di spadaccini. Entrambe le fazioni possono reclutare tutti e quattro i tipi di truppe di base.")+
+    paragraph("You start with one squad of swordsmen. All four factions can train all four basic troop types.",
+      "Inizi con una squadra di spadaccini. Tutte e quattro le fazioni possono reclutare tutti e quattro i tipi di truppe di base.")+
     (touch?paragraph("Tap a portrait to recruit a squad. Press and hold a portrait to see its strengths and training time.",
       "Tocca un ritratto per reclutare una squadra. Tieni premuto per leggere i punti di forza e il tempo di addestramento."):
     paragraph("Click a portrait to recruit a squad. Hover over it to see its strengths and training time.",
@@ -70,14 +74,14 @@ function upgrades(player) {
   return heading("Upgrades","Potenziamenti")+
     paragraph("Research one upgrade at a time while your troops train. New equipment applies to current and future squads.",
       "Puoi sviluppare un potenziamento alla volta mentre addestri le truppe. Il nuovo equipaggiamento vale per le squadre attuali e future.")+
-    paragraph(`${weapon} adds ${BUFF.weapon}% damage per level to swordsmen, pikemen and cavalry. ${armor} gives all squads ${BUFF.armor}% more health per level.`,
-      `${weapon} aumenta del ${BUFF.weapon}% per livello i danni di spadaccini, picchieri e cavalleria. ${armor} aumenta del ${BUFF.armor}% per livello i punti vita di tutte le squadre.`)+
+    paragraph(`${weapon} adds ${BUFF.weapon}% damage per level to all melee squads. ${armor} adds ${BUFF.armor}% health per level to all squads except archers.`,
+      `${weapon} aumenta del ${BUFF.weapon}% per livello i danni di tutte le truppe da mischia. ${armor} aumenta del ${BUFF.armor}% per livello i punti vita di tutte le squadre tranne gli arcieri.`)+
     paragraph(`${spark} boost archer damage by ${BUFF.arrow}%. ${acid} raise the bonus to ${2*BUFF.arrow}% and deal ${BUFF.acid} extra damage per second for ${BUFF.acidDuration} seconds to troops. Each hit restarts the timer.`,
       `Le ${spark} aumentano del ${BUFF.arrow}% i danni degli arcieri. Le ${acid} portano il bonus al ${2*BUFF.arrow}% e infliggono alle truppe ${BUFF.acid} danni extra al secondo per ${BUFF.acidDuration} secondi. Ogni colpo rinnova l’effetto.`)+
     paragraph(`${castle} adds ${BUFF.castle} health, ${BUFF.bolt} bolt damage and ${BUFF.reach} range per level. Sight grows with each level (${sight}).`,
       `Ogni livello di ${castle} aggiunge ${BUFF.castle} punti vita, ${BUFF.bolt} danni per dardo e ${BUFF.reach} di gittata. La visuale aumenta a ogni livello (${sight}).`)+
     paragraph(`Spend ${cost} gold on ${first}. Once it’s ready, recruit a ${beast} for ${price} gold. You can field one at a time.`,
-      `Investi ${cost} monete d’oro in ${first}. A lavori finiti puoi reclutare ${player?"la":"il"} ${beast} per ${price} monete. Puoi schierare una sola creatura volante alla volta.`);
+      `Investi ${cost} monete d’oro in ${first}. A lavori finiti puoi reclutare ${player%2?"la":"il"} ${beast} per ${price} monete. Puoi schierare una sola creatura volante alla volta.`);
 }
 
 function towersAndSpells() {
@@ -89,8 +93,8 @@ function towersAndSpells() {
     paragraph(`Select your flag to build a <strong>watchtower</strong> for ${TOWER.cost} gold. Construction takes ${TOWER.build} seconds and pauses while enemies contest the flag. Towers see farther and shoot nearby enemies. An unopposed squad can tear one down in ${TOWER.dismantle} seconds, then claim the flag.`,
       `Seleziona la tua bandiera e spendi ${TOWER.cost} monete d’oro per costruire una <strong>torre di guardia</strong>. I lavori durano ${TOWER.build} secondi e si fermano se arrivano nemici. Le torri estendono la visuale e colpiscono i nemici vicini. Una squadra incontrastata può demolire una torre in ${TOWER.dismantle} secondi, poi conquistare la bandiera.`)+
     heading("Powers &amp; recovery","Poteri e recupero")+
-    paragraph("Your troops earn points for direct hits and kills. The other side gets a quarter of those points. Spells, defensive fire and lingering acid earn none.",
-      "Le truppe guadagnano punti con colpi diretti e uccisioni. L’avversario ne riceve un quarto. Gli incantesimi, il fuoco difensivo e i danni prolungati dell’acido non danno punti.")+
+    paragraph("Your troops earn points for direct hits and kills. The other side gets a quarter of those points. Spells, defensive fire and lingering burns or acid earn none.",
+      "Le truppe guadagnano punti con colpi diretti e uccisioni. L’avversario ne riceve un quarto. Gli incantesimi, il fuoco difensivo e i danni prolungati di acido o fuoco non danno punti.")+
     paragraph(`At ${POWER_TIERS.join(" / ")} points, open <strong>Powers</strong> and pick one of two spells. Your choice lasts for the battle. You can cast again after a cooldown. Each tier adds ${SIEGE_BONUS}% damage against castles.`,
       `A ${POWER_TIERS.join(" / ")} punti, apri <strong>Poteri</strong> e scegli uno dei due incantesimi. La scelta dura tutta la battaglia. Puoi riutilizzarlo dopo la ricarica. Ogni livello aggiunge il ${SIEGE_BONUS}% di danni ai castelli.`)+
     paragraph(`Choose a spell, then its target area. Move out of the orange ring before ${strong(magicName("meteor"))} lands in ${MAGIC.meteor.duration}s. Powers can turn a siege, but it takes troops to destroy a castle.`,
@@ -119,10 +123,12 @@ function shortcuts() {
 }
 
 export function guideBody(game) {
-  const {player,enemy}=game.b;
+  const b=game.b,player=b.factions[b.player],enemy=b.factions[b.enemy];
   const touch=matchMedia("(pointer:coarse)").matches;
-  const troops=heading("Both factions","Entrambe le fazioni")+TYPES.map(troopRow).join("")+
-    [player,enemy].map(side=>heading(REALMS[side]+" only","Solo "+REALMS[side])+signature(side).map(troopRow).join("")).join("");
+  const troops=heading("All factions","Tutte le fazioni")+TYPES.map(type=>troopRow(type,player)).join("")+
+    [...new Set([player,enemy])].map(id=>heading(REALMS[id]+" only","Solo "+REALMS[id])+
+      (id===enemy && id!==player?paragraph(trait(id),trait(id)):"")+
+      signature(id).map(type=>troopRow(type,id)).join("")).join("");
   return introduction(game)+orders(touch)+training(touch)+troops+upgrades(player)+towersAndSpells()+
     settings(game.session)+(touch?"":shortcuts());
 }

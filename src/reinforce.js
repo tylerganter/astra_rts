@@ -1,4 +1,4 @@
-import {ROSTER,groundPoint} from "./battle.js";
+import {ROSTER} from "./battle.js";
 import {icon} from "./icons.js";
 import {getLanguage,t} from "./i18n.js";
 import {unitName} from "./terms.js";
@@ -8,7 +8,7 @@ const $=id=>document.getElementById(id);
 export function rallyOrder(game,point) {
   const {b,session}=game;
   if(game.blocked || b.winner!==null) return;
-  const destination=point && groundPoint(point.x,point.z);
+  const destination=point && b.nav.groundPoint(point.x,point.z);
   if(session) session.send({kind:"rally",point:destination});
   else if(!b.setRally(b.player,destination)) return;
   if(destination) {

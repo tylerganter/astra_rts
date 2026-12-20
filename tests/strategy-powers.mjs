@@ -4,7 +4,8 @@ export function planPower(b,side,magic,distance,variant=0,smart=true) {
   const home=b.keeps[side],goal=b.keeps[1-side], allies=b.army(side);
   const foes=b.army(1-side).filter(u=>b.visible(side,u));
   if(b.learn) {
-    const choices=[
+    const path=[[0,1,1,1],[0,0,0,0],[1,1,0,1],[0,0,1,0]][variant%4];
+    const choices=b.choices?b.choices(side).map((pair,i)=>pair[path[i]]):[
       [side?"mirage":"heal", "meteor","ward","siege"],
       [side?"mirage":"heal",side?"rain":"roots",side?"swarm":"stampede",side?"eclipse":"solar"],
       ["scout","meteor",side?"swarm":"stampede","siege"],
@@ -16,7 +17,7 @@ export function planPower(b,side,magic,distance,variant=0,smart=true) {
   for(const id of spells) {
     if(b.cooldownsBySide[side][id]>0) continue;
     const radius=magic[id].radius;
-    const heal=id==="heal",ward=id==="ward",offense=id==="solar" || id==="eclipse";
+    const heal=id==="heal" || id==="tidepool",ward=["ward","kindle","current"].includes(id),offense=["solar","eclipse","tempest","volcano"].includes(id);
     const army=heal || ward || id==="siege" ? allies:foes;
     const advance=allies.filter(u=>distance(goal,u)<=10);
     if (offense && advance.length) return {spell:id,point:{x:goal.x,z:goal.z},side};

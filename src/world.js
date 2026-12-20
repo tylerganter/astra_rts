@@ -2,8 +2,33 @@ import * as T from "three";
 import {meadows,water} from "./land.js";
 import {lanterns} from "./lanterns.js";
 import {wilds} from "./wilds.js";
-import {strongholds} from "./structures.js";
+import {strongholds,crossings} from "./structures.js";
 import {clamp} from "./battle.js";
+import {mapFor} from "./maps.js";
+
+// Scene lighting, troops, and Luce survive a board change. Dispose only
+// geometry and textures owned by the departing map or castle pair. Ink
+// shader programs and Three's sprite geometry are shared across meshes.
+function replaceLayer(scene,old) {
+  if(old) {
+    old.removeFromParent();
+    const resources=new Set();
+    old.traverse(o=>{
+      if(o.geometry && !o.isSprite) resources.add(o.geometry);
+      if(o.material) resources.add(o.material);
+      if(o.material?.map) resources.add(o.material.map);
+    });
+    scene.traverse(o=>{
+      resources.delete(o.geometry);
+      resources.delete(o.material);
+      resources.delete(o.material?.map);
+    });
+    for(const resource of resources) resource.dispose();
+  }
+  const group=new T.Group();
+  scene.add(group);
+  return group;
+}
 
 export class World {
   constructor(canvas) {
@@ -25,19 +50,28 @@ export class World {
     shadow.camera.updateProjectionMatrix();
     shadow.bias=-.0004; shadow.normalBias=.03; shadow.radius=1.6;
     scene.add(sky,sun,sun.target);
-    const stone=new T.MeshLambertMaterial({vertexColors:true});
-    const grass=stone.clone();
-    grass.side=T.DoubleSide;
-    const ground=meadows();
-    this.forest=wilds(scene,stone,grass,ground.shade);
-    this.lanterns=lanterns(scene);
-    this.castles=strongholds(scene,stone,ground.shade);
-    ground.create(scene);
-    this.map=ground.canvas;
-    this.waterClock=water(scene);
     this.reduceMotion=matchMedia("(prefers-reduced-motion: reduce)");
     this.zoom=1;this.cx=0;this.cz=0;
     this.resize();
+  }
+  setMap(map,factions=[0,1]) {
+    const terrain=mapFor(map);
+    if(this.terrain!==terrain) {
+      this.terrain=terrain;
+      const layer=this.land=replaceLayer(this.scene,this.land);
+      const ground=meadows(terrain);
+      this.forest=wilds(layer,ground.shade,terrain);
+      this.forest(this.portrait);
+      this.lanterns=lanterns(layer);
+      this.crossings=crossings(layer,terrain,ground.shade);
+      ground.create(layer);
+      this.map=ground.canvas;
+      this.waterClock=water(layer,terrain);
+    } else if(factions.every((f,i)=>f===this.factions[i])) return;
+    this.factions=[...factions];
+    this.keeps=replaceLayer(this.scene,this.keeps);
+    this.castles=strongholds(this.keeps,terrain,factions);
+    this.renderer.shadowMap.needsUpdate=true;
   }
   resize() {
     const w=this.width=window.innerWidth,h=this.height=window.innerHeight;
@@ -85,15 +119,16 @@ export class World {
     return {x:this.cx+(this.portrait?-dz:dx),z:this.cz+(this.portrait?dx:dz)};
   }
   pickKeep(x,y,touch=false,modelOnly=false) {
-    return this.castles.pick(this,x,y,touch,modelOnly);
+    return this.castles[0].pick(this,x,y,touch,modelOnly)||this.castles[1].pick(this,x,y,touch,modelOnly);
   }
   pickPost(x,y,touch=false) {
-    return this.castles.pickPost(this,x,y,touch);
+    return this.crossings.pickPost(this,x,y,touch);
   }
   render(t,battle) {
     this.waterClock.value=this.reduceMotion.matches?0:t;
     this.lanterns(t,this.portrait);
-    this.castles.animate(t,battle,this.portrait);
+    this.castles.forEach(c=>c.animate(t,battle,this.portrait));
+    this.crossings.animate(t,battle,this.portrait);
     this.renderer.render(this.scene,this.camera);
   }
 }

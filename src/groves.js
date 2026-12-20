@@ -44,7 +44,7 @@ function sunfruit(root) {
 export function grove(scene,point,shade) {
   // Roots sit on the back rim of the clearing. The contested centre stays
   // open for troops, even when their formation is facing the camera.
-  shade(point.x+.4,point.z-.64,2.6,.77);
+  if(!point.hidden) shade(point.x+.4,point.z-.64,2.6,.77);
   const k=new Ink();
   k.pen=.065;
   arc(5,a=>k.group(0,0,0,a,()=>{
@@ -62,7 +62,9 @@ export function grove(scene,point,shade) {
   const crowns=[leaves(root,"#b99ee0","#775ca9"),leaves(root,mint,"#0caa9b"),leaves(root,pop,"#c73378")];
   const fruit=sunfruit(root);
   fruit.rotation.x=-.79;
-  const animate=(time,site,portrait)=>{
+  const animate=(time,site,portrait,known)=>{
+    root.visible=known;
+    if(!known) return;
     const [x,z]=groveAnchor(point,portrait);
     root.position.set(x,0,z);
     root.rotation.y=portrait?-Math.PI/2:0;
@@ -73,5 +75,6 @@ export function grove(scene,point,shade) {
     fruit.position.set(0,FRUIT_HEIGHT+.57+.1*beat,.49);
     fruit.rotation.y=.15*beat;
   };
-  return {animate,pick:modelPicker(root)};
+  const contains=modelPicker(root);
+  return {animate,pick:(...args)=>root.visible && contains(...args)};
 }

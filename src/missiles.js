@@ -15,6 +15,9 @@ const glyph={
   drop:new Path2D("M0-8C0-5-4 0-4 2A4 4 0 0 0 4 2C4 0 0-5 0-8Z"),
   fire:new Path2D("M7 0C7-8-6-6-10-10L-7-5Q-19-5-25-10Q-22-4-16-2L-33-1Q-27 4-20 3L-24 6Q-15 6-9 4L-12 8C-7 5 7 8 7 0Z"),
   crescent:new Path2D("M6-8A10 10 0 1 0 7 7Q-7 1 6-8Z"),
+  sting:new Path2D("M9 0L-2-5L-1-1L-10-2L1 5L0 1Z"),
+  wave:new Path2D("M-21 8C-3 7-19-12-1-11C5-11 8-5 5 0C5-4 0-5-2-2Q-5 4 6 4L-1 8Q-11 5-21 8Z"),
+  feather:new Path2D("M7 0Q4-6-5-6L-2-4L-9-6L-7-3L-20-4L-11 1L-13 2L-5 3L-8 5Q4 7 7 0Z"),
   star:new Path2D("M-2-14Q0-18 2-14L6-7L14-6Q18-5 15-2L9 4L10 11Q11 16 7 14L0 10L-7 14Q-11 16-10 11L-9 4L-15-2Q-18-5-14-6L-6-7Z"),
   tail:new Path2D("M2 0Q-9-15-23-11L-18-7Q-36-11-55-3Q-40-5-31 0L-39 4Q-27 2-16 7L-21 11Q-9 11 2 0Z")
 };
@@ -89,6 +92,36 @@ function moon(c,phase) {
   icon(c,glyph.crescent,.34,0,.97,blue,ink,PI+.2*sin(phase));
   icon(c,glyph.spark,-4,-.21,.49,ivory);
 }
+function sting(c,phase) {
+  shine(c,0,0,18,blue);
+  c.beginPath();
+  c.moveTo(-35,0);
+  for(let i=0;i<5;i++) c.lineTo(-31+i*6,(i%2?-1:1)*(2+2.3*sin(phase+i)));
+  c.lineTo(0,0);
+  c.strokeStyle="#3981ef";c.lineWidth=4.3;c.stroke();
+  c.strokeStyle=mint;c.lineWidth=2.14;c.stroke();
+  icon(c,glyph.sting,0,0,1.19,mint,ink,.141*cos(phase));
+  icon(c,glyph.sting,.31,0,.79,ivory,0,.141*cos(phase));
+  icon(c,glyph.spark,-18,-4.7,.58,gold);
+}
+function surge(c,phase) {
+  shine(c,-3,0,26,blue);
+  icon(c,glyph.wave,-13,1,1.12,blue,ink,.074*cos(phase));
+  icon(c,glyph.wave,-1,0,1.19,mint,ink,.11*sin(phase));
+  icon(c,glyph.wave,-2,-.97,.95,ivory,0,.11*sin(phase));
+  icon(c,glyph.wave,-3,.22,.81,"#197bd6",0,.11*sin(phase));
+  for(let i=0;i<4;i++) dot(c,-7-i*6,Math.sin(i+phase*.58)*3-10,2.42-i*.34,i%2?blue:ivory);
+}
+function flare(c,phase) {
+  shine(c,-5,0,24,fire);
+  streak(c,37,6.5,ember);
+  for(let j=-1;j<=1;j++) {
+    const tilt=.149*sin(phase+j)+j*.429;
+    icon(c,glyph.feather,-Math.abs(j)*6,-j*4,1.126,j?ember:fire,ink,tilt);
+    icon(c,glyph.feather,-Math.abs(j)*6,-j*4,.742,j?fire:gold,0,tilt);
+  }
+  icon(c,glyph.spark,1.7,0,.917,ivory,0,.137*cos(phase));
+}
 function spores(c,phase) {
   for(let i=0;i<3;i++) dot(c,-(12+i*5),sin(phase+i*2)*2,2.5-i*.65,i%2?pink:lilac);
   dot(c,0,0,6.98,"#632377",ink);
@@ -129,7 +162,8 @@ function meteor(c,phase,angle) {
 const launch={
   // height, forward offset from the source, arc relative to ground distance
   arrows:[1.028,.84,.164], bolt:[4.16,.79,.083], tower:[3.48,0,.061], breath:[2.68,2.08,.045],
-  moon:[2.77,1,.108], sage:[2.01,.86,.122], spores:[1.16,.64,.362], meteor:[15,0,0]
+  moon:[2.77,1,.108], sage:[2.01,.86,.122], spores:[1.16,.64,.362], meteor:[15,0,0],
+  sting:[1.72,.78,.046], surge:[2.69,1.87,.077], flare:[2.88,1.27,.126]
 };
 const scale=w=>clamp(w.ppu/18,.63,2.15);
 
@@ -141,13 +175,13 @@ export function projectile(c,w,s,progress,time,target=s.to) {
   if(!Array.isArray(launch[kind])) return;
   const [height,offset,lift]=launch[kind];
   const length=Math.hypot(to.x-from.x,to.z-from.z),ahead=Math.min(.56,offset/(length||1));
-  const h=kind==="meteor"?.21:target.type==="keep"?2.8:ROSTER[target.type]?.flying?2.55:floorAt(to.x,to.z)+.93;
+  const h=kind==="meteor"?.21:target.type==="keep"?2.8:ROSTER[target.type]?.flying?2.55:floorAt(to.x,to.z,w.terrain)+.93;
   const [x0,y0]=w.screen(from.x+(to.x-from.x)*ahead,from.z+(to.z-from.z)*ahead,height);
   const [x1,y1]=w.screen(to.x,to.z,h);
   const f=progress,peak=lift*length*w.ppu*w.cosine;
   // Opposing flying spells curve past one another and around the squad
   // badges, which sit directly in their line of fire on upright phones.
-  const airborne=kind==="moon"||kind==="breath";
+  const airborne=kind==="moon"||kind==="breath"||kind==="flare"||kind==="surge";
   const bend=w.portrait && airborne?(s.side?1:-1)*w.ppu*Math.min(1.59,length*.22):0;
   const x=x0+(x1-x0)*f+4*f*(1-f)*bend,y=y0+(y1-y0)*f-4*f*(1-f)*peak;
   const a=Math.atan2(y1-y0-(4-8*f)*peak,x1-x0+(4-8*f)*bend),r=scale(w);
@@ -172,6 +206,9 @@ export function projectile(c,w,s,progress,time,target=s.to) {
   else if(kind==="bolt") bolt(c,s.side);
   else if(kind==="breath") dragonFire(c,phase);
   else if(kind==="moon") moon(c,phase);
+  else if(kind==="sting") sting(c,phase);
+  else if(kind==="surge") surge(c,phase);
+  else if(kind==="flare") flare(c,phase);
   else if(kind==="spores") spores(c,phase);
   else if(kind==="sage") sage(c,phase);
   else meteor(c,phase,a);
@@ -182,12 +219,13 @@ const impacts={
   arrows:[ivory,amber,glyph.dart,3], spark:[gold,ivory,glyph.spark,5],
   acid:[leaf,acid,glyph.drop,4], moon:[blue,pink,glyph.crescent,4],
   breath:[ember,fire,glyph.fire,5], spores:[pink,lilac,null,6],
+  sting:[mint,ivory,glyph.sting,4], surge:[blue,mint,glyph.drop,7], flare:[fire,gold,glyph.feather,5],
   sage:[mint,ivory,glyph.spark,4], bolt:[ivory,null,glyph.bolt,3], tower:[ivory,null,glyph.bolt,2]
 };
 export function impact(c,w,e,x,y,f,rank) {
   const kind=e.source==="arrows" && rank ? rank===2?"acid":"spark" : e.source;
   const [color,accent,shape,count]=impacts[kind]||impacts.arrows;
-  const hue=accent||(e.side?pink:mint),spread=kind==="breath"||kind==="spores"?1.75:1;
+  const hue=accent||(e.side?pink:mint),spread=kind==="breath"||kind==="spores"||kind==="surge"||kind==="flare"?1.75:1;
   const reach=Math.sqrt(f)*spread;
   c.save();c.translate(x,y);c.scale(scale(w),scale(w));
   c.lineJoin="round";
@@ -197,7 +235,7 @@ export function impact(c,w,e,x,y,f,rank) {
     const dx=cos(a)*d,dy=sin(a)*d*.73-f*(1-f)*27;
     const r=(1-f*.68)*(i%2?.63:.86),tint=i%2?color:hue;
     if(kind==="spores") dot(c,dx,dy,5*r,tint,ink);
-    else if(kind==="acid") {
+    else if(kind==="acid"||kind==="surge") {
       icon(c,shape,dx,dy,r,tint,ink,-sin(a)*.46);
       dot(c,dx-.47,dy,1.7*r,ivory);
     } else {
@@ -211,7 +249,7 @@ export function impact(c,w,e,x,y,f,rank) {
 // These orbit the actual affected squad, not the point of impact. Called
 // only from the visible-marker loop, so no particles survive a lost sighting.
 export function ailments(c,w,u,x,y,time) {
-  if(!(u.acid>0 || u.slow>0)) return;
+  if(!(u.acid>0 || u.slow>0 || u.burn>0)) return;
   const t=w.reduceMotion?.matches?0:time,phase=u.id*.628;
   const r=scale(w),wide=ROSTER[u.type].flying?1.26:1;
   c.save();c.translate(x,y);c.scale(r,r);
@@ -233,6 +271,16 @@ export function ailments(c,w,u,x,y,time) {
       c.globalAlpha=Math.min(1,u.acid*2.7,Math.sin(p*PI)*2);
       dot(c,dx,dy,size,acid,"#116930");
       dot(c,dx-.61,dy-.76,size*.339,ivory);
+    }
+  }
+  if(u.burn>0) {
+    for(let i=0;i<4;i++) {
+      const p=(t*1.33+phase+i*.237)%1;
+      const dx=(i-1.5)*8.7+1.9*sin(5*p+i),dy=8-19*p;
+      c.globalAlpha=Math.min(1,u.burn*2.8,Math.sin(p*PI)*1.56);
+      icon(c,glyph.drop,dx,dy,.782-.23*p,ember,ink,.273*sin(p*4+i));
+      icon(c,glyph.drop,dx,dy+.32,.569-.18*p,i%2?gold:fire);
+      dot(c,dx+1.96,dy-8,.986,gold);
     }
   }
   c.restore();

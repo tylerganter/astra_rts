@@ -28,7 +28,7 @@ function commander(b,plan,profile) {
   const {player:side,enemy}=b, home=b.keeps[side],goal=b.keeps[enemy];
   const flank=direction(side)*(profile<2?1:-1);
   const flags=b.towers.filter(s=>!s.grove).sort((a,c)=>flank*(a.z-c.z));
-  const groves=b.towers.filter(s=>s.grove).sort((a,c)=>distance(a,home)-distance(c,home));
+  const groves=b.towers.filter(s=>s.grove && !s.hidden).sort((a,c)=>distance(a,home)-distance(c,home));
   const priorities=[...groves,...flags];
   const scouts=new Map();
   const send=(u,site)=>{b.command([u],site);scouts.set(u,site)};

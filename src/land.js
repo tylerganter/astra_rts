@@ -1,6 +1,7 @@
 import * as T from "three";
 import {trailDistance,soil,forestLitter} from "./trails.js";
-import {clamp, laneOf, EDGE} from "./battle.js";
+import {clamp} from "./battle.js";
+import {DEFAULT_MAP} from "./maps.js";
 import {TAU,randomStream} from "./geometry.js";
 
 const rng=randomStream(7172), noiseTable=Float32Array.from({length:65536},()=>rng()*2-1);
@@ -15,22 +16,65 @@ export function noise(x,z) {
 }
 const size=100, N=1536, density=N/size;
 const smooth=x=> (x=clamp(x,0,1),x*x*(3-2*x));
-export const riverX=z=>1.32*Math.sin(z*.53)+.44*Math.sin(z*.94)+.27*Math.sin(z*1.66);
-export const riverRadius=z=>2.52+.38*Math.cos(z*.8)+.22*Math.sin(z*1.72)+.12*Math.sin(z*3.3);
-export const shore=(x,z)=>Math.abs(x-riverX(z))-riverRadius(z)+.21*noise(x*1.6,z*1.6);
-export function height(x,z) {
+const base=DEFAULT_MAP.channels[0];
+const widthScale=c=>c.edge/base.edge;
+export const riverX=(z,c=base)=>c.x+widthScale(c)*(1.32*Math.sin(z*.53)+.44*Math.sin(z*.94)+.27*Math.sin(z*1.66));
+export const riverRadius=(z,c=base)=>widthScale(c)*(2.52+.38*Math.cos(z*.8)+.22*Math.sin(z*1.72)+.12*Math.sin(z*3.3));
+export function shore(x,z,map=DEFAULT_MAP) {
+  let d=Infinity;
+  for(const c of map.channels) d=Math.min(d,Math.abs(x-riverX(z,c))-riverRadius(z,c));
+  return d+.21*noise(x*1.6,z*1.6);
+}
+export function height(x,z,map=DEFAULT_MAP) {
   const margin=smooth(Math.max((Math.abs(x)-24)/9,(Math.abs(z)-14.8)/7));
   const valley=.102*noise(x*.32,z*.32)+.063*noise(x*.69,z*.69);
-  const bank=smooth((shore(x,z)+.86)/1.55);
+  const bank=smooth((shore(x,z,map)+.86)/1.55);
   return -.91+bank*(.91+valley+margin*(1.36+1.33*noise(x*.26,z*.22)+1.12*noise(x*.13,z*.12)));
 }
-export const bridgeHeight=(x,lane)=> lane===0?.19+.7*Math.cos(clamp(x/EDGE,-1,1)*Math.PI/2):.16;
-export function floorAt(x,z) {
-  const l=laneOf(z);
-  if (Math.abs(x)<EDGE+.14 && Math.abs(z-l)<(l===0?2.12:1.91)) return bridgeHeight(x,l);
-  return height(x,z);
+export const bridgeHeight=(x,z,c=base)=>z===0?.19+.7*Math.cos(clamp((x-c.x)/c.edge,-1,1)*Math.PI/2):.16;
+export function floorAt(x,z,map=DEFAULT_MAP) {
+  for(const c of map.channels) if(Math.abs(x-c.x)<c.edge+.14) {
+    for(const l of c.lanes) if(Math.abs(z-l.z)<(l.main?2.12:1.91)) return bridgeHeight(x,l.z,c);
+  }
+  return height(x,z,map);
 }
 export const roadDistance=trailDistance;
+
+// Faded lunar inlay in the shortcut between both rivers. Paint this on
+// the ground, so even the smallest members of a formation stand above it.
+function moonDial(c) {
+  c.save();
+  const halo=c.createRadialGradient(0,0,0,0,0,4.25);
+  halo.addColorStop(0,"#251c6aab");
+  halo.addColorStop(.68,"#472d7590");
+  halo.addColorStop(1,"#483a8b00");
+  c.fillStyle=halo;c.fillRect(-4.25,-4.25,8.5,8.5);
+  c.strokeStyle="#f2a1dc55";
+  for(const r of [2.58,2.86]) {
+    c.lineWidth=r<2.6?.13:.06;
+    c.beginPath();c.arc(0,0,r,0,TAU);c.stroke();
+  }
+  for(let i=0;i<16;i++) {
+    c.rotate(TAU/16);
+    c.fillStyle=i%4?"#b1a4e671":"#ffa8cd88";
+    c.beginPath();c.moveTo(0,2.4);c.lineTo(-.17,2.81);
+    c.lineTo(0,i%4?3.09:3.58);c.lineTo(.17,2.81);c.fill();
+  }
+  c.rotate(-.53);
+  c.fillStyle="#c7dafa99";
+  c.beginPath();
+  c.arc(0,0,1.95,.31*TAU,.95*TAU);
+  c.bezierCurveTo(-.63,-1.28,-1.14,.58,-.72,1.82);
+  c.fill();
+  c.fillStyle="#f8ddaf99";
+  c.beginPath();
+  for(let i=0;i<8;i++) {
+    const a=i*TAU/8,r=i%2?.29:.93;
+    c.lineTo(.55+Math.cos(a)*r,.56+Math.sin(a)*r);
+  }
+  c.fill();
+  c.restore();
+}
 
 function paintShade(ctx,x,z,r,opacity=.46,rz=r) {
   ctx.save(); ctx.translate(x,z); ctx.scale(r,rz);
@@ -43,7 +87,7 @@ function paintShade(ctx,x,z,r,opacity=.46,rz=r) {
 
 // A castle's footprint must disappear with its model. Static scenery is
 // painted directly into the terrain, which is also the minimap background.
-export function contactShadow(x,z,r,opacity,rz=r) {
+export function contactShadow(x,z,r,opacity,rz=r,terrain=DEFAULT_MAP) {
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=128;
   paintShade(canvas.getContext("2d"),64,64,64,opacity);
@@ -51,14 +95,14 @@ export function contactShadow(x,z,r,opacity,rz=r) {
   map.colorSpace=T.SRGBColorSpace;
   const geo=new T.PlaneGeometry(2*r,2*rz,24,24).rotateX(-Math.PI/2);
   const p=geo.attributes.position;
-  for(let i=0;i<p.count;i++) p.setY(i,height(x+p.getX(i),z+p.getZ(i))+.056);
+  for(let i=0;i<p.count;i++) p.setY(i,height(x+p.getX(i),z+p.getZ(i),terrain)+.056);
   const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
   mesh.position.set(x,0,z);
   mesh.renderOrder=-1;
   return mesh;
 }
 
-export function meadows() {
+export function meadows(terrain=DEFAULT_MAP) {
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=N;
   const ctx=canvas.getContext("2d");
@@ -68,6 +112,7 @@ export function meadows() {
   // silhouettes still read on a phone, even when fog covers the far bank.
   for (let j=0,i=0;j<N;j++) {
     const z=j/density-size/2;
+    const banks=terrain.channels.map(c=>({x:riverX(z,c),r:riverRadius(z,c)}));
     for (let k=0;k<N;k++,i+=4) {
       const x=k/density-size/2;
       const cloud=noise(x*.13,z*.16), n=noise(x*.31+cloud,z*.32);
@@ -77,21 +122,24 @@ export function meadows() {
       const contour=Math.max(0,ripple-.78)*48;
       const warm=.5+.5*Math.sin(x*.134+z*.19+n*.48);
       const paint=cloud*19+n*8+grain*13+contour-falloff*39;
-      const edge=Math.abs(x-riverX(z))-riverRadius(z)+n*.25;
+      let bank=Math.abs(x-banks[0].x)-banks[0].r;
+      if(banks.length>1) bank=Math.min(bank,Math.abs(x-banks[1].x)-banks[1].r);
+      const edge=bank+n*.25;
       let r=86+paint+warm*39,g=62+paint*.68-warm*8,b=157+paint*1.22+warm*16;
       if (edge<.79) {
         const c=edge<.24?[35,14,77]:edge<.35?[251,172,112]:edge<.55?[220,69,145]:[64,25,99];
         r=c[0];g=c[1];b=c[2];
       }
       data[i]=r;data[i+1]=g;data[i+2]=b;data[i+3]=255;
-      if(edge>.53 && Math.abs(x)<24 && Math.abs(z)<15 && Math.abs(x)>3.81) soil(data,i,x,z,grain,noise);
+      if(edge>.53 && Math.abs(x)<24 && Math.abs(z)<15) soil(data,i,x,z,grain,noise,terrain);
     }
   }
   ctx.putImageData(tex,0,0);
   ctx.translate(N/2,N/2);
   ctx.scale(density,density);
   ctx.lineCap="round";
-  forestLitter(ctx,shore);
+  forestLitter(ctx,(x,z)=>shore(x,z,terrain),terrain);
+  if(terrain.slug==="isle") moonDial(ctx);
   function star(x,z,r,color) {
     ctx.fillStyle=color;ctx.beginPath();
     for(let i=0;i<8;i++) {
@@ -102,7 +150,7 @@ export function meadows() {
   }
   for(let j=0;j<3950;j++) {
     const x=rand()*68-34,z=rand()*44-22;
-    if(j%16===0 && roadDistance(x,z)>2.4) {
+    if(j%16===0 && roadDistance(x,z,terrain)>2.4) {
       const r=.14+rand()*.23;
       star(x,z,r,["#ef8cce","#ffd395","#9feede","#a48ce4"][j%7%4]);
     } else {
@@ -112,7 +160,7 @@ export function meadows() {
   }
   for(let j=0;j<14;j++) {
     const x=rand()*53-26,z=rand()*33-16;
-    if(shore(x,z)<.8 || roadDistance(x,z)<2.6) continue;
+    if(shore(x,z,terrain)<.8 || roadDistance(x,z,terrain)<2.6) continue;
     ctx.beginPath();ctx.lineWidth=.073;ctx.strokeStyle="#fac2da55";
     for(let i=0;i<90;i++) {
       const a=i*.17,k=i*.011;
@@ -131,7 +179,7 @@ export function meadows() {
     for(let i=0;i<p.count;i++) {
       const u=p.getX(i)/50;
       const x=50*(.34*u+.66*u*u*u);
-      p.setXYZ(i,x,height(x,p.getZ(i)),p.getZ(i));
+      p.setXYZ(i,x,height(x,p.getZ(i),terrain),p.getZ(i));
       geo.attributes.uv.setX(i,.5+x/size);
     }
     geo.computeVertexNormals();
@@ -142,11 +190,11 @@ export function meadows() {
   return {shade,create,canvas};
 }
 
-export function water(scene) {
+export function water(scene,terrain=DEFAULT_MAP) {
   const geo=new T.PlaneGeometry(12,100,1,1);
   geo.rotateX(-Math.PI/2);
-  const material=new T.ShaderMaterial({
-    uniforms:{time:{value:0}},
+  const time={value:0};
+  const shader={
     vertexShader:`
       varying vec2 world;
       void main(){
@@ -156,6 +204,7 @@ export function water(scene) {
     fragmentShader:`
       varying vec2 world;
       uniform float time;
+      uniform vec2 crossings;
       // A soft crest with a narrow lip. Filter the lip before it falls
       // below a pixel on the phone's overview camera.
       float crest(float p, float width) {
@@ -170,8 +219,10 @@ export function water(scene) {
         float bank=radius-abs(x);
         // Every space between crossings has its own heart. Nothing scrolls
         // along the river. The surface expands and winds back around it.
-        float cell=floor(z/11.6);
-        float local=z-(cell+.5)*11.6;
+        float spacing=crossings.y-crossings.x;
+        float relative=z-crossings.x;
+        float cell=floor(relative/spacing);
+        float local=(relative/spacing-cell-.5)*11.6;
         float lag=sin(cell*2.39+.63);
         float t=time*.855+lag*.68+.16*sin(time*.39+cell);
         float inhale=sin(t-.21*cos(t));
@@ -205,14 +256,20 @@ export function water(scene) {
         color+=vec3(.035,.145,.145)*crest((edge-rim)*2.41+.15*sin(z*3.6+lagged),.081)
              *(1.-smoothstep(.43,1.55,bank));
         color=mix(color,vec3(.48,.98,.79),1.-smoothstep(.10,.31,edge));
-        float bridge=min(abs(z)-2.,abs(abs(z)-11.6)-1.56);
+        float bridge=min(abs(local-5.8),abs(local+5.8))*spacing/11.6-1.56;
+        if(spacing<12.) bridge=min(bridge,abs(z)-2.);
         color*=.61+.39*smoothstep(-.32,.65,bridge);
         gl_FragColor=vec4(color,1.);
         #include <colorspace_fragment>
       }`
-  });
-  const mesh=new T.Mesh(geo,material);
-  mesh.position.y=-.34;
-  scene.add(mesh);
-  return material.uniforms.time;
+  };
+  for(const c of terrain.channels) {
+    const [a,b]=c.lanes;
+    const crossings={value:new T.Vector2(a.z,b.z)};
+    const mesh=new T.Mesh(geo,new T.ShaderMaterial({...shader,uniforms:{time,crossings}}));
+    mesh.position.set(c.x,-.34,0);
+    mesh.scale.x=widthScale(c);
+    scene.add(mesh);
+  }
+  return time;
 }

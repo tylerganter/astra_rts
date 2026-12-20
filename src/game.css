@@ -162,7 +162,7 @@ dialog .medallion {display:grid;place-items:center;margin:0 auto 15px;width:76px
 .upgradeList {display:grid;gap:7px}
 .upgradeRow {display:flex;align-items:center;gap:10px;padding:7px 9px;background:#241139;border-radius:15px;border:2px solid #51256c}
 .upgradeRow.attention {border-color:var(--gold)}
-.sigil {width:64px;height:64px;flex-shrink:0;background:url(@equipment) var(--column) var(--row) / 400% 400% no-repeat}
+.sigil {width:64px;height:64px;flex-shrink:0;background:url(@equipment) var(--column) var(--row) / 800% 400% no-repeat}
 [data-row=weapon] {--row:0%}
 [data-row=arrow] {--row:33.3333%}
 [data-row=armor] {--row:66.6667%}

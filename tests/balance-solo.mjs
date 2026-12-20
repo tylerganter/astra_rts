@@ -113,7 +113,7 @@ function player(b,policy,seed) {
       return;
     }
     if (policy==="veteran" && b.towers.length>=4 && army.length>=3 && !army.some(u=>distance(goal,u)<10)) {
-      const site=b.towers.find(s=>s.side!==side && !s.built && (s.grove ? s.x*home.x>0 : true));
+      const site=b.towers.find(s=>(!s.hidden || b.knownSite(s,side)) && s.side!==side && !s.built && (s.grove ? s.x*home.x>0 : true));
       const raider=army.find(u=>u.type==="horse")||army.find(u=>u.type==="sword");
       if (site && raider) {
         b.command([raider],site);

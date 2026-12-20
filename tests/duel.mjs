@@ -5,6 +5,7 @@ import {launchChrome,research,setRallyAndRefund,clearRally,verifyLiveSettings,ve
 import QRCode from "qrcode";
 import {createGameServer} from "../server.mjs";
 import {LANES} from "../src/battle.js";
+import {DUEL_VERSION,invitationParams} from "../src/network.js";
 
 const server=createGameServer({countdown:1,tickMs:15});
 server.listen(0,"127.0.0.1");
@@ -34,11 +35,13 @@ async function phone(width,height) {
   return p;
 }
 
-async function inviteFrom(host) {
+async function inviteFrom(host,map=0) {
   const qr=host.locator("#inviteQR");
   await qr.waitFor();
   const link=await host.inputValue("#inviteURL");
   assert.equal(new URL(link).origin,new URL(base).origin);
+  assert.equal(new URL(link).searchParams.get("v"),String(DUEL_VERSION));
+  assert.equal(new URL(link).searchParams.get("map"),String(map));
   assert.match(new URL(link).searchParams.get("join"),/^[A-Z2-9]{8}$/);
   const modules=QRCode.create(link,{errorCorrectionLevel:"M"}).modules;
   const result=await qr.evaluate(async (img,n)=>{
@@ -85,8 +88,59 @@ async function sendScout(guest) {
   await guest.tap("#clear");
 }
 
+// Editing lobby options must not overwrite a solo game, even if the room
+// closes before the countdown completes.
+async function checkSoloReturn() {
+  const host=await phone(844,390),guest=await phone(390,844);
+  try {
+    await host.goto(base);
+    await host.tap("#setupBattle");
+    await host.tap('#soloSetup button[data-map="2"]');
+    await host.tap('#soloSetup button[data-faction="2"]');
+    await host.tap("#start");
+    for (const join of [false,true]) {
+      await host.tap("#pause");
+      await host.tap("#friend");
+      for (const field of ["map","faction"]) {
+        assert.equal(await host.getAttribute(`#lobby button[data-${field}="2"]`,"aria-pressed"),"true");
+      }
+      await host.tap('#lobby button[data-map="1"]');
+      await host.tap('#lobby button[data-faction="3"]');
+      await host.tap('#lobby button[data-seat="1"]');
+      await host.tap("#lobbyGo");
+      const link=await inviteFrom(host,1);
+      if (!join) {
+        await host.tap("#lobbyExit");
+        await host.tap("#resume");
+      } else {
+        await guest.goto(link);
+        await guest.tap('#lobby button[data-faction="2"]');
+        await guest.tap("#lobbyGo");
+        await host.waitForSelector("#smith");
+        await guest.waitForSelector("#jelly");
+        for(const p of [host,guest]) {
+          assert.equal(p.observations.initial.map,1);
+          assert.deepEqual(p.observations.initial.factions,[2,3]);
+        }
+        await host.tap("#pause");
+        await host.tap("#leave");
+        await host.tap("#leave");
+        await guest.tap("#return");
+        assert.equal(await guest.getAttribute("body","data-faction"),"0");
+      }
+      assert.equal(await host.getAttribute("body","data-faction"),"2");
+      assert.equal(await host.textContent("#squadCount"),"1");
+    }
+    await host.tap("#setupBattle");
+    assert.equal(await host.getAttribute('#soloSetup button[data-map="2"]',"aria-pressed"),"true");
+    assert.equal(await host.getAttribute('#soloSetup button[data-faction="2"]',"aria-pressed"),"true");
+    console.log("LAN room cancellation, alternate map, guest choice and return to the previous solo map passed.");
+  } finally {await host.close();await guest.close();}
+}
+
 try {
   browser=await launchChrome(["--enable-unsafe-swiftshader"]);
+  await checkSoloReturn();
   const host=await phone(390,844),guest=await phone(844,390);
   await host.goto(base);
   assert.equal(await host.locator("#invite").isVisible(),false);
@@ -95,9 +149,18 @@ try {
   await host.tap('#language [data-lang="it"]');
   assert.equal(await host.getAttribute("html","lang"),"it");
   await host.tap("#resume");
+  // Never attempt to join a room with a stale QR or an invalid map.
+  for (const [params,error] of [["join=ABCDEFGH",/versioni del gioco sono diverse/],
+    ["join=ABCDEFGH&v="+DUEL_VERSION+"&map=1.5",/nuovo codice QR/]]) {
+    await host.goto(base+"?"+params);
+    assert.match(await host.textContent('#lobby [role="alert"]'),error);
+    assert.equal(await host.locator("#lobbyGo").count(),0);
+    await host.tap("#lobbyExit");
+    assert.equal(host.url(),base);
+  }
   // A complete but impossible LAN code exercises the real server's error
   // response. The browser should translate it and retain the saved locale.
-  await host.goto(base+"?join=00000000");
+  await host.goto(base+"?"+invitationParams("00000000",0));
   assert.match(await host.textContent("#lobbyGo"),/Entra in battaglia/);
   await host.tap("#lobbyGo");
   assert.match(await host.textContent('#lobby [role="alert"]'),/invito è scaduto/);
@@ -106,11 +169,16 @@ try {
   await host.tap("#pause");
   assert.match(await host.textContent("#friend"),/Sfida un amico/);
   await host.tap("#friend");
+  assert.equal(await host.locator("#lobby button[data-faction]").count(),4);
+  assert.equal(await host.locator("#lobby button[data-map]").count(),3);
+  await host.tap("#lobbyGo");
   await guest.goto(await inviteFrom(host));
   assert.match(await host.getAttribute("#inviteQR","alt"),/Codice QR/);
   assert.equal(await host.textContent("#copyInvite"),"Copia link");
   assert.equal(await guest.getAttribute("html","lang"),"en");
   assert.match(await guest.textContent("#lobbyGo"),/Join battle/);
+  assert.equal(await guest.locator("#lobby button[data-map]").count(),0);
+  assert.equal(await guest.locator("#lobby button[data-faction]").count(),4);
   await guest.tap("#lobbyGo");
   for(const p of [host,guest]) {
     await p.waitForFunction(()=>!document.querySelector("#menu").open && document.querySelector("#clock").textContent!=="00:00");
@@ -126,7 +194,8 @@ try {
   await clearRally(guest);
   assert.equal(guest.observations.latest.rally,null);
   await verifyLockedPowers(host,guest);
-  assert.deepEqual(guest.observations.initial.shrines.map(s=>s[0]),[null,null,0,1]);
+  assert.deepEqual(guest.observations.initial.shrines.slice(0,4).map(s=>s[0]),[null,null,null,null]);
+  assert.equal(guest.observations.initial.shrines[4],null);
   await sendScout(guest);
   await host.tap("#bow");
   await guest.tap("#pike");

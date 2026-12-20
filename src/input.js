@@ -1,6 +1,6 @@
 import {powerKey,openPowers} from "./power-ui.js";
 import {t} from "./i18n.js";
-import {rosterFor,clamp} from "./battle.js";
+import {clamp} from "./battle.js";
 
 export function controls(game) {
   const {w,overlay}=game;
@@ -161,7 +161,7 @@ export function controls(game) {
       else game.pause();
       return;
     }
-    if(/^Digit[1-6]$/.test(e.code)) game.recruit(rosterFor(game.b.player)[parseInt(e.code[5])-1]);
+    if(/^Digit[1-6]$/.test(e.code)) game.recruit(game.b.roster(game.b.player)[parseInt(e.code[5])-1]);
     else if(e.code==="KeyP") openPowers(game);
     else if(/^Key[QEDC]$/.test(e.code)) powerKey(game,"QEDC".indexOf(e.code.at(-1)));
     else if(e.code==="KeyR") game.setAim("rally");

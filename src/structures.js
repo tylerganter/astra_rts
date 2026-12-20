@@ -5,15 +5,15 @@ import {keepPicker} from "./keep-picking.js";
 import {outpost} from "./outposts.js";
 import {grove} from "./groves.js";
 import {Ink, acid, cream, ink, plum} from "./ink.js";
-import {GROVES, LANES, KEEP_X, EDGE, KEEP_HP, BUFF, direction} from "./battle.js";
+import {KEEP_X, KEEP_HP, BUFF, direction} from "./battle.js";
 import {bridgeHeight,contactShadow} from "./land.js";
 const reduce=matchMedia("(prefers-reduced-motion: reduce)");
-function castle(scene,side) {
+function castle(scene,side,faction,map) {
   const keepGroup=new T.Group(),root=new T.Group(),x=-direction(side)*KEEP_X;
-  keepGroup.add(root,contactShadow(x,0,5.66,.89,5.28));
+  keepGroup.add(root,contactShadow(x,0,5.66,.89,5.28,map));
   keepGroup.visible=false;
   scene.add(keepGroup);
-  const lights=stage(root,side),contains=keepPicker(root);
+  const lights=stage(root,faction),contains=keepPicker(root);
   let keep;
   const animate=(time,battle,portrait)=>{
     keep=battle.keeps[side];
@@ -35,22 +35,25 @@ function castle(scene,side) {
     keepGroup.visible && keep.hp>0 && contains(world,keep,x,y,touch,modelOnly)?keep:null};
 }
 
-export function strongholds(scene,_material,shade) {
-  const castles=[0,1].map(side=>castle(scene,side));
+export function strongholds(scene,map,factions) {
+  return factions.map((faction,side)=>castle(scene,side,faction,map));
+}
+
+export function crossings(scene,map,shade) {
   // Keep the same indices as Battle.towers for direct model picking.
-  const towers=LANES.filter(Boolean).map(z=>outpost(scene,z))
-    .concat(GROVES.map(p=>grove(scene,p,shade)));
+  const towers=map.sites.map(p=>p.grove?grove(scene,p,shade):outpost(scene,p));
   const k=new Ink();
-  for (const lane of LANES) {
-    const main=lane===0, width=main?3.9:3.1, n=main?13:15, step=2*EDGE/n;
-    shade(0,lane,6.1,.77,width*.86);
+  for(const c of map.channels) for(const {z:lane,main} of c.lanes) {
+    const width=main?3.9:3.1, n=main?13:Math.round(c.width*1.6), step=c.width/n;
+    const colors=main?["#ff889e","#ffa078","#fbd266","#ffe88e","#9bf1ae","#4defd2","#54c8f9"]:
+      map.slug==="isle"?["#929bea","#8867d2"]:map.slug==="fork"?["#f0888e","#b4669e"]:["#c880dd","#9664c9"];
+    shade(c.x,lane,c.edge+1.55,.77,width*.86);
     k.pen=.056;
     for (let i=0;i<n;i++) {
-      const x=-EDGE+step*(i+.5);
-      const colors=main?["#ff889e","#ffa078","#fbd266","#ffe88e","#9bf1ae","#4defd2","#54c8f9"]:["#c880dd","#9664c9"];
+      const x=c.x-c.edge+step*(i+.5);
       const color=colors[main?Math.min(i,n-i-1):i%2];
-      const tilt=main?-.243*Math.sin(x/EDGE*Math.PI/2):0;
-      const y=bridgeHeight(x,lane);
+      const tilt=main?-.243*Math.sin((x-c.x)/c.edge*Math.PI/2):0;
+      const y=bridgeHeight(x,lane,c);
       k.box(plum,x,y-.336,lane,step,.51,width+.235,0,0,tilt);
       k.box(color,x,y-.101,lane,step-.018,.223,width,0,0,tilt);
       for(const s of [-1,1]) {
@@ -60,11 +63,11 @@ export function strongholds(scene,_material,shade) {
     for(const s of [-1,1]) {
       const z=lane+s*width*.5;
       const pts=Array.from({length:11},(_,i)=>{
-        const x=(i-5)/5*(EDGE-.12);return [x,bridgeHeight(x,lane)+.41,z];
+        const x=c.x+(i-5)/5*(c.edge-.12);return [x,bridgeHeight(x,lane,c)+.41,z];
       });
       k.stem(main?cream:"#ffacb0",pts,.095,.095,6,18);
       for(const j of [-1,1]) {
-        const x=j*(EDGE-.12);
+        const x=c.x+j*(c.edge-.12);
         k.drum(ink,x,.277,z,.15,.188,1.224);
         k.orb(acid,x,.94,z,.229);
       }
@@ -73,10 +76,14 @@ export function strongholds(scene,_material,shade) {
   k.finish(scene);
   return {
     animate(time,battle,portrait){
-      castles.forEach(c=>c.animate(time,battle,portrait));
-      towers.forEach((tower,i)=>tower.animate(time,battle.towers[i],portrait));
+      towers.forEach((tower,i)=>{
+        const site=battle.towers[i];
+        // A grove out of sight stays marked, without its owner's colour,
+        // production pulse or progress. An undiscovered one has no model.
+        const visible=battle.siteVisible(battle.player,site);
+        tower.animate(time,visible?site:{side:null},portrait,battle.knownSite(site));
+      });
     },
-    pick:(world,x,y,touch,modelOnly)=>castles[0].pick(world,x,y,touch,modelOnly) || castles[1].pick(world,x,y,touch,modelOnly),
     pickPost:(world,x,y,touch)=>towers.findIndex(tower=>tower.pick(world,x,y,touch))
   };
 }

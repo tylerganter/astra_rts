@@ -99,8 +99,6 @@
 /* Keep the spires in frame and allow names to wrap inside either card. */
 dialog:has(#realms),dialog[data-forge] {overflow:auto}
 dialog:has(#realms) {max-height:95dvh}
-#realms .courtArt {height:auto;aspect-ratio:.84;background-position-y:6%}
-#realms small {padding:0 3px;text-wrap:balance;flex:1;display:grid;place-items:center}
 #realms button,#level button {min-width:0}
 #level button,dialog[data-forge] .buy {min-height:44px}
 dialog[data-forge] .buy {flex-shrink:0;padding:0}
@@ -111,81 +109,6 @@ dialog[data-forge] .upgradeInfo p {text-wrap:pretty}
   dialog[data-forge] .dismiss {top:2px}
   dialog[data-forge] h2 {font-size:19px}
   dialog[data-forge] .buy {width:60px;font-size:14px}
-}
-
-@media (max-height:780px) {
-  dialog:has(#realms) {padding:14px}
-  dialog:has(#realms) h2 {font-size:23px;margin:0 0 6px}
-  dialog:has(#realms) h3 {font-size:18px;margin:10px 0 6px}
-  #menu:has(#realms) p {margin:7px 0;font-size:14px;line-height:1.27;text-wrap:balance}
-  #menu #start {margin-top:8px}
-}
-@media (max-height:710px) {
-  dialog:has(#realms) {padding:12px 10px}
-  dialog:has(#realms) h2 {font-size:20px;margin-bottom:4px}
-  dialog:has(#realms) h3 {font-size:16px;margin:6px 0 4px}
-  #menu:has(#realms) p {font-size:13px;line-height:1.16;margin:5px 0}
-  #realms button {gap:2px;padding-bottom:7px}
-  #realms strong {font-size:17px}
-  #realms .courtArt {margin-bottom:2px;max-height:30dvh}
-  #menu #start {margin-top:4px}
-}
-@media (max-width:459px) and (max-height:610px) {
-  dialog:has(#realms) {padding:9px 8px;width:96vw}
-  dialog:has(#realms) h3 {margin:4px 0 3px}
-  #menu:has(#realms) p {margin:4px 0;font-size:12.5px}
-  #realms {gap:6px}
-  #realms small {padding:0 1px;letter-spacing:-.01em}
-  #realms button {padding-bottom:5px}
-  #realms .courtArt {
-    width:auto;height:clamp(78px,calc(95dvh - 375px),160px);
-    max-width:100%;max-height:none;aspect-ratio:.92;border-radius:8px;
-  }
-}
-
-/* A landscape phone has room for two columns, with the primary action
-   opposite the selected castle's name. The warning only appears mid-game. */
-@media (min-width:460px) and (max-height:620px) {
-  dialog[open]:has(#realms) {
-    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-    grid-template-areas:
-      "title title"
-      "faction difficulty"
-      "realms level"
-      "realms description"
-      "realms shared"
-      "realms warning"
-      "stage start";
-    gap:6px 15px;align-items:center;
-    width:min(810px,96vw);padding:15px;
-  }
-  #menu:has(#realms) :is(h2,h3,p,#start) {margin:0}
-  #menu:has(#realms) h2 {grid-area:title;font-size:24px}
-  #menu:has(#realms) h3 {grid-area:faction;font-size:18px}
-  #menu:has(#realms) #stageInfo ~ h3 {grid-area:difficulty}
-  #menu:has(#realms) #level {grid-area:level}
-  #menu:has(#realms) #description {grid-area:description}
-  #menu:has(#realms) #stageInfo + p {grid-area:shared}
-  #menu:has(#realms) #description + p {grid-area:warning}
-  #menu:has(#realms) #stageInfo {grid-area:stage}
-  #menu:has(#realms) #start {grid-area:start}
-  #menu:has(#realms) p {font-size:14px;line-height:1.25}
-  #realms {grid-area:realms}
-  #realms .courtArt {max-height:calc(95dvh - 212px)}
-}
-@media (min-width:460px) and (max-height:355px) {
-  dialog[open]:has(#realms) {padding:7px 11px;gap:3px 9px}
-  #menu:has(#realms) h2 {font-size:20px}
-  #menu:has(#realms) h3 {font-size:16px}
-  #menu:has(#realms) p {font-size:12px;line-height:1.16}
-  #realms .courtArt {
-    width:clamp(74px,calc(90dvh - 171px),146px);
-    max-width:100%;max-height:none;aspect-ratio:.95;border-radius:7px;
-  }
-  #realms small {font-size:11.5px}
-  #realms button {gap:1px;padding-bottom:4px}
-  #level {gap:4px}
-  #level button {font-size:14px}
 }
 
 @media (max-width:370px),(max-height:520px) and (max-width:620px) {
@@ -353,11 +276,9 @@ dialog .forgeActions,.rallyOrders,.armyStatus {display:flex;align-items:center;g
 }
 /* Allow for the longer Italian order and faction labels. */
 html:lang(it) #preferences .action:not(#resume) {padding-inline:3px;gap:.3em}
-html:lang(it) #realms small {text-wrap:balance}
 @media(max-width:438px) {
   html:lang(it) #all .icon {display:none}
   html:lang(it) #all {padding:0 .65em;font-size:14px}
-  html:lang(it) #realms small {font-size:12px;line-height:1.16}
 }
 @media(max-width:374px) {
   html:lang(it) #all {font-size:13px;padding:0 .5em}

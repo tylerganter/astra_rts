@@ -1,4 +1,4 @@
-// Render the six *playable* constructions with the actual battlefield camera.
+// Render the twelve *playable* constructions with the actual battlefield camera.
 // Hold the projected world scale fixed so the footprint changes are visible.
 import assert from "node:assert/strict";
 import {build} from "esbuild";
@@ -13,17 +13,17 @@ const bundle=await build({bundle:true,write:false,target:"es2020",format:"iife",
   const scene=new T.Scene();
   scene.background=new T.Color(0x2d184b);
   const w=13.2,h=14.3,s=.735,c=Math.sqrt(1-s*s);
-  const camera=new T.OrthographicCamera(-w*1.5,w*1.5,h,h*-1,.05,132);
+  const camera=new T.OrthographicCamera(-w*1.5,w*1.5,h*2,h*-2,.05,132);
   camera.position.set(0,70*s,70*c);
   camera.lookAt(0,0,0);
-  renderer.setSize(1200,Math.round(1200*2*h/(3*w)));
+  renderer.setSize(1200,Math.round(1200*4*h/(3*w)));
   document.body.style.margin=0;
   document.body.appendChild(renderer.domElement);
   const cells=[];
-  for(let side=0;side<=1;side++) for(let rank=0;rank<=2;rank++) {
+  for(let side=0;side<=3;side++) for(let rank=0;rank<=2;rank++) {
     const root=new T.Group();
-    root.rotation.y=side?-.257:.257;
-    root.position.set((rank-1)*w,0,((side-.5)*h+3.03)/s);
+    root.rotation.y=side%2?-.257:.257;
+    root.position.set((rank-1)*w,0,((side-1.5)*h+3.03)/s);
     scene.add(root);
     const draw=stage(root,side);
     draw(1.16,rank,false);
@@ -53,10 +53,10 @@ try {
   const cells=await p.evaluate(()=>window.compare());
   await p.locator("canvas").screenshot({path:"test-output/castles.png"});
   assert.deepEqual(errors,[]);
-  for(const i of [0,3]) {
+  for(const i of [0,3,6,9]) {
     assert.equal(cells[i].done,cells[i].start);
     assert.ok(cells[i].done<cells[i+1].done && cells[i+1].done<cells[i+2].done);
     assert.equal(cells[i].body,cells[i+1].done);
   }
-  console.log("Both castles add a new structure at each level. Saved test-output/castles.png");
+  console.log("All four castles add a new structure at each level. Saved test-output/castles.png");
 } finally {await browser.close()}

@@ -1,14 +1,21 @@
 // Both browsers read the same authoritative simulation. A local
 // Battle is kept only as a render model, preserving squad identities for taps.
-import { Battle, DRAW, ROSTER, rosterFor, MAX_SQUADS, KEEP_HP, UPGRADES, MAGIC, POWER_TIERS, powerChoices, GROVES } from "./battle.js";
+import { Battle, DRAW, REALMS, ROSTER, rosterFor, MAX_SQUADS, KEEP_HP, UPGRADES, MAGIC, POWER_TIERS, powerChoices } from "./battle.js";
+import {MAPS} from "./maps.js";
 import {t} from "./i18n.js";
 import {showEvent, showShot, showZone} from "./visibility.js";
 
 // Increment when a snapshot or order becomes incompatible. Public peer IDs
 // and same-tab invite channels also carry this version before a seat is taken.
-export const DUEL_VERSION=6;
+export const DUEL_VERSION=7;
 export const versionError="These games use different versions. Refresh both games and create a new invite.";
 export const versionMessage=()=>t(versionError,"Le versioni del gioco sono diverse. Ricaricate entrambe le pagine e create un nuovo invito.");
+export const validMap=id=>Number.isInteger(id) && id>=0 && id<MAPS.length;
+export const validFaction=id=>Number.isInteger(id) && id>=0 && id<REALMS.length;
+export const validSeat=id=>id===0 || id===1;
+// The host's faction stays private until both players commit. The map is
+// shown to the guest and checked against the actual room before admission.
+export const invitationParams=(code,map)=>new URLSearchParams({join:code,v:DUEL_VERSION,map}).toString();
 
 // LAN servers speak the same protocol to both players. Translate the existing
 // server messages on receipt so each player gets their own language.
@@ -49,7 +56,8 @@ export const validRally=(x,z)=>Number.isFinite(x) && Number.isFinite(z)
   && Math.abs(x)<=26 && Math.abs(z)<=15;
 
 const spellNames=Object.keys(MAGIC);
-const spellSchools=[0,1].map(side=>powerChoices(side).flat());
+const spellSchools=REALMS.map((_,faction)=>powerChoices(faction).flat());
+const shotKinds=new Set(["tower","bolt","meteor",...Object.values(ROSTER).map(r=>r.shot).filter(Boolean)]);
 
 const rank=n=>Number.isInteger(n) && n>=0 && n<=2;
 const timer=n=>Number.isFinite(n) && n>=0;
@@ -60,59 +68,84 @@ function validProject(row) {
 }
 // LAN and WebRTC use the same wire format. Ability IDs are data, never
 // arbitrary object keys supplied by the remote player.
-function validZone(name,caster,side,powers) {
-  if (name==="meteor" || ![0,1].includes(caster) || !spellSchools[caster].includes(name)) return false;
-  return side===undefined || (caster===side ? powers.includes(name) : name!=="scout");
+function validZone(name,caster,side,f) {
+  if (name==="meteor" || !validSeat(caster) || !spellSchools[f.factions[caster]].includes(name)) return false;
+  return side===undefined || (caster===side ? f.powers.includes(name) : name!=="scout");
 }
 function validPowers(f,side) {
   if (!Number.isSafeInteger(f.points) || f.points<0 ||
       !Array.isArray(f.powers) || f.powers.length>POWER_TIERS.length) return false;
-  const choicesFit=s=>[0,1].includes(s) && f.powers.every((id,i)=>f.points>=POWER_TIERS[i] && powerChoices(s)[i].includes(id));
+  const choicesFit=s=>validSeat(s) && f.powers.every((id,i)=>f.points>=POWER_TIERS[i] && powerChoices(f.factions[s])[i].includes(id));
   if (side===undefined ? !choicesFit(0) && !choicesFit(1) : !choicesFit(side)) return false;
   return Array.isArray(f.spells) && f.spells.length===spellNames.length &&
     f.spells.every((cd,i)=>timer(cd) && cd<=MAGIC[spellNames[i]].cd && (cd===0 || f.powers.includes(spellNames[i]))) &&
     Array.isArray(f.zones) && f.zones.length<=POWER_TIERS.length*2 &&
-    f.zones.every(row=>Array.isArray(row) && row.length===6 && validZone(row[0],row[1],side,f.powers) &&
+    f.zones.every(row=>Array.isArray(row) && row.length===6 && validZone(row[0],row[1],side,f) &&
       validRally(row[2],row[3]) && timer(row[4]) && timer(row[5]) && row[5]>row[4]);
 }
-function validEvent(e,side,powers) {
-  if (typeof e?.kind!=="string") return false;
-  if (e.kind==="power") return validZone(e.name,e.side,side,powers) && validRally(e.x,e.z);
+function validEvent(e,side,f) {
+  if (typeof e?.kind!=="string" || !Number.isFinite(e.x) || !Number.isFinite(e.z) ||
+      (e.side!==undefined && !validSeat(e.side)) || e.source!==undefined && e.kind!=="hit") return false;
+  if (e.kind==="upgrade") return validSeat(e.side) && (side===undefined || side===e.side)
+    && typeof e.upgrade==="string" && Object.prototype.hasOwnProperty.call(UPGRADES,e.upgrade)
+    && rank(e.level) && e.level>0;
+  if (e.kind==="hit") return validSeat(e.side) && shotKinds.has(e.source) && (e.arrow===undefined || rank(e.arrow));
+  if (["capture","lost","build","built","discover"].includes(e.kind))
+    return validSeat(e.side) && (e.kind!=="discover" || side===undefined || side===e.side)
+      && MAPS[f.map].sites.some(s=>s.x===e.x && s.z===e.z);
+  if (e.kind==="power") return validZone(e.name,e.side,side,f) && validRally(e.x,e.z);
   if (e.kind!=="unlock" && e.kind!=="learn") return true;
   return (side===undefined || e.side===side) && Number.isInteger(e.tier) && e.tier>=1 &&
-    e.tier<=POWER_TIERS.length && (e.kind==="unlock" || powers[e.tier-1]===e.name);
+    e.tier<=POWER_TIERS.length && (e.kind==="unlock" || f.powers[e.tier-1]===e.name);
 }
-export function validState(f,side) {
+function validSite(row,site) {
+  if (site.hidden && (row===null || Array.isArray(row) && row.length===0)) return true;
+  return Array.isArray(row) && row.length===5 && [null,0,1].includes(row[0])
+    && Number.isFinite(row[1]) && Math.abs(row[1])<=1 && typeof row[2]==="boolean"
+    && timer(row[3]) && typeof row[4]==="boolean" && (!site.grove || !row[2] && !row[3]);
+}
+function validUnit(row,factions) {
+  if (!Array.isArray(row) || row.length!==22 || !validSeat(row[1]) ||
+      !rosterFor(factions[row[1]]).includes(row[2])) return false;
+  const order=row[14];
+  return Number.isSafeInteger(row[0]) && row[0]>0 && row.slice(3,14).every(Number.isFinite)
+    && row[15]>=1 && row[5]>=0 && row[5]<=row[15]
+    && (order===null || Number.isSafeInteger(order) || Array.isArray(order) && order.length===2 && order.every(Number.isFinite))
+    && timer(row[15]) && timer(row[16]) && timer(row[17]) && rank(row[18]) && rank(row[19]) && rank(row[20])
+    && timer(row[21]) && row[21]<=3;
+}
+export function validState(f,side,battle) {
   return f?.kind==="frame" && f.version===DUEL_VERSION && Number.isFinite(f.time) && Number.isFinite(f.countdown)
+    && validMap(f.map) && Array.isArray(f.factions) && f.factions.length===2 && f.factions.every(validFaction)
+    && (!battle || battle.player===side && battle.mapId===f.map && f.factions.every((id,i)=>battle.factions[i]===id))
+    && timer(f.gold) && timer(f.kills) && timer(f.recruited)
     && (f.winner===null || f.winner===0 || f.winner===1 || f.winner===DRAW)
     && Array.isArray(f.keeps) && f.keeps.length===2
     && f.keeps.every(row=>row===null || Array.isArray(row) && row.length===3 && row.every(Number.isFinite))
     && validPowers(f,side)
-    && Array.isArray(f.shrines) && f.shrines.length===2+GROVES.length
-    && f.shrines.every((row,i)=>Array.isArray(row) && row.length===5 && [null,0,1].includes(row[0])
-      && Number.isFinite(row[1]) && Math.abs(row[1])<=1 && typeof row[2]==="boolean"
-      && timer(row[3]) && typeof row[4]==="boolean" && (i<2 || !row[2] && !row[3]))
+    && Array.isArray(f.shrines) && f.shrines.length===MAPS[f.map].sites.length
+    && f.shrines.every((row,i)=>validSite(row,MAPS[f.map].sites[i]))
     && Array.isArray(f.units) && f.units.length<=MAX_SQUADS*2
-    && f.units.every(row=>Array.isArray(row) && row.length===21 && typeof row[2]==="string"
-      && Number.isFinite(row[17]) && row[17]>=0 && rank(row[18]) && rank(row[19]) && rank(row[20])
-      && Object.prototype.hasOwnProperty.call(ROSTER,row[2]) && [0,1].includes(row[1]))
+    && f.units.every((row,i)=>validUnit(row,f.factions) && (!i || row[0]>f.units[i-1][0]))
     && Array.isArray(f.upgrades) && f.upgrades.length===4 && f.upgrades.every(rank)
     && validProject(f.research)
     && (f.rally===null || Array.isArray(f.rally) && f.rally.length===2 && validRally(...f.rally))
     && Array.isArray(f.queue) && f.queue.length<=MAX_SQUADS
     && f.queue.every((row,i)=>Array.isArray(row) && row.length===3 && typeof row[0]==="string"
+      && (side===undefined || rosterFor(f.factions[side]).includes(row[0]))
       && Object.prototype.hasOwnProperty.call(ROSTER,row[0]) && timer(row[1]) && row[1]<=ROSTER[row[0]].build
       && Number.isSafeInteger(row[2]) && row[2]>(i?f.queue[i-1][2]:0))
-    && Array.isArray(f.events) && f.events.every(e=>validEvent(e,side,f.powers)) && Array.isArray(f.shots)
-    && f.shots.every(s=>Array.isArray(s) && (s[0]==="arrows"?s.length===9 && rank(s[8]):s.length===8));
+    && Array.isArray(f.events) && f.events.every(e=>validEvent(e,side,f)) && Array.isArray(f.shots)
+    && f.shots.every(s=>Array.isArray(s) && shotKinds.has(s[0]) && validSeat(s[1]) && s.slice(2).every(Number.isFinite)
+      && (s[0]==="arrows"?s.length===9 && rank(s[8]):s.length===8));
 }
 
 // Only relay player intent. The match host owns prices, targets, spell timers,
 // army limits, capture progress, combat, victory and both realms' treasury.
 export function perform(b,side,action,view=null) {
-  if (!action || !b.started || b.winner!==null) return;
+  if (!action || !validSeat(side) || !b.started || b.winner!==null) return;
   const {kind,type,point,ids,target,hold,name,index,id:itemId}=action;
-  if (kind==="recruit" && rosterFor(side).includes(type)) return b.recruit(side,type);
+  if (kind==="recruit" && b.roster(side).includes(type)) return b.recruit(side,type);
   if (kind==="cancel" || kind==="rally") {
     if (action.side!==undefined && action.side!==side) return false;
     if (kind==="rally") {
@@ -126,7 +159,8 @@ export function perform(b,side,action,view=null) {
     return b.cancelTraining(side,index,itemId);
   }
   if (kind==="upgrade" && ["weapon","armor","arrow","castle"].includes(type)) return b.upgrade(side,type);
-  if (kind==="tower" && (index===0 || index===1)) return b.buildTower(side,index);
+  if (kind==="tower" && Number.isInteger(index) && index>=0 && index<b.towers.length && !b.towers[index].grove)
+    return b.buildTower(side,index);
   if (kind==="learn" || kind==="cast") {
     if (!spellNames.includes(name) || (action.side!==undefined && action.side!==side)) return false;
     if (kind==="learn") return b.learn(side,name);
@@ -196,20 +230,26 @@ export function frame(b,countdown,view) {
   });
   return {
     kind:"frame",version:DUEL_VERSION,countdown,time:round(b.time),winner:b.winner,
+    map:b.mapId,factions:[...b.factions],
     units:units.map(u=>{
       const own=u.side===side,order=own?u.order:null;
       // Only send equipment that this visible squad is actually wearing.
       const rank=b.upgrades[u.side];
-      const melee=u.type==="sword" || u.type==="pike" || u.type==="horse";
+      const melee=!ROSTER[u.type].shot;
       return [
         view.id(u),u.side,u.type,...xy(u),positive(u.hp),round(u.angle),remaining(u.hit),remaining(u.attack),
         remaining(u.stun),round(u.walk),+u.moving,+(own && u.hold),own?targetId(u.target):0,
         order?(order.target?targetId(order.target)||null:xy(order)):null,u.max,remaining(u.slow||0),
-        remaining(u.acid||0),melee?rank.weapon:0,rank.armor,u.type==="bow"?(rank.arrow||0):0
+        remaining(u.acid||0),melee?rank.weapon:0,u.type==="bow"?0:rank.armor,u.type==="bow"?(rank.arrow||0):0,
+        Math.min(3,remaining(u.burn||0))
       ];
     }).sort((a,b)=>a[0]-b[0]),
     keeps:b.keeps.map(k=>keepInSight[k.side]?[positive(k.hp),remaining(k.hit),k.max]:null),
-    shrines:b.towers.map(s=>[s.side,round(s.progress),s.built,remaining(s.remaining),s.contested]),
+    // null = undiscovered, [] = known terrain only. Neither transmits control,
+    // progress or occupancy. The map itself supplies the landmark position.
+    shrines:b.towers.map(s=>b.siteVisible(side,s)
+      ? [s.side,round(s.progress),s.built,remaining(s.remaining),s.contested]
+      : b.knownSite(s,side)?[]:null),
     shots:shots.map(s=>[s.kind,s.side,round(s.start),round(s.end),...xy(s.from),...xy(s.to),
       ...(s.kind==="arrows"?[s.arrow||0]:[])]),
     gold:Math.floor(b.gold[side]),kills:b.winner===null?0:b.kills[side],recruited:b.recruited[side],
@@ -247,13 +287,16 @@ export function applyFrame(b,f) {
     [b.keeps[side].hp,b.keeps[side].hit,b.keeps[side].max]=f.keeps[side]??[KEEP_HP,0,KEEP_HP];
   }
   b.towers.forEach((s,index)=>{
-    [s.side,s.progress,s.built,s.remaining,s.contested]=f.shrines[index];
+    const row=f.shrines[index];
+    s.discovered[player]=row!==null;
+    s.snapshotVisible=!!row?.length;
+    [s.side,s.progress,s.built,s.remaining,s.contested]=row?.length?row:[null,0,false,0,false];
   });
   const existing=new Map(b.units.map(u=>[u.id,u]));
   const targets=new Map(b.keeps.map(k=>[k.id,k]));
-  b.units=f.units.map(([id,side,type,x,z,hp,angle,hit,attack,stun,walk,moving,hold,,,max,slow,acid,weapon,armor,arrow])=>{
+  b.units=f.units.map(([id,side,type,x,z,hp,angle,hit,attack,stun,walk,moving,hold,,,max,slow,acid,weapon,armor,arrow,burn])=>{
     const u=existing.get(id)||b.spawn(side,type,x,z);
-    Object.assign(u,{id,x,z,hp,max,angle,hit,attack,stun,walk,slow,acid,weapon,armor,arrow,moving:!!moving,hold:!!hold});
+    Object.assign(u,{id,x,z,hp,max,angle,hit,attack,stun,walk,slow,acid,weapon,armor,arrow,burn,moving:!!moving,hold:!!hold});
     targets.set(id,u);
     existing.delete(id);
     return u;
@@ -272,7 +315,7 @@ export function applyFrame(b,f) {
 }
 
 export function startView(side,state) {
-  const battle=new Battle(side,1,true);
+  const battle=new Battle(side,1,true,{map:state.map,factions:[...state.factions]});
   battle.units.length=0;
   battle.gold[1-side]=null;
   applyFrame(battle,state);
@@ -280,7 +323,7 @@ export function startView(side,state) {
 }
 
 export function connectMatch({
-  code="",side=0,onRoom,onStart,onFrame,onConnection,onRematch,onLeave,onError
+  code="",side=0,map=0,faction=side,onRoom,onStart,onFrame,onConnection,onRematch,onLeave,onError
 }={}) {
   let socket,token,room,round=0,battle,closed=false,retryAt=0,delay,timeout;
   const session={
@@ -318,11 +361,14 @@ export function connectMatch({
     let msg;
     try { msg=JSON.parse(event.data); }
     catch { return end(t("The game server sent an unreadable update.","Impossibile leggere i dati inviati dal server di gioco.")); }
+    if (!msg || typeof msg.kind!=="string") return;
     switch(msg.kind) {
       case "error":
       case "leave": return end(serverMessage(msg.message));
       case "room":
       case "joined":
+        if (!validSeat(msg.side) || (token && msg.side!==side) || typeof msg.token!=="string" ||
+            (msg.kind==="room" && (!Array.isArray(msg.links) || !msg.links.length))) return end(versionMessage());
         clearTimeout(timeout);
         token=msg.token;
         room=msg.code;
@@ -335,7 +381,8 @@ export function connectMatch({
         onConnection?.(msg.state);
         break;
       case "start":
-        if (!validState(msg.state,side)) return end(versionMessage());
+        if (!validState(msg.state,side,battle) || msg.state.map!==map || msg.state.factions[side]!==faction ||
+            !Number.isSafeInteger(msg.round) || msg.round<Math.max(1,round) || msg.round>round+1) return end(versionMessage());
         if (msg.round!==round) {
           round=msg.round;
           battle=startView(side,msg.state);
@@ -349,7 +396,7 @@ export function connectMatch({
         break;
       case "frame":
         if (!battle) break;
-        if (!validState(msg,side)) return end(versionMessage());
+        if (!validState(msg,side,battle)) return end(versionMessage());
         applyFrame(battle,msg);
         session.countdown=msg.countdown;
         onFrame?.(battle);
@@ -369,7 +416,7 @@ export function connectMatch({
     timeout=setTimeout(()=>end(t("The game server did not respond.","Il server di gioco non ha risposto.")),remaining);
     socket.onopen=()=>{
       const hello=token?{kind:"resume",code:room,token}:
-        code?{kind:"join",code:String(code).trim().toUpperCase()}:{kind:"host",side};
+        code?{kind:"join",code:String(code).trim().toUpperCase(),map,faction}:{kind:"host",side,map,faction};
       write({...hello,version:DUEL_VERSION});
     };
     socket.onmessage=receive;

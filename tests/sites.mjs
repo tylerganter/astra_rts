@@ -82,6 +82,7 @@ try {
         const b=new game.b.constructor(0,1,true);
         Object.assign(b.towers[0],{side:0,progress:1});
         Object.assign(b.towers[1],{side:0,progress:1});
+        Object.assign(b.towers[2],{side:0,progress:1});
         game.reset(b);
         game.all();
         game.hold();

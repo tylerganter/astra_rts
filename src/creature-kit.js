@@ -1,0 +1,334 @@
+// The models are assembled in local coordinates, facing +Z. Every articulated
+// part bakes down to one indexed geometry, including its reversed ink shell.
+import * as T from "three";
+
+const PI=Math.PI, TAU=2*PI, sides=[-1,1];
+const dark="#301039",ink="#481239", violet="#8647bb", milk="#ffefc7",
+      sun="#fff554", mango="#ff9537", jade="#28f2c8",hot="#ff618e";
+const palettes=[
+  {base:"#28f2cb", shade:"#058cb4", light:"#a2ffe0", accent:"#f6f056", edge:"#ba70f7",
+   enamel:"#115491",steel:"#9dfcff",silk:"#4f3bd3",gem:"#a9ff34",glow:"#38ffeb"},
+  {base:"#ff5e9f", shade:"#b72774", light:"#ffb69c", accent:"#ff9f35", edge:"#9865ec",
+   enamel:"#681376",steel:"#ffc2ff",silk:"#b21d6d",gem:"#ff8232",glow:"#ff4a92"}
+];
+const sphere=new T.SphereGeometry(1,8,6), bean=new T.SphereGeometry(1,7,4);
+const pebble=new T.SphereGeometry(1,6,3), globe=new T.SphereGeometry(1,12,8);
+const prism=new T.OctahedronGeometry(1), cache=new Map();
+const origin=new T.Vector3(),scale=new T.Vector3(),axis=new T.Vector3(),normal=new T.Vector3();
+const up=new T.Vector3(0,1,0),q=new T.Quaternion(),v=new T.Vector3(),euler=new T.Euler(),mat=new T.Matrix4(),normals=new T.Matrix3(),color=new T.Color();
+const quat=(x=0,y=0,z=0)=>q.setFromEuler(euler.set(x,y,z,"YXZ"));
+const matrix=(x,y,z,w,h,d,r)=>mat.compose(origin.set(x,y,z),r,scale.set(w,h,d));
+// The green instance channel is the applicable weapon path (melee or bow).
+// W1ONLY swaps a component out again when the last rank replaces it.
+const W1=1,W2=2,A1=3,A2=4,W1ONLY=-1,W0=-2;
+const alloy="#97e3ff", pearl="#faffef", gold="#ffca24", flame="#ff4324",
+      acid="#adff12", poison="#32f357", lime="#f0ff67";
+
+class Form {
+  constructor() {
+    this.p=[];this.c=[];this.n=[];this.fx=[];this.i=[];this.gear=new Map();this.frame=new T.Matrix4();
+  }
+  group(x,y,z,yaw,pitch,roll,draw) {
+    const old=this.frame;
+    this.frame=old.clone().multiply(matrix(x,y,z,1,1,1,quat(pitch,yaw,roll)));
+    draw();
+    this.frame=old;
+  }
+  add(geo,m,paint,stroke=0,tier=0) {
+    const {position,normal:n}=geo.attributes, count=position.count,index=geo.index;
+    if(tier&&!this.gear.has(tier)) this.gear.set(tier,[]);
+    const indices=tier?this.gear.get(tier):this.i;
+    m.premultiply(this.frame);
+    normals.getNormalMatrix(m);color.set(paint);
+    for(let outline=0;outline<=(stroke?1:0);outline++) {
+      const start=this.p.length/3;
+      for(let j=0;j<count;j++){
+        v.fromBufferAttribute(position,j).applyMatrix4(m);
+        normal.fromBufferAttribute(n,j).applyMatrix3(normals).normalize();
+        this.p.push(v.x,v.y,v.z);
+        this.n.push(normal.x,normal.y,normal.z);
+        this.c.push(color.r,color.g,color.b);
+        this.fx.push(outline?stroke:0,tier);
+      }
+      for(let j=0;j<(index?index.count:count);j+=3) {
+        const a=index?index.getX(j):j,b=index?index.getX(j+1):j+1,c=index?index.getX(j+2):j+2;
+        indices.push(start+a,start+(outline?c:b),start+(outline?b:c));
+      }
+    }
+  }
+  ball(p,x,y,z,w,h=w,d=w,pitch=0,yaw=0,roll=0,stroke=0,tier=0) {
+    const r=Math.max(w,h,d), shape=r>.62?globe:r>.28?sphere:r>.14?bean:pebble;
+    this.add(shape,matrix(x,y,z,w,h,d,quat(pitch,yaw,roll)),p,stroke,tier);
+  }
+  jewel(p,x,y,z,w,h,d,pitch=0,yaw=0,roll=0,stroke=0,tier=0) {
+    this.add(prism,matrix(x,y,z,w,h,d,quat(pitch,yaw,roll)),p,stroke,tier);
+  }
+  line(p,a,b,r,rt=r,stroke=0,tier=0) {
+    const ratio=rt/r;
+    const capless=ratio===1&&r<=.07;
+    const key=capless?"shaft":ratio;
+    if(!cache.has(key)) cache.set(key,new T.CylinderGeometry(ratio,1,1,6,1,capless));
+    axis.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+    const len=axis.length();
+    if(!len) return;
+    const rotation=q.setFromUnitVectors(up,axis.normalize());
+    this.add(cache.get(key),matrix((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,r,len,r,rotation),p,stroke,tier);
+  }
+  curve(p,pts,r,stroke=0,tier=0,segments=8) {
+    const path=new T.CatmullRomCurve3(pts.map(([x,y,z])=>new T.Vector3(x,y,z)));
+    this.add(new T.TubeGeometry(path,segments,r,5),mat.identity(),p,stroke,tier);
+  }
+  finish() {
+    const g=new T.BufferGeometry();
+    // All ranks use the same joints. Only the equipped triangles go to the
+    // GPU, in the original draw call, even when a blade is replaced entirely.
+    g.userData.plain=this.i.length;
+    const parts=g.userData.parts=[];
+    const indices=this.i;
+    for(const [tier,list] of this.gear) {
+      parts.push([tier,new Uint16Array(list)]);
+      for(const n of list) indices.push(n);
+    }
+    g.setIndex(indices);
+    g.setAttribute("position",new T.Float32BufferAttribute(this.p,3));
+    g.setAttribute("normal",new T.Float32BufferAttribute(this.n,3));
+    g.setAttribute("color",new T.Float32BufferAttribute(this.c,3));
+    g.setAttribute("detail",new T.Float32BufferAttribute(this.fx,2));
+    return g;
+  }
+}
+
+export function equip(g,rank) {
+  const {parts,plain}=g.userData;
+  if(!parts.length || rank===g.userData.rank) return;
+  g.userData.rank=rank;
+  // A batch can momentarily mix different snapshots. In that case the
+  // per-instance shader applies the same rules for each individual soldier.
+  const weapon=rank%3,armor=Math.floor(rank/3);
+  let offset=plain;
+  for(const [tier,indices] of parts) {
+    const active=tier===W0 ? !weapon : tier===W1ONLY ? weapon===1 :
+      tier>=A1 ? armor>=tier-2 : weapon>=tier;
+    if(!active && rank!==-1) continue;
+    g.index.array.set(indices,offset);
+    offset+=indices.length;
+  }
+  g.index.needsUpdate=true;
+  g.drawRange.count=offset;
+}
+
+// Forward and upward-facing eyes keep expressions legible from the game camera.
+function eye(f,x,y,z,r,iris,turn=0,up=.4,star=false) {
+  f.group(x,y,z,turn,-up,0,()=>{
+    f.ball(milk,0,0,0,r,r*1.04,r*.74,0,0,0,r*.13);
+    f.ball("#ff3969",0,.074*r,r*.47,r*.822,r*.829,r*.365);
+    f.ball(sun,0,.092*r,r*.616,r*.716,r*.752,r*.354);
+    f.ball(iris,0,.122*r,r*.761,r*.571,r*.598,r*.313);
+    if(!star) f.ball(dark,0,.131*r,r*.918,r*.332,r*.368,r*.196);
+    f.ball("#ffffff",-r*.174,r*.232,r*1.067,r*.124);
+    if(star) {
+      f.jewel(sun,.07*r,0,r*1.091,r*.456,r*.136,r*.061);
+      f.jewel(sun,.07*r,0,r*1.091,r*.132,r*.47,r*.065);
+    }
+  });
+}
+
+function shoes(leg,pal) {
+  leg.line(ink,[0,0,0],[0,-.239,0],.078);
+  leg.ball(pal.shade,0,-.254,.04,.13,.124,.202,0,0,0,.026);
+  leg.ball(pal.accent,0,-.229,.128,.13,.11,.141);
+}
+
+function overcoat(f,pal,armor=true) {
+  f.ball(pal.shade,0,.49,-.066,.353,.285,.31,0,0,0,.042);
+  f.ball(pal.base,0,.601,.045,.292,.292,.294,0,0,0,.022);
+  f.line(sun,[0,.465,.01],[0,.533,.01],.367,.361);
+  f.jewel(ink,0,.515,.368,.095,.098,.04);
+  if(!armor) return;
+  // Overlapping enamel lamellae. Broad, high-contrast trims survive the
+  // overview camera. The cape and shield have their own animated joints.
+  f.line(pal.enamel,[0,.285,0],[0,.768,.06],.39,.48,.039,A1);
+  f.line(pal.steel,[0,.351,0],[0,.484,.027],.461,.433,.018,A1);
+  f.jewel(pal.steel,0,.552,.417,.261,.277,.134,0,0,0,.019,A1);
+  f.jewel(pal.base,0,.585,.506,.15,.173,.121,0,0,0,.013,A1);
+  for(const i of sides) {
+    f.jewel(pal.steel,i*.417,.617,.072,.301,.303,.39,.18,0,-i*.278,.039,A1);
+    f.jewel(pal.enamel,i*.471,.687,.181,.247,.206,.305,-.216,0,-i*.442,.014,A1);
+    f.jewel(pal.base,i*.48,.738,.293,.188,.155,.237,-.35,0,-i*.46,.014,A1);
+    f.jewel(gold,i*.441,.793,-.067,.224,.498,.294,-.641,0,-i*.61,.038,A2);
+    f.jewel(sun,i*.556,.816,.14,.176,.334,.234,-.469,0,-i*.674,.016,A2);
+    f.jewel(pal.gem,i*.497,.668,.374,.147,.157,.147,0,0,0,.016,A2);
+  }
+}
+// Bevelled heraldry in the local XY plane. The centre projects forward,
+// so small silhouettes catch different facets as a squad turns.
+function plate(f,points,z,depth,paint,tier,stroke=.018) {
+  const g=new T.BufferGeometry(),vertices=[];
+  for(let i=0;i<points.length;i++) {
+    const a=points[i],b=points[(i+1)%points.length];
+    vertices.push(...a,z,...b,z,0,0,z+depth,...b,z,...a,z,0,0,z-depth);
+  }
+  g.setAttribute("position",new T.Float32BufferAttribute(vertices,3));
+  g.computeVertexNormals();
+  f.add(g,mat.identity(),paint,stroke,tier);
+  g.dispose();
+}
+function mantle(f,pal) {
+  const outline=pal.faction%2===0?[[-.34,.044],[-.56,-.692],[-.395,-1.013],[0,-1.237],[.395,-1.013],[.56,-.692],[.34,.044]]:
+    [[-.342,.055],[-.562,-1.117],[-.184,-.88],[0,-1.294],[.178,-.884],[.562,-1.119],[.342,.055]];
+  plate(f,outline,-.068,.076,pal.steel,A1,.029);
+  plate(f,outline.map(([x,y])=>[x*.85,y*.89]),-.176,.046,pal.enamel,A1);
+  plate(f,outline.map(([x,y])=>[x*.627,y*.814]),-.262,.047,pal.glow,A1,0);
+  for(const i of sides) {
+    f.jewel(gold,.232*i,-.661,-.258,.158,.49,.111,.046,0,.29*i,.022,A2);
+    f.jewel(pal.gem,.245*i,-.66,-.352,.108,.434,.065,.06,0,.302*i,.012,A2);
+  }
+  f.jewel(sun,0,-.784,-.32,.12,.269,.092,0,0,0,.017,A2);
+}
+// A jewel, crescent, scallop and flame. The silhouette follows the
+// faction, even when its metal and enamel use the opposing team colors.
+const escutcheons=[
+  [[0,.547],[-.416,.281],[-.463,-.044],[-.294,-.384],[0,-.636],[.293,-.382],[.461,-.044],[.417,.283]],
+  [[0,.326],[-.43,.58],[-.473,.076],[-.392,-.216],[0,-.64],[.392,-.216],[.473,.076],[.43,.58]],
+  [[0,.581],[-.16,.434],[-.318,.491],[-.543,.239],[-.484,-.099],[-.167,-.536],[.167,-.536],
+    [.484,-.099],[.543,.239],[.318,.491],[.16,.434]],
+  [[0,.632],[-.237,.38],[-.472,.403],[-.511,-.201],[0,-.612],[.511,-.201],[.472,.403],[.237,.38]]
+];
+function shield(f,pal) {
+  const kite=escutcheons[pal.faction];
+  plate(f,kite,0,.159,pal.steel,A1,.042);
+  plate(f,kite.map(([x,y])=>[x*.827,y*.814]),.079,.171,pal.enamel,A1,.017);
+  if(pal.faction===1) {
+    const arc=Array.from({length:9},(_,j)=>[.227*Math.cos(1.214+j*.536),.227*Math.sin(1.214+j*.536),.249]);
+    f.curve(sun,arc,.077,.015,A1,9);
+    star(f,.132,.014,.288,.147,pal.glow,.21,A1);
+  } else if(pal.faction===2) {
+    for(let i=-2;i<=2;i++) {
+      const a=.35*i;
+      f.jewel(i%2?pal.glow:pearl,.388*Math.sin(a),.388*Math.cos(a)-.292,.21,
+        .093,.347,.109,-.111,0,-a,.012,A1);
+    }
+    f.ball("#ff977e",0,-.221,.267,.119,.125,.117,0,0,0,.017,A1);
+  } else {
+    const fire=pal.faction===3;
+    f.jewel(fire?flame:pal.glow,0,.022,.241,.28,.351,.145,-.172,0,0,.021,A1);
+    f.jewel(fire?sun:pearl,0,.054,.373,.119,.214,.066,-.272,0,0,0,A1);
+    if(fire) for(const i of sides) {
+      f.jewel(mango,i*.159,-.042,.265,.096,.247,.093,-.078,0,-i*.55,.013,A1);
+    }
+  }
+  for(const i of sides) {
+    f.jewel(gold,i*.356,.217,.148,.143,.476,.123,-.28,0,-i*.545,.025,A2);
+    f.jewel(sun,i*.31,-.123,.182,.105,.373,.107,.049,0,-i*.731,.018,A2);
+  }
+}
+// A deep cheek guard wraps around the skull. Each role keeps its defining
+// silhouette, with a different plume, armored ears or a rider's visor.
+function helmet(h,pal,role) {
+  const flower=role==="sword",rider=role==="horse",ears=role==="pike";
+  const y=flower?.41:ears?.262:.326,rad=flower?.513:.445;
+  h.ball(pal.enamel,0,y-.023,-.158,rad,.284,.508,-.065,0,0,.034,A1);
+  h.ball(pal.steel,0,y+.022,-.112,rad*.969,.238,.49,-.05,0,0,.028,A1);
+  h.jewel(pal.base,0,y+.105,.043,rad*.547,.242,.526,-.169,0,0,.027,A1);
+  for(const i of sides) {
+    h.jewel(pal.steel,i*rad*.87,.067,.057,.154,.341,.368,-.241,0,-i*.246,.031,A1);
+    h.jewel(pal.enamel,i*rad*.932,.088,.184,.132,.204,.318,-.272,0,-i*.126,.022,A1);
+    h.jewel(pal.base,i*rad*.98,.126,.226,.128,.147,.271,-.263,0,-i*.292,.015,A1);
+    if(!ears && !flower) {
+      h.jewel(gold,i*rad,.247,-.201,.182,.482,.224,-.924,0,-i*.514,.033,A2);
+      h.jewel(pal.gem,i*rad,.314,-.213,.146,.47,.163,-.942,0,-i*.516,.013,A2);
+    }
+  }
+  h.jewel(gold,0,y+.133,.178,.26,.262,.41,-.19,0,0,.025,A2);
+  h.jewel(pal.glow,0,y+.142,.432,.118,.169,.193,-.319,0,0,.014,A2);
+  if(flower || rider) {
+    const fin=[
+      [[.288,.059],[.194,.31],[-.26,.556],[-.918,.449],[-.657,.372],[-.976,.181],[-.622,.177],[-.953,-.067],[-.356,.019]],
+      [[.264,.08],[.208,.42],[-.092,.628],[-.934,.612],[-.388,.422],[-1.051,.266],[-.545,.139],[-.844,-.223],[-.297,-.012]],
+      [[.279,.031],[.173,.511],[-.146,.354],[-.346,.64],[-.52,.352],[-.924,.557],[-.783,.181],[-.956,-.136],[-.389,.012]],
+      [[.251,.078],[.216,.619],[-.012,.387],[-.34,.829],[-.304,.434],[-.867,.674],[-.573,.224],[-.908,.083],[-.26,.021]]
+    ][pal.faction];
+    h.group(0,y+.212,-.036,0,0,0,()=>{
+      blade(h,fin,.183,pal.silk,.042,A2);
+      blade(h,fin.map(([z,t])=>[z*.91,t*.722]),.218,pal.glow,.013,A2);
+      blade(h,fin.map(([z,t])=>[z*.79,t*.454]),.241,pal.gem,0,A2);
+    });
+  }
+}
+function largeHelm(h,pal,y,z,r) {
+  h.group(0,y,z,0,0,0,()=>{
+    h.jewel(pal.steel,0,.098*r,-.216*r,r*1.278,.294*r,.863*r,-.195,0,0,.032,A1);
+    h.jewel(pal.enamel,0,.171*r,-.246*r,r*1.136,.254*r,.785*r,-.194,0,0,.022,A1);
+    for(const i of sides) {
+      h.jewel(pal.steel,r*.905*i,-.029*r,-.276*r,r*.243,r*.412,r*.608,-.35,0,-i*.387,.026,A1);
+      h.jewel(gold,r*.81*i,.294*r,-.255*r,r*.276,r*.83,r*.288,-.77,0,-i*.785,.038,A2);
+      h.jewel(pal.gem,r*.876*i,.357*r,-.168*r,r*.237,r*.703,r*.271,-.866,0,-i*.828,.013,A2);
+    }
+    h.jewel(sun,0,.153*r,.262*r,r*.346,r*.328,r*.273,-.298,0,0,.019,A2);
+    h.jewel(pal.glow,0,.162*r,.43*r,r*.173,r*.222,r*.147,-.267,0,0,.012,A2);
+  });
+}
+// Extrude a hand-drawn blade in the local direction of the weapon.
+function blade(f,points,thickness,paint,stroke,tier) {
+  const path=new T.Shape(points.map(p=>new T.Vector2(...p)));
+  const g=new T.ExtrudeGeometry(path,{bevelEnabled:false,depth:thickness});
+  f.add(g,matrix(thickness*.5,0,0,1,1,1,quat(0,-PI/2,0)),paint,stroke,tier);
+  g.dispose();
+}
+function star(f,x,y,z,r,hue=sun,rotation=0,tier=0) {
+  f.jewel(hue,x,y,z,r,.235*r,r*.34,0,0,rotation,0,tier);
+  f.jewel(hue,x,y,z,r*.25,r,r*.37,0,0,rotation,0,tier);
+  f.jewel(hue,x,y,z,r*.66,r*.24,r*.31,0,0,rotation+PI*.25,0,tier);
+  f.jewel(hue,x,y,z,r*.26,r*.64,r*.32,0,0,rotation+PI*.25,0,tier);
+}
+
+// Reversed hull ink keeps a constant world weight under scene zoom. The
+// left-to-right cel ramp stays legible as the camera changes orientation.
+export function creaturePaint() {
+  return new T.ShaderMaterial({
+    uniforms:{time:{value:0}},
+    vertexShader:`
+      uniform float time;
+      attribute vec3 color;
+      attribute vec2 detail;
+      varying vec3 tint, face;
+      varying float ink;
+      void main(){
+        vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);
+        vec3 n=normalMatrix*mat3(instanceMatrix)*normal;
+        face=normalize(n);
+        ink=detail.x;
+        if(ink>0.) {
+          p.xyz+=n*ink*1.53;
+          p.z-=ink*1.21;
+        }
+        // The instance carries flash intensity and both equipment tiers.
+        float level=detail.y>2.5?instanceColor.z+2.:instanceColor.y;
+        bool hidden=detail.y<-1.5?level!=0.:detail.y<0.?level!=1.:level<detail.y;
+        gl_Position=hidden ? vec4(2.,2.,2.,1.) : projectionMatrix*p;
+        tint=mix(color,vec3(1.,.98,.75),instanceColor.x);
+        if(detail.y!=0. && detail.y>-1.5){
+          float glint=max(0.,sin(time*3.+p.x*2.-p.y*4.));
+          tint+=color*glint*glint*.54;
+        }
+      }`,
+    fragmentShader:`
+      varying vec3 tint,face;
+      varying float ink;
+      void main(){
+        vec3 n=normalize(face);
+        float l=dot(n,vec3(-.44,.72,.52));
+        float bright=mix(.08,.87,smoothstep(.0,.53,l))+.12*l;
+        vec3 shaded=mix(tint*vec3(.67,.44,.65)+vec3(.018,.0,.033),tint,bright);
+        shaded+=max(0.,l-.87)*.091;
+        gl_FragColor=vec4(ink>0.?vec3(.068,.007,.043):shaded,1.);
+        #include <colorspace_fragment>
+      }`
+  });
+}
+
+export {
+  Form,PI,TAU,sides,quat,matrix,dark,ink,violet,milk,sun,mango,jade,hot,
+  palettes,W1,W2,A1,A2,W1ONLY,W0,alloy,pearl,gold,flame,acid,poison,lime,
+  eye,shoes,overcoat,plate,mantle,shield,helmet,largeHelm,blade,star
+};

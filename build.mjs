@@ -14,6 +14,9 @@ for (const [face, weight] of fonts) {
 }
 css+=await read("src/game.css");
 css+=await read("src/responsive.css");
+css+=await read("src/portraits.css");
+css+=await read("src/picker.css");
+css=css.replaceAll("@factions",await asset("assets/factions.svg","image/svg+xml"));
 for (const name of ["bestiary","courts"]) {
   css=css.replaceAll("@"+name, await asset("assets/"+name+".jpg","image/jpeg"));
 }

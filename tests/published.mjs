@@ -34,6 +34,14 @@ try {
     assert.equal(await v1.locator("#powers").count(),0);
     assert.equal(await v1.locator("#income").innerText(),"+6/s");
     await v1.close();
+    const previous=origin+"/blog/assets/bloom-vs-gloam-v2.html";
+    assert.equal(await p.locator("a.bloom-v2").evaluate(el=>el.href),previous);
+    const v2=await p.context().newPage();
+    assert.equal((await v2.goto(previous)).status(),200);
+    await v2.locator("#sword").waitFor();
+    assert.equal(await v2.locator("#powers").count(),1);
+    assert.equal(await v2.locator("#income").innerText(),"+8/s");
+    await v2.close();
     await p.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
     assert.deepEqual(await play.evaluate(el=>[el.href,el.innerText.trim(),getComputedStyle(el).backgroundColor,
       el.getBoundingClientRect().height>=44]),[game,"Play the full game","rgb(255, 242, 115)",true]);
@@ -60,14 +68,20 @@ try {
     assert.equal(await frame.locator("nav button:not(.time)").count(),1);
     await frame.locator("button.time")[act]();
     assert.match(await frame.locator("#toast").innerText(),/6 gold.*2 gold/);
-    assert.equal(await frame.locator("#income").innerText(),"+8/s");
+    assert.equal(await frame.locator("#income").innerText(),"+6/s");
     await frame.locator("#treasure")[act]();
     assert.match(await frame.locator("#toast").innerText(),/recruit to start/);
     assert.equal(await frame.locator("#clock").innerText(),"00:00");
+    await frame.locator("#setupBattle")[act]();
+    assert.equal(await frame.locator("#mapChoices button").count(),3);
+    assert.equal(await frame.locator("#realms button").count(),4);
+    await frame.locator("#back")[act]();
+    await frame.locator("#all")[act]();
     await frame.locator("#powers")[act]();
     assert.equal(await frame.locator(".powerPath button").count(),4);
     assert.ok(await frame.locator('[data-learn="heal"]').isDisabled());
     await frame.locator("#powerBook #dismiss")[act]();
+    await frame.locator("#clear")[act]();
     await frame.locator("#pause")[act]();
     assert.equal(await frame.locator("#blogLink").innerText(),"Tyler’s blog");
     assert.equal(await frame.locator("#blogLink").getAttribute("href"),origin+"/blog/");

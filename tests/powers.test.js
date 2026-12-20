@@ -24,12 +24,17 @@ function cast(b,side,name,p) {
   assert.ok(b.cast(name,p,side));
 }
 
-test("groves start opposed, block income under attack and change hands in two stages",()=>{
+test("groves start neutral, block income under attack and change hands in two stages",()=>{
   for(const side of [0,1]){
     const b=skirmish(side),land=b.towers[side+2],other=1-side;
-    assert.equal(b.income(side),BASE_INCOME+SITE_INCOME);
+    assert.equal(b.income(side),BASE_INCOME);
+    assert.equal(land.side,null);
     assert.equal(b.buildTower(side,side+2),false);
     const guard=b.spawn(side,"pike",land.x-1.4,land.z);
+    b.command([guard],null,null,true);
+    advance(b,TOWER.capture);
+    assert.equal(land.side,side);
+    assert.equal(b.income(side),BASE_INCOME+SITE_INCOME);
     const raider=b.spawn(other,"pike",land.x+1.4,land.z);
     guard.cooldown=raider.cooldown=20;
     b.command([guard],null,null,true);
@@ -43,9 +48,9 @@ test("groves start opposed, block income under attack and change hands in two st
     assert.equal(land.side,null);
     advance(b,TOWER.capture);
     assert.equal(land.side,other);
-    assert.equal(b.income(other),BASE_INCOME+2*SITE_INCOME);
+    assert.equal(b.income(other),BASE_INCOME+SITE_INCOME);
     assert.equal(b.buildTower(other,side+2),false);
-    assert.deepEqual(b.events.filter(e=>e.kind==="capture" || e.kind==="lost").map(e=>e.side),[side,other]);
+    assert.deepEqual(b.events.filter(e=>e.kind==="capture" || e.kind==="lost").map(e=>e.side),[side,side,other]);
   }
 });
 
@@ -53,6 +58,7 @@ test("three sites buy Armor I 12.5 seconds sooner than one, and retaking territo
   for(const flip of [false,true]){
     const b=skirmish();
     b.gold=[0,0];
+    b.towers[2].side=0;b.towers[3].side=1;
     b.towers[0].side=b.towers[1].side=0;
     advance(b,10);
     if(flip)b.towers[0].side=1;
@@ -161,6 +167,7 @@ test("Hard scouts the approach before a siege using a legal point for either fac
 
 test("healing and ward work only inside their rings and never revive a fallen squad",()=>{
   const b=skirmish(),u=b.spawn(0,"pike",0,0),far=b.spawn(0,"pike",10,0);
+  u.lastHurt=far.lastHurt=b.time;
   u.hp=far.hp=95;
   cast(b,0,"heal",u);
   advance(b,3);
@@ -169,8 +176,8 @@ test("healing and ward work only inside their rings and never revive a fallen sq
   b.hurt(u,100);b.hurt(far,100);
   close(u.hp,81);close(far.hp,0);
   advance(b,9);
-  close(u.hp,117);close(far.hp,0);
-  b.hurt(u,100);close(u.hp,17);
+  close(u.hp,117+4*4);close(far.hp,0); // Four seconds of Bloom regrowth.
+  b.hurt(u,100);close(u.hp,33);
 });
 
 test("Hallucinations waste alternating attacks for enemies in the mist",()=>{

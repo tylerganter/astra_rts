@@ -16,13 +16,13 @@ export const techName=(id,level)=>id==="arrow"
 function describe(id,side,level) {
   const total=level===2?t(" total"," totali"):"";
   switch(id) {
-    case "weapon": return "+"+level*BUFF.weapon+"%"+t(total+" damage for swords, pikes and cavalry.",
-      " danni"+total+" per spadaccini, picchieri e cavalleria.");
-    case "armor": return "+"+level*BUFF.armor+"%"+t(total+" health for every squad."," PV"+total+" per ogni squadra.");
+    case "weapon": return "+"+level*BUFF.weapon+"%"+t(total+" damage for all melee squads.",
+      " danni"+total+" per tutte le truppe da mischia.");
+    case "armor": return "+"+level*BUFF.armor+"%"+t(total+" health for all squads except archers."," PV"+total+" a tutte le squadre tranne gli arcieri.");
     case "arrow": return level===1 ? "+"+BUFF.arrow+t("% archer damage.","% danni degli arcieri.") :
       "+"+2*BUFF.arrow+t("% total damage. Acid burns for "+BUFF.acid+" HP/s for "+BUFF.acidDuration+"s.",
         "% danni totali. L’acido infligge "+BUFF.acid+" danni/s per "+BUFF.acidDuration+"s.");
-    case "castle": return (level===1?t("Unlock ","Sblocca "+(side?"la ":"il "))+beast(side)+". ":
+    case "castle": return (level===1?t("Unlock ","Sblocca "+(side%2?"la ":"il "))+beast(side)+". ":
       t("Stronger, longer-range bolts. ","Dardi più potenti e a lungo raggio. "))+
       "+"+level*BUFF.castle+t(total+" HP, sight "," PV"+total+", visuale ")+CASTLE_SIGHT[level]+".";
   }
@@ -56,10 +56,10 @@ export function researchHUD(b) {
 }
 
 export function upgradeComplete(game,event) {
-  const {side,upgrade:id,level}=event;
+  const {upgrade:id,level}=event,side=game.b.factions[event.side];
   const label=techName(id,level);
   const result=id!=="castle"?t(" equipped!"," · Potenziamento attivo!"):
-    level===1?" · "+beast(side)+t(" unlocked!",side?" sbloccata!":" sbloccato!"):
+    level===1?" · "+beast(side)+t(" unlocked!",side%2?" sbloccata!":" sbloccato!"):
       t(" · Sight expanded!"," · Visuale ampliata!");
   game.notify(label+result,2300);
 }
@@ -74,11 +74,11 @@ export function forgeUI(game) {
     const state=[getLanguage(),rank,cost,job?.type].join("-");
     if(row.dataset.state!==state) {
       row.dataset.state=state;
-      row.style.setProperty("--column",(side*2+level-1)*100/3+"%");
+      row.style.setProperty("--column",(b.factions[side]*2+level-1)*100/7+"%");
       row.classList.toggle("working",active);
       row.querySelector("strong").textContent=label;
       row.querySelector(".levels").innerHTML=steps(rank,active);
-      row.querySelector("p").textContent=describe(id,side,level);
+      row.querySelector("p").textContent=describe(id,b.factions[side],level);
       button.disabled=cost===null || !!job;
       button.setAttribute("aria-label",cost===null?label+t(" fully upgraded"," al massimo livello"):
         active?label+t(" in progress"," in corso"):
@@ -115,8 +115,8 @@ export function forge(game,focus) {
   menu.oncancel=e=>{e.preventDefault();close()};
   menu.innerHTML=`
     <button class="round dismiss" id="dismiss" aria-label="${t("Close","Chiudi")}">${icon("close")}</button>
-    <h2>${t(REALMS[side]+" upgrades","Potenziamenti "+REALMS[side])}</h2>
-    <div class="purse">${stageName(side)} &nbsp; · &nbsp;${icon("coin")} <span id="treasury"></span> ${t("gold","oro")}</div>
+    <h2>${t(REALMS[b.factions[side]]+" upgrades","Potenziamenti "+REALMS[b.factions[side]])}</h2>
+    <div class="purse">${stageName(b.factions[side])} &nbsp; · &nbsp;${icon("coin")} <span id="treasury"></span> ${t("gold","oro")}</div>
     <div class="upgradeList">${Object.keys(UPGRADES).map(id=>`
       <div class="upgradeRow ${id===focus?"attention":""}" data-row="${id}">
         <div class="sigil" aria-hidden="true"></div>

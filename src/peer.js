@@ -3,7 +3,8 @@
 import Peer from "peerjs";
 import QRCode from "qrcode/lib/browser.js";
 import {Battle} from "./battle.js";
-import {CommanderView, DUEL_VERSION, frame, perform, applyFrame, startView, validState, versionMessage} from "./network.js";
+import {CommanderView, DUEL_VERSION, frame, perform, applyFrame, startView, validState, versionMessage,
+  validSeat, validMap, validFaction, invitationParams} from "./network.js";
 import {t} from "./i18n.js";
 
 const options={secure:true,debug:0,config:{iceServers:[
@@ -20,9 +21,9 @@ const rtcHelp=()=>t(
 const expired=()=>t("This invite is no longer active. Refresh both games and ask your friend to open a new room.",
   "L’invito non è più valido. Ricaricate entrambi il gioco, poi chiedi al tuo amico di creare una nuova stanza.");
 
-async function makeInvite(code,side) {
+async function makeInvite(code,side,map) {
   const link=new URL(location.pathname,location.origin);
-  link.hash="join="+code;
+  link.hash=invitationParams(code,map);
   const url=link.href;
   const svg=await QRCode.toString(url,{type:"svg",errorCorrectionLevel:"M",margin:4,width:320});
   const qr="data:image/svg+xml;base64,"+btoa(svg);
@@ -31,8 +32,8 @@ async function makeInvite(code,side) {
 
 // The host runs one authoritative simulation. The host's own renderer also
 // receives a projected view, so both players play by the same visibility rules.
-export function createPeerRound(side,round=1) {
-  const game=new Battle(0,1,true);
+export function createPeerRound(side,round=1,setup={}) {
+  const game=new Battle(0,1,true,setup);
   const views=[new CommanderView(0),new CommanderView(1)];
   let steps=90, votes=[false,false];
   return {
@@ -59,11 +60,13 @@ export function createPeerRound(side,round=1) {
 
 export {validState} from "./network.js";
 
-export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onConnection,onRematch,onError}) {
+export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onStart,onFrame,onLeave,onConnection,onRematch,onError}) {
   // The random public ID and the private ticket are independent. Neither the
   // ticket nor the reconnect nonce goes into a PeerJS signaling message.
   const host=!code, ticket=code||randomId()+randomId();
   const roomId=roleId(ticket.slice(0,24)), secret=ticket.slice(24), nonce=randomId();
+  const hello={kind:"join",version:DUEL_VERSION,secret,nonce,map,faction};
+  let setup;
   let peer,active,localBus,localGuest,battle,match,seat,closed=false,published=false;
   let lastReceive=0,lastSim=0,budget=0,round=0,joining=false,pausedAt=0;
   let retry,timeout,connectDelay,heartbeat,loop,signalRetry;
@@ -131,7 +134,7 @@ export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onCon
   function vote(player) {
     const ready=match.vote(player);
     if (ready.every(Boolean)) {
-      match=createPeerRound(side,match.round+1);
+      match=createPeerRound(side,match.round+1,setup);
       lastSim=performance.now();budget=0;
       sync(true);
     } else {
@@ -181,7 +184,8 @@ export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onCon
         transmit(c,{kind:"version"});
         return setTimeout(()=>c.close(),150);
       }
-      const valid=m.secret===secret && typeof m.nonce==="string" && /^[a-f0-9]{24}$/.test(m.nonce);
+      const valid=m.secret===secret && typeof m.nonce==="string" && /^[a-f0-9]{24}$/.test(m.nonce)
+        && m.map===map && validFaction(m.faction) && (!setup || m.faction===setup.factions[1-side]);
       if (!valid || (seat && seat!==m.nonce)) {
         transmit(c,{kind:valid?"busy":"expired"});
         return setTimeout(()=>c.close(),150);
@@ -192,7 +196,10 @@ export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onCon
       seat=m.nonce;
       connected(c);
       previous?.close();
-      if (!match) match=createPeerRound(side);
+      if (!match) {
+        setup={map,factions:side===0?[faction,m.faction]:[m.faction,faction]};
+        match=createPeerRound(side,1,setup);
+      }
       lastSim=performance.now();budget=0;
       sync(true);
       return;
@@ -201,7 +208,8 @@ export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onCon
       if (m.kind==="version") return fail(versionMessage());
       if (m.kind==="busy") return fail(t("Two commanders are already playing here.","In questa stanza ci sono già due giocatori."));
       if (m.kind==="expired") return fail(expired());
-      if (m.kind!=="start" || ![0,1].includes(m.side)) return;
+      if (m.kind!=="start") return;
+      if (!validSeat(m.side) || !m.state || (battle && m.side!==side)) return fail(versionMessage());
       connected(c);
       side=m.side;
     }
@@ -215,7 +223,9 @@ export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onCon
     }
     const state=m.kind==="frame"?m:m.kind==="start"?m.state:null;
     if (state) {
-      if (!validState(state,side)) return fail(versionMessage());
+      if (!validState(state,side,battle) || state.map!==map || state.factions[side]!==faction ||
+          (m.kind==="start" && (m.side!==side || !Number.isSafeInteger(m.round) ||
+            m.round<Math.max(1,round) || m.round>round+1))) return fail(versionMessage());
       try {consume(state,m.kind==="start"?m.round:round);}
       catch {return fail(t("The match update could not be read. Please refresh both tabs.","Impossibile leggere i dati della partita. Ricaricate entrambe le schede."));}
     }
@@ -232,7 +242,7 @@ export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onCon
     pending.add(c);
     const timer=setTimeout(()=>{if(pending.delete(c)) c.close();},15000);
     conn.on("open",()=>{
-      if (!host && !active) transmit(c,{kind:"join",version:DUEL_VERSION,secret,nonce});
+      if (!host && !active) transmit(c,hello);
     });
     conn.on("data",raw=>message(c,raw));
     const lost=()=>{
@@ -260,7 +270,7 @@ export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onCon
     if (closed || active || joining) return;
     if (localBus && !localGuest && !pausedAt) {
       localGuest=localChannel(nonce);
-      localBus.postMessage(nonce);
+      localBus.postMessage(hello);
       connectDelay=setTimeout(()=>{
         if (active || closed) return;
         localGuest.close();pending.delete(localGuest);
@@ -283,7 +293,7 @@ export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onCon
         published=true;
         clearTimeout(timeout);
         try {
-          const invite=await makeInvite(ticket,side);
+          const invite=await makeInvite(ticket,side,map);
           if (!closed) onRoom?.(invite);
         } catch {fail(t("Couldn’t draw the invitation. Try again.","Impossibile generare il codice QR. Riprova."));}
       });
@@ -322,6 +332,7 @@ export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onCon
   }
   queueMicrotask(()=>{
     if (closed) return;
+    if (!validSeat(side) || !validMap(map) || !validFaction(faction)) return fail(versionMessage());
     if (!window.isSecureContext || !/^https?:$/.test(location.protocol)) {
       return fail(t("Open the hosted game over HTTPS to play a friend.","Apri il gioco online tramite HTTPS per sfidare un amico."));
     }
@@ -330,9 +341,11 @@ export function connectPeer({code="",side=0,onRoom,onStart,onFrame,onLeave,onCon
     try {
       localBus=new BroadcastChannel("bg-invite-v"+DUEL_VERSION+"-"+ticket);
       if (host) localBus.onmessage=e=>{
-        if (typeof e.data!=="string" || !/^[a-f0-9]{24}$/.test(e.data) || pending.size>=4) return;
-        const c=localChannel(e.data);
-        message(c,JSON.stringify({kind:"join",version:DUEL_VERSION,secret,nonce:e.data}));
+        const m=e.data;
+        if (typeof m?.nonce!=="string" || !/^[a-f0-9]{24}$/.test(m.nonce) || pending.size>=4 ||
+            !validMap(m.map) || !validFaction(m.faction) || !Number.isInteger(m.version) || m.secret!==secret) return;
+        const c=localChannel(m.nonce);
+        message(c,JSON.stringify({kind:"join",version:m.version,secret,nonce:m.nonce,map:m.map,faction:m.faction}));
       };
     } catch { /* Embedded browsers can disable same-origin tab messaging. */ }
     heartbeat=setInterval(watch,1200);

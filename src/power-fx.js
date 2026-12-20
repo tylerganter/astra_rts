@@ -10,6 +10,10 @@ const palette={
   rain:["#c5ff4f","#50ffd2"], stampede:["#ffb64a","#fffda1"],
   swarm:["#c498ff","#ff94e1"], ward:["#9fdfff","#fff7c3"],
   solar:["#ff863e","#fff89c"], eclipse:["#a073ed","#ffc0ec"],
+  current:["#56e6fa","#a3ffdb"], undertow:["#689aff","#72fff6"],
+  tidepool:["#94f9e3","#ffbcf9"], tempest:["#51b1f9","#fbffad"],
+  kindle:["#ff783a","#fff660"], cinders:["#ff5563","#ffca5f"],
+  anvil:["#ffa864","#fff4a0"], volcano:["#ff5740","#ffc344"],
   siege:["#fff196","#ff9948"], meteor:["#ff813c","#fffaaf"]
 };
 
@@ -70,6 +74,21 @@ function circle(c,w,b,z,motion) {
     }
     c.restore();
   }
+  if(z.name==="anvil") ring(c,r*(1-f),0,tau,shine,width*1.65);
+  if(z.name==="volcano") {
+    const wave=(age+.1)%3.5;
+    if(wave<1.65) ring(c,r*Math.min(1,wave/1.1),0,tau,shine+"aa",width*1.65);
+  }
+  if(["current","undertow","tidepool","tempest"].includes(z.name)) {
+    const dir=z.name==="undertow"?-1:1;
+    for(let i=0;i<6;i++) {
+      const a=tau*i/6+dir*phase*.55;
+      c.save();c.rotate(a);
+      c.beginPath();c.moveTo(r*.24,0);
+      c.bezierCurveTo(r*.48,dir*r*.07,r*.67,dir*r*.57,r*.42,dir*r*.75);
+      c.strokeStyle=shine+"88";c.lineWidth=width;c.stroke();c.restore();
+    }
+  }
   if(z.name==="scout") {
     const a=phase*1.15;
     c.beginPath();c.moveTo(0,0);c.arc(0,0,r,a-.55,a);c.fillStyle=shine+"24";c.fill();
@@ -109,7 +128,10 @@ function drawEmbers(c,w,z,{x,y,phase,r,opacity,width,color,shine}) {
       const dy=r*(pulse-1)*.7;
       c.beginPath();c.moveTo(x0-dy*.3,y0+dy);c.lineTo(x0-dy*.3+r*.023,y0+dy-.08*r);
       c.lineWidth=width;c.strokeStyle=i%2?shine:color;c.stroke();
-    } else if(z.name==="heal") {
+    } else if(z.name==="cinders" || z.name==="volcano" || z.name==="kindle") {
+      c.save();c.translate(x0,y0-r*.29*pulse);c.scale(width*.27,width*.38);
+      glyph(c,"flame",i%2?shine:color,1);c.restore();
+    } else if(z.name==="heal" || z.name==="tidepool") {
       const dy=y0-pulse*.4*r,s=width*3;
       c.fillStyle=i%2?shine:color;c.fillRect(x0-s,dy-width,s*2,2*width);
       c.fillRect(x0-width,dy-s,width*2,s*2);

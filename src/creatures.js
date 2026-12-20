@@ -1,269 +1,31 @@
-// The models are assembled in local coordinates, facing +Z. Every articulated
-// part bakes down to one indexed geometry, including its reversed ink shell.
 import * as T from "three";
+import {
+  Form,PI,TAU,sides,quat,matrix,dark,ink,violet,milk,sun,mango,jade,hot,
+  palettes,W1,W2,A1,A2,W1ONLY,W0,alloy,pearl,gold,flame,acid,poison,lime,
+  eye,shoes,overcoat,plate,mantle,shield,helmet,largeHelm,blade,star
+} from "./creature-kit.js";
+import {face,steed} from "./court-kin.js";
+import {jelly,leviathan,smith,phoenix} from "./elementals.js";
+export {creaturePaint,equip} from "./creature-kit.js";
 
-const PI=Math.PI, TAU=2*PI, sides=[-1,1];
-const dark="#301039",ink="#481239", violet="#8647bb", milk="#ffefc7",
-      sun="#fff554", mango="#ff9537", jade="#28f2c8",hot="#ff618e";
-const palettes=[
-  {base:"#28f2cb", shade:"#058cb4", light:"#a2ffe0", accent:"#f6f056", edge:"#ba70f7",
-   enamel:"#115491",steel:"#9dfcff",silk:"#4f3bd3",gem:"#a9ff34",glow:"#38ffeb",bloom:true},
-  {base:"#ff5e9f", shade:"#b72774", light:"#ffb69c", accent:"#ff9f35", edge:"#9865ec",
-   enamel:"#681376",steel:"#ffc2ff",silk:"#b21d6d",gem:"#ff8232",glow:"#ff4a92",bloom:false}
-];
-const sphere=new T.SphereGeometry(1,8,6), bean=new T.SphereGeometry(1,7,4);
-const pebble=new T.SphereGeometry(1,6,3), globe=new T.SphereGeometry(1,12,8);
-const prism=new T.OctahedronGeometry(1), cache=new Map();
-const origin=new T.Vector3(),scale=new T.Vector3(),axis=new T.Vector3(),normal=new T.Vector3();
-const up=new T.Vector3(0,1,0),q=new T.Quaternion(),v=new T.Vector3(),euler=new T.Euler(),mat=new T.Matrix4(),normals=new T.Matrix3(),color=new T.Color();
-const quat=(x=0,y=0,z=0)=>q.setFromEuler(euler.set(x,y,z,"YXZ"));
-const matrix=(x,y,z,w,h,d,r)=>mat.compose(origin.set(x,y,z),r,scale.set(w,h,d));
-// The green instance channel is the applicable weapon path (melee or bow).
-// W1ONLY swaps a component out again when the last rank replaces it.
-const W1=1,W2=2,A1=3,A2=4,W1ONLY=-1,W0=-2;
-const alloy="#97e3ff", pearl="#faffef", gold="#ffca24", flame="#ff4324",
-      acid="#adff12", poison="#32f357", lime="#f0ff67";
-
-class Form {
-  constructor() {
-    this.p=[];this.c=[];this.n=[];this.fx=[];this.i=[];this.gear=new Map();this.frame=new T.Matrix4();
-  }
-  group(x,y,z,yaw,pitch,roll,draw) {
-    const old=this.frame;
-    this.frame=old.clone().multiply(matrix(x,y,z,1,1,1,quat(pitch,yaw,roll)));
-    draw();
-    this.frame=old;
-  }
-  add(geo,m,paint,stroke=0,tier=0) {
-    const {position,normal:n}=geo.attributes, count=position.count,index=geo.index;
-    if(tier&&!this.gear.has(tier)) this.gear.set(tier,[]);
-    const indices=tier?this.gear.get(tier):this.i;
-    m.premultiply(this.frame);
-    normals.getNormalMatrix(m);color.set(paint);
-    for(let outline=0;outline<=(stroke?1:0);outline++) {
-      const start=this.p.length/3;
-      for(let j=0;j<count;j++){
-        v.fromBufferAttribute(position,j).applyMatrix4(m);
-        normal.fromBufferAttribute(n,j).applyMatrix3(normals).normalize();
-        this.p.push(v.x,v.y,v.z);
-        this.n.push(normal.x,normal.y,normal.z);
-        this.c.push(color.r,color.g,color.b);
-        this.fx.push(outline?stroke:0,tier);
-      }
-      for(let j=0;j<(index?index.count:count);j+=3) {
-        const a=index?index.getX(j):j,b=index?index.getX(j+1):j+1,c=index?index.getX(j+2):j+2;
-        indices.push(start+a,start+(outline?c:b),start+(outline?b:c));
-      }
-    }
-  }
-  ball(p,x,y,z,w,h=w,d=w,pitch=0,yaw=0,roll=0,stroke=0,tier=0) {
-    const r=Math.max(w,h,d), shape=r>.62?globe:r>.28?sphere:r>.14?bean:pebble;
-    this.add(shape,matrix(x,y,z,w,h,d,quat(pitch,yaw,roll)),p,stroke,tier);
-  }
-  jewel(p,x,y,z,w,h,d,pitch=0,yaw=0,roll=0,stroke=0,tier=0) {
-    this.add(prism,matrix(x,y,z,w,h,d,quat(pitch,yaw,roll)),p,stroke,tier);
-  }
-  line(p,a,b,r,rt=r,stroke=0,tier=0) {
-    const ratio=rt/r;
-    const capless=ratio===1&&r<=.07;
-    const key=capless?"shaft":ratio;
-    if(!cache.has(key)) cache.set(key,new T.CylinderGeometry(ratio,1,1,6,1,capless));
-    axis.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
-    const len=axis.length();
-    if(!len) return;
-    const rotation=q.setFromUnitVectors(up,axis.normalize());
-    this.add(cache.get(key),matrix((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,r,len,r,rotation),p,stroke,tier);
-  }
-  curve(p,pts,r,stroke=0,tier=0,segments=8) {
-    const path=new T.CatmullRomCurve3(pts.map(([x,y,z])=>new T.Vector3(x,y,z)));
-    this.add(new T.TubeGeometry(path,segments,r,5),mat.identity(),p,stroke,tier);
-  }
-  finish() {
-    const g=new T.BufferGeometry();
-    // All ranks use the same joints. Only the equipped triangles go to the
-    // GPU, in the original draw call, even when a blade is replaced entirely.
-    g.userData.plain=this.i.length;
-    const parts=g.userData.parts=[];
-    const indices=this.i;
-    for(const [tier,list] of this.gear) {
-      parts.push([tier,new Uint16Array(list)]);
-      for(const n of list) indices.push(n);
-    }
-    g.setIndex(indices);
-    g.setAttribute("position",new T.Float32BufferAttribute(this.p,3));
-    g.setAttribute("normal",new T.Float32BufferAttribute(this.n,3));
-    g.setAttribute("color",new T.Float32BufferAttribute(this.c,3));
-    g.setAttribute("detail",new T.Float32BufferAttribute(this.fx,2));
-    return g;
-  }
-}
-
-export function equip(g,rank) {
-  const {parts,plain}=g.userData;
-  if(!parts.length || rank===g.userData.rank) return;
-  g.userData.rank=rank;
-  // A batch can momentarily mix different snapshots. In that case the
-  // per-instance shader applies the same rules for each individual soldier.
-  const weapon=rank%3,armor=Math.floor(rank/3);
-  let offset=plain;
-  for(const [tier,indices] of parts) {
-    const active=tier===W0 ? !weapon : tier===W1ONLY ? weapon===1 :
-      tier>=A1 ? armor>=tier-2 : weapon>=tier;
-    if(!active && rank!==-1) continue;
-    g.index.array.set(indices,offset);
-    offset+=indices.length;
-  }
-  g.index.needsUpdate=true;
-  g.drawRange.count=offset;
-}
-
-// Forward and upward-facing eyes keep expressions legible from the game camera.
-function eye(f,x,y,z,r,iris,turn=0,up=.4,star=false) {
-  f.group(x,y,z,turn,-up,0,()=>{
-    f.ball(milk,0,0,0,r,r*1.04,r*.74,0,0,0,r*.13);
-    f.ball("#ff3969",0,.074*r,r*.47,r*.822,r*.829,r*.365);
-    f.ball(sun,0,.092*r,r*.616,r*.716,r*.752,r*.354);
-    f.ball(iris,0,.122*r,r*.761,r*.571,r*.598,r*.313);
-    if(!star) f.ball(dark,0,.131*r,r*.918,r*.332,r*.368,r*.196);
-    f.ball("#ffffff",-r*.174,r*.232,r*1.067,r*.124);
-    if(star) {
-      f.jewel(sun,.07*r,0,r*1.091,r*.456,r*.136,r*.061);
-      f.jewel(sun,.07*r,0,r*1.091,r*.132,r*.47,r*.065);
-    }
-  });
-}
-
-function shoes(leg,pal) {
-  leg.line(ink,[0,0,0],[0,-.239,0],.078);
-  leg.ball(pal.shade,0,-.254,.04,.13,.124,.202,0,0,0,.026);
-  leg.ball(pal.accent,0,-.229,.128,.13,.11,.141);
-}
-
-function overcoat(f,pal) {
-  f.ball(pal.shade,0,.49,-.066,.353,.285,.31,0,0,0,.042);
-  f.ball(pal.base,0,.601,.045,.292,.292,.294,0,0,0,.022);
-  f.line(sun,[0,.465,.01],[0,.533,.01],.367,.361);
-  f.jewel(ink,0,.515,.368,.095,.098,.04);
-  // Overlapping enamel lamellae. Broad, high-contrast trims survive the
-  // overview camera. The cape and shield have their own animated joints.
-  f.line(pal.enamel,[0,.285,0],[0,.768,.06],.39,.48,.039,A1);
-  f.line(pal.steel,[0,.351,0],[0,.484,.027],.461,.433,.018,A1);
-  f.jewel(pal.steel,0,.552,.417,.261,.277,.134,0,0,0,.019,A1);
-  f.jewel(pal.base,0,.585,.506,.15,.173,.121,0,0,0,.013,A1);
-  for(const i of sides) {
-    f.jewel(pal.steel,i*.417,.617,.072,.301,.303,.39,.18,0,-i*.278,.039,A1);
-    f.jewel(pal.enamel,i*.471,.687,.181,.247,.206,.305,-.216,0,-i*.442,.014,A1);
-    f.jewel(pal.base,i*.48,.738,.293,.188,.155,.237,-.35,0,-i*.46,.014,A1);
-    f.jewel(gold,i*.441,.793,-.067,.224,.498,.294,-.641,0,-i*.61,.038,A2);
-    f.jewel(sun,i*.556,.816,.14,.176,.334,.234,-.469,0,-i*.674,.016,A2);
-    f.jewel(pal.gem,i*.497,.668,.374,.147,.157,.147,0,0,0,.016,A2);
-  }
-}
-// Bevelled heraldry in the local XY plane. The centre projects forward,
-// so small silhouettes catch different facets as a squad turns.
-function plate(f,points,z,depth,paint,tier,stroke=.018) {
-  const g=new T.BufferGeometry(),vertices=[];
-  for(let i=0;i<points.length;i++) {
-    const a=points[i],b=points[(i+1)%points.length];
-    vertices.push(...a,z,...b,z,0,0,z+depth,...b,z,...a,z,0,0,z-depth);
-  }
-  g.setAttribute("position",new T.Float32BufferAttribute(vertices,3));
-  g.computeVertexNormals();
-  f.add(g,mat.identity(),paint,stroke,tier);
-  g.dispose();
-}
-function mantle(f,pal) {
-  const outline=pal.bloom?[[-.34,.044],[-.56,-.692],[-.395,-1.013],[0,-1.237],[.395,-1.013],[.56,-.692],[.34,.044]]:
-    [[-.342,.055],[-.562,-1.117],[-.184,-.88],[0,-1.294],[.178,-.884],[.562,-1.119],[.342,.055]];
-  plate(f,outline,-.068,.076,pal.steel,A1,.029);
-  plate(f,outline.map(([x,y])=>[x*.85,y*.89]),-.176,.046,pal.enamel,A1);
-  plate(f,outline.map(([x,y])=>[x*.627,y*.814]),-.262,.047,pal.glow,A1,0);
-  for(const i of sides) {
-    f.jewel(gold,.232*i,-.661,-.258,.158,.49,.111,.046,0,.29*i,.022,A2);
-    f.jewel(pal.gem,.245*i,-.66,-.352,.108,.434,.065,.06,0,.302*i,.012,A2);
-  }
-  f.jewel(sun,0,-.784,-.32,.12,.269,.092,0,0,0,.017,A2);
-}
-function shield(f,pal) {
-  const kite=pal.bloom?[[0,.547],[-.416,.281],[-.463,-.044],[-.294,-.384],[0,-.636],
-    [.293,-.382],[.461,-.044],[.417,.283]]:[[0,.47],[-.43,.513],[-.473,.076],[-.392,-.216],[0,-.64],
-    [.392,-.216],[.473,.076],[.43,.513]];
-  plate(f,kite,0,.159,pal.steel,A1,.042);
-  plate(f,kite.map(([x,y])=>[x*.827,y*.814]),.079,.171,pal.enamel,A1,.017);
-  f.jewel(pal.glow,0,.022,.241,.28,.351,.145,-.172,0,0,.021,A1);
-  f.jewel(pearl,0,.054,.373,.119,.214,.066,-.272,0,0,0,A1);
-  for(const i of sides) {
-    f.jewel(gold,i*.356,.217,.148,.143,.476,.123,-.28,0,-i*.545,.025,A2);
-    f.jewel(sun,i*.31,-.123,.182,.105,.373,.107,.049,0,-i*.731,.018,A2);
-  }
-}
-// A deep cheek guard wraps around the skull. Each role keeps its defining
-// silhouette, with a different plume, armored ears or a rider's visor.
-function helmet(h,pal,role) {
-  const flower=role==="sword",rider=role==="horse",ears=role==="pike";
-  const y=flower?.41:ears?.262:.326,rad=flower?.513:.445;
-  h.ball(pal.enamel,0,y-.023,-.158,rad,.284,.508,-.065,0,0,.034,A1);
-  h.ball(pal.steel,0,y+.022,-.112,rad*.969,.238,.49,-.05,0,0,.028,A1);
-  h.jewel(pal.base,0,y+.105,.043,rad*.547,.242,.526,-.169,0,0,.027,A1);
-  for(const i of sides) {
-    h.jewel(pal.steel,i*rad*.87,.067,.057,.154,.341,.368,-.241,0,-i*.246,.031,A1);
-    h.jewel(pal.enamel,i*rad*.932,.088,.184,.132,.204,.318,-.272,0,-i*.126,.022,A1);
-    h.jewel(pal.base,i*rad*.98,.126,.226,.128,.147,.271,-.263,0,-i*.292,.015,A1);
-    if(!ears && !flower) {
-      h.jewel(gold,i*rad,.247,-.201,.182,.482,.224,-.924,0,-i*.514,.033,A2);
-      h.jewel(pal.gem,i*rad,.314,-.213,.146,.47,.163,-.942,0,-i*.516,.013,A2);
-    }
-  }
-  h.jewel(gold,0,y+.133,.178,.26,.262,.41,-.19,0,0,.025,A2);
-  h.jewel(pal.glow,0,y+.142,.432,.118,.169,.193,-.319,0,0,.014,A2);
-  if(flower || rider) {
-    const fin=pal.bloom?[[.288,.059],[.194,.31],[-.26,.556],[-.918,.449],
-      [-.657,.372],[-.976,.181],[-.622,.177],[-.953,-.067],[-.356,.019]]:
-      [[.264,.08],[.208,.42],[-.092,.628],[-.934,.612],[-.388,.422],
-      [-1.051,.266],[-.545,.139],[-.844,-.223],[-.297,-.012]];
-    h.group(0,y+.212,-.036,0,0,0,()=>{
-      blade(h,fin,.183,pal.silk,.042,A2);
-      blade(h,fin.map(([z,t])=>[z*.91,t*.722]),.218,pal.glow,.013,A2);
-      blade(h,fin.map(([z,t])=>[z*.79,t*.454]),.241,pal.gem,0,A2);
-    });
-  }
-}
-function largeHelm(h,pal,y,z,r) {
-  h.group(0,y,z,0,0,0,()=>{
-    h.jewel(pal.steel,0,.098*r,-.216*r,r*1.278,.294*r,.863*r,-.195,0,0,.032,A1);
-    h.jewel(pal.enamel,0,.171*r,-.246*r,r*1.136,.254*r,.785*r,-.194,0,0,.022,A1);
-    for(const i of sides) {
-      h.jewel(pal.steel,r*.905*i,-.029*r,-.276*r,r*.243,r*.412,r*.608,-.35,0,-i*.387,.026,A1);
-      h.jewel(gold,r*.81*i,.294*r,-.255*r,r*.276,r*.83,r*.288,-.77,0,-i*.785,.038,A2);
-      h.jewel(pal.gem,r*.876*i,.357*r,-.168*r,r*.237,r*.703,r*.271,-.866,0,-i*.828,.013,A2);
-    }
-    h.jewel(sun,0,.153*r,.262*r,r*.346,r*.328,r*.273,-.298,0,0,.019,A2);
-    h.jewel(pal.glow,0,.162*r,.43*r,r*.173,r*.222,r*.147,-.267,0,0,.012,A2);
-  });
-}
-// Extrude a hand-drawn blade in the local direction of the weapon.
-function blade(f,points,thickness,paint,stroke,tier) {
-  const path=new T.Shape(points.map(p=>new T.Vector2(...p)));
-  const g=new T.ExtrudeGeometry(path,{bevelEnabled:false,depth:thickness});
-  f.add(g,matrix(thickness*.5,0,0,1,1,1,quat(0,-PI/2,0)),paint,stroke,tier);
-  g.dispose();
-}
 function flower(model,pal,w) {
   const {body:b,head:h,weapon:s,leg}=model;
   shoes(leg,pal);overcoat(b,pal);
-  // Bright petal tips over a team-colored corolla.
-  for(let j=0;j<8;j++){
-    const a=j*TAU/8;
-    const x=Math.cos(a),y=Math.sin(a);
-    h.ball(pal.base,x*.396,y*.401,-.064,.161,.227,.164,0,0,a-PI*.5,.033);
-    h.ball(w<0?hot:pal.accent,x*.445,y*.449,.041,.132,.161,.119,0,0,a-PI*.5);
-  }
-  h.ball(pal.base,0,0,0,.423,.427,.388,0,0,0,.043);
-  eye(h,0,.045,.279,.283,w<0?jade:hot,0,.13);
-  h.ball(ink,0,-.237,.327,.124,.061,.036);
-  for(const i of sides) h.line(milk,[.052*i,-.185,.357],[.052*i,-.239,.357],.029,0);
-  h.ball(hot,.028,-.257,.343,.044,.02,.017);
-  for(const i of sides) h.ball(pal.edge,i*.236,-.177,.278,.073,.04,.033);
+  if(!pal.faction) {
+    // Bright petal tips over a team-colored corolla.
+    for(let j=0;j<8;j++){
+      const a=j*TAU/8;
+      const x=Math.cos(a),y=Math.sin(a);
+      h.ball(pal.base,x*.396,y*.401,-.064,.161,.227,.164,0,0,a-PI*.5,.033);
+      h.ball(w<0?hot:pal.accent,x*.445,y*.449,.041,.132,.161,.119,0,0,a-PI*.5);
+    }
+    h.ball(pal.base,0,0,0,.423,.427,.388,0,0,0,.043);
+    eye(h,0,.045,.279,.283,w<0?jade:hot,0,.13);
+    h.ball(ink,0,-.237,.327,.124,.061,.036);
+    for(const i of sides) h.line(milk,[.052*i,-.185,.357],[.052*i,-.239,.357],.029,0);
+    h.ball(hot,.028,-.257,.343,.044,.02,.017);
+    for(const i of sides) h.ball(pal.edge,i*.236,-.177,.278,.073,.04,.033);
+  } else face(model,pal,"sword");
   helmet(h,pal,"sword");
   // A crescent cutlass with a split flame tip on the second weapon upgrade.
   b.ball(pal.shade,-w*.323,.649,.209,.149,.184,.142,0,0,0,.027);
@@ -302,23 +64,25 @@ function flower(model,pal,w) {
 function rabbit(model,pal,w) {
   const {body:b,head:h,weapon:s,leg,ear}=model;
   shoes(leg,pal);overcoat(b,pal);
-  h.ball(pal.base,0,0,-.012,.439,.367,.337,0,0,0,.04);
-  h.ball(pal.accent,0,-.127,.149,.376,.214,.241);
-  h.ball(ink,0,-.165,.386,.137,.065,.041);
-  b.ball(pal.accent,-w*.271,.57,.221,.126,.15,.12);
-  for(const i of sides) {
-    eye(h,i*.184,.055,.253,.182,pal.base,i*.45,.155);
-    h.jewel(pal.base,.358*i,-.078,-.078,.161,.107,.292,.322,i*.3,0,.028);
-    h.ball(milk,i*.054,-.142,.427,.032,.051,.019);
-  }
-  h.ball(hot,0,-.083,.391,.054,.037,.039,0,0,0,.015);
+  if(!pal.faction) {
+    h.ball(pal.base,0,0,-.012,.439,.367,.337,0,0,0,.04);
+    h.ball(pal.accent,0,-.127,.149,.376,.214,.241);
+    h.ball(ink,0,-.165,.386,.137,.065,.041);
+    b.ball(pal.accent,-w*.271,.57,.221,.126,.15,.12);
+    for(const i of sides) {
+      eye(h,i*.184,.055,.253,.182,pal.base,i*.45,.155);
+      h.jewel(pal.base,.358*i,-.078,-.078,.161,.107,.292,.322,i*.3,0,.028);
+      h.ball(milk,i*.054,-.142,.427,.032,.051,.019);
+    }
+    h.ball(hot,0,-.083,.391,.054,.037,.039,0,0,0,.015);
+    b.ball(milk,0,.471,-.379,.151,.151,.151,0,0,0,.017);
+    // Fold the ears back at different angles so their flop reads at a distance.
+    ear.ball(pal.base,0,.239,-.088,.154,.364,.138,-.4,0,0,.028);
+    ear.ball(pal.accent,0,.237,.024,.105,.295,.053,-.396);
+    ear.ball(pal.base,0,.532,-.354,.157,.268,.142,-1.13,0,0,.026);
+    ear.ball(pal.accent,0,.588,-.423,.113,.183,.091,-1.133);
+  } else face(model,pal,"pike");
   helmet(h,pal,"pike");
-  b.ball(milk,0,.471,-.379,.151,.151,.151,0,0,0,.017);
-  // Fold the ears back at different angles so their flop reads at a distance.
-  ear.ball(pal.base,0,.239,-.088,.154,.364,.138,-.4,0,0,.028);
-  ear.ball(pal.accent,0,.237,.024,.105,.295,.053,-.396);
-  ear.ball(pal.base,0,.532,-.354,.157,.268,.142,-1.13,0,0,.026);
-  ear.ball(pal.accent,0,.588,-.423,.113,.183,.091,-1.133);
   for(let j=0;j<11;j++) {
     s.line(j%2?hot:milk,[0,-.749+j*.216,0],[0,-.749+(j+1)*.216,0],.057,.057,.015);
   }
@@ -365,17 +129,18 @@ function leafyHood(h,pal) {
 }
 function leafArcher(model,pal,w) {
   const {body:b,head:h,weapon:s,leg}=model;
-  shoes(leg,pal);overcoat(b,pal);
-  leafyHood(h,pal);
-  for(const i of sides) {
-    h.ball(pal.accent,i*.267,.187,.209,.089,.218,.061,.444,0,i*.358,.011);
-    h.ball(pal.light,i*.123,.226,.245,.089,.215,.061,.331,0,i*.309,.01);
-    h.ball(pal.base,i*.265,-.073,-.232,.154,.179,.31,.312,-i*.31,0,.038);
-    b.ball(pal.light,i*.236,.489,-.306,.158,.213,.162,.118,0,i*.131,.023);
-  }
-  h.ball(pal.base,0,.367,-.18,.128,.245,.097,-.673,.15,.137,.022);
-  h.ball(pal.accent,0,.472,-.264,.056,.121,.054,-.65);
-  helmet(h,pal,"bow");
+  shoes(leg,pal);overcoat(b,pal,false);
+  if(!pal.faction) {
+    leafyHood(h,pal);
+    for(const i of sides) {
+      h.ball(pal.accent,i*.267,.187,.209,.089,.218,.061,.444,0,i*.358,.011);
+      h.ball(pal.light,i*.123,.226,.245,.089,.215,.061,.331,0,i*.309,.01);
+      h.ball(pal.base,i*.265,-.073,-.232,.154,.179,.31,.312,-i*.31,0,.038);
+      b.ball(pal.light,i*.236,.489,-.306,.158,.213,.162,.118,0,i*.131,.023);
+    }
+    h.ball(pal.base,0,.367,-.18,.128,.245,.097,-.673,.15,.137,.022);
+    h.ball(pal.accent,0,.472,-.264,.056,.121,.054,-.65);
+  } else face(model,pal,"bow");
   b.line(pal.edge,[-w*.25,.37,-.243],[-w*.303,.922,-.331],.112,.126,.021);
   for(const i of sides) {
     b.line(sun,[-w*.301,.804,-.342],[-w*.35+i*.069,1.138,-.391],.025);
@@ -389,6 +154,7 @@ function leafArcher(model,pal,w) {
   s.jewel(pal.edge,0,0,.694,.082,.066,.191,0,0,0,.015);
   // A long, fanned quiver, a swept feather and an oversized recurved bow.
   // The golden bow has sun rays. Acid limbs turn into curling barbed leaves.
+  b.line(pal.shade,[w*.237,.583,.157],[w*.35,.699,.819],.091,.093,.019,W0);
   b.line(pal.enamel,[-w*.214,.417,-.236],[-w*.548,1.061,-.695],.193,.252,.027,W1);
   b.line(pal.shade,[w*.296,.677,.18],[w*.43,.722,.91],.103,.105,.018,W1);
   b.ball(pal.steel,w*.424,.737,.89,.132,.141,.176,0,0,0,.019,W1);
@@ -435,8 +201,7 @@ function leafArcher(model,pal,w) {
   }
 }
 
-function snail(model,pal,w) {
-  const {body:b,head:h,weapon:s,stalk,flail,scarf}=model;
+function shell({body:b,stalk},pal,w) {
   b.ball(pal.shade,0,.251,-.092,.481,.243,1.153,0,0,0,.046);
   b.ball(pal.base,0,.368,.072,.483,.325,1.06,0,0,0,.034);
   b.ball(pal.base,0,.669,.727,.412,.522,.398,.37,0,0,.035);
@@ -475,11 +240,19 @@ function snail(model,pal,w) {
   }
   stalk.curve(pal.shade,[[0,0,0],[0,.201,.051],[0,.374,.175]],.054,.016,0,4);
   eye(stalk,0,.43,.206,.188,pal.base,.12,.6);
+}
+
+function cavalry(model,pal,w) {
+  const {body:b,head:h,weapon:s,flail,scarf}=model;
+  if(pal.faction) steed(model,pal);
+  else shell(model,pal,w);
   b.ball(pal.shade,0,1.476,-.155,.373,.331,.338,.14,0,0,.025);
   b.ball(sun,0,1.624,-.18,.415,.152,.441,.11,0,0,.024);
-  leafyHood(h,{...pal,base:violet,shade:violet,accent:sun});
-  h.line(violet,[0,.266,-.04],[0,.64,-.443],.269,.087,.026);
-  h.ball(pal.accent,0,.666,-.469,.129,.113,.141,0,0,0,.02);
+  if(!pal.faction) {
+    leafyHood(h,{...pal,base:violet,shade:violet,accent:sun});
+    h.line(violet,[0,.266,-.04],[0,.64,-.443],.269,.087,.026);
+    h.ball(pal.accent,0,.666,-.469,.129,.113,.141,0,0,0,.02);
+  } else face(model,pal,"horse");
   helmet(h,pal,"horse");
   b.curve(pal.steel,[[-.428,.662,.717],[-.318,.865,.874],[0,.994,.931],
     [.318,.865,.874],[.428,.662,.717]],.118,.024,A1);
@@ -529,13 +302,6 @@ function snail(model,pal,w) {
   scarf.add(ribbon,matrix(-.074,-.064,-.053,1.186,1.394,1,quat(-.154,PI/2,0)),pal.enamel,.035,A1);
   scarf.add(ribbon,matrix(.022,-.04,-.095,1.249,1.413,.866,quat(.258,PI/2,0)),pal.gem,.037,A2);
   b.ball(pal.base,w*.327,1.493,.033,.183,.114,.293,.28);
-}
-
-function star(f,x,y,z,r,hue=sun,rotation=0,tier=0) {
-  f.jewel(hue,x,y,z,r,.235*r,r*.34,0,0,rotation,0,tier);
-  f.jewel(hue,x,y,z,r*.25,r,r*.37,0,0,rotation,0,tier);
-  f.jewel(hue,x,y,z,r*.66,r*.24,r*.31,0,0,rotation+PI*.25,0,tier);
-  f.jewel(hue,x,y,z,r*.26,r*.64,r*.32,0,0,rotation+PI*.25,0,tier);
 }
 
 function sage(model,pal,w) {
@@ -658,9 +424,9 @@ function mushroom(model,pal) {
   s.ball(sun,.255,.524,.194,.064);
 }
 
-function dragon(model) {
+function dragon(model,pal) {
   const {body:b,head:h,jaw,tail,fin,wingL,wingR}=model;
-  b.ball(jade,0,0,-.166,.663,.563,1.084,.139,0,0,.051);
+  b.ball(pal.base,0,0,-.166,.663,.563,1.084,.139,0,0,.051);
   b.ball(milk,0,-.221,.237,.566,.432,.881,.173);
   b.ball(jade,0,.314,.632,.542,.782,.652,.442,0,0,.055);
   b.ball(milk,0,.128,.89,.452,.586,.512,.407);
@@ -678,7 +444,7 @@ function dragon(model) {
     b.jewel(gold,i*.588,.413,.111,.244,.513,.272,-.674,0,-.517*i,.025,A2);
   }
   // A line of mobile vertebrae and a fan at the end of the tail.
-  tail.ball(jade,0,0,0,.513,.456,.584,0,0,0,.04);
+  tail.ball(pal.base,0,0,0,.513,.456,.584,0,0,0,.04);
   tail.ball(milk,0,-.134,0,.398,.342,.488);
   tail.ball(sun,0,.458,-.056,.116,.349,.19,-.61,0,0,.018);
   tail.line("#104997",[0,0,.143],[0,0,-.266],.547,.58,.043,A1);
@@ -718,11 +484,11 @@ function dragon(model) {
     h.jewel(alloy,.391*i,.124,.997,.249,.147,.432,.345,0,0,.026,A1);
     h.curve(sun,[[.596*i,.376,-.136],[.724*i,.692,-.513],[.974*i,.873,-.729]],.091,.026,A2,6);
   }
-  largeHelm(h,palettes[0],.694,.31,.684);
+  largeHelm(h,pal,.694,.31,.684);
   h.jewel(sun,0,.573,.083,.161,.111,.218,0,0,0,.014);
   for(const i of sides) {
     const f=i===1?wingR:wingL;
-    const stack=[milk,sun,mango,hot,"#c66cea",jade];
+    const stack=[milk,sun,mango,hot,"#c66cea",pal.base];
     for(let j=5;j>=0;j--) {
       // Offset feathers in overlapping tiers from the leading shoulder.
       const a=.941+j*.251,len=1.251-.045*j;
@@ -730,7 +496,7 @@ function dragon(model) {
       f.ball(stack[j],x,.176-j*.033,z,.376,.117,len+.168,.052,i*a,0,.05);
       f.ball(stack[(j+4)%6],x*.743,.235-j*.033,z*.748,.279,.107,len*.724,.056,i*a,0,.021);
     }
-    f.curve(jade,[[0,.074,0],[.826*i,.259,.479],[1.341*i,.325,.737],[2.211*i,.206,1.269]],.127,.038);
+    f.curve(pal.base,[[0,.074,0],[.826*i,.259,.479],[1.341*i,.325,.737],[2.211*i,.206,1.269]],.127,.038);
     f.curve(alloy,[[.112*i,.113,.11],[.826*i,.313,.483],[1.498*i,.338,.868],[2.286*i,.261,1.266]],.229,.031,A1,6);
     for(let j=0;j<3;j++) {
       const x=(.577+j*.466)*i,z=.221+j*.282;
@@ -743,7 +509,7 @@ function dragon(model) {
   }
 }
 
-function moth(model) {
+function moth(model,pal) {
   const {body:b,head:h,tail,wingL,wingR,feelers}=model;
   b.ball("#df3790",0,0,-.076,.577,.542,.882,0,0,0,.041);
   for(let j=0;j<9;j++){
@@ -751,7 +517,7 @@ function moth(model) {
     b.ball(j%2?"#ffe0c2":"#ffacc3",.484*Math.sin(a),.47*Math.cos(a),.427,.243,.221,.299,.127,0,0,.023);
   }
   for(const i of sides) {
-    b.ball(palettes[1].steel,i*.511,.149,.059,.207,.23,.401,.124,0,0,.021,A1);
+    b.ball(pal.steel,i*.511,.149,.059,.207,.23,.401,.124,0,0,.021,A1);
     b.jewel(sun,i*.558,.236,-.109,.151,.294,.147,-.596,0,-i*.534,.029,A2);
     b.curve(violet,[[.25*i,-.268,.107],[.613*i,-.654,.244],[.856*i,-.36,.54]],.079,.013);
     b.ball(hot,i*.855,-.336,.551,.154,.18,.171,0,0,0,.023);
@@ -766,7 +532,7 @@ function moth(model) {
   for(const i of sides) {
     eye(h,i*.416,.273,.539,.371,jade,i*.43,.441,true);
   }
-  largeHelm(h,palettes[1],.692,.284,.754);
+  largeHelm(h,pal,.692,.284,.754);
   h.ball(ink,0,-.069,.806,.101,.13,.042);
   h.ball(mango,0,-.101,.832,.072,.05,.032);
   h.ball(sun,0,.669,.466,.171,.163,.113,-.391,0,0,.017);
@@ -780,12 +546,12 @@ function moth(model) {
   tail.ball(hot,0,0,-.349,.476,.394,.633,0,0,0,.046);
   tail.ball(mango,0,0,-.766,.374,.343,.238,0,0,0,.022);
   tail.ball(hot,0,0,-.97,.267,.272,.412,0,0,0,.049);
-  tail.line(palettes[1].steel,[0,0,-.248],[0,0,-.543],.519,.537,.024,A1);
+  tail.line(pal.steel,[0,0,-.248],[0,0,-.543],.519,.537,.024,A1);
   tail.jewel(gold,0,.264,-.739,.285,.251,.619,.238,0,0,.033,A2);
 
   for(const i of sides) {
     const f=i===1?wingR:wingL;
-    f.curve(palettes[1].steel,[[.137*i,.224,.038],[.453*i,.259,.414],[.708*i,.194,.804],
+    f.curve(pal.steel,[[.137*i,.224,.038],[.453*i,.259,.414],[.708*i,.194,.804],
       [1.302*i,.135,1.332],[2.103*i,.126,1.483]],.163,.033,A1,6);
     for(let j=0;j<3;j++) {
       f.jewel(gold,(.696+j*.419)*i,.246+j*.037,.998+j*.234,.174,.157,.424,.231,.324*i,0,.026,A2);
@@ -797,12 +563,12 @@ function moth(model) {
       const z=j===1?.684:-.904;
       const length=j===1?1.538:1.36;
       const y=j===1?.053:-.093;
-      f.ball(palettes[1].enamel,x,y-.06,z,1.081,.146,length*1.186,0,a,0,.066,A1);
-      f.ball(palettes[1].steel,x,y-.033,z,1.011,.142,length*1.098,0,a,0,.038,A1);
+      f.ball(pal.enamel,x,y-.06,z,1.081,.146,length*1.186,0,a,0,.066,A1);
+      f.ball(pal.steel,x,y-.033,z,1.011,.142,length*1.098,0,a,0,.038,A1);
       f.jewel(gold,x*1.443,y+.062,z*1.696,.531,.169,1.215,.047,a,0,.036,A2);
       f.jewel(hot,x*1.446,y+.172,z*1.696,.372,.092,1.048,.057,a,0,.014,A2);
-      f.ball(hot,x,y,z,.883,.101,length,0,a,0,.062);
-      f.ball(jade,x,y+.046,z,.794,.089,length*.893,0,a);
+      f.ball(pal.base,x,y,z,.883,.101,length,0,a,0,.062);
+      f.ball(pal.side?jade:hot,x,y+.046,z,.794,.089,length*.893,0,a);
       f.ball(sun,x,y+.094,z,.697,.082,length*.803,0,a);
       for(let k=0;k<4;k++) {
         const dx=Math.sin(k*1.52)*.111;
@@ -820,71 +586,38 @@ function moth(model) {
   }
 }
 
-export function creature(side,type) {
-  const model={body:new Form()};
+
+export function creature(side,type,faction=side) {
+  const model={body:new Form()},pal={...palettes[side],faction,side};
   const make=(...parts)=>parts.forEach(k=>model[k]=new Form());
-  if(type==="dragon"||type==="moth") {
+  if(type==="jelly") {
+    make("thread");
+    jelly(model,pal);
+  } else if(type==="smith") {
+    make("head","leg","weapon");
+    smith(model,pal);
+  } else if(["dragon","moth","leviathan","phoenix"].includes(type)) {
     make("head","wingL","wingR","tail");
-    if(type==="dragon") { make("jaw","fin"); dragon(model) }
-    else {make("feelers");moth(model)}
+    if(type==="dragon" || type==="leviathan") make("jaw","fin");
+    if(type==="moth") make("feelers");
+    const draw={dragon,moth,leviathan,phoenix};
+    draw[type](model,pal);
   } else {
     make("head","weapon");
-    if(type==="horse") make("stalk","flail","scarf");
-    else make("leg");
-    if(type==="sword"||type==="pike"||type==="bow") {
-      make("cape");
-      mantle(model.cape,palettes[side]);
-      if(type!=="bow") {make("shield");shield(model.shield,palettes[side])}
+    if(type==="horse") {
+      make("flail","scarf");
+      if(faction===0) make("stalk");
+      else make("leg");
+    } else make("leg");
+    if(type==="sword"||type==="pike") {
+      make("cape","shield");
+      mantle(model.cape,pal);
+      shield(model.shield,pal);
     }
     if(type==="pike") make("ear");
     if(type==="sage") make("orb");
-    const draw={sword:flower,pike:rabbit,horse:snail,bow:leafArcher,sage,spore:mushroom};
-    draw[type](model,palettes[side],side?1:-1);
+    const draw={sword:flower,pike:rabbit,horse:cavalry,bow:leafArcher,sage,spore:mushroom};
+    draw[type](model,pal,side?1:-1);
   }
   return Object.fromEntries(Object.entries(model).map(([k,f])=>[k,f.finish()]));
-}
-
-// Reversed hull ink keeps a constant world weight under scene zoom. The
-// left-to-right cel ramp stays legible as the camera changes orientation.
-export function creaturePaint() {
-  return new T.ShaderMaterial({
-    uniforms:{time:{value:0}},
-    vertexShader:`
-      uniform float time;
-      attribute vec3 color;
-      attribute vec2 detail;
-      varying vec3 tint, face;
-      varying float ink;
-      void main(){
-        vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);
-        vec3 n=normalMatrix*mat3(instanceMatrix)*normal;
-        face=normalize(n);
-        ink=detail.x;
-        if(ink>0.) {
-          p.xyz+=n*ink*1.53;
-          p.z-=ink*1.21;
-        }
-        // The instance carries flash intensity and both equipment tiers.
-        float level=detail.y>2.5?instanceColor.z+2.:instanceColor.y;
-        bool hidden=detail.y<-1.5?level!=0.:detail.y<0.?level!=1.:level<detail.y;
-        gl_Position=hidden ? vec4(2.,2.,2.,1.) : projectionMatrix*p;
-        tint=mix(color,vec3(1.,.98,.75),instanceColor.x);
-        if(detail.y!=0. && detail.y>-1.5){
-          float glint=max(0.,sin(time*3.+p.x*2.-p.y*4.));
-          tint+=color*glint*glint*.54;
-        }
-      }`,
-    fragmentShader:`
-      varying vec3 tint,face;
-      varying float ink;
-      void main(){
-        vec3 n=normalize(face);
-        float l=dot(n,vec3(-.44,.72,.52));
-        float bright=mix(.08,.87,smoothstep(.0,.53,l))+.12*l;
-        vec3 shaded=mix(tint*vec3(.67,.44,.65)+vec3(.018,.0,.033),tint,bright);
-        shaded+=max(0.,l-.87)*.091;
-        gl_FragColor=vec4(ink>0.?vec3(.068,.007,.043):shaded,1.);
-        #include <colorspace_fragment>
-      }`
-  });
 }

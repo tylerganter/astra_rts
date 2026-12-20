@@ -57,7 +57,7 @@ function makeTower(parent,side) {
   return k.finish(parent);
 }
 
-export function outpost(scene,z) {
+export function outpost(scene,{x,z}) {
   const base=new Ink();
   base.drum(ink,0,-.16,0,1.29,.94,.53,12);
   base.drum("#8664a1",0,.13,0,1.14,1.26,.34,12);
@@ -82,7 +82,7 @@ export function outpost(scene,z) {
   frame.ring("#ffce71",0,2.12,0,1.12,.086,Math.PI/2);
   const scaffold=frame.finish(root);
   const animate=(time,site,portrait)=>{
-    root.position.set(0,0,postZ(z,portrait));
+    root.position.set(x,0,postZ(z,portrait));
     root.rotation.y=portrait?-Math.PI/2:0;
     const progress=site.built?1:site.remaining?1-site.remaining/TOWER.build:0;
     pole.visible=!(site.built||site.remaining);

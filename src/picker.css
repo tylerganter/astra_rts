@@ -1,0 +1,70 @@
+#setupBattle {right:var(--right);top:calc(var(--top) + var(--circle)*1.28);height:max(37px,calc(var(--circle)*.87));color:var(--ink);background:#8dffdf;font-size:clamp(14px,1.2vw,22px)}
+dialog:has(.choicePanel) {width:min(536px,95vw);padding:22px 20px 20px;max-height:95dvh}
+#menu:has(.choicePanel) h2 {margin:0 25px 13px}
+#menu:has(.choicePanel) h3 {font-size:17px;text-align:left;margin:14px 0 7px}
+.choicePanel .choices button {min-width:0;overflow:hidden;flex-direction:column;justify-content:flex-start;padding:0 0 7px;gap:5px;border-color:#774497}
+.choicePanel .choices button.chosen {background:#552673;border-color:var(--gold);box-shadow:0 3px #201138,inset 0 0 14px #fa82d654}
+.choicePanel .choices button.chosen:after {content:"✓";position:absolute;top:0;right:0;color:var(--ink);background:var(--gold);font:700 13px/18px var(--body);border-radius:0 0 0 12px;padding:0 4px 1px 5px}
+.choicePanel #realms button {padding:8px 0 6px;gap:5px}
+.choicePanel #realms button span {position:relative;width:min(88%,54px);aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 2px var(--ink)}
+.choicePanel #realms button strong {font-size:17px}
+.choicePanel #realms button[data-faction="2"] strong {color:#87e2ff}
+.choicePanel #realms button[data-faction="3"] strong {color:#ffa970}
+.choicePanel #mapChoices svg {width:100%;height:auto}
+.choicePanel #mapChoices strong {font:400 16px/1.1 var(--serif)}
+.choicePanel #stageInfo {display:flex;gap:10px;align-items:center;text-align:left;margin:14px 0 0;color:#ffceee;font-size:13.5px}
+.choicePanel #stageInfo strong {color:var(--gold)}
+.choicePanel #stageInfo p {margin:4px 0 0;font-size:14px;line-height:1.23}
+.signature {display:flex;flex:none}
+.signature .portrait {display:block;width:46px;aspect-ratio:1;border:2px solid var(--ink);border-radius:14px;transform:rotate(-6deg)}
+.signature .portrait+.portrait {transform:rotate(6deg);margin-left:-6px}
+#menu #mapInfo,#menu #description {line-height:1.25;text-align:left;margin:12px 0 0}
+.enemySetup {display:flex;align-items:center;gap:8px;margin-top:15px}
+.enemySetup label {font:400 17px var(--serif);color:var(--accent)}
+.enemySetup select {font:400 16px var(--serif);background:#26133f;color:var(--ivory);padding:0 7px;height:42px;border:2px solid #774497;border-radius:14px;cursor:pointer}
+.enemySetup #level {flex:1;gap:4px}
+.enemySetup #level button {font-size:14px;padding:0 5px}
+@media (max-width:490px) {
+  dialog:has(.choicePanel) {padding:19px 12px 15px}
+  .choicePanel .choices {gap:4px}
+  .choicePanel #realms button strong {font-size:15px}
+  .choicePanel #realms button span {width:min(75%,46px)}
+  .choicePanel #mapChoices strong {font-size:clamp(12px,3.45vw,15px)}
+  .signature .portrait {width:38px}
+  .choicePanel #stageInfo,.choicePanel #stageInfo p,#menu #mapInfo,#menu #description {font-size:13px}
+  .enemySetup {flex-wrap:wrap;gap:7px}
+  .enemySetup #level {flex-basis:100%}
+  .enemySetup select {flex:1;height:38px}
+  .enemySetup #level button {min-height:37px}
+}
+@media (max-height:640px) and (min-width:620px) {
+  dialog:has(#soloSetup) {width:min(820px,96vw);padding:15px}
+  #soloSetup #setupChoices .choicePanel {display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+  #soloSetup .choicePanel > :nth-child(n+4) {grid-column:2}
+  #soloSetup .choicePanel > :nth-child(4) {grid-row:1}
+  #soloSetup .choicePanel > :nth-child(5) {grid-row:2}
+  #soloSetup .choicePanel > :nth-child(6) {grid-row:3}
+  #menu #soloSetup h3 {margin:0 0 6px}
+  #menu #soloSetup h2 {margin-bottom:6px}
+  #menu #soloSetup #realms button span {width:41px}
+  #menu #soloSetup .choices strong {font-size:14px}
+  #menu #soloSetup .signature {display:none}
+  #menu #soloSetup #description {display:none}
+  #menu #soloSetup #stageInfo,#menu #soloSetup p {font-size:12px;line-height:1.2}
+  #soloSetup .enemySetup {margin-top:9px}
+  #soloSetup #start {margin-top:10px}
+}
+/* Before the first order the map chooser occupies the spellbook slot.
+   Selecting a squad, aiming or starting combat returns it to Powers. */
+#game:has(#setupBattle:not([hidden])) #powers {display:none}
+#game:has(#sitePanel:not([hidden])) #setupBattle {display:none}
+#game:has(#sitePanel:not([hidden])) #powers {display:flex}
+@media (max-width:360px) {
+  #setupBattle {padding-inline:.6em;font-size:13px}
+}
+
+@media (max-height:345px),(max-width:360px) and (max-height:570px) {
+  #setupBattle {height:36px;min-height:36px;padding:0 .74em;gap:4px}
+  #setupBattle span {display:none}
+  #setupBattle:after {content:attr(data-short)}
+}

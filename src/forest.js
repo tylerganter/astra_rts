@@ -203,7 +203,7 @@ function garland(g,a,b,out,rng) {
 
 // Scalloped shadows and pointed leaves between the trunks. Keep the margins
 // dark so the bright figures and the crossings have room to stand out.
-function undergrowth(scene,shade,rng) {
+function undergrowth(scene,shade,rng,map) {
   const g=new Grove();
   for(const s of [-1,1]) {
     shade(36*s,0,11,.85,39);
@@ -212,10 +212,10 @@ function undergrowth(scene,shade,rng) {
   for(let i=0;i<530;i++) {
     let x=rng()*78-39;
     const z=rng()*54-27;
-    if(Math.abs(x)<27.19 && Math.abs(z)<16.6 || shore(x,z)<.89) continue;
+    if(Math.abs(x)<27.19 && Math.abs(z)<16.6 || shore(x,z,map)<.89) continue;
     // Leave the approach to the keep clear when viewed from the west.
     if(x<-27 && Math.abs(z)<7) x-=4*(1-Math.abs(z)/8);
-    const h=height(x,z), r=1.28+rng()*2.13;
+    const h=height(x,z,map), r=1.28+rng()*2.13;
     const hue=color(["#2a1647","#351958","#2d2862","#20153e","#422068"][i%5]);
     const p=point(x,h-.28,z),a=rng()*PI;
     shade(x,z,r*1.94,.88);
@@ -228,9 +228,9 @@ function undergrowth(scene,shade,rng) {
   g.finish(scene);
 }
 
-export function forest(scene,shade) {
+export function forest(scene,shade,map) {
   const rng=randomStream(82366);
-  undergrowth(scene,shade,rng);
+  undergrowth(scene,shade,rng,map);
   function row(out,places,radius) {
     const g=new Grove();
     let previous;
@@ -238,13 +238,14 @@ export function forest(scene,shade) {
       const d=radius+rng()*.47;
       const x=out.x?out.x*d:along,z=out.z?out.z*d:along;
       shade(x,z,2.63,.76);
-      const hook=tree(g,point(x,height(x,z),z),5.72+rng()*1.37,rng()>.5?.89:-.88,out,rng);
+      const hook=tree(g,point(x,height(x,z,map),z),5.72+rng()*1.37,rng()>.5?.89:-.88,out,rng);
       if(previous && previous.distanceTo(hook)<9.84) garland(g,previous,hook,out,rng);
       previous=hook;
     }
     return g.finish(scene);
   }
-  const end=[-14.1,-7.3,-.67,6.42,13.8],side=[-21.4,-13.36,-5.89,6.42,14.72,22.24];
+  const end=[-14.1,-7.3,-.67,6.42,13.8];
+  const side=map.channels.length>1?[-21.4,-14.3,-2.7,2.7,14.3,21.4]:[-21.4,-13.36,-5.89,6.42,14.72,22.24];
   const west=row(point(-1,0,0),end,27.49);
   row(point(1,0,0),end,27.49);
   const north=row(point(0,0,-1),side,15.74);

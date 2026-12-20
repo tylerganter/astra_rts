@@ -189,7 +189,7 @@ test("static guests can capture and build a tower from a real squad order",()=>{
   const guest=startView(1,match.states()[1]),site=guest.towers[1];
   match.order(1,{kind:"order",ids:[guest.army(1)[0].id],point:{x:site.x,z:site.z}});
   const capture=until(match,(a,b)=>b.shrines[1][0]===1,"southern tower capture");
-  assert.deepEqual(capture[0].shrines,capture[1].shrines);
+  assert.deepEqual(capture[0].shrines.slice(0,4),capture[1].shrines.slice(0,4));
   match.order(0,{kind:"tower",index:1});
   match.order(1,{kind:"tower",index:1});
   const opening=match.states();
@@ -281,8 +281,9 @@ test("a guest can win a complete duel and both players can agree to a clean rema
     assert.deepEqual(s.queue,[]);
     assert.equal(s.rally,null);
     assert.equal(s.research,null);
-    assert.deepEqual(s.shrines.map(row=>row[0]),[null,null,0,1]);
-    assert.ok(s.shrines.every(row=>!row[2] && row[3]===0));
+    assert.deepEqual(s.shrines.slice(0,4).map(row=>row[0]),[null,null,null,null]);
+    assert.deepEqual(s.shrines.slice(4),[null,null]);
+    assert.ok(s.shrines.every(row=>!row?.length || !row[2] && row[3]===0));
     assert.equal(s.points,0);
     assert.deepEqual(s.powers,[]);
     assert.deepEqual(s.zones,[]);

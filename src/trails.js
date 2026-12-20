@@ -1,13 +1,39 @@
 import {randomStream,TAU} from "./geometry.js";
+import {DEFAULT_MAP} from "./maps.js";
 
 const {abs,min,max,hypot,sqrt,sin,cos}=Math;
 const ease=u=>u<0?0:u>1?1:u*u*(3-2*u);
 const blend=(a,b,w)=>a+(b-a)*w;
 const join=(a,b)=>min(a,b)-max(0,.67-abs(a-b))**2/.67*.25;
 
-// Distance along the normal, including at the sloping forks. The three
-// paths share a worn clearing as they arrive at a gate.
-export function trailDistance(x,z) {
+// Walkable land between the two rivers is wide enough for two outer
+// tracks and a diagonal shortcut. Each track flattens at the planks.
+function islandPaths(x,z,left,right) {
+  const span=right.x-right.edge-left.x-left.edge;
+  const t=max(0,min(1,(x-left.x-left.edge)/span));
+  const track=(start,end)=>{
+    const slope=(end-start)*6*t*(1-t)/span;
+    return abs(z-blend(start,end,ease(t)))/sqrt(1+slope*slope)+.36;
+  };
+  const [a,b]=left.lanes,[c,d]=right.lanes;
+  return max(abs(x)-span/2-.35,join(track(b.z,c.z),min(track(a.z,c.z),track(b.z,d.z))));
+}
+
+// Distance along the normal, including at the sloping forks.
+export function trailDistance(x,z,map=DEFAULT_MAP) {
+  if(map!==DEFAULT_MAP) {
+    const first=map.channels[0],last=map.channels.at(-1);
+    if(first!==last && abs(x)<last.x) return islandPaths(x,z,first,last);
+    const r=abs(x),bank=last.x+last.edge-.24,span=20.5-bank;
+    const t=max(0,min(1,(r-bank)/span)),side=x>0?1:-1;
+    const fork=(lane)=>{
+      const rise=lane.z*side;
+      const bend=.76*side*sin(6.28*t);
+      const slope=(-6*rise*t*(1-t)+4.77*side*cos(6.28*t))/span;
+      return abs(z-rise*(1-ease(t))-bend)/sqrt(1+slope*slope);
+    };
+    return max(join(fork(last.lanes[0]),fork(last.lanes[1]))+.18,r-20.5,bank-.38-r);
+  }
   const s=x<0?-1:1, r=abs(x), t=max(0,min(1,(r-4.34)/16.44));
   const c=(sin(t*6.28)*.93+.12*sin(t*10.58))*s;
   const dc=(5.84*cos(6.28*t)+1.27*cos(10.58*t))*s/16.44;
@@ -23,8 +49,8 @@ export function trailDistance(x,z) {
 
 // Layer damp umber, trampled loam and the darker half-buried edges under
 // the fern cover. The texture is painted once, shared by the map and field.
-export function soil(data,i,x,z,grain,noise) {
-  const d=trailDistance(x,z);
+export function soil(data,i,x,z,grain,noise,map) {
+  const d=trailDistance(x,z,map);
   if(d>3.22) return;
   const earth=noise(x*.68+z*.22,z*.84);
   const grit=noise(x*5.7,z*6.7);
@@ -50,7 +76,7 @@ export function soil(data,i,x,z,grain,noise) {
   data[i+2]=blend(blue,77+clay*.55+ridge+hollow*9,alpha);
 }
 
-export function forestLitter(c,shore) {
+export function forestLitter(c,shore,map) {
   c.save();
   c.globalAlpha=.62;
   const random=randomStream(47463);
@@ -70,14 +96,14 @@ export function forestLitter(c,shore) {
   }
   for(let i=0;i<6000;i++) {
     const x=44*random()-22,z=29*random()-14.5;
-    if(abs(x)<4.33 || shore(x,z)<.28) continue;
-    const d=trailDistance(x,z);
+    if(shore(x,z)<.28) continue;
+    const d=trailDistance(x,z,map);
     if(d>2.43) continue;
     const t=random()*TAU,w=random();
     if(d>1.44) {
       const r=.055+.108*random();
       if(w<.043 && d>1.71) {
-        const dx=trailDistance(x+.1,z)-d,dz=trailDistance(x,z+.1)-d;
+        const dx=trailDistance(x+.1,z,map)-d,dz=trailDistance(x,z+.1,map)-d;
         twig(x,z,Math.atan2(-dz,-dx)+.97*(random()-.5),.6+random()*.63);
       } else if(w<.46) {
         const tint=pick(["#234850","#285a55","#292c53","#38243d"]);

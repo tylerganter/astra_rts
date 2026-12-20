@@ -1,16 +1,16 @@
-import {Battle, DRAW, REALMS, TYPES, rosterFor} from "./battle.js";
+import {Battle, DRAW, REALMS} from "./battle.js";
 import {icon} from "./icons.js";
 import {openLobby} from "./lobby.js";
 import {getLanguage,setLanguage,t} from "./i18n.js";
-import {unitName,stageName} from "./terms.js";
+import {choicePanel,crestClass,mapName} from "./picker.js";
 import {guideBody} from "./guide.js";
 
 const $=id=>document.getElementById(id);
 const dismiss=id=>`<button class="dismiss round" id="${id}" aria-label="${id==="back"?t("Back","Indietro"):t("Close","Chiudi")}">${icon("close")}</button>`;
 const standard=(id,label,primary=false)=>`<button class="action${primary?" primary":""}" id="${id}">${label}</button>`;
-const crest=side=>`<span class="magic ${side?"wolf":"lion"}"></span>`;
+const crest=id=>`<span class="${crestClass(id)}"></span>`;
 const difficulties=()=>[t("Easy","Facile"),t("Normal","Normale"),t("Hard","Difficile")];
-const signature=side=>rosterFor(side).slice(TYPES.length);
+
 
 function show(game,markup,close,closeId="dismiss") {
   const m=game.menu;
@@ -29,22 +29,28 @@ function guide(game) {
   $("guideReturn").onclick=back;
 }
 
-function battleSetup(game) {
-  let {player,difficulty}=game.b;
-  show(game,`<h2>${t("New battle","Nuova battaglia")}</h2>
-    <h3>${t("Choose your faction","Scegli la tua fazione")}</h3>
-    <div class="choices" id="realms">${REALMS.map((name,i)=>{
-      const [support,beast]=signature(i);
-      return `<button><span class="courtArt" aria-hidden="true"></span><strong>${name}</strong><small>${unitName(support)} · ${unitName(beast)}</small></button>`;
-    }).join("")}</div>
-    <p id="stageInfo" aria-live="polite"></p>
-    <p class="dim">${t("Both sides recruit swordsmen, pikemen, cavalry and archers. Upgrade your castle to unlock your flying beast.",
-      "Entrambe le fazioni reclutano spadaccini, picchieri, cavalleria e arcieri. Potenzia il castello per sbloccare la creatura volante.")}</p>
-    <h3>${t("Enemy difficulty","Difficoltà dell’avversario")}</h3>
-    <div class="choices" id="level">${difficulties().map(name=>`<button>${name}</button>`).join("")}</div>
+export function battleSetup(game,direct=false) {
+  if(game.session) return;
+  const {b}=game;
+  let difficulty=b.difficulty, faction=b.factions[b.player], opponent=b.factions[b.enemy], map=b.mapId;
+  show(game,`<section id="soloSetup"><h2>${t("New battle","Nuova battaglia")}</h2>
+    <div id="setupChoices"></div>
+    <div class="enemySetup">
+      <label for="rival">${t("Opponent","Avversario")}</label>
+      <select id="rival">${REALMS.map((name,i)=>`<option value="${i}">${name}</option>`).join("")}</select>
+      <div class="choices" id="level" aria-label="${t("Difficulty","Difficoltà")}">${difficulties().map(name=>`<button>${name}</button>`).join("")}</div>
+    </div>
     <p class="dim" id="description"></p>
-    ${game.b.started&&game.b.winner===null?"<p>"+t("This will replace the current battle.","La battaglia in corso verrà sostituita.")+"</p>":""}
-    ${standard("start",icon("sword")+t("Start battle","Inizia la battaglia"),true)}`,()=>paused(game),"back");
+    ${b.started&&b.winner===null?"<p>"+t("This will replace the current battle.","La battaglia in corso verrà sostituita.")+"</p>":""}
+    ${standard("start",icon("sword")+t("Start battle","Inizia la battaglia"),true)}</section>`,
+    ()=>direct?game.menu.close():paused(game),"back");
+  const rival=$("rival");
+  rival.value=opponent;
+  rival.onchange=()=>{opponent=+rival.value};
+  $("setupChoices").append(choicePanel({faction,map,onFaction:id=>{
+    if(opponent===id && faction!==id) rival.value=opponent=faction;
+    faction=id;
+  },onMap:id=>map=id}));
   function choose(id,sel,fn) {
     const items=[...$(id).children];
     function pick(i) {
@@ -54,13 +60,6 @@ function battleSetup(game) {
     items.forEach((el,i)=>el.onclick=()=>pick(i));
     pick(sel);
   }
-  choose("realms",player,i=>{
-    player=i;
-    const name=stageName(i);
-    $("stageInfo").textContent=i
-      ? t(`Defend ${name} beneath the silver crystal arches.`,`Difendi la ${name} sotto gli archi di cristallo argentato.`)
-      : t(`Defend ${name} beneath the curling fern spires.`,`Difendi il ${name} tra le guglie di felci a spirale.`);
-  });
   choose("level",difficulty,i=>{
     difficulty=i;
     $("description").textContent=[
@@ -69,7 +68,12 @@ function battleSetup(game) {
       t("Expect early raids, enemy spells and bigger sieges.","Preparati a incursioni immediate, incantesimi e grandi assedi.")
     ][i];
   });
-  $("start").onclick=()=>game.reset(new Battle(player,difficulty));
+  $("start").onclick=()=>{
+    const player=faction%2;
+    const factions=player?[opponent,faction]:[faction,opponent];
+    game.reset(new Battle(player,difficulty,false,{map,factions}));
+    game.notify(mapName(map)+t(" · Scout for two hidden groves"," · Esplora per trovare due boschi nascosti"),3500);
+  };
 }
 
 function soundControls(game) {
@@ -93,7 +97,7 @@ export function paused(game,discovered=game.luce.enabled) {
   const close=()=>ended?finished(game,$("clock").textContent):game.menu.close();
   const state=ended?t("Battle over","Battaglia conclusa"):session?t("Live duel · Battle continues","Duello in corso · Senza pausa"):
     t("Battle paused","Partita in pausa");
-  const soloInfo=session?"":" · "+REALMS[b.player]+" · "+difficulties()[b.difficulty];
+  const soloInfo=session?"":" · "+REALMS[b.factions[b.player]]+" · "+difficulties()[b.difficulty];
   const again=()=>paused(game,discovered);
   show(game,`<section id="preferences" aria-labelledby="prefTitle">
     <h2 id="prefTitle">${t("Settings","Impostazioni")}</h2>
@@ -163,14 +167,14 @@ export function finished(game,time) {
   const tied=b.winner===DRAW, won=b.winner===b.player;
   const heading=tied?t("Draw","Pareggio"):won?t("Victory","Vittoria"):t("Defeat","Sconfitta");
   const result=tied?t("Both castles fell together.","I due castelli sono caduti insieme."):
-    REALMS[b.winner]+t(" controls the crossing."," controlla il guado.");
-  show(game,`<div class="round medallion">${tied?icon("sword"):crest(b.winner)}</div>
+    REALMS[b.factions[b.winner]]+t(" controls the crossing."," controlla il guado.");
+  show(game,`<div class="round medallion">${tied?icon("sword"):crest(b.factions[b.winner])}</div>
     <h2>${heading}</h2>
     <p>${result}</p>
     <p class="dim">${time} &nbsp; · &nbsp; ${tally}</p>
     ${standard("again",session?t("Rematch","Rivincita"):t("Play again","Gioca ancora"),true)}
     ${session?standard("leave",t("Back to solo","Torna alla partita in solitaria")):standard("settings",icon("gear")+t("Settings","Impostazioni"))}`);
-  $("again").onclick=()=>session?game.lobby.rematch():game.reset(new Battle(b.player,b.difficulty));
+  $("again").onclick=()=>session?game.lobby.rematch():game.reset(new Battle(b.player,b.difficulty,false,{map:b.mapId,factions:b.factions}));
   if(session) $("leave").onclick=()=>game.lobby.leave();
   else $("settings").onclick=()=>paused(game);
 }
@@ -180,7 +184,7 @@ export function multiplayer(game,fromSettings=false) {
   game.menu.oncancel=null;
   $("tip").hidden=true;
   game.lobby=openLobby({
-    side:solo.player,
+    side:solo.player,faction:solo.factions[solo.player],map:solo.mapId,
     onStart:(battle,session)=>game.reset(battle,session),
     onStatus:status=>{game.networkState=status},
     onLeave:reason=>{

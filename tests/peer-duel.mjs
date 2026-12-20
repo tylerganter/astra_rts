@@ -3,14 +3,20 @@
 // public signaling. Add LOCAL_ICE=1 on VPNs without NAT hairpinning to send
 // loopback candidates only. TABS=1 uses a shared browser for the two-tab path.
 // FULL=1 adds a siege through victory, then a two-vote rematch.
+// MATCHUP=mirror or MATCHUP=flanks checks a non-default map and pair of factions.
 import assert from "node:assert/strict";
 import {launchChrome,research,save,setRallyAndRefund,clearRally,verifyLiveSettings,verifyLockedPowers,verifyCombatPowers} from "./peer-browser.mjs";
 import {DUEL_VERSION} from "../src/network.js";
-import {ROSTER} from "../src/battle.js";
+import {ROSTER,rosterFor} from "../src/battle.js";
+import {MAPS} from "../src/maps.js";
 import {readFile,mkdir} from "node:fs/promises";
 import QRCode from "qrcode";
 
 const live=process.env.LIVE==="1",tabs=process.env.TABS==="1";
+const alternate=process.env.MATCHUP;
+const setup=alternate==="mirror"?{map:2,side:1,factions:[3,3]}:
+  alternate==="flanks"?{map:1,side:1,factions:[3,2]}:{map:0,side:0,factions:[0,1]};
+const guestSeat=1-setup.side;
 const localICE=!tabs && (!live || process.env.LOCAL_ICE==="1");
 const source=await readFile("blog/assets/bloom-vs-gloam.html","utf8");
 assert.ok(source.includes('id="commandDeck"'),"Rebuild the static game before testing peer duels");
@@ -127,7 +133,16 @@ async function phone(browser,width,height,context) {
       }
     };
     if (window.BroadcastChannel) window.BroadcastChannel=class extends BroadcastChannel {
-      constructor(name) { super(name);window.localChannels.push(name.startsWith("bg-data")?"data":"invite"); }
+      constructor(name) {
+        super(name);
+        const data=name.startsWith("bg-data");
+        window.localChannels.push(data?"data":"invite");
+        if (data) this.addEventListener("message",e=>{
+          const message=JSON.parse(e.data);
+          if(message.kind==="start") window.observations.initial=message.state;
+          if(message.kind==="frame") window.observations.latest=message;
+        });
+      }
     };
   },localICE);
   return p;
@@ -144,8 +159,16 @@ async function invite(p) {
   assert.match(await p.textContent("#lobby"),/PeerJS/);
   assert.match(await p.textContent("#lobby"),tabs?/your IP address/:/tuo indirizzo IP/);
   assert.match(await p.textContent("#lobbyGo"),tabs?/Create room/:/Crea stanza/);
+  if (alternate) {
+    await p.tap(`button[data-map="${setup.map}"]`);
+    await p.tap(`button[data-faction="${setup.factions[setup.side]}"]`);
+    await p.tap(`button[data-seat="${setup.side}"]`);
+  }
+  for (const [field,id] of Object.entries({map:setup.map,faction:setup.factions[setup.side],seat:setup.side}))
+    assert.equal(await p.getAttribute(`#lobby button[data-${field}="${id}"]`,"aria-pressed"),"true");
   assert.equal(sockets.size,0,"no signaling before explicit consent");
   assert.equal(signals.length,0);
+  if (!live) await p.screenshot({path:"test-output/peer-setup.png"});
   await p.tap("#lobbyGo");
   const qr=p.locator("#inviteQR");
   await qr.waitFor();
@@ -154,7 +177,11 @@ async function invite(p) {
   assert.match(await p.textContent(".inviteStatus"),tabs?/Waiting for your friend/:/In attesa del tuo amico/);
   const url=await p.inputValue("#inviteURL");
   assert.equal(url.split("#")[0],game);
-  assert.match(url,/#join=[a-f0-9]{48}$/);
+  const params=new URLSearchParams(new URL(url).hash.slice(1));
+  assert.match(params.get("join"),/^[a-f0-9]{48}$/);
+  assert.deepEqual([...params.keys()],["join","v","map"]);
+  assert.equal(params.get("map"),String(setup.map));
+  assert.equal(params.get("v"),String(DUEL_VERSION));
   const matrix=QRCode.create(url,{errorCorrectionLevel:"M"}).modules;
   const visible=await qr.evaluate(async(img,n)=>{
     await img.decode();
@@ -170,7 +197,7 @@ async function invite(p) {
   if(!live) await p.screenshot({path:"test-output/peer-invite.png"});
   return url;
 }
-try {
+async function runMatch() {
   await mkdir("test-output",{recursive:true});
   const a=await launch(), b=tabs?a:await launch();
   const shared=tabs?await a.newContext({hasTouch:true,isMobile:true}):null;
@@ -187,6 +214,10 @@ try {
   assert.equal(await guest.getAttribute("html","lang"),"en");
   assert.equal(await host.getAttribute("html","lang"),tabs?"en":"it");
   assert.match(await guest.textContent("#lobbyGo"),/Join battle/);
+  assert.ok((await guest.textContent("#lobby .mapReadout")).includes(MAPS[setup.map].name));
+  assert.equal(await guest.locator("#lobby button[data-map],#lobby button[data-seat]").count(),0);
+  if (alternate) await guest.tap(`#lobby button[data-faction="${setup.factions[guestSeat]}"]`);
+  assert.equal(await guest.getAttribute(`#lobby button[data-faction="${setup.factions[guestSeat]}"]`,"aria-pressed"),"true");
   assert.equal(requests.length,before+1,"a guest must opt in before connecting");
   assert.equal(requests.at(-1),game,"private invite fragment never reaches the HTTP server");
   if (!live) await guest.screenshot({path:"test-output/peer-join.png"});
@@ -198,19 +229,44 @@ try {
     assert.ok(signals.some(m=>m.type==="OFFER"));
     assert.ok(signals.some(m=>m.type==="ANSWER"));
     for(const p of pages)assert.ok((await p.evaluate(()=>rtcState)).includes("connected"));
-    const start=await guest.evaluate(()=>observations.initial);
-    assert.equal(start.version,DUEL_VERSION);
-    assert.deepEqual(start.shrines.map(s=>s[0]),[null,null,0,1]);
-    assert.deepEqual(start.powers,[]);
-    assert.equal(start.keeps[0],null);
-    assert.equal(start.units.length,1);
-    assert.equal(start.units[0][1],1);
   } else {
     assert.equal(signals.some(m=>m.type==="OFFER"),false);
   }
-  const privatePart=link.slice(-24);
+  const start=await guest.evaluate(()=>observations.initial);
+  assert.equal(start.version,DUEL_VERSION);
+  assert.equal(start.map,setup.map);
+  assert.deepEqual(start.factions,setup.factions);
+  assert.deepEqual(start.shrines.slice(0,4).map(s=>s[0]),[null,null,null,null]);
+  assert.deepEqual(start.shrines.slice(4),[null,null]);
+  assert.deepEqual(start.powers,[]);
+  assert.equal(start.keeps[setup.side],null);
+  assert.equal(start.units.length,1);
+  assert.equal(start.units[0][1],guestSeat);
+  const ticket=new URLSearchParams(new URL(link).hash.slice(1)).get("join");
+  const privatePart=ticket.slice(-24);
   assert.ok(!JSON.stringify(signals).includes(privatePart));
   for(const m of signals) assert.ok(["HEARTBEAT","OFFER","ANSWER","CANDIDATE"].includes(m.type));
+  if (alternate) {
+    for(const [page,seat] of [[host,setup.side],[guest,guestSeat]]) {
+      const roster=rosterFor(setup.factions[seat]);
+      for(const id of roster) assert.equal(await page.locator("#"+id).count(),1);
+      await page.tap("#"+roster[4]);
+      await page.waitForSelector("#"+roster[4]+".training");
+    }
+    if (!tabs) {
+      const connections=await guest.evaluate(()=>rtcState.filter(s=>s==="connected").length);
+      await guest.evaluate(()=>dataChannels.find(c=>c.readyState==="open").close());
+      await guest.waitForFunction(n=>rtcState.filter(s=>s==="connected").length>n,connections);
+    }
+    for(const page of [host,guest]) await page.waitForFunction(()=>document.querySelector("#squadCount").textContent==="2");
+    const final=await guest.evaluate(()=>observations.latest);
+    assert.deepEqual(final.factions,start.factions);
+    assert.equal(final.map,start.map);
+    assert.equal(final.units.at(-1)[2],rosterFor(setup.factions[guestSeat])[4]);
+    assert.deepEqual(errors,[]);
+    console.log("Duel setup, special recruits and map passed for",setup);
+    return;
+  }
   assert.equal(await guest.locator("#moth").count(),1);
   assert.equal(await host.locator("#dragon").count(),1);
   for(const p of pages) assert.equal(await p.textContent("#squadCount"),"1");
@@ -259,7 +315,12 @@ try {
       if (!tabs) {
         assert.equal(await outsider.textContent("#lobbyGo"),"Riprova");
         await outsider.goto("about:blank");
-        await outsider.goto(link.slice(0,-1)+(link.endsWith("f")?"e":"f"));
+        await outsider.goto(link.replace("&map="+setup.map,"&map=2"));
+        await outsider.tap("#lobbyGo");
+        await alert.waitFor();
+        assert.match(await alert.textContent(),/invito non è più valido/);
+        await outsider.goto("about:blank");
+        await outsider.goto(link.replace(ticket,ticket.slice(0,-1)+(ticket.endsWith("f")?"e":"f")));
         await outsider.tap("#lobbyGo");
         await alert.waitFor();
         assert.match(await alert.textContent(),/invito non è più valido/);
@@ -370,6 +431,9 @@ try {
   }
   assert.deepEqual(errors,[]);
   console.log("Both rosters, upgrade, independent spells, leave, return to solo passed.");
+}
+try {
+  await runMatch();
 } catch(e) {
   for(const page of pages){
     console.error(await page.evaluate(()=>({text:document.querySelector("#menu")?.textContent.slice(0,300),rtc:rtcState,ice:iceState,local:localChannels})).catch(()=>null));

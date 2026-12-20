@@ -4,8 +4,8 @@ import {showKeep,showEvent,showShot} from "./visibility.js";
 import {t} from "./i18n.js";
 import {weapons} from "./icons.js";
 import {TAU} from "./geometry.js";
-import {clamp, MAGIC, TOWER, SITE_INCOME, CASTLE_SIGHT, KEEP_HP, BUFF, ROSTER, waypoint, distance} from "./battle.js";
-import {floorAt,riverX} from "./land.js";
+import {clamp, MAGIC, TOWER, SITE_INCOME, CASTLE_SIGHT, KEEP_HP, BUFF, ROSTER, distance} from "./battle.js";
+import {floorAt,riverX,riverRadius} from "./land.js";
 import {projectile,impact,ailments} from "./missiles.js";
 import {drawPowers} from "./power-fx.js";
 
@@ -20,7 +20,8 @@ paths.gem=new Path2D("M12 0L20 12L12 24L4 12Z");
 const team=["#35efce","#ff5d9f"],deep=["#0f9185","#bc285e"],hi=["#acfff4","#ffafc9"];
 const gold="#ffd46b";
 const fine="#fff3c8";
-const friendlyPowers=new Set(["heal","scout","ward","siege"]);
+const friendlyPowers=new Set(["heal","scout","ward","siege","current","tidepool","kindle"]);
+const tall=new Set(["sage","jelly","smith"]);
 function circle(c,x,y,r,fill,edge,line=1) {
   c.beginPath();c.arc(x,y,r,0,TAU);
   if(fill){c.fillStyle=fill;c.fill()}
@@ -115,7 +116,6 @@ export class Overlay {
     this.panels=document.querySelectorAll("#resources, #upgrades, nav, #sitePanel, #atlas, #zoom, #spells, #powers");
     const observer=new ResizeObserver(()=>this.measureControls());
     for(const el of this.panels) observer.observe(el);
-    this.paintMap();
     this.resize();
   }
   measureControls() {
@@ -139,6 +139,7 @@ export class Overlay {
   }
   paintMap() {
     const c=this.miniGround.getContext("2d");
+    this.backdrop=this.w.map;
     const m=this.w.map.width/100;
     c.drawImage(this.w.map,22*m,31*m,56*m,38*m,0,0,408,270);
     c.fillStyle="#22134744";c.fillRect(0,0,408,270);
@@ -148,19 +149,27 @@ export class Overlay {
       if(x>19 && x<389 && y>26 && y<241) continue;
       circle(c,x,y,rand(i*16)*10+2,i%4?"#261640":"#503073");
     }
-    for(let i=0;i<270;i++) {
-      const z=i/270*38-19,x=204+riverX(z)*7;
-      c.fillStyle="#38dde3";c.fillRect(x-16,i,32,1);
-      c.fillStyle="#5530af";c.fillRect(x-10,i,21,1);
+    const sx=408/56,sy=270/38;
+    for(const channel of this.w.terrain.channels) {
+      for(let i=0;i<270;i++) {
+        const z=i/sy-19,x=204+riverX(z,channel)*sx,r=riverRadius(z,channel)*sx;
+        c.fillStyle="#38dde3";c.fillRect(x-r,i,r*2,1);
+        c.fillStyle="#5530af";c.fillRect(x-r*.66,i,r*1.32,1);
+      }
+      for(const lane of channel.lanes) {
+        c.fillStyle=lane.main?"#ffdd9a":"#f38bc5";
+        c.fillRect(204+(channel.x-channel.edge)*sx,135+lane.z*sy-7,channel.width*sx,14);
+      }
     }
-    for(let y of [52,135,218]) {c.fillStyle="#f38bc5";c.fillRect(176,y-7,59,14)}
     const fade=c.createRadialGradient(204,135,60,204,135,226);
     fade.addColorStop(0,"#06121912");fade.addColorStop(1,"#06131c8a");
     c.fillStyle=fade;c.fillRect(0,0,408,270);
   }
   minimap(b,selected) {
     if (!this.map.offsetWidth) return;
+    if(this.backdrop!==this.w.map) this.paintMap();
     const c=this.map.getContext("2d"), sx=408/56,sy=270/38;
+    c.save();
     c.drawImage(this.miniGround,0,0);
     // The fog itself uses Battle.vision below, including Lantern Sight.
     // Give its caster a matching footprint and countdown on the small map.
@@ -181,7 +190,13 @@ export class Overlay {
       sprite(c,"keep",x,134,30,"#fff0bf");
     }
     for(const s of b.towers) {
+      if(!b.knownSite(s)) continue;
       const x=204+s.x*sx,y=135+s.z*sy;
+      if(!b.siteVisible(b.player,s)) {
+        circle(c,x,y,14,ink,"#cfc0e8",2);
+        text(c,"?",x,y+8,"#f2defd",23);
+        continue;
+      }
       if(s.grove) {
         groveCoin(c,s,x,y,15);
         continue;
@@ -206,6 +221,7 @@ export class Overlay {
       c.strokeStyle="#fff2ce";c.lineWidth=2;
       c.strokeRect(204+tl.x*sx,135+tl.z*sy,(br.x-tl.x)*sx,(br.z-tl.z)*sy);
     }
+    c.restore();
   }
   makeMarkers(b,selected,time=0,people) {
     this.battle=b;
@@ -214,12 +230,12 @@ export class Overlay {
     const keeps=b.keeps.filter(k=>showKeep(b,k)).map(k=>keepMarker(k,w,s));
     for(const u of b.units) {
       if(!b.visible(b.player,u)) continue;
-      const y0=ROSTER[u.type].flying?1.89:u.type==="sage"? .73:floorAt(u.x,u.z);
+      const y0=ROSTER[u.type].flying?1.89:tall.has(u.type)?.73:floorAt(u.x,u.z,b.map);
       const [x,y]=w.screen(u.x,u.z,y0+.79);
       ailments(c,w,u,x,y,time);
       const r=Math.max(this.compact?9.25:0,12.8*s);
       const zLift=w.portrait && u.side===1?1:-1;
-      const offset=(ROSTER[u.type].flying?2.5:u.type==="horse"||u.type==="sage"?1.87:1.57)*w.ppu;
+      const offset=(ROSTER[u.type].flying?2.5:u.type==="horse"||tall.has(u.type)?1.87:1.57)*w.ppu;
       const by=y+zLift*(offset+r*1.65);
       list.push({u,x,y,r,by,offset,zLift,selected:selected.has(u),anchor:x,
         world:w,people:people?.get(u)?.points,size:Math.max(13,w.ppu*(ROSTER[u.type].flying?2.14:1.34))});
@@ -306,6 +322,7 @@ export class Overlay {
     const mark=this.siteMarks.find(m=>Math.hypot(x-m.x,y-m.y)<=Math.max(pad,m.r+4));
     if(mark) return mark.site;
     return b.towers.find(s=>{
+      if(!b.knownSite(s)) return false;
       const [tx,ty]=w.screen(...siteAnchor(s,w.portrait),s.grove?FRUIT_HEIGHT:2.14);
       const [mx,my]=w.screen(s.x,s.z,.24);
       return Math.min(Math.hypot(x-tx,y-ty),Math.hypot(x-mx,y-my))<Math.max(pad,1.34*w.ppu);
@@ -327,9 +344,11 @@ export class Overlay {
       c.restore();
     };
     for(const u of b.vision(b.player)) reveal(...w.screen(u.x,u.z,.3),w.ppu*u.r,w.sine);
-    // Groves and flags are public objectives. Castles use the same fog as troops.
+    // Out-of-sight groves stay shrouded after discovery.
     c.globalAlpha=.87;
-    for(const u of b.towers) reveal(...w.screen(...siteAnchor(u,w.portrait),1.71),w.ppu*2.55,.98,.54);
+    for(const u of b.towers) if(b.siteVisible(b.player,u)) {
+      reveal(...w.screen(...siteAnchor(u,w.portrait),1.71),w.ppu*2.55,.98,.54);
+    }
     c.restore();
     this.c.drawImage(mask,0,0,w.width,w.height);
   }
@@ -377,8 +396,8 @@ export class Overlay {
     this.updateHover(selected,time);
     const u=this.hovered;
     if(!u) return;
-    const c=this.c,w=this.w,own=u.side===b.player;
-    const color=own?"#fff780":u.side===null?gold:"#ffb7a4";
+    const c=this.c,w=this.w,side=u.type?u.side:b.siteOwner(u),own=side===b.player;
+    const color=own?"#fff780":side===null?gold:"#ffb7a4";
     if(u.type) {
       const m=this.markers.find(m=>m.u===u);
       if(!m) return;
@@ -393,13 +412,14 @@ export class Overlay {
     const {x,y}=this.pointer;
     const label=u.type==="keep" ? own?t("Upgrades","Potenziamenti"):
       selected.size?t("Attack","Attacca"):t("Castle health","Salute del castello"):
+      !b.siteVisible(b.player,u)?t("Scout grove","Esplora il bosco"):
       u.grove ? !own && selected.size?t("Capture grove · +","Conquista il bosco · +")+SITE_INCOME+t(" gold/s"," oro/s"):groveName(u):
       own ? u.built?t("Tower range","Gittata della torre"):u.remaining?t("Construction","Costruzione"):
         u.contested?t("Contested","Contesa"):t("Build tower","Costruisci torre"):
       !selected.size?t("Bridge info","Info sul ponte"):u.built?t("Dismantle","Demolisci"):t("Capture","Conquista");
     actionLabel(c,w,x,y<64?y+38:y-32,label,color);
   }
-  orders(selected,time) {
+  orders(b,selected,time) {
     // One squad exposes its actual attack radius or route to the next order.
     if(selected.size!==1) return;
     const u=selected.values().next().value;
@@ -418,13 +438,13 @@ export class Overlay {
       if(distance(u,goal)>1.6) {
         c.beginPath();c.moveTo(x,y);
         let p=u;
-        for(let i=0;i<6 && p!==goal;i++) {
-          const next=waypoint(p,goal,u.type);
+        for(let i=0;i<10 && p!==goal;i++) {
+          const next=b.nav.waypoint(p,goal,u.type);
           if(distance(p,next)<.01) break;
           p=next;
-          c.lineTo(...w.screen(p.x,p.z,floorAt(p.x,p.z)+.12));
+          c.lineTo(...w.screen(p.x,p.z,floorAt(p.x,p.z,b.map)+.12));
         }
-        const [gx,gy]=w.screen(goal.x,goal.z,floorAt(goal.x,goal.z)+.12);
+        const [gx,gy]=w.screen(goal.x,goal.z,floorAt(goal.x,goal.z,b.map)+.12);
         const color=u.order.target?"#ffce8b":"#ffffcf";
         c.lineCap="round";c.lineWidth=2;c.setLineDash([1.4,7]);
         c.lineDashOffset=-time*14;c.strokeStyle=color;c.stroke();
@@ -474,13 +494,20 @@ export class Overlay {
     this.siteMarks=[];
     this.postMarks=[];
     for(const site of b.towers) {
-      const {side,progress,remaining,contested,built}=site;
+      if(!b.knownSite(site)) continue;
       const [x,y]=w.screen(site.x,site.z,.45);
       const [fx,fy]=w.screen(...siteAnchor(site,w.portrait),site.grove?FRUIT_HEIGHT:3.43);
       const r=clamp(w.ppu*.85,11,19);
       // Reserve a badge-free spot on every pennant and tower, including
       // contested sites without a plus sign or construction countdown.
       this.postMarks.push({x:fx,y:fy,r:Math.max(r,1.08*w.ppu)});
+      if(!b.siteVisible(b.player,site)) {
+        const [mx,my]=this.siteMark(site,fx,fy,r);
+        circle(c,mx,my,r,ink,"#cfc0e8",1.8);
+        text(c,"?",mx,my+r*.55,"#f2defd",Math.round(r*1.5));
+        continue;
+      }
+      const {side,progress,remaining,contested,built}=site;
       const turning=Math.abs(progress)>0 && Math.abs(progress)<1;
       if(turning || contested) {
         const extent=w.ppu*TOWER.radius;
@@ -537,7 +564,7 @@ export class Overlay {
     drawPowers(c,w,b,time,aim,cursor);
     const point=b.rallies[b.player];
     if(point) {
-      const [x,y]=w.screen(point.x,point.z,floorAt(point.x,point.z)+.19);
+      const [x,y]=w.screen(point.x,point.z,floorAt(point.x,point.z,b.map)+.19);
       const size=clamp(w.ppu*1.28,16,30);
       c.save();
       c.translate(x,y);
@@ -551,7 +578,7 @@ export class Overlay {
       c.restore();
     }
     this.sites(b,aim);
-    if(!aim) this.orders(selected,time);
+    if(!aim) this.orders(b,selected,time);
     for(const k of b.keeps) if(showKeep(b,k)) this.siege(k,time);
     for(const s of b.shots) {
       if(!showShot(b,s)) continue;
@@ -611,8 +638,8 @@ export class Overlay {
     for(const u of b.units) {
       if(u.side!==side || u.hp<=0) continue;
       if(id==="arrow" && u.type!=="bow") continue;
-      if(id==="weapon" && !["sword","pike","horse"].includes(u.type)) continue;
-      const [x,y]=w.screen(u.x,u.z,ROSTER[u.type].flying?2.64:floorAt(u.x,u.z)+.65);
+      if(id==="weapon" && !["sword","pike","horse","smith"].includes(u.type)) continue;
+      const [x,y]=w.screen(u.x,u.z,ROSTER[u.type].flying?2.64:floorAt(u.x,u.z,b.map)+.65);
       const radius=w.ppu*(1.21+.53*f);
       c.globalAlpha=.81*Math.sin(Math.PI*f);
       for(let i=0;i<6;i++) {

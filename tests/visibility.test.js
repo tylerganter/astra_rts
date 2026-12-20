@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {Battle,ROSTER,direction} from "../src/battle.js";
+import {Battle,direction} from "../src/battle.js";
 import {showKeep,showShot,showEvent} from "../src/visibility.js";
 
 for(const side of [0,1]) {
@@ -22,10 +22,10 @@ for(const side of [0,1]) {
       assert.equal(showEvent(b,{kind:"upgrade",side:foe,...point}),false);
     };
     visible(false);
-    scout.x=keep.x-direction(side)*(ROSTER.sword.sight+2);
+    scout.x=keep.x-direction(side)*(b.sight(scout)+2);
     assert.equal(b.visible(side,point),false,"the wall is closer than the center");
     visible(true);
-    scout.x=0;
+    scout.x=-direction(side);
     visible(false);
     b.winner=foe;
     visible(false);

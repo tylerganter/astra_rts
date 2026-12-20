@@ -70,6 +70,8 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   assert.match(Buffer.from(qr.split(",")[1],"base64").toString(),/<svg/);
   globalThis.location=new URL(url);
   assert.equal(joinCode(),code);
+  assert.equal(location.searchParams.get("map"),"0");
+  assert.equal(location.searchParams.get("v"),String(DUEL_VERSION));
   assert.equal(await probeServer(),true);
   const invitation=await fetch(url);
   assert.equal(invitation.status,200);
@@ -92,7 +94,9 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
     assert.deepEqual(b.rallies,[null,null]);
     assert.ok(b.units.every(u=>b.visible(b.player,u)));
     assert.equal(b.gold[b.enemy],null);
-    assert.deepEqual(b.towers.map(s=>s.side),[null,null,0,1]);
+    assert.deepEqual(b.towers.map(s=>s.side),[null,null,null,null,null,null]);
+    assert.equal(b.mapId,0);
+    assert.deepEqual(b.factions,[0,1]);
     assert.deepEqual(b.powers,[[],[]]);
     assert.deepEqual(b.points,[0,0]);
   }
@@ -286,8 +290,8 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   assert.equal(errors.length,2,"only invalid code and third player saw an error");
 });
 
-test("an abandoned room expires and releases the other player",async t=>{
-  const server=createGameServer({reconnectMs:120});
+test("map and faction choices cannot be forged or switched on resume, and abandoned rooms expire",async t=>{
+  const server=createGameServer({reconnectMs:500});
   server.listen(0,"127.0.0.1");
   await once(server,"listening");
   const origin="http://127.0.0.1:"+server.address().port;
@@ -306,13 +310,37 @@ test("an abandoned room expires and releases the other player",async t=>{
     await until(()=>inbox.length,"room response");
     return {socket,inbox};
   }
-  const host=await enter({kind:"host",side:0});
+  const options={kind:"host",side:1,map:2,faction:3};
+  for(const invalid of [{side:2},{faction:"2"},{map:"1"},{map:3},{map:null},{faction:4},{faction:{id:0}}]) {
+    const rejected=await enter({...options,...invalid});
+    assert.equal(rejected.inbox[0].kind,"error");
+  }
+  const host=await enter(options);
   const code=host.inbox[0].code;
+  const params=new URL(host.inbox[0].links[0].url).searchParams;
+  assert.equal(params.get("map"),"2");
+  assert.equal(params.has("faction"),false);
   const old=await enter({kind:"join",code,version:DUEL_VERSION-1});
   assert.match(old.inbox[0].message,/different versions/);
-  const guest=await enter({kind:"join",code});
-  assert.equal(guest.inbox[0].side,1);
+  for (const invalid of [{map:0},{map:null},{faction:-1},{faction:[1]},{faction:"3"},{faction:undefined}]) {
+    const rejected=await enter({kind:"join",code,map:2,faction:3,...invalid});
+    assert.equal(rejected.inbox[0].kind,"error");
+  }
+  const guest=await enter({kind:"join",code,map:2,faction:3,side:1,factions:[2,1]});
+  assert.equal(guest.inbox[0].side,0);
+  const verify=async client=>{
+    const first=()=>client.inbox.find(m=>m.kind==="start");
+    await until(first,"mirror match started");
+    assert.deepEqual(first().state.factions,[3,3]);
+    assert.equal(first().state.map,2);
+  };
+  await verify(host);
+  await verify(guest);
+  const token=guest.inbox[0].token;
   guest.socket.terminate();
+  const revived=await enter({kind:"resume",code,token,map:1,faction:0,side:1});
+  await verify(revived);
+  revived.socket.terminate();
   await until(()=>host.inbox.some(m=>m.kind==="leave"),"expired player");
   const newcomer=await enter({kind:"join",code});
   assert.equal(newcomer.inbox[0].kind,"error");
