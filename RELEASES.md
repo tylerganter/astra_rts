@@ -1,10 +1,24 @@
 # Bloom vs Gloam releases
 
+## V3.1.0 · Battle setup and a static preview
+
+Choose a map, faction, opponent and difficulty, then press **Start battle**. The clock waits for your first order. **Play a friend** brings your choices into the lobby. An invite still opens the join screen directly.
+
+The [post](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/) links to the [full game](https://tylerganter.com/blog/assets/bloom-vs-gloam.html) through the yellow button and a 1920 × 1033 screenshot. The screenshot at `assets/images/bloom-vs-gloam-battle.webp` shows Bloom and Gloam at 05:30 on Prism Crossing. Scripted orders drove both armies in a V3.0.2 match.
+
+| Source tag | Local game commit | Blog commit on main |
+| --- | --- | --- |
+| v3.1.0 | `9b9e21b4e7e5bf18a91cd40ed9141e77e6ccdddb` | `9a240abe71acb7d877cbb00209405be367a24b80` |
+
+The published HTML has SHA-256 `8b5a886b5ba1ca96dce88f21d343f4c34c10ee61db1425ba37cb12aee45062d9`.
+
+To restore V3.0.2 and its embedded game, check for later edits and restore both `assets/bloom-vs-gloam.html` and `_posts/2026-12-19-a-few-prompts-and-an-rts.md` from blog commit `0bf0aa5123106087b379f825b2b5159c764f9247`. To keep the screenshot, restore only the HTML file. The local tags `v3` and `v3.0.2` still identify that release.
+
 ## V3 · Four armies and three maps
 
 [Play V3](https://tylerganter.com/blog/assets/bloom-vs-gloam.html) · [Play V2](https://tylerganter.com/blog/assets/bloom-vs-gloam-v2.html) · [Play V1](https://tylerganter.com/blog/assets/bloom-vs-gloam-v1.html) · [Blog post](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/)
 
-Choose **Map & faction** before the first order, or **Settings → New battle** later. Bloom, Gloam, Tide and Cinder each have six units and four signature powers. All six sites open neutral, including the nearest grove. Search the amber mushrooms for two hidden groves. Armor leaves archers at 158 HP. See the [field guide](README.md) and [scouting results](BALANCE.md).
+In V3.0.x, choose **Map & faction** before the first order, or **Settings → New battle** later. Bloom, Gloam, Tide and Cinder each have six units and four signature powers. All six sites open neutral, including the nearest grove. Search the amber mushrooms for two hidden groves. Armor leaves archers at 158 HP. See the [field guide](README.md) and [scouting results](BALANCE.md).
 
 | Release | Local game commit | Blog commit on main |
 | --- | --- | --- |
