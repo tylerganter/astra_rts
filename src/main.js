@@ -309,6 +309,7 @@ class Game {
   }
   tap(x,y,{shift,touch,button,pick,siteOwner}) {
     const {b}=this;
+    if(b.spectating) return;
     const priorTap=this.lastTap;
     this.lastTap=null;
     if(this.aim) {

@@ -11,7 +11,13 @@ const put=(element,value)=>{if(element.textContent!==value) element.textContent=
 // deck to tap a tower past the cavalry without clipping the outer flag.
 export const postZ=(z,portrait)=>z+(portrait?(Math.sign(z)||1)*2.25:-1.83);
 export const FRUIT_HEIGHT=2.56;
-export const groveAnchor=({x,z},portrait)=>portrait?[x+1.73,z]:[x-.86,z-1.3];
+export const groveAnchor=({x,z,home},portrait)=>{
+  if(portrait) return [x+1.73,z];
+  // From a northern gate, move the coin past the front rank. The
+  // underlying capture position and its radius stay fixed.
+  if(home!==undefined && z<0) return [x+(x>0?-1:1)*2,z+1.36];
+  return [x-.86,z-1.3];
+};
 export const siteAnchor=(site,portrait)=>site.grove?groveAnchor(site,portrait):[site.x,postZ(site.z,portrait)];
 const rate=site=>site.contested?t("Income paused","Entrate sospese"):"+"+SITE_INCOME+t(" gold/s"," oro/s");
 export const groveName=site=>t("Gold grove","Bosco d’oro")+" · "+rate(site);

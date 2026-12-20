@@ -13,7 +13,7 @@
     "playwright-core": "^1.56.1"
   },
   "name": "wildwave-rts",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
@@ -29,6 +29,7 @@
     "watch": "node watch.mjs",
     "look": "node tests/look.mjs",
     "test:peer": "node tests/peer-duel.mjs",
+    "test:gates": "node tests/ffa-gates.mjs",
     "test:ffa": "node tests/ffa-play.mjs",
     "balance:ffa": "node tests/balance-ffa.mjs",
     "test:rooms": "node tests/rooms.mjs",

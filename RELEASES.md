@@ -1,10 +1,14 @@
 # Bloom vs Gloam releases
 
+## V4.0.1 · Clear gates
+
+The first blog release of the free-for-all includes a touch fix. The northern castle, starting squad and first gold grove have separate tap targets in landscape. Spectators can pan without receiving troop orders.
+
 ## V4.0.0 · Free-for-all
 
 Choose Sunspire Delta for three commanders or Echo Basin for four. Each map supports solo play, human rooms and a mix of humans and bots. One QR link admits all guests. The last castle wins. Eliminated commanders can watch the surviving armies until the battle ends.
 
-The source tag is `v4.0.0`. Multiplayer protocol 12 requires the same version on every device. Refresh old tabs and create a fresh room after updating. The V3.4.0 blog commit below is the rollback point for a two-player game.
+The source tag `v4.0.0` points to `3921d66ff22c037485c6b804cc5e4c59aa46a927`. Multiplayer protocol 12 requires the same version on every device. Refresh old tabs and create a fresh room after updating. The V3.4.0 blog commit below is the rollback point for a two-player game.
 
 ## V3.4.0 · Sunstone Mesa and the Watch Jelly
 

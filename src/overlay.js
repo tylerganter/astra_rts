@@ -97,6 +97,13 @@ function keepMarker(u,w,s) {
   const width=Math.round(91*s);
   const rank=Math.round((u.max-KEEP_HP)/BUFF.castle);
   let [bx,by]=w.screen(u.x,u.z+4.96+.19*rank);
+  if(!w.portrait && w.terrain.players>2 && u.z<0) {
+    // A northern gate opens toward the viewer. Leave the approach clear
+    // for its army and keep the health badge below the nearest bridge.
+    const outer=Math.sign(u.x)||-1;
+    bx=x+outer*(3.9*w.ppu+width*.5);
+    by=w.screen(u.x,u.z+3.24+.35*rank)[1];
+  }
   if(w.portrait) {
     const shift=(4.86+.38*rank)*w.ppu+width/2+9;
     // On a rotated four-corner map, put the bar toward the outer
@@ -382,6 +389,10 @@ export class Overlay {
               (Math.abs(hpY-site.y)<site.r+barH && Math.abs(x-site.x)<barW/2+site.r)) cost+=450;
           }
           for(const k of keeps) {
+            // A direct badge tap outranks the model underneath. Protect the
+            // actual gate as well as its health bar, especially in landscape.
+            if(b.multi && Math.abs(x-k.x)<4*w.ppu+barW*.5 &&
+              y>k.y-w.ppu*5-r && y<k.y+w.ppu*3.6+r) cost+=110;
             if(x+barW/2+4>k.bx-k.r-12*s && x-barW/2-4<k.bar.x+k.r && Math.abs(y-k.by)<step) cost+=120;
           }
           for(let j=0;j<i;j++) {

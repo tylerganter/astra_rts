@@ -120,6 +120,7 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:blog -- /path/to/blog/_site` | Both screenshots, deferred game loading and both play links on the built Jekyll post |
 | `npm run test:published` | Both links on the live site, favicon, localization, Luce, queue and refund |
 | `npm run test:rooms` | Full and mixed lobbies on WebRTC, local tabs and LAN |
+| `npm run test:gates` | Castle, sword badge and grove taps at all seven free-for-all starts |
 | `npm run test:ffa` | Mobile room setup, targeting, spectator controls, final scores and rematch |
 | `npm run test:colors` | Markers, shroud and 40 squads across four seats |
 | `npm run balance:ffa` | Rotate all distinct lineups and both layouts on Normal and Hard |
