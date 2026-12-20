@@ -13,7 +13,7 @@
     "playwright-core": "^1.56.1"
   },
   "name": "wildwave-rts",
-  "version": "5.1.0",
+  "version": "5.1.1",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

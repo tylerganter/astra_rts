@@ -37,12 +37,16 @@ try {
     const preview=await checkPreview(p,game,width,"live");
     assert.equal(await p.locator("figcaption em").innerText(),"Battle of Dawnford, nearly one-shot");
     const photo=p.locator(".dawnford-original img");
-    // The original screenshot can start below the lazy-loading threshold.
-    await photo.evaluate(img=>{img.loading="eager"});
+    // Leave native lazy loading intact. Scrolling can replace an in-flight
+    // request while Chromium is decoding it. Wait for the painted image.
     await photo.scrollIntoViewIfNeeded();
-    assert.deepEqual(await photo.evaluate(async el=>{
-      await el.decode();return [el.naturalWidth,el.naturalHeight];
-    }),[1440,900]);
+    await p.waitForFunction(async()=>{
+      const img=document.querySelector(".dawnford-original img");
+      if(!img?.complete || !img.naturalWidth)return false;
+      try { await img.decode();return img.isConnected; }
+      catch { return false; }
+    });
+    assert.deepEqual(await photo.evaluate(el=>[el.naturalWidth,el.naturalHeight]),[1440,900]);
     await enterGame(p,preview,game,act);
     await p.locator("#supply")[act]();
     await p.locator("#setRally").waitFor();

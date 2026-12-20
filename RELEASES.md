@@ -1,6 +1,12 @@
 # Bloom vs Gloam releases
 
+## V5.1.1 · Crossing the line
+
+A squad can advance past friendly sentries on Hold to claim a neutral flag or finish a capture after a breach. The sentries stay in formation. The blog preview now shows Briar and Vesper fighting at the crossing with seven cards in the deck.
+
 ## V5.1.0 · A place to fall back
+
+Game commit `4c009f836336ad3501452949cb041127afa326a3` and blog commit `e250df8a571f9d1dd6e87386fca309294c53bcfc` are the rollback point before the formation fix.
 
 Watchtowers now have 360 HP, fire stronger bolts and heal wounded squads after four quiet seconds. Tap a tower to check its range and recovery area. Normal and Hard opponents can pull back to safety. A breached guard or tower breaks apart before the site can be claimed.
 

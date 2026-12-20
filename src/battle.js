@@ -1019,6 +1019,19 @@ export class Battle {
         const fileSize=this.nav.fileSize(a);
         let size=fileSize+(3.12-fileSize)*clamp((margin-.8)/2.6,0,1);
         if (d>size) continue;
+        // Held allies can seal a narrow crossing. A neutral flag is a
+        // ground order, a hostile one is a site target. Let a stalled squad
+        // through without displacing sentries or ending on top of them.
+        if (a.hold!==b.hold) {
+          const mover=a.hold?b:a, guard=a.hold?a:b, order=mover.order;
+          if (mover.moving && order && (!mover.target || mover.target===order.target) &&
+              (mover.stalled>=.5 || order.passUntil>this.time) &&
+              (order.target?.type==="site" || (!order.target && distance(guard,order)>size))) {
+            // Renew on contact, since the first free step resets stalled.
+            order.passUntil=this.time+.12;
+            continue;
+          }
+        }
         const bias=a.hold!==b.hold ? (a.hold ? 0 : 1) : .5;
         const dx=d?(a.x-b.x)/d:direction(a.side), dz=d?(a.z-b.z)/d:0;
         const az=a.z,bz=b.z;

@@ -18,5 +18,5 @@
   a.bloom-preview:hover, a.bloom-preview:focus-visible { outline: 3px solid #fff273; outline-offset: 3px; }
 </style>
 <a class="bloom-preview" href="{{ '/assets/bloom-vs-gloam.html' | relative_url }}" aria-label="Play the full game">
-  <img src="{{ '/assets/images/bloom-vs-gloam-battle.webp' | relative_url }}" width="1920" height="1033" alt="A Sun dragon breathes fire over the rainbow bridge as Bloom and Gloam clash beneath a falling meteor.">
+  <img src="{{ '/assets/images/bloom-vs-gloam-battle.webp' | relative_url }}" width="1920" height="1033" alt="Briar heals Bloom’s troops as Vesper’s crescent blades sweep the far bank. A dragon breathes fire over the rainbow bridge beside a watchtower.">
 </a>

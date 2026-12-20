@@ -30,7 +30,7 @@ I gave a few agents a handful of short prompts, mostly to test GPT-6.3 Astra in 
   .dawnford-original figcaption { font-size: .92em; text-align: center; }
 </style>
 <a class="bloom-preview" href="{{ '/assets/bloom-vs-gloam.html' | relative_url }}" aria-label="Play the full game">
-  <img src="{{ '/assets/images/bloom-vs-gloam-battle.webp' | relative_url }}" width="1920" height="1033" alt="A Sun dragon breathes fire over the rainbow bridge as Bloom and Gloam clash beneath a falling meteor.">
+  <img src="{{ '/assets/images/bloom-vs-gloam-battle.webp' | relative_url }}" width="1920" height="1033" alt="Briar heals Bloom’s troops as Vesper’s crescent blades sweep the far bank. A dragon breathes fire over the rainbow bridge beside a watchtower.">
 </a>
 
 <figure class="dawnford-original">

@@ -78,42 +78,50 @@ async function run({width,height,grove,flag,bridge,enemy}){
     let n=0,marched=false,best=1,last="",spells=0;
     const mix=["bow","sword","bow","pike","bow","sword"];
     const until=Date.now()+270000;
-    while(!await over()){
-      assert.ok(Date.now()<until,"Match stalled at "+await read("#clock"));
-      const army=+await read("#squadCount");
-      const level=Number(await hero.getAttribute("data-level"));
-      const mode=await hero.getAttribute("data-mode");
-      if(last!==mode || level>best){
-        await log(mode+" L"+level+", "+army+" squads, "+await read("#income"));
-        if(level>best && best===1)await shot("promotion");
-        last=mode;best=Math.max(best,level);
-      }
-      if(await ui("#powers.ready").isVisible()){
-        await press("#powers");
-        const name=["heal","meteor","stampede","solar"][spells];
-        await press('[data-learn="'+name+'"]');spells++;
-        await press("#"+name);
-        await when("#aim");
-        await land(spells===1?bridge:enemy);
-        await when("#"+name+".cooling",4000);
-        await log("Cast "+name);
-      }
-      if(await over())break;
-      if(mode==="fallen"){
-        if(await ui("#briar:not(.queued,.poor)").isVisible())await callHero();
-      }else{
-        const next="#"+mix[n%mix.length];
-        if(await ui(next+":not(.poor)").isVisible()){
-          await press(next);n++;
+    // A final hit can end the battle in between reading the HUD and
+    // pressing the next control, including while the powers menu opens.
+    try {
+      while(!await over()){
+        assert.ok(Date.now()<until,"Match stalled at "+await read("#clock"));
+        const army=+await read("#squadCount");
+        const level=Number(await hero.getAttribute("data-level"));
+        const mode=await hero.getAttribute("data-mode");
+        if(last!==mode || level>best){
+          await log(mode+" L"+level+", "+army+" squads, "+await read("#income"));
+          if(level>best && best===1)await shot("promotion");
+          last=mode;best=Math.max(best,level);
         }
+        if(await ui("#powers.ready").isVisible()){
+          await press("#powers");
+          if(await over())break;
+          const name=["heal","meteor","stampede","solar"][spells];
+          await press('[data-learn="'+name+'"]');spells++;
+          await press("#"+name);
+          await when("#aim");
+          await land(spells===1?bridge:enemy);
+          await when("#"+name+".cooling",4000);
+          await log("Cast "+name);
+        }
+        if(await over())break;
+        if(mode==="fallen"){
+          if(await ui("#briar:not(.queued,.poor)").isVisible())await callHero();
+        }else{
+          const next="#"+mix[n%mix.length];
+          if(await ui(next+":not(.poor)").isVisible()){
+            await press(next);n++;
+          }
+        }
+        if(army>=4 || (marched && army>0)){
+          await selectAll();
+          if(await ui("#attack").isVisible())await press("#attack");
+          if(!marched)await log("Attack keep with "+army+" squads");
+          marched=true;
+        }
+        await p.waitForTimeout(1600);
       }
-      if(army>=4 || (marched && army>0)){
-        await selectAll();
-        if(await ui("#attack").isVisible())await press("#attack");
-        if(!marched)await log("Attack keep with "+army+" squads");
-        marched=true;
-      }
-      await p.waitForTimeout(1600);
+    }catch(error){
+      if(error.name!=="TimeoutError" || !await over())throw error;
+      await log("Battle ended during a command");
     }
     await shot("result");
     const outcome=await read("#menu h2"),stats=await read("#menu .dim");
