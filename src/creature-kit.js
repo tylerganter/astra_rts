@@ -2,6 +2,7 @@
 // part bakes down to one indexed geometry, including its reversed ink shell.
 import {SEAT_COLORS} from "./team-colors.js";
 import * as T from "three";
+import {mergeVertices} from "three/addons/utils/BufferGeometryUtils.js";
 
 const PI=Math.PI, TAU=2*PI, sides=[-1,1];
 const dark="#301039",ink="#481239", violet="#8647bb", milk="#ffefc7",
@@ -22,8 +23,12 @@ export const dune={
   mulberry:"#54214b",clay:"#be5050",ochre:"#ea8538",sand:"#ffce84",
   brass:"#ffb72e",turquoise:"#47daca",patina:"#116e80"
 };
-const sphere=new T.SphereGeometry(1,8,6), bean=new T.SphereGeometry(1,7,4);
-const pebble=new T.SphereGeometry(1,6,3), globe=new T.SphereGeometry(1,12,8);
+// The cel shader has no textures. Weld the unused UV seams and poles once
+// per shared primitive, before copying it into hundreds of animated joints.
+const solid=g=>mergeVertices(g.deleteAttribute("uv"),1e-6);
+const orb=(w,h)=>solid(new T.SphereGeometry(1,w,h));
+const sphere=orb(8,6), bean=orb(7,4), smooth=orb(10,6);
+const pebble=orb(6,3), globe=orb(12,8);
 const prism=new T.OctahedronGeometry(1), cache=new Map();
 const origin=new T.Vector3(),scale=new T.Vector3(),axis=new T.Vector3(),normal=new T.Vector3();
 const up=new T.Vector3(0,1,0),q=new T.Quaternion(),v=new T.Vector3(),euler=new T.Euler(),mat=new T.Matrix4(),normals=new T.Matrix3(),color=new T.Color();
@@ -45,7 +50,7 @@ class Form {
     draw();
     this.frame=old;
   }
-  add(geo,m,paint,stroke=0,tier=0) {
+  add(geo,m,paint,stroke=0,tier=0,fill=0) {
     const {position,normal:n,color:paintStops}=geo.attributes, count=position.count,index=geo.index;
     if(tier&&!this.gear.has(tier)) this.gear.set(tier,[]);
     const indices=tier?this.gear.get(tier):this.i;
@@ -53,14 +58,22 @@ class Form {
     normals.getNormalMatrix(m);color.set(paint);
     for(let outline=0;outline<=(stroke?1:0);outline++) {
       const start=this.p.length/3;
+      const effect=T.DataUtils.toHalfFloat(outline?stroke:fill),rank=T.DataUtils.toHalfFloat(tier);
       for(let j=0;j<count;j++){
-        v.fromBufferAttribute(position,j).applyMatrix4(m);
-        normal.fromBufferAttribute(n,j).applyMatrix3(normals).normalize();
-        this.p.push(v.x,v.y,v.z);
-        this.n.push(normal.x,normal.y,normal.z);
-        if(paintStops) color.fromBufferAttribute(paintStops,j);
-        this.c.push(color.r,color.g,color.b);
-        this.fx.push(outline?stroke:0,tier);
+        if(outline) {
+          const k=(start-count+j)*3;
+          this.p.push(this.p[k],this.p[k+1],this.p[k+2]);
+          this.n.push(this.n[k],this.n[k+1],this.n[k+2]);
+          this.c.push(this.c[k],this.c[k+1],this.c[k+2]);
+        } else {
+          v.fromBufferAttribute(position,j).applyMatrix4(m);
+          normal.fromBufferAttribute(n,j).applyMatrix3(normals).normalize();
+          this.p.push(v.x,v.y,v.z);
+          this.n.push(Math.round(normal.x*32767),Math.round(normal.y*32767),Math.round(normal.z*32767));
+          if(paintStops) color.fromBufferAttribute(paintStops,j);
+          this.c.push(Math.round(color.r*32767),Math.round(color.g*32767),Math.round(color.b*32767));
+        }
+        this.fx.push(effect,rank);
       }
       for(let j=0;j<(index?index.count:count);j+=3) {
         const a=index?index.getX(j):j,b=index?index.getX(j+1):j+1,c=index?index.getX(j+2):j+2;
@@ -72,6 +85,11 @@ class Form {
     const r=Math.max(w,h,d), shape=r>.62?globe:r>.28?sphere:r>.14?bean:pebble;
     this.add(shape,matrix(x,y,z,w,h,d,quat(pitch,yaw,roll)),p,stroke,tier);
   }
+  // Use this for the large outer silhouette. Tiny details stay on the
+  // cheaper bean and pebble primitives.
+  round(p,x,y,z,w,h,d,pitch=0,yaw=0,roll=0,stroke=0,tier=0) {
+    this.add(smooth,matrix(x,y,z,w,h,d,quat(pitch,yaw,roll)),p,stroke,tier);
+  }
   jewel(p,x,y,z,w,h,d,pitch=0,yaw=0,roll=0,stroke=0,tier=0) {
     this.add(prism,matrix(x,y,z,w,h,d,quat(pitch,yaw,roll)),p,stroke,tier);
   }
@@ -79,7 +97,7 @@ class Form {
     const ratio=rt/r;
     const capless=ratio===1&&r<=.07;
     const key=capless?"shaft":ratio;
-    if(!cache.has(key)) cache.set(key,new T.CylinderGeometry(ratio,1,1,6,1,capless));
+    if(!cache.has(key)) cache.set(key,solid(new T.CylinderGeometry(ratio,1,1,6,1,capless)));
     axis.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
     const len=axis.length();
     if(!len) return;
@@ -92,8 +110,8 @@ class Form {
   }
   // A tapered lock of flame, coral or silk. Sweep an ellipse along the
   // artist's spine, with one radius and optional color stop at each knot.
-  // Six vertices per loop, baked into the joint alongside the other shapes.
-  sweep(points,face,depth,stroke=0,tier=0) {
+  // Four or six vertices per loop, baked into the joint with the other shapes.
+  sweep(points,face,depth,stroke=0,tier=0,count=6) {
     const g=new T.BufferGeometry(),p=[],indices=[],colors=[];
     const side=new T.Vector3(),top=new T.Vector3(),front=new T.Vector3(...face);
     for(let k=0;k<points.length;k++) {
@@ -102,19 +120,19 @@ class Form {
       side.crossVectors(front,axis).normalize();
       top.crossVectors(axis,side);
       if(hue) color.set(hue);
-      for(let j=0;j<6;j++) {
-        const a=j*PI/3;
+      for(let j=0;j<count;j++) {
+        const a=j*TAU/count;
         v.set(x,y,z).addScaledVector(side,Math.cos(a)*r).addScaledVector(top,Math.sin(a)*depth*r);
         p.push(v.x,v.y,v.z);
         colors.push(color.r,color.g,color.b);
         if(k) {
-          const a=(k-1)*6+j,b=(k-1)*6+(j+1)%6;
-          indices.push(a,b,a+6,b,b+6,a+6);
+          const a=(k-1)*count+j,b=(k-1)*count+(j+1)%count;
+          indices.push(a,b,a+count,b,b+count,a+count);
         }
       }
     }
-    const n=(points.length-1)*6;
-    for(let j=1;j<5;j++) indices.push(0,j+1,j,n,n+j,n+j+1);
+    const n=(points.length-1)*count;
+    for(let j=1;j<count-1;j++) indices.push(0,j+1,j,n,n+j,n+j+1);
     g.setIndex(indices);
     g.setAttribute("position",new T.Float32BufferAttribute(p,3));
     g.setAttribute("color",new T.Float32BufferAttribute(colors,3));
@@ -135,9 +153,11 @@ class Form {
     }
     g.setIndex(indices);
     g.setAttribute("position",new T.Float32BufferAttribute(this.p,3));
-    g.setAttribute("normal",new T.Float32BufferAttribute(this.n,3));
-    g.setAttribute("color",new T.Float32BufferAttribute(this.c,3));
-    g.setAttribute("detail",new T.Float32BufferAttribute(this.fx,2));
+    // Color may encode a signed local eye normal. Keep positions at full
+    // precision and pack the other attributes into 16-bit components.
+    g.setAttribute("normal",new T.Int16BufferAttribute(this.n,3,true));
+    g.setAttribute("color",new T.Int16BufferAttribute(this.c,3,true));
+    g.setAttribute("detail",new T.Float16BufferAttribute(this.fx,2));
     return g;
   }
 }
@@ -161,33 +181,51 @@ export function equip(g,rank) {
   g.drawRange.count=offset;
 }
 
-// Forward and upward-facing eyes keep expressions legible from the game camera.
+// Each eye is a single lens. Store its local normal in the color slot
+// and a pupil style in the unused negative range of the ink attribute.
+// This keeps the rings smooth up close without layering little spheres.
+const lenses=[orb(10,5),orb(12,7)];
+for(const lens of lenses) lens.setAttribute("color",lens.getAttribute("normal"));
 function eye(f,x,y,z,r,iris,turn=0,up=.4,star=false) {
-  f.group(x,y,z,turn,-up,0,()=>{
-    f.ball(milk,0,0,0,r,r*1.04,r*.74,0,0,0,r*.13);
-    f.ball("#ff3969",0,.074*r,r*.47,r*.822,r*.829,r*.365);
-    f.ball(sun,0,.092*r,r*.616,r*.716,r*.752,r*.354);
-    f.ball(iris,0,.122*r,r*.761,r*.571,r*.598,r*.313);
-    if(!star) f.ball(dark,0,.131*r,r*.918,r*.332,r*.368,r*.196);
-    f.ball("#ffffff",-r*.174,r*.232,r*1.067,r*.124);
-    if(star) {
-      f.jewel(sun,.07*r,0,r*1.091,r*.456,r*.136,r*.061);
-      f.jewel(sun,.07*r,0,r*1.091,r*.132,r*.47,r*.065);
-    }
-  });
+  const lens=lenses[r>.25?1:0];
+  const style=star?-2:iris===sun?-3:-1;
+  f.add(lens,matrix(x,y,z,r,r*1.04,r*.912,quat(-up,turn)),milk,r*.086,0,style);
+}
+function ringEye(f,x,y,z,r,turn=0,up=.2) {
+  eye(f,x,y,z,r,jade,turn,up);
 }
 
-// Concentric bands of ink match the Tide and Dune portraits. Offsetting
-// each smaller pupil upward makes the gaze visible from a tilted camera.
-function ringEye(f,x,y,z,r,turn=0,up=.2) {
-  f.group(x,y,z,turn,-up,0,()=>{
-    f.ball(milk,0,0,0,r,r*1.04,.824*r,0,0,0,.145*r);
-    f.ball("#ff3984",0,.123*r,.521*r,.793*r,.819*r,.421*r);
-    f.ball(sun,0,.159*r,.682*r,.658*r,.699*r,.369*r);
-    f.ball("#25e7ab",0,.22*r,.808*r,.492*r,.522*r,.326*r);
-    f.ball("#76258e",0,.263*r,.979*r,.289*r,.301*r,.208*r);
-    if(r>.217) f.ball(pearl,-r*.122,r*.387,r*1.105,r*.09);
+// A bent petal with a broad middle and a sharp, lifted tip. The gradient
+// follows its length, so the light edges read even in a tight formation.
+export function frond(f,root,middle,tip,r,base,edge,front=[0,1,0],stroke=.016,tier=0) {
+  f.sweep([[...root,.28*r,base],[...middle,r,base],
+    [...middle.map((x,i)=>x*.45+tip[i]*.55),r*.67,edge],[...tip,.035*r,edge]],
+    front,.47,stroke,tier,4);
+}
+
+// Circular cross sections, from the underside to the crown. Offsetting
+// the center of successive rings makes a cap curl to one side.
+export function cap(f,rings,depth=.88,stroke=.028) {
+  const g=new T.BufferGeometry(),p=[],indices=[],hues=[];
+  const count=16;
+  rings.forEach(([x,y,z,r,paint],k)=>{
+    color.set(paint);
+    for(let j=0;j<count;j++) {
+      const a=j*TAU/count;
+      p.push(x+Math.sin(a)*r,y,z+Math.cos(a)*r*depth);
+      hues.push(color.r,color.g,color.b);
+      if(k) {
+        const i=(k-1)*count+j,b=(k-1)*count+(j+1)%count;
+        indices.push(i,b,i+count,b,b+count,i+count);
+      }
+    }
   });
+  g.setIndex(indices);
+  g.setAttribute("position",new T.Float32BufferAttribute(p,3));
+  g.setAttribute("color",new T.Float32BufferAttribute(hues,3));
+  g.computeVertexNormals();
+  f.add(g,mat.identity(),rings[0][4],stroke);
+  g.dispose();
 }
 
 function shoes(leg,pal) {
@@ -350,21 +388,24 @@ export function creaturePaint() {
       attribute vec3 color;
       attribute vec2 detail;
       varying vec3 tint, face;
-      varying float ink;
+      varying float ink,flash;
       void main(){
         vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);
         vec3 n=normalMatrix*mat3(instanceMatrix)*normal;
         face=normalize(n);
         ink=detail.x;
         if(ink>0.) {
-          p.xyz+=n*ink*1.53;
-          p.z-=ink*1.21;
+          // Spread the silhouette in the view plane. A small depth bias
+          // lets the line survive where adjacent parts overlap.
+          p.xy+=n.xy*(ink*1.53+.01);
+          p.z-=.25*ink;
         }
         // The instance carries flash intensity and both equipment tiers.
         float level=detail.y>2.5?instanceColor.z+2.:instanceColor.y;
         bool hidden=detail.y<-1.5?level!=0.:detail.y<0.?level!=1.:level<detail.y;
         gl_Position=hidden ? vec4(2.,2.,2.,1.) : projectionMatrix*p;
-        tint=mix(color,vec3(1.,.98,.75),instanceColor.x);
+        flash=instanceColor.x;
+        tint=color;
         if(detail.y!=0. && detail.y>-1.5){
           float glint=max(0.,sin(time*3.+p.x*2.-p.y*4.));
           tint+=color*glint*glint*.54;
@@ -372,14 +413,52 @@ export function creaturePaint() {
       }`,
     fragmentShader:`
       varying vec3 tint,face;
-      varying float ink;
-      void main(){
+      varying float ink,flash;
+      const vec3 plum=vec3(.051,.005,.044);
+      vec3 irisPaint(vec3 lens) {
+        // Spherical distance keeps paint on the front, even on eye stalks.
+        vec3 q=normalize(lens)-vec3(.075,.213,.974);
+        float d=length(q);
+        float feather=clamp(.53*fwidth(d),.013,.18);
+        if(ink < -2.5) {
+          vec3 hue=mix(vec3(.99,.129,.058),vec3(1.,.895,.035),smoothstep(.415-feather,.415+feather,d));
+          return mix(vec3(1.),hue,smoothstep(.107-feather,.107+feather,length(q-vec3(-.162,.18,-.06))));
+        }
+        vec3 hue=vec3(1.,.855,.577);
+        hue=mix(vec3(1.,.048,.246),hue,smoothstep(.83-feather,.83+feather,d));
+        hue=mix(vec3(1.,.868,.075),hue,smoothstep(.638-feather,.638+feather,d));
+        hue=mix(vec3(.014,.86,.452),hue,smoothstep(.461-feather,.461+feather,d));
+        float pupil=d-.312;
+        vec3 center=vec3(.227,.024,.236);
+        if(ink < -1.5) {
+          vec2 a=abs(q.xy);
+          pupil=max(max(a.x,a.y)+1.52*min(a.x,a.y)-.397,d-.45);
+          center=vec3(1.,.865,.057);
+        }
+        hue=mix(center,hue,smoothstep(-feather,feather,pupil));
+        float gleam=length(q-vec3(-.177,.232,-.079));
+        hue=mix(vec3(1.),hue,smoothstep(.107-feather,.107+feather,gleam));
+        return mix(hue,plum,smoothstep(1.27-feather,1.27+feather,d));
+      }
+      vec3 surfacePaint(){
         vec3 n=normalize(face);
         float l=dot(n,vec3(-.44,.72,.52));
-        float bright=mix(.08,.87,smoothstep(.0,.53,l))+.12*l;
-        vec3 shaded=mix(tint*vec3(.67,.44,.65)+vec3(.018,.0,.033),tint,bright);
+        float bright=mix(.08,.93,smoothstep(.02,.446,l))+.072*l;
+        vec3 paint=mix(ink<0. ? irisPaint(tint) : tint,vec3(1.,.98,.75),flash);
+        vec3 shaded=mix(paint*vec3(.67,.44,.65)+vec3(.018,.0,.033),paint,bright);
         shaded+=max(0.,l-.87)*.091;
-        gl_FragColor=vec4(ink>0.?vec3(.068,.007,.043):shaded,1.);
+
+        // Surface ink supplements the hull where rounded pieces overlap.
+        // Leave flat blade faces and subpixel details uninked.
+        float bend=fwidth(n.z);
+        float broad=smoothstep(.002,.021,bend)*(1.-smoothstep(.23,.61,bend));
+        float lift=max(0.,.37-abs(n.z-.515))*max(0.,n.y-.46*n.x);
+        shaded+=vec3(.118,.048,.12)*lift*broad;
+        float rim=1.-smoothstep(.17,.405,abs(n.z));
+        return mix(shaded,plum,.964*rim*broad);
+      }
+      void main(){
+        gl_FragColor=vec4(ink>0.?plum:surfacePaint(),1.);
         #include <colorspace_fragment>
       }`
   });

@@ -34,7 +34,7 @@ class Game {
     try {this.music=localStorage.getItem("bloom-groove")==="yes"} catch {}
     this.w=new World($("world"));
     this.luce=new Luce(this.w.actors);
-    this.troops=troops(this.w.actors);
+    this.troops=troops(this.w.actors,this.w);
     this.overlay=new Overlay(this.w,$("field"),$("mini"));
     this.selected=new Set();
     this.now=0;
@@ -71,7 +71,11 @@ class Game {
   }
   setupCards() {
     $("cards").replaceChildren();
-    for(const [i,type] of this.b.roster(this.b.player).entries()) {
+    // Recruitment keys follow the visible deck. Keep the simulation's
+    // existing type order for bot tie breaks and network snapshots.
+    const [sword,pike,horse,bow,...specials]=this.b.roster(this.b.player);
+    this.deck=[sword,pike,bow,horse,...specials];
+    for(const [i,type] of this.deck.entries()) {
       const s=ROSTER[type];
 
       const card=document.createElement("button");
@@ -527,6 +531,8 @@ class Game {
       $("duel").hidden=!this.blocked;
       if(this.blocked) put($("duel"),this.networkState==="waiting"?(b.multi?t("Waiting for players…","In attesa degli altri giocatori…"):t("Waiting for your friend…","In attesa del tuo amico…")):this.networkState==="reconnecting"?t("Reconnecting…","Riconnessione in corso…"):REALMS[b.factions[b.player]]+" · "+count);
     }
+    this.w.sample(!document.hidden && !this.menu.open && !this.offscreen && b.started && b.winner===null
+      ? dt : 0);
     this.updateInput(dt);
     if(!this.session) {
       this.acc+=dt;

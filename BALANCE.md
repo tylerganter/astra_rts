@@ -1,5 +1,22 @@
 # Battle balance and controls
 
+## V4.1
+
+Bloom's sage costs 120 gold. Dune's wounded melee damage bonus fell from 30% to 25%. Tide now includes the amphibious Leviathan when picking a scout. These tests rotate positions and hidden layouts on Normal and Hard, with the same 30 Hz simulation, prices and shroud as the game. They measure the decisions of these bots. Human play can differ substantially.
+
+| Opening and rules | Bloom wins | Gloam | Tide | Dune |
+| --- | ---: | ---: | ---: | ---: |
+| 264 duels before | 48 | 74 | 56 | 86 |
+| 264 duels after | 67 | 60 | 66 | 71 |
+| 192 free-for-alls before | 52 | 47 | 32 | 61 |
+| 192 free-for-alls after | 52 | 56 | 41 | 43 |
+| 528 duels with two other openings after | 113 | 148 | 107 | 160 |
+| 384 free-for-alls with two other openings after | 111 | 116 | 60 | 97 |
+
+The median duel lasted 314 seconds, down from 321. The last free-for-all ended at 22:25. Tide remains sensitive to the opening. Run `LIMIT=1500 npm run balance:bots`, `LIMIT=1500 npm run balance:ffa` and `OPEN=scout,mounted node tests/balance-holdout.mjs` to repeat these tests.
+
+On Echo Basin, identical bots in opposite corners could keep producing identical waves. Letting them alternate the first move by one second cleared 32 timeouts among 48 mirror trials. All 48 finished within 12:06 and another 144 paired cases finished. Reproduce with `MIRROR=1 MAPS=7 OPEN=stock,scout,mounted node tests/balance-holdout.mjs`, then repeat with `MIRROR=pairs`.
+
 ## V4.0
 
 Every seat starts with one sword squad, 180 gold and a neutral grove within sight. Income pauses as soon as another army challenges a site. Two rival armies occupying the same capture ring freeze progress, and only the original claimant can resume its partial claim. The loss of a castle releases its territory without awarding combat points for the vanishing army.

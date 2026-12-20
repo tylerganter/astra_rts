@@ -141,7 +141,7 @@ test("Dune melee gains fury below half health and deals extra siege damage",()=>
   };
   for(const type of ["sword","bow"]) for(const siege of [true,false]) for(const hp of [.5,.49]) {
     const normal=hit(1,type,hp,siege);
-    close(hit(3,type,hp,siege),normal*(type==="bow"?1:(hp<.5?1.3:1)*(siege?1.1:1)));
+    close(hit(3,type,hp,siege),normal*(type==="bow"?1:(hp<.5?1.25:1)*(siege?1.1:1)));
   }
 });
 
@@ -343,4 +343,16 @@ test("Sandstorm weakens walls only during the spell and requires troops to damag
   close(fort.hp,previous);
   b.attack(smith,fort);
   assert.ok(empowered>previous-fort.hp && fort.hp<previous);
+});
+
+test("Tide can send an idle Leviathan across the channel while archers stay behind",()=>{
+  const b=field(0,2), leviathan=b.spawn(1,"leviathan",8,0),guard=b.spawn(1,"bow",15,0);
+  const home=b.towers.find(s=>s.grove && !s.hidden && s.x>0);
+  home.side=1;
+  b.raid(b.army(1),[],1,b.botPlan(1),b.keeps[0]);
+  const crossing=b.towers.find(s=>!s.grove && s.x===leviathan.order?.x && s.z===leviathan.order.z);
+  assert.ok(crossing);
+  assert.equal(guard.order,null);
+  tick(b,9*30);
+  assert.equal(crossing.side,1);
 });

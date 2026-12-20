@@ -7,7 +7,7 @@ export const ROSTER = {
   pike:  { name: "Pikemen", cost: 90, build: 4, hp: 275, count: 6, speed: 2.25, reach: 3.15, damage: 26, period: 1.28, sight: 11, strong: "horse", bonus: 3.05, hint: "Impale charging cavalry and strike low fliers. Vulnerable to swordsmen." },
   horse: { name: "Cavalry", cost: 140, build: 6, hp: 355, count: 3, speed: 4.65, reach: 2.65, damage: 31, period: 1.12, sight: 12, strong: "sword", bonus: 1.88, hint: "Trample swordsmen after a running start. Avoid pikes." },
   bow:   { name: "Archers", cost: 100, build: 5, hp: 158, count: 5, speed: 2.5, reach: 8.8, damage: 34, period: 1.62, sight: 11.5, shot:"arrows", hint: "Shoot down fliers from afar. Protect archers from melee attacks." },
-  sage:  { name: "Toad sage", cost: 135, build: 7, hp: 205, count: 1, speed: 2.35, reach: 6.5, damage: 27, period: 1.7, sight: 11, shot:"sage", hint: "Spits magic and heals nearby allies every four seconds, except other sages." },
+  sage:  { name: "Toad sage", cost: 120, build: 7, hp: 205, count: 1, speed: 2.35, reach: 6.5, damage: 27, period: 1.7, sight: 11, shot:"sage", hint: "Spits magic and heals nearby allies every four seconds, except other sages." },
   dragon:{ name: "Sun dragon", cost: 265, build: 10, hp: 465, count: 1, speed: 3.8, reach: 6.25, damage: 58, period: 1.5, sight: 13, shot:"breath", flying:true, elite:true, hint: "Flies over the river and breathes fire on groups. Avoid archers." },
   spore: { name: "Sporeling", cost: 135, build: 7, hp: 190, count: 3, speed: 2.5, reach: 7.1, damage: 38, period: 1.69, sight: 11, shot:"spores", hint: "Lob bursting spores into packed formations. Keep cavalry away." },
   moth:  { name: "Moon moth", cost: 230, build: 8, hp: 370, count: 1, speed: 4.7, reach: 7.5, damage: 40, period: 1.5, sight: 14, shot:"moon", flying:true, elite:true, claimRate:2, hint: "Captures undefended sites twice as fast. Flies across rivers and slows pursuers." },
@@ -24,7 +24,7 @@ export const KEEP_HP=1550;
 export const DRAW=-1;
 export const BASE_INCOME=6, SITE_INCOME=2;
 export const GROVES=[{x:-9,z:-8},{x:9,z:8}];
-export const DUNE_FURY=30;
+export const DUNE_FURY=25;
 export const BUFF={weapon:35,armor:30,arrow:25,acid:6,acidDuration:3,castle:350,bolt:6,reach:1};
 export const UPGRADES = {
   weapon:{name:"Melee", costs:[300,460], times:[7,10], hint:`All melee squads deal ${BUFF.weapon}% more damage per level.`},
@@ -1114,7 +1114,7 @@ export class Battle {
     // under its feet before assigning another destination.
     const scouts=units.filter(u=>!u.target && (!u.order || ((hard || this.multi) && u.courtyard)) &&
       !(this.multi && this.towers.some(s=>s.side!==side && distance(u,s)<TOWER.radius)) &&
-      distance(u,foe)>12 && (u.type==="horse" || u.type==="sword" || u.type==="pike" || u.type==="moth" || u.type==="phoenix"));
+      distance(u,foe)>12 && (u.type==="horse" || u.type==="sword" || u.type==="pike" || u.type==="moth" || u.type==="phoenix" || u.type==="leviathan"));
     if (!scouts.length || (!hard && units.length<2)) return;
     const home=s=>this.multi?s.home===side:s.x*own.x>0;
     const options=this.towers.filter(s=>{
@@ -1296,6 +1296,12 @@ export class Battle {
       }
       const easyInterval=this.points[side]>=POWER_TIERS.at(-1) ? 25 : 39;
       plan.nextWave=this.time+(regroup?3:late?10:[easyInterval,22,16][this.difficulty]);
+      // Two identical bots in opposite corners of the Basin can mirror
+      // every assault. Alternate who leads by a second, without giving
+      // either a permanently shorter wave interval.
+      const opposite=3-side;
+      if (!regroup && this.seats.length===4 && this.active(opposite) && this.bots.includes(opposite) &&
+        this.factions[side]===this.factions[opposite]) plan.nextWave+=direction(side+plan.wave+this.factions[side]);
     }
     for (const u of units) {
       if (u.order || u.target) continue;

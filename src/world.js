@@ -3,6 +3,7 @@ import {meadows,water} from "./land.js";
 import {lanterns} from "./lanterns.js";
 import {wilds} from "./wilds.js";
 import {strongholds,crossings} from "./structures.js";
+import {Resolution} from "./resolution.js";
 import {clamp} from "./battle.js";
 import {mapFor,DEFAULT_MAP} from "./maps.js";
 
@@ -107,9 +108,22 @@ export class World {
     // space. On wide, short screens leave room to pull edge sites clear.
     this.playTop=top;
     this.playBottom=foot-(this.portrait?document.getElementById("commandDeck").offsetHeight+9:49);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,2,Math.sqrt(3500000/w/h)));
+    this.resolution=new Resolution(w,h,window.devicePixelRatio);
+    this.renderer.setPixelRatio(this.resolution.scale);
     this.renderer.setSize(w,h,false);
     this.cameraUpdate();
+  }
+  // Skip the joints and instance uploads of off-camera armies. Keep a
+  // margin for flying tails, turning formations, lances and elevation.
+  inFrame({x,z}) {
+    const dx=x-this.cx,dz=z-this.cz;
+    const across=this.portrait?dz:dx;
+    if(Math.abs(across)>this.width/(2*this.ppu)+6) return false;
+    const y=this.centerY+(this.portrait?-dx:dz)*this.sine*this.ppu;
+    return y>=-6*this.ppu && y<=this.height+9*this.ppu;
+  }
+  sample(dt) {
+    if(this.resolution.sample(dt)) this.renderer.setPixelRatio(this.resolution.scale);
   }
   home(battle) {
     const k=battle.keeps[battle.player];

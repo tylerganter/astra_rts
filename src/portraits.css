@@ -20,8 +20,8 @@ body[data-faction="3"] .portrait:not([data-faction]),.portrait[data-faction="3"]
 .pikeArt {--slot:1}
 .horseArt {--slot:2}
 .bowArt {--slot:3}
-.jellyArt,.smithArt {--slot:4}
-.leviathanArt,.phoenixArt {--slot:5}
+.jellyArt,.phoenixArt {--slot:4}
+.leviathanArt,.smithArt {--slot:5}
 .magic:is(.faction2,.faction3) {--slot:6}
 
 /* The champions look up and right. Keep the lock below their eyes even on

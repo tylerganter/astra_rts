@@ -94,7 +94,7 @@ async function newBattle(p,faction,mobile=false) {
   assert.equal(await text(p,"income"),"+"+BASE_INCOME+"/s");
   assert.equal(await p.locator("body").getAttribute("data-faction"),String(faction));
   assert.deepEqual(await p.locator("#cards button").evaluateAll(cards=>cards.map(c=>c.id)),
-    ["sword","pike","horse","bow",support,beast]);
+    ["sword","pike","bow","horse",support,beast]);
   assert.ok(await p.locator("#"+beast+" > .lock").isVisible());
 }
 
@@ -303,7 +303,7 @@ async function upgrades(p,faction) {
 async function orders(p,faction) {
   await newBattle(p,faction);
   await startSaving(p);
-  const queue=["sword","pike","horse","bow"];
+  const queue=["sword","pike","bow","horse"];
   await save(p,queue.reduce((sum,type)=>sum+ROSTER[type].cost,0));
   for(let i=1;i<=4;i++) await key(p,String(i));
   await training(p,1,...queue);

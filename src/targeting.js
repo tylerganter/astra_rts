@@ -21,7 +21,9 @@ export function pickMarker(markers,x,y,touch,eligible) {
     const keep=u.type==="keep";
     const dx=x-(keep?m.bx-r:cx),dy=y-(keep?by+bar.h*.5:by);
     const badge=Math.hypot(dx,dy),radius=keep?bar.h*2:r;
-    const edge=Math.hypot(Math.max(0,Math.abs(x-bar.x)-bar.w*.5),y-bar.y-bar.h*.5);
+    // The centers of the round ends are inset by their radius. Extending
+    // the line to the full width steals taps from adjacent soldiers.
+    const edge=Math.hypot(Math.max(0,Math.abs(x-bar.x)-(bar.w-bar.h)*.5),y-bar.y-bar.h*.5);
     // The icon sits over the battlefield. A health bar is a thin capsule,
     // never a circle with the width of the whole castle's health bar.
     // Only the visible mark plus one pixel of ink outranks a soldier.

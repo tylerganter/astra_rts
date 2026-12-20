@@ -21,7 +21,7 @@ Bottom row left to right:
 9) A giant radiant yellow sun with a single big green eye in its center looking up, rough undulating wiggly rays on deep purple, an emblem.
 Remember strict square 3 by 3 atlas ONLY. No white edges, no type, no grid lines, perfectly equally sized squares.
 
-## Tide and Cinder
+## Original Tide and Cinder
 
 The built-in image generation tool used [bestiary.jpg](bestiary.jpg) as the style reference for two original 3 × 3 sheets. [tide-cinder.webp](tide-cinder.webp) packs their six painted characters and the middle emblem from each final row. The upper row belongs to Tide and the lower to Cinder. Columns hold swords, pikes, cavalry, archers, jelly or smith, leviathan or phoenix, and the faction crest. CSS uses the unit type so changes to recruit order keep the same art. The curling wave and the phoenix eye are also the crests in the setup screen, lobby and HUD. The [vector sheet](factions.svg) supplies the four basic Gloam units.
 
@@ -61,4 +61,42 @@ Middle row exactly from left to right:
 6. A majestic blazing rainbow phoenix in profile, a big hypnotic eye and golden beak open, flaming yellow-orange-pink crest waving left, proud neck and layers of red, pink, lemon, mint and coral feathers in the glowing mane. Deep purple backdrop.
 Bottom row: three DIFFERENT crest options for this same faction, each a strong bold centered round emblem with one big rainbow staring eye, filling the cell like the sun emblem in the reference. All on solid deep eggplant. Left a mad curling vermilion and golden fireball with pink flame plumes whipping up. Middle a big disembodied golden eye framed by two pink phoenix wings, a burning coral crown and a single molten teardrop. Right a black volcanic planet cyclops encircled with a bright golden ring of licking flames and tiny pink comets. All three are separate sharply legible emblem options.
 Remember 3 columns and 3 rows exactly, perfectly equal independent square portraits and straight boundaries like the reference. No frames, margins, gutters, labels or type.
+```
+
+
+## Gloam and Dune · V4.1
+
+The built-in image generation tool created the four new [Gloam portraits](gloam.webp) and the second row of the [Tide and Dune atlas](tide-cinder.webp). The first six squares and the center of the bottom row of the Dune sheet supply the recruits and crest. The two Gloam specialists still use the original bestiary. Each tile is 256 pixels square.
+
+### Gloam prompt
+
+```text
+Use case: style-transfer. Game recruitment atlas. NEW square 2 × 2 sprite sheet of exactly FOUR painted GLOAM monster portraits from this game's character line-up, facing right, each one full bleed square. The first image shows the required artist's style and quality example. The second contact sheet only shows who they are. Redraw exactly the four basic characters in the second row, columns 2,3,4,5 of that contact sheet, in the detailed style of the first image, especially its bottom left mushroom and bottom middle moth. No other rows or characters, no UI or frames from that sheet.
+Layout is crucial: ONLY FOUR SQUARES of identical size in a precise 2 by 2 grid. Exactly one vertical and one horizontal color break at the image midpoint. Completely edge-to-edge flat solid bold colored backgrounds in every square, each touching its neighbors directly. Zero margins, zero grid lines, zero gutters, no labels, lettering, signatures or text anywhere. Every subject fully separated. All four are the same portrait scale, characters cropped large at the chest except rider and mount. Big clean silhouettes legible at 55px.
+Style like the first image: lush, strange, handmade psychedelic moonlit silkscreen bestiary, thick rounded, slightly wobbly dark plum ink contours against bright pools of luminous matte cel color with faint printed grain, subtle ink shading as in a beautiful indie fantasy comic. Exaggerated, irreverent, lively expressions and huge hypnotic concentric pink, lemon and turquoise ring eyes anchored in a warm cream eyeball. Soft lunar violet, blueberry indigo, lavender, hot pink, mint and lemon yellow. Two little four-point gold star sparks on the background per cell. No generic glossy mobile game art, no 3D, no gradients, no realism, no human faces, no simple flat vector clipart.
+TOP LEFT ONLY: A dreamy lavender mushroom swordsman. Very broad dark violet midnight mushroom cap with pale butter yellow round spots, pink underside and one golden crescent moon jewel at center, large round rainbow-eyed face and smiling tiny fangs, lavender leaf mantle. Brandishing a curved gleaming pale ivory cutlass with pink and gold hilt UP on the right. Vivid mint backdrop. No bomb.
+TOP RIGHT ONLY: A surprised short round blueberry-purple BAT with enormous pointed ears with rosy inside, a little upturned bat nose, shining hypnotic eyes, tiny happy vampire fangs, small scalloped dark violet bat wings and a golden crescent moon pendant. Gripping a SINGLE long hot pink-and-cream spiral-striped pike with a large sharp ivory spearhead in upper right. Apricot orange backdrop.
+BOTTOM LEFT ONLY: A tiny adorable one-eyed moon witch wearing a floppy curled indigo wizard hat with a gold crescent, pastel pink ruff, riding on the back of a large chubby purple FROG steed bounding to the right. Tiny witch grips pink and gold reins. The frog has enormous bulging multicolor hypnotic eyes with bright yellow STAR-shaped pupils, an ivory belly and glowing turquoise spots. Show both clearly together. No spear or weapon whatsoever. Sunny lemon yellow backdrop.
+BOTTOM RIGHT ONLY: A hooded mouse-eared midnight spirit archer with two huge round pink-inner mouse ears, deep indigo hood and a gold crescent at forehead. Inside hood the face is pure eggplant black void with two small, luminous pale yellow oval eyes. Bright pink paws, lavender collar. One paw holding a pink curved crescent moon bow while the other draws the string of a single horizontal ivory arrow, aiming RIGHT across the picture. Sky turquoise backdrop.
+Final asset must be only the four illustrations in a precise 2 by 2 contact sheet. No frames or letters.
+```
+
+### Dune prompt
+
+```text
+Use case: style-transfer. Game recruitment atlas. Redraw the attached game's TWO reference sprite atlases as ONE new perfectly square portrait sprite sheet in the same family, replacing all characters with original DUNE desert creatures. Both images show exactly the required shape, rendering, pose scale, texture and pop. Use nine precisely equal squares in exactly three columns by three rows. The different solid background colors meet flush at 1/3 and 2/3 of image width and height. ZERO margins, no grid lines or borders. Absolutely no letters, labels, watermark or UI. This sheet will be cut apart as nine separate icons.
+Style: psychedelic folk silkscreen fantasy zine with tangy hot pink and turquoise accents over sunny honey gold, warm ivory and deep lapis blue. Handmade dark purple chubby ink contour, crisp slightly wobbly curves, bold matte color shapes, faint risograph speckle and tender cel shading, two tiny four-point sparks on each solid colored field. Irreverent bestiary of joyful weirdos. Match those giant, expressive, offbeat hypnotic concentric rainbow eyes with lemon, magenta and turquoise rings in an ivory eyeball. Friendly, a little unhinged. No realistic lighting, no glossy modern fantasy app painting, no anime, no generic game frames, NO FIRE OR FLAMES, no graphic violence. Single clear silhouette per square, LARGE FACE AND WEAPON legible at 55px. Tight chest-up 3/4 portraits looking to the RIGHT, filling each cell to its edges as in both source images. Preserve important face and hand details within each cell. Each subject fully separate.
+Top row left to right, strict order:
+1. A sandy golden fennec fox swordsman, HUGE pointed ears with pink interiors, one tufted cream muzzle, daring cheeky smile, turquoise jewel collar, gripping a single gleaming ivory scimitar with deep curve and gold hilt up the right edge. Violet backdrop.
+2. A tiny long-eared sandy jerboa desert mouse soldier, big round bright eyes, prominent whiskers, buck teeth and tufted cheeks, comically startled expression, pink scarf. Grips a single tall red-and-ivory spiral striped pike with an ivory triangular spearhead at top right. Mint turquoise backdrop.
+3. Cavalry. A tiny round hooded nomad in a bright pink wind-blown scarf with two yellow eyes peeking out of a deep indigo void, holding curved reins, RIDING A HUGE stout armored turquoise scarab beetle as a steed rightward. Big shiny round beetle eyes, whimsical curled horn, domed turquoise wing case with gold bands, little running legs. Show both rider and beetle clearly. NO weapons. Apricot peach backdrop.
+Middle row left to right, strict order:
+4. A short round golden burrowing OWL archer. Huge fierce hypnotic eyes and bold cream brows, spotted honey wings, gripping a bent turquoise bow with one wing and pulling the string of ONE straight ivory horizontal arrow aiming to the RIGHT with the other. Hot pink backdrop.
+5. Mighty desert falcon in profile, open hooked gold raptor beak, warm ivory head, lapis blue and turquoise striped wings, long black kohl eye marking, radiant Egyptian gold circular solar disc headdress, prominent fan-shaped ceremonial necklace. Deep indigo backdrop.
+6. TOWERING stocky sandstone golem guardian shown close up: massive layered ochre buff and cream carved sandstone slabs and a square head with grumpy glaring hypnotic eyes under heavy brows, turquoise inlaid diamond jewels. Huge fist raises a blocky carved stone slab HAMMER at right. Berry coral background.
+Bottom row, three independent small medallion art pieces:
+7. Jewel scarab icon with opal wings on dark purple.
+8. IMPORTANT CREST for a circular faction emblem. A huge dark eclipsed midnight sun, haloed by a golden corona and pointed triangular gold rays, ONE enormous central cream eye with a bright turquoise iris. Two sinuous overlapping golden desert sand dunes below it. No fire. On plain deep plum. Fit all core marks inside a circle in the square.
+9. Golden desert hourglass icon with one big hypnotic eye and pink scarves against dark purple.
+Remember preserve the reference composition, not species. A single perfectly regular three by three grid. No frames. No writing anywhere.
 ```

@@ -140,7 +140,7 @@ try {
       await p.locator("#start")[act]();
       await p.locator("#"+ally).waitFor();
       assert.deepEqual(await p.locator("#cards .card").evaluateAll(els=>els.map(el=>el.id)),
-        ["sword","pike","horse","bow",ally,beast]);
+        ["sword","pike","bow","horse",ally,beast]);
       assert.equal(await p.getAttribute("body","data-faction"),String(f));
       assert.equal(await p.innerText("#income"),"+6/s");
       if(m>=3) {

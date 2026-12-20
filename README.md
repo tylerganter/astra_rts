@@ -8,16 +8,18 @@ Choose **Play a friend** on the opening screen to bring your map and faction int
 
 [Version history and rollback](RELEASES.md) · [V2 archive](archives/bloom-vs-gloam-v2.html) · [V1 archive](archives/bloom-vs-gloam-v1.html). Download an archived HTML file and open it locally for solo play. The early experiments under `design/` use the V1 engine.
 
+The animated models render at up to three device pixels per CSS pixel. On a slower device, the game adjusts battlefield resolution while keeping the controls sharp.
+
 ## Armies and maps
 
 Every army fields swordsmen, pikemen, cavalry and archers. Each also has two exclusive units, four signature powers and a faction trait. Team colors identify ownership even when several players pick the same faction.
 
 | Faction | Advantage | Specialist | Champion after Castle I |
 | --- | --- | --- | --- |
-| Bloom | Recover 4 HP per second in the field after five seconds without damage | Toad sage heals nearby allies | Sun dragon flies over rivers and burns packed formations |
+| Bloom | Recover 4 HP per second in the field after five seconds without damage | Toad sage costs 120 gold and heals nearby allies | Sun dragon flies over rivers and burns packed formations |
 | Gloam | See two tiles farther and reveal hidden groves at greater range | Sporelings hit clusters | Moon moth slows pursuers and captures undefended sites twice as fast |
 | Tide | Ground squads move 12% faster | Bell jelly chains lightning between two enemies | Leviathan swims 65% faster in open water and stops cavalry charges with waves |
-| Dune | Melee squads hit 30% harder below half health and deal 10% more damage to castles | Sunbird burns nearby enemies on a fast, close flyby | Mesa Titan stuns groups, smashes gates and dismantles watchtowers twice as fast |
+| Dune | Melee squads hit 25% harder below half health and deal 10% more damage to castles | Sunbird burns nearby enemies on a fast, close flyby | Mesa Titan stuns groups, smashes gates and dismantles watchtowers twice as fast |
 
 **Prism Crossing** offers a direct rainbow bridge and two outer crossings. **Split Falls** forces a choice between the two flanks. **Moonlit Isle** has two staggered rivers and four bridges. Its moon dial records each discovery.
 
@@ -42,7 +44,7 @@ All sites start neutral. Classic maps have two bridge flags, two public groves a
 - Switch directly to another squad. Tap your castle, flag or watchtower to open its controls without changing the selected squads or their orders. To regroup, right-click your castle or drag a selected squad onto it. Do the same on a friendly post to send reinforcements there.
 - On a phone, drag a selected soldier or badge to preview a move, attack or capture. Release to give the order, or slide back to cancel. Drag open ground to pan. On large maps you can pan even at minimum zoom, or use two fingers to move the view without moving a selected squad.
 - Tap or drag the minimap to look around. The yellow frame on a large map shows your current view. Tap your faction crest or press **Home** to return to your castle. These controls preserve your selection and orders.
-- Use the portraits to train squads. Hover or press and hold to inspect a unit. Tap the squad count to set a rally point or refund a recruit before it deploys.
+- Use the portraits to train squads. Keys **1–4** train swordsmen, pikemen, archers and cavalry in that order. Hover or press and hold to inspect a unit. Tap the squad count to set a rally point or refund a recruit before it deploys.
 - Swords counter pikes, pikes stop cavalry and cavalry trample swords. Protect archers behind the line. They always have 158 HP, even at maximum armor. Arrow research still improves their attacks.
 - Your castle makes 6 gold per second. Each side starts with 180 gold and one sword squad. Every uncontested grove or bridge flag adds 2 gold per second. Send a squad to hold a site alone for three seconds to claim it. Raids interrupt income immediately.
 - Tap the gold counter for an income breakdown. If a raid interrupts income, the rate turns orange. Select troops, tap the threatened grove, flag or tower, then choose **Defend here** (the shield on narrow screens). Tap a captured bridge flag to build a watchtower. It takes five seconds of enemy occupation to dismantle it before capture can begin.
@@ -102,6 +104,7 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `WAVES=1 npm run balance:elite` | Specialist and champion counterplay, raids and sieges |
 | `npm run test:watch` | Deploy a Watch Jelly, inspect it and destroy it on desktop and a phone layout |
 | `npm run test:champions` | Pick champions and order river crossings with a mouse or touch |
+| `npm run test:density` | High-density phones, adaptive resolution and offscreen drawing in a 40-squad battle |
 | `npm run test:art` | All 24 playable unit models, equipment and formations |
 | `npm run test:touch` | Touch selection, target movement, death, drag, pinch and pan |
 | `npm run test:selection` | Switch squads, inspect structures, regroup, capture and attack with all four factions on desktop and mobile |
@@ -123,6 +126,7 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:gates` | Castle, sword badge and grove taps at all seven free-for-all starts |
 | `npm run test:ffa` | Mobile room setup, targeting, spectator controls, final scores and rematch |
 | `npm run test:colors` | Markers, shroud and 40 squads across four seats |
+| `npm run balance:bots` | Production bots in every two-player matchup and layout at Normal and Hard |
 | `npm run balance:ffa` | Rotate all distinct lineups and both layouts on Normal and Hard |
 | `npm run test:lan` and `npm run test:duel` | Local server and two-player browser flow |
 | `npm run test:peer` | Real local WebRTC with isolated signaling. Set MATCHUP=rift to test Starfall Rift or FULL=1 for a siege and rematch on Prism Crossing. |

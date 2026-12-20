@@ -27,7 +27,9 @@ try {
     const {T,Battle,ROSTER,MAX_SQUADS,troops,projectile,impact,ailments}=window.models;
     const scene=new T.Scene(),draw=troops(scene),selection=new Set();
     const renderer=new T.WebGLRenderer({antialias:true,alpha:true});
-    const cell=224,size=cell*2;
+    // Supersample the close-ups. In the old sheet a foot soldier occupied
+    // under 100 source pixels before the crop was enlarged.
+    const cell=224,size=cell*4;
     renderer.setSize(size,size,false);
     const camera=new T.OrthographicCamera(-1,1,1,-1,.1,150);
     function surface(w,h) {
@@ -56,10 +58,10 @@ try {
       assert(joints,"Missing unit");
     }
     const sample=surface(size,size);
-    function frame(sheet,b,u,col,row,rank,full) {
+    function frame(sheet,b,u,col,row,rank,full,front) {
       const spec=ROSTER[u.type];
       u.hp=full?u.max:1;
-      u.angle=full?Math.PI*.5:1.062;
+      u.angle=full?Math.PI*.5:front?.048:1.062;
       u.id=5;u.moving=full;u.walk=.613;
       Object.assign(b.upgrades[u.side],{armor:rank,weapon:rank,arrow:rank});
       const people=draw(b,1.261,.1,selection);
@@ -86,20 +88,20 @@ try {
         l=Math.min(l,x);r=Math.max(r,x+1);t=Math.min(t,y);bottom=Math.max(bottom,y+1);
       }
       assert(r>l && bottom>t && l && t && r<size && bottom<size,"Bad framing for "+u.type);
-      const w=r-l,h=bottom-t,k=full?.517:(cell-18)/Math.max(w,h);
+      const w=r-l,h=bottom-t,k=full?.2585:(cell-18)/Math.max(w,h);
       const x=cell*col+(cell-w*k)/2,y=cell*row+(cell-h*k)/2;
       if((row+col)%2) {sheet.fillStyle="#47235c";sheet.fillRect(col*cell,row*cell,cell,cell)}
       sheet.drawImage(sample.canvas,l,t,w,h,x,y,w*k,h*k);
     }
     const sheets={};
-    for(const [label,rank,full,side] of [["base",0,false,0],["armored",2,false,1],["armies",0,true,1]]) {
+    for(const [label,rank,full,side] of [["base",0,false,0],["front",0,false,1],["armored",2,false,1],["armies",0,true,1]]) {
       const sheet=surface(cell*6,cell*4);
       for(let faction=0;faction<4;faction++) {
         const b=new Battle(side,1,false,{factions:[faction,faction],map:faction%3});
         for(const [col,type] of b.roster(side).entries()) {
           b.units.length=0;
           const u=b.spawn(side,type,0,0);
-          frame(sheet,b,u,col,faction,rank,full);
+          frame(sheet,b,u,col,faction,rank,full,label==="front");
         }
       }
       sheets[label]=sheet.canvas.toDataURL();
@@ -142,7 +144,7 @@ try {
   const art=original+await readFile("src/portraits.css","utf8");
   const css=art.replaceAll("@bestiary","data:image/jpeg;base64,"+(await readFile("assets/bestiary.jpg")).toString("base64"))
     .replaceAll("@elements","data:image/webp;base64,"+(await readFile("assets/tide-cinder.webp")).toString("base64"))
-    .replaceAll("@factions","data:image/svg+xml;base64,"+(await readFile("assets/factions.svg")).toString("base64"));
+    .replaceAll("@factions","data:image/webp;base64,"+(await readFile("assets/gloam.webp")).toString("base64"));
   await page.setViewportSize({width:1064,height:608});
   await page.addStyleTag({content:css+`
     body {margin:0;background:#2b1442;display:grid;grid-template-columns:repeat(7,136px);gap:16px;padding:16px}
@@ -181,7 +183,7 @@ try {
       const image=new Image();
       image.src=picture.slice(5,-2);
       await image.decode();
-      const [cols,rows]=picture.includes("image/svg")?[4,1]:picture.includes("image/webp")?[7,2]:[3,3];
+      const [cols,rows]=image.naturalWidth===4*image.naturalHeight?[4,1]:picture.includes("image/webp")?[7,2]:[3,3];
       const size=image.naturalWidth/cols;
       if(!Number.isInteger(size) || image.naturalHeight!==size*rows) throw Error("Misaligned portrait sheet");
       const c=document.createElement("canvas").getContext("2d",{willReadFrequently:true});

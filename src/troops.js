@@ -39,12 +39,13 @@ function gaze(facing) {
   return -.664-.525*Math.max(0,-facing)+.158*Math.max(0,facing);
 }
 
-function footsoldier(g,u,idle,walk,hop,strike,lean,look,turn,facing) {
+function footsoldier(g,u,idle,walk,lift,strike,lean,look,turn,facing) {
   const w=(u.side&1)?1:-1;
   const breathe=.036*Math.sin(idle);
   const lunge=u.type==="bow"?-.089:.211;
   const pike=u.type==="pike",sage=u.type==="sage",spore=u.type==="spore";
-  const bounce=sage?.227*hop:spore?.156*hop:.117*hop;
+  const hop=Math.abs(lift);
+  const bounce=sage?.227*hop:spore?.156*hop:.072*hop;
   const bob=breathe+bounce+.087*strike;
   pose(base,0,bob,lunge*strike,.073*walk,lean,.056*walk,1,torso);
   place(g.body,torso);
@@ -61,15 +62,15 @@ function footsoldier(g,u,idle,walk,hop,strike,lean,look,turn,facing) {
   for(const i of sides) {
     const gait=walk*i;
     const leg=sage?pose(base,i*.795,bob*.64,gait*.192,0,-.185*hop):
-        pose(base,i*.181,.381+.046*hop,0,0,gait*.81);
+        pose(base,i*.181,.381-.048*gait*gait+.127*Math.max(0,lift*i),-.03*gait,0,gait*.615);
     place(g.leg,leg);
   }
   const nod=look+.046*Math.sin(idle*1.18)+.074*strike;
   const twirl=turn+.102*Math.sin(idle*.413);
   if (sage) {
     place(g.head,pose(torso,0,1.796,.062,twirl*1.263,nod*.976,.028*Math.sin(idle)));
-    place(g.weapon,pose(torso,w*.916,1.126,.823,turn*1.319,.286+strike*.48,.072*Math.cos(idle),1,attach));
-    place(g.orb,pose(attach,0,1.593,.071,idle,.03*Math.sin(idle),idle*.48));
+    place(g.weapon,pose(torso,w*1.081,1.126,.553,turn*.85,.217+strike*.48,-w*.157+.055*Math.cos(idle),1,attach));
+    place(g.orb,pose(attach,0,1.667,.067,.51*Math.sin(idle),.03*Math.sin(idle),idle*.48));
   } else if (spore) {
     place(g.head,pose(torso,0,1.296,0,twirl*1.185,nod*.984,.1*Math.sin(idle)));
     place(g.weapon,pose(torso,0,.628+.678*strike,.44+.212*strike,.11*walk,.793*strike));
@@ -96,39 +97,65 @@ function footsoldier(g,u,idle,walk,hop,strike,lean,look,turn,facing) {
   }
 }
 
-function cavalry(g,u,idle,walk,hop,strike,lean,look,turn,faction) {
+// Strides are measured in world units. The shell glides, the frog bounds,
+// the crab walks on alternating tripods and the boar leads with one hoof.
+const pace=[2.46,2.36,4.37,3.133],footWidth=[.52,.768,.959,1,.991,.833,.58];
+function cavalry(g,u,idle,walk,lift,drive,spin,strike,lean,look,turn,faction) {
   const w=(u.side&1)?1:-1;
-  const bob=(faction===1?.201:.067)*hop+.025*Math.sin(idle);
-  pose(base,0,bob,.213*strike,.04*walk,.052*walk+.047*strike,.038*walk,1,torso);
+  const jump=faction===1?Math.max(0,.317*drive-.683*walk):0;
+  const bound=faction===3?.5*(drive-walk):0;
+  const bob=.02*Math.sin(idle)+.453*jump+.143*bound+.034*Math.abs(lift);
+  const pitch=faction===1?-.213*jump*lift:faction===3?-.137*lift:.023*walk;
+  const sway=faction===2?.071*walk:0;
+  pose(base,sway,bob,.218*strike,.034*walk,pitch+.074*strike,.029*walk-sway,1,torso);
   place(g.body,torso);
-  for(const i of sides) {
-    if(!faction) {
-      place(g.stalk,pose(torso,.192*i,.854,.932,0,-.16+.127*Math.cos(idle*1.85+i)+.113*walk,
-        -i*(.304+.079*Math.cos(idle+i))));
-    } else if(faction===2) {
-      // Alternating tripods carry the crab. Swing the feet horizontally.
-      for(let j=-1;j<=1;j++) {
-        const step=i*walk*(j===0?1:-1);
-        place(g.leg,pose(torso,.566*i,.491,.286*j-.182,i*(1.572-j*.649+.344*step),-.199*step));
-      }
-    } else {
-      for(const j of sides) {
-        const frog=faction===1;
-        place(g.leg,pose(torso,i*(frog?.482:.344),.461,j*.46-.054,i*.217,
-          (frog?1:i)*j*walk*.573,0,frog&&j===-1?1.152:1));
-      }
+  if(!faction) {
+    // The sole rolls from tail to head. Keep its underside on the path
+    // while the center of pressure moves forward beneath the rider.
+    for(let k=0;k<footWidth.length;k++) {
+      const wave=walk*Math.cos(1.248*k)+lift*Math.sin(1.248*k);
+      const width=footWidth[k]*(1+.117*wave);
+      pose(base,.039*wave,.211+.044*wave,.299*k-.981+.19*strike);
+      place(g.foot,tmp.scale(scale.set(width,1+.183*wave,1)));
+    }
+    for(const i of sides) {
+      place(g.stalk,pose(torso,.192*i,.854,.932,0,-.16+.127*Math.cos(idle*1.85+i)+.223*lift-.317*strike,
+        -i*(.304+.079*Math.cos(idle+i))+.108*walk));
+    }
+  } else if(faction===2) {
+    for(const i of sides) for(let j=-1;j<=1;j++) {
+      const tripod=i*(j===0?1:-1),raise=Math.max(0,tripod*lift);
+      place(g.leg,pose(base,.566*i+sway,.448+.078*raise,.286*j-.182-.044*walk*tripod+.212*strike,
+        i*(1.572-j*.59+.435*walk*tripod),-.19*raise));
+    }
+  } else if(faction===1) {
+    // Kick both webbed hind feet back on takeoff. Reach with the front
+    // pair on descent, then pull the hind feet under the haunches.
+    const kick=Math.max(0,lift)*(.24+.76*jump),reach=Math.min(0,lift)*jump;
+    for(const i of sides) {
+      place(g.leg,pose(torso,i*.482,.461,.41-.122*reach,i*.217,.207*jump+.649*reach));
+      place(g.leg,pose(torso,i*.482,.497,-.514-.254*kick,i*.236,1.582*kick+.81*reach,0,1.152));
+    }
+  } else {
+    for(const i of sides) for(const j of sides) {
+      const swing=j*(walk*.958-lift*.287*i),raise=Math.max(0,j*(lift*.958+walk*.287*i));
+      place(g.leg,pose(base,i*.344,.461-.042*swing*swing+.127*raise+.063*bound,
+        j*.46-.054-.098*swing+.218*strike,i*.217,.618*swing));
     }
   }
-  place(g.head,pose(torso,0,1.942,-.093,turn+.081*Math.sin(idle),look*.872+lean+.18*strike,-.073*walk,.831));
-  place(g.weapon,pose(torso,w*.379,1.801-.221*strike,.393+.278*strike,.039*walk,
-    .034*walk+.204*strike,w*.069,1,attach));
-  // Raise the chain into a charge, then whip it down against the target.
-  const wind=u.moving?.126:0;
-  const swing=1.134-2.386*Math.abs(turn);
-  place(g.flail,pose(attach,0,.238,.212,w*(swing*(1-strike)+.108*Math.sin(idle)),
-    -.937-wind+.118*Math.cos(idle*1.792)+1.155*strike,.299*Math.sin(idle)+strike*1.12));
-  place(g.scarf,pose(torso,0,1.622,-.354,.126*Math.sin(idle*1.234),
-    .083+wind+.128*Math.sin(idle*1.935)+.08*walk,w*(.411+.193*Math.cos(idle))));
+  place(g.head,pose(torso,0,1.942-.062*jump,-.093,turn+.081*Math.sin(idle),
+    look*.872+lean+.18*strike-.65*pitch,-.073*walk,.831));
+  // Lead the weight with the wrist. The chain circles outside the mount's
+  // shoulder, extends through contact, then trails the hand back to guard.
+  const orbit=Math.sin(spin)*drive,near=Math.max(0,w*turn);
+  place(g.weapon,pose(torso,w*(.465+.093*drive),1.801-.231*strike-.069*orbit,
+    .538+.369*strike+.065*orbit+.06*tint.g,-w*.141*strike,.051*lift+.223*strike,w*.069,1,attach));
+  const arc=(1.191+.817*orbit+.089*Math.sin(idle))*(1-.83*Math.abs(turn));
+  const whip=-.811-.47*near+drive*(.33+.632*Math.cos(spin))+.078*Math.cos(idle*1.792);
+  place(g.flail,pose(attach,0,.238,.212,w*(arc*(1-strike)-.166*strike),
+    whip*(1-strike)+.351*strike,.299*Math.sin(idle)+strike*1.12+.53*orbit));
+  place(g.scarf,pose(torso,0,1.622,-.354,.126*Math.sin(idle*1.234)-.137*lift,
+    .083+.213*drive+.128*Math.sin(idle*1.935)+.11*walk,w*(.411+.193*Math.cos(idle))));
 }
 
 function titan(g,u,idle,walk,hop,strike,lean,look,turn) {
@@ -173,9 +200,9 @@ function swim(g,u,idle,strike,turn,facing,map) {
     place(fan,pose(torso,.349*i,.213,.037,i*(.188*pulse+.143*surge),
       -.11*pulse,i*(.124+.199*Math.sin(phase-.77))));
   }
-  place(g.head,pose(torso,0,1.197,1.113,turn*.731+.139*Math.sin(idle*.898),
-    -.461-.313*Math.max(0,-facing)+.301*strike,.067*Math.sin(idle),1,head));
-  place(g.jaw,pose(head,0,-.317,.318,0,.088+.066*Math.sin(idle)+.586*strike));
+  place(g.head,pose(torso,0,1.762,1.122,turn*.631+.139*Math.sin(idle*.898),
+    -.507-.313*Math.max(0,-facing)+.321*strike,.067*Math.sin(idle),1.127,head));
+  place(g.jaw,pose(head,0,-.317,.318,0,.259+.063*Math.sin(idle)+.481*strike));
   // Swim through the banks. Each vertebra follows the terrain with a
   // limited rise so that crossing a raised bridge can't tear the body.
   spine.copy(torso);
@@ -207,9 +234,9 @@ function flier(g,u,idle,travel,strike,bank,turn,facing) {
     place(wing,pose(torso,i*.258,.181,-.094,i*(.046*lift+.13*glide),-lift*.12,i*flap));
   }
   if(dragon) {
-    place(g.head,pose(torso,0,.954,1.127,turn*.27+.126*Math.sin(idle*.898),-.324+.362*strike,
-      .078*Math.sin(idle),1,head));
-    place(g.jaw,pose(head,0,-.317,.318,0,.072+.054*Math.sin(idle)+.628*strike));
+    place(g.head,pose(torso,0,1.074,1.218,turn*.38+.135*Math.sin(idle*.898),-.398+.448*strike,
+      .078*Math.sin(idle),1.097,head));
+    place(g.jaw,pose(head,0,-.327,.316,0,.222+.078*Math.sin(idle)+.532*strike));
     // Each tail joint follows the preceding joint. Phase lags create a
     // traveling S curve without stretching the seams between the segments.
     spine.copy(torso);
@@ -221,16 +248,16 @@ function flier(g,u,idle,travel,strike,bank,turn,facing) {
     }
     place(g.fin,pose(spine,0,.013,-.352,.116*Math.sin(idle),0,.199*Math.cos(idle),1.266));
   } else if(bird) {
-    place(g.head,pose(torso,0,.591,.864,turn*.806+.081*Math.sin(idle),
-      -.457-.322*Math.max(0,-facing)+.423*strike,.096*lift));
+    place(g.head,pose(torso,0,.892,.868,turn*.69+.081*Math.sin(idle),
+      -.461-.322*Math.max(0,-facing)+.423*strike,.096*lift,1.24));
     for(let k=-1;k<=1;k++) {
       place(g.tail,pose(torso,.22*k,.047,-.637,-.421*k+.159*Math.sin(idle*.98+k),
         .181*Math.sin(idle*1.229+k)-.092,.163*Math.sin(idle+k),k?.841:1.046));
     }
   } else {
     place(g.tail,pose(torso,0,-.039,-.545,.125*Math.sin(idle*.832),.23*lift-.186));
-    place(g.head,pose(torso,0,.323,.716,turn*.7+.115*Math.sin(idle*.644),-.558+.307*strike,
-      .092*lift,1,head));
+    place(g.head,pose(torso,0,.399,.733,turn*.72+.115*Math.sin(idle*.644),-.615+.338*strike,
+      .092*lift,1.066,head));
     for(const i of sides) {
       // Turn one of the model's right antennae around the Y axis for the left.
       place(g.feelers,pose(head,i*.247,.481,.012,i===1?0:Math.PI,-.142*i+.129*lift,
@@ -261,11 +288,12 @@ function groundMarks(scene) {
 function copies(type,part,faction) {
   if(part==="tail") return {dragon:5,leviathan:8,phoenix:3}[type]??1;
   if(part==="thread") return 6;
+  if(part==="foot") return footWidth.length;
   if(part==="leg"&&type==="horse") return faction===2?6:4;
   return ["leg","ear","stalk","feelers"].includes(part)?2:1;
 }
 
-export function troops(scene) {
+export function troops(scene,world) {
   const material=creaturePaint();
   const groups=SEAT_COLORS.map(()=>({})),factions=[],meshes=new Set(),people=new Map();
   const {shadows,rings}=groundMarks(scene);
@@ -299,6 +327,7 @@ export function troops(scene) {
     rings.count=shadows.count=0;
     const active=new Set();
     for(const u of battle.units) {
+      if(world && !world.inFrame(u)) continue;
       if(!battle.visible(battle.player,u)) continue;
       const {type,side}=u;
       const upgrades=battle.upgrades[side];
@@ -311,8 +340,13 @@ export function troops(scene) {
       const faction=factions[side],g=groups[side][type]??assemble(side,type,faction);
       const mounted=type==="horse",{flying,amphibious}=ROSTER[type];
       const poses=layouts[type], n=members(u);
-      if(!people.has(u)) people.set(u,{angle:u.angle,points:[]});
+      const moving=u.moving?1:0;
+      if(!people.has(u)) people.set(u,{angle:u.angle,points:[],walk:u.walk,drive:moving});
       const record=people.get(u);
+      // Blend between steps across network snapshots and let the weight
+      // settle over the feet when a formation comes to a sudden stop.
+      record.walk+=(u.walk-record.walk)*Math.min(1,dt*13);
+      record.drive+=(moving-record.drive)*Math.min(1,dt*14);
       record.points.length=n;
       active.add(u);
       const delta=u.angle-record.angle;
@@ -342,10 +376,11 @@ export function troops(scene) {
         prev.renderZ=pz;
         prev.height=bodyHeight(type,y);
         prev.radius=radii[type];
-        const phase=u.walk*(type==="smith"?2.986:mounted?3.7:5.43)+j*4.04+u.id*7;
+        const phase=record.walk*(type==="smith"?2.986:mounted?pace[faction]:5.13)+j*4.04+u.id*7;
         const idle=time*2.85+j*45+u.id*29;
-        const walk=u.moving?Math.cos(phase):0;
-        const strike=Math.sin(Math.PI*clamp(u.attack/.42,0,1));
+        const walk=record.drive*Math.cos(phase),lift=record.drive*Math.sin(phase);
+        const remaining=clamp(u.attack/.42,0,1);
+        const strike=Math.sin(Math.PI*remaining*remaining);
         const lean=u.stun>0?-.274:u.moving?.089:0;
         const r=radii[type];
         pose(null,px,y,pz,angle+.032*Math.sin(idle*.412),0,0,amount[type],base);
@@ -359,14 +394,14 @@ export function troops(scene) {
           // A smooth altitude independent of the cliffs and banks below.
           base.elements[13]=0;
           flier(g,u,idle,u.walk,strike,clamp(-turn*.32,-.37,.37),glance,facing);
-        } else if(mounted) cavalry(g,u,idle,walk,Math.abs(walk),strike,lean,look,glance,faction);
+        } else if(mounted) cavalry(g,u,idle,walk,lift,record.drive,record.walk*1.678+j*2.053+u.id,strike,lean,look,glance,faction);
         else if(type==="jelly") jelly(g,idle,walk,strike,glance,facing);
         else if(type==="leviathan") swim(g,u,idle,strike,glance,facing,battle.map);
         else if(type==="smith") {
           base.scale(scale.setScalar(1.647));
           titan(g,u,idle,walk,Math.abs(walk),strike,lean,look,glance);
         }
-        else footsoldier(g,u,idle,walk,Math.abs(walk),strike,lean,look,glance,facing);
+        else footsoldier(g,u,idle,walk,lift,strike,lean,look,glance,facing);
       }
     }
     for(const u of people.keys()) if(!active.has(u)) people.delete(u);

@@ -1,3 +1,4 @@
+import {nativeScale} from "./resolution.js";
 import {teamColors} from "./team-colors.js";
 import {bodyHeight,pickMarker} from "./targeting.js";
 import {atlasX,atlasZ,projection,viewWindow} from "./atlas.js";
@@ -158,7 +159,7 @@ export class Overlay {
   resize() {
     this.pointer=null;
     const {width,height}=this.w;
-    const dpr=Math.min(devicePixelRatio,2);
+    const dpr=nativeScale(width,height,devicePixelRatio);
     this.canvas.width=width*dpr;this.canvas.height=height*dpr;
     this.c.setTransform(dpr,0,0,dpr,0,0);
     this.fog.width=Math.ceil(width/3);this.fog.height=Math.ceil(height/3);

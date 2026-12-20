@@ -1,6 +1,16 @@
 # Bloom vs Gloam releases
 
+## V4.1.0 · Field portraits
+
+Gloam’s first four cards and Dune’s whole roster have new illustrated portraits. All 24 unit models have new features based on the recruitment art. The battlefield can draw at up to 3× on dense screens. Armies outside the view still fight without spending time on invisible character poses. Round health bars no longer intercept taps on the soldier next to them.
+
+The third training slot and **3** now train archers. The fourth slot and **4** train cavalry. Opposite bots of the same faction on Echo Basin stagger their waves to avoid repeating the same fight indefinitely.
+
+Bloom sages cost 120 gold. Dune melee squads gain 25% damage below half health. Tide commanders can send their Leviathan to scout. Protocol 13 keeps the new sage price consistent across invitations. Refresh older tabs before creating a new room.
+
 ## V4.0.1 · Clear gates
+
+The release tag `v4.0.1` points to game commit `c288556e5210e920f24ed06cca6f2cd3a3dbd620`. The matching blog commit is `c7199e0fdbce2a57be0e9651f23d8fcad3862491`.
 
 The first blog release of the free-for-all includes a touch fix. The northern castle, starting squad and first gold grove have separate tap targets in landscape. Spectators can pan without receiving troop orders.
 
