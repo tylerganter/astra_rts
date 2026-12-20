@@ -8,6 +8,7 @@ import {MAPS,mapFor,mapLayouts} from "../src/maps.js";
 import {siteAnchor,FRUIT_HEIGHT} from "../src/sites.js";
 import {POWER_TIERS} from "../src/battle.js";
 
+const duels=MAPS.filter(m=>m.players===2);
 const html=await gameFixture(),out="test-output/maps";
 await mkdir(out,{recursive:true});
 const browser=await launchChrome(["--enable-unsafe-swiftshader"]),errors=[];
@@ -51,7 +52,7 @@ try {
     await page.evaluate(()=>document.fonts.ready);
     const choose=selector=>page.locator(selector)[touch?"tap":"click"]();
     const tested=new Set();
-    for(const board of MAPS.flatMap(m=>Array(mapLayouts(m)).fill(m))) {
+    for(const board of duels.flatMap(m=>Array(mapLayouts(m)).fill(m))) {
       const faction=[0,3,2,1,0,3][board.id];
       if(!tested.has(board.id)) {
         if(tested.size) {
@@ -107,18 +108,18 @@ try {
         if(!map.sites[index].hidden) continue;
         const found=await page.evaluate(({anchors,touch,points,index})=>{
           const {w,b,overlay:o}=game;
-          const site=b.towers[index];
+          const site=b.towers[index],reveal=b.factions[b.player]===2?"watch":"scout";
           b.pvp=true;
           if(b.map.scale>1) w.focus(site.x,site.z);
           if(index===b.towers.findIndex(s=>s.hidden)) {
             b.earn(b.player,points);
-            b.learn(b.player,"scout");
+            b.learn(b.player,reveal);
             game.all();
           } else {
-            b.cooldownsBySide[b.player].scout=0;
+            b.cooldownsBySide[b.player][reveal]=0;
             game.overlay.fx=[];
           }
-          b.cast("scout",site,b.player);
+          if(!b.cast(reveal,site,b.player)) throw Error("Cannot cast "+reveal);
           b.capture(.1);
           o.measureControls();
           game.draw(0);
@@ -133,6 +134,7 @@ try {
           });
           if(b.map.scale>1) w.focus(site.x,site.z);
           b.zones.length=0;
+          b.jellies.length=0;
           const sample=()=>{
             game.draw(0);
             const mark=o.siteMarks.find(m=>m.site===site);
@@ -183,4 +185,4 @@ try {
   }
 } finally { await browser.close() }
 assert.deepEqual(errors,[]);
-console.log(MAPS.length,"maps, neutral sites, private scouting, minimap and orders passed on",sizes.length,"screen sizes.");
+console.log(duels.length,"duel maps, neutral sites, private scouting, minimap and orders passed on",sizes.length,"screen sizes.");

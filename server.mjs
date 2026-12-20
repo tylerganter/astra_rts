@@ -7,8 +7,8 @@ import { pathToFileURL } from "node:url";
 import { randomBytes, randomUUID } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import QRCode from "qrcode";
-import { Battle } from "./src/battle.js";
-import { CommanderView, DUEL_VERSION, frame, perform, versionError, invitationParams, validMap, validFaction, validSeat, nextLayout } from "./src/network.js";
+import { HostRoom } from "./src/room.js";
+import { DUEL_VERSION, perform, versionError, invitationParams, validMap, validFaction, validSeat } from "./src/network.js";
 export {perform};
 
 const letters="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -84,13 +84,17 @@ export function createGameServer({tickMs=1000*dt,countdown=3,reconnectMs=20000}=
   // No broadcast of simulation state. Each seat has its own fog of war,
   // unit identifiers, treasury, and upgrades, even on a reconnect or rematch.
   function sync(room,start=false) {
-    const game=room.game;
-    for (const p of room.players) {
-      if (!p.socket || (!start && p.socket.bufferedAmount>=65536 && game.winner===null)) continue;
-      const state=frame(game,Math.ceil(room.ticks*dt),p.view);
-      send(p.socket,start?{kind:"start",round:room.round,state}:state);
+    const {match,players}=room;
+    const frames=match.frames(i=>start || match.complete || players[i].socket?.bufferedAmount<65536);
+    for (const [side,state] of frames.entries()) if (state) {
+      send(players[side].socket,start?{kind:"start",round:match.round,state}:state);
     }
-    game.events.length=0;
+  }
+  function lobby(room,fill=false) {
+    if (room.start(fill)) return sync(room,true);
+    if (room.multi && !room.match) for (const p of room.players) {
+      if (p?.socket) send(p.socket,room.roster(p.side));
+    }
   }
   function dispose(room,message) {
     if (!rooms.delete(room.code)) return;
@@ -109,15 +113,19 @@ export function createGameServer({tickMs=1000*dt,countdown=3,reconnectMs=20000}=
     old?.terminate();
     return p;
   }
-  function newRound(room) {
-    room.round++;
-    const layout=nextLayout(room.map,room.game?.layout);
-    room.game=new Battle(0,1,true,{map:room.map,layout,factions:room.players.map(p=>p.faction)});
-    room.ticks=Math.round(countdown/dt);
-    room.ready=[false,false];
-    room.game.started=room.ticks===0;
-    for (const p of room.players) p.view=new CommanderView(p.side);
-    sync(room,true);
+  function leave(player,reason) {
+    const {room,side}=player;
+    if (room.match || side===room.host || !room.multi) {
+      return dispose(room,room.multi?"A player left the match.":reason);
+    }
+    // A guest can cancel before the battle. Keep the same QR code valid
+    // for the rest of the party and free this particular seat.
+    clearTimeout(player.timer);
+    const socket=player.socket;
+    player.socket=null;
+    room.players[side]=null;
+    socket?.close();
+    lobby(room);
   }
   function fail(ws,message) {
     send(ws,{kind:"error",message});
@@ -126,43 +134,45 @@ export function createGameServer({tickMs=1000*dt,countdown=3,reconnectMs=20000}=
   async function handshake(ws,msg) {
     if (msg.version!==DUEL_VERSION) return fail(ws,versionError);
     if (msg.kind==="host") {
-      if (!validSeat(msg.side) || !validMap(msg.map) || !validFaction(msg.faction)) return fail(ws,"Could not open this room.");
+      if (!validMap(msg.map) || !validSeat(msg.side,msg.map) || !validFaction(msg.faction)) return fail(ws,"Could not open this room.");
       if (rooms.size>=32) return fail(ws,"This server is full. Please try again later.");
       const code=codeFor(rooms);
-      const room={code,map:msg.map,round:0,players:[null,null]};
+      const room=new HostRoom(msg.side,msg.map,countdown);
+      room.code=code;
       rooms.set(code,room);
       const player=attach(ws,room,msg.side);
       player.faction=msg.faction;
       try {
         const links=await invitations(server,code,room.map);
         send(ws,{kind:"room",code,side:player.side,token:player.token,links});
+        lobby(room);
       } catch { dispose(room,"The invitation could not be generated."); }
       return;
     }
     const room=rooms.get(msg.code);
     if (!room) return fail(ws,"This invite has expired. Ask your friend for a new code.");
     if (msg.kind==="join") {
-      if (room.game) return fail(ws,"Two commanders are already playing in this room.");
+      if (room.openSeat<0) return fail(ws,room.multi?"This room is full.":"Two commanders are already playing in this room.");
       if (msg.map!==room.map || !validFaction(msg.faction)) return fail(ws,"Could not open this room.");
-      const player=attach(ws,room,room.players[0]?1:0);
+      const player=attach(ws,room,room.openSeat);
       player.faction=msg.faction;
       send(ws,{kind:"joined",side:player.side,code:room.code,token:player.token});
-      newRound(room);
-      if (room.players.some(p=>!p.socket)) send(ws,{kind:"connection",state:"waiting"});
+      lobby(room);
+      if (room.waiting) send(ws,{kind:"connection",state:"waiting"});
       return;
     }
     if (msg.kind==="resume") {
       const player=room.players.find(p=>p && p.token===msg.token);
       if (!player) return fail(ws,"Your place in the room expired.");
       attach(ws,room,player.side);
-      const state=room.players.some(p=>p && !p.socket)?"waiting":"ready";
+      const state=room.waiting?"waiting":"ready";
       broadcast(room,{kind:"connection",state});
-      if (room.game) {
+      if (room.match) {
         // Nothing advanced while a player was away. Sync any last frame that
         // might have been lost in transit, including the end-of-battle state.
         sync(room,true);
-        if (room.game.winner!==null) send(ws,{kind:"rematch",ready:room.ready});
-      }
+        if (room.match.complete) send(ws,{kind:"rematch",ready:room.match.ready});
+      } else lobby(room);
       return;
     }
     fail(ws,"Could not open this room.");
@@ -187,13 +197,13 @@ export function createGameServer({tickMs=1000*dt,countdown=3,reconnectMs=20000}=
       }
       const {room,side,socket}=ws.player;
       if (socket!==ws || !rooms.has(room.code)) return;
-      if (msg.kind==="leave") return dispose(room,"Your friend left the room.");
-      if (!room.game || room.players.some(p=>!p?.socket)) return;
-      if (msg.kind==="action") perform(room.game,side,msg.action,ws.player.view);
-      if (msg.kind==="rematch" && room.game.winner!==null) {
-        room.ready[side]=true;
-        if (room.ready.every(Boolean)) newRound(room);
-        else broadcast(room,{kind:"rematch",ready:room.ready});
+      if (msg.kind==="leave") return leave(ws.player,"Your friend left the room.");
+      if (msg.kind==="startBots" && side===room.host && !room.match) return lobby(room,true);
+      if (!room.match || room.waiting) return;
+      if (msg.kind==="action") room.match.order(side,msg.action);
+      if (msg.kind==="rematch" && room.match.complete) {
+        if (room.vote(side)) sync(room,true);
+        else broadcast(room,{kind:"rematch",ready:room.match.ready});
       }
     });
     ws.on("close",()=>{
@@ -201,20 +211,15 @@ export function createGameServer({tickMs=1000*dt,countdown=3,reconnectMs=20000}=
       const p=ws.player;
       if (!p || p.socket!==ws || !rooms.has(p.room.code)) return;
       p.socket=null;
-      broadcast(p.room,{kind:"connection",state:"waiting"});
-      p.timer=setTimeout(()=>dispose(p.room,"Your friend disconnected."),reconnectMs);
+      if (p.room.multi && !p.room.match) lobby(p.room);
+      else broadcast(p.room,{kind:"connection",state:"waiting"});
+      p.timer=setTimeout(()=>leave(p,"Your friend disconnected."),reconnectMs);
     });
   });
   const tick=setInterval(()=>{
     for (const room of rooms.values()) {
-      const game=room.game;
-      if (!game || game.winner!==null || room.players.some(p=>!p?.socket)) continue;
-      if (room.ticks>0) {
-        room.ticks--;
-        if (!room.ticks) game.started=true;
-        if (room.ticks%30!==0) continue;
-      } else game.step(dt);
-      sync(room);
+      if (!room.match || room.match.complete || room.waiting) continue;
+      if (room.match.advance()) sync(room);
     }
   },tickMs);
   const heartbeat=setInterval(()=>{

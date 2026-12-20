@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V4.0.0 · Free-for-all
+
+Choose Sunspire Delta for three commanders or Echo Basin for four. Each map supports solo play, human rooms and a mix of humans and bots. One QR link admits all guests. The last castle wins. Eliminated commanders can watch the surviving armies until the battle ends.
+
+The source tag is `v4.0.0`. Multiplayer protocol 12 requires the same version on every device. Refresh old tabs and create a fresh room after updating. The V3.4.0 blog commit below is the rollback point for a two-player game.
+
 ## V3.4.0 · Sunstone Mesa and the Watch Jelly
 
 Cinder became Dune. The new castle takes its shape from an overhanging sandstone formation. Wind-cut walls, turquoise seams and a sun mirror carry over to the field units and spells. All four castles deploy working catapults and raise a lookout. Tide commanders can unlock a Watch Jelly that enemies can hunt down.

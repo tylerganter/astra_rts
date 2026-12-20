@@ -167,7 +167,7 @@ export function wilds(scene,shade,map) {
   // Small buds and lanky stalks make the ground feel alive without hiding troops.
   for(let i=0;i<(large?880:365);i++) {
     const x=(rng()*56-28)*scale,z=(rng()*33-16.5)*scale;
-    if(shore(x,z)<.65 || roadDistance(x,z,map)<2.87 || (Math.abs(x)>map.keepX-4.6 && Math.abs(z)<6)) continue;
+    if(shore(x,z)<.65 || roadDistance(x,z,map)<2.87 || map.starts.some(k=>Math.abs(x-k.x)<5.6 && Math.abs(z-k.z)<6)) continue;
     const b=cluster(x,z);
     const outer=Math.abs(x)>maxX-4.3 || Math.abs(z)>maxZ-1.1;
     const y=height(x,z);

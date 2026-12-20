@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {Battle,KEEP_RADIUS,KEEP_X,ROSTER,direction,distance,onMap} from "../src/battle.js";
 import {MAPS,mapLayouts,mapFor} from "../src/maps.js";
 
-const large=MAPS.filter(m=>m.scale===2);
+const large=MAPS.filter(m=>m.scale===2 && m.players===2);
 const dt=1/30;
 function advance(b,seconds) {
   for(let i=0;i<seconds*30 && b.winner===null;i++) b.step(dt);

@@ -126,13 +126,15 @@ try {
       [1,0,2,"spore","moth","mirage"],
       [0,3,1,"sage","dragon","heal"],
       [2,4,3,"jelly","leviathan","current"],
-      [3,5,2,"phoenix","smith","kindle"]
+      [3,5,2,"phoenix","smith","kindle"],
+      [2,6,2,"jelly","leviathan","current"],
+      [3,7,3,"phoenix","smith","kindle"]
     ]) {
       await p.locator("#pause")[act]();
       await p.locator("#new")[act]();
       await p.locator('#realms [data-faction="'+f+'"]')[act]();
       if(!await p.locator('#mapChoices [data-map="'+m+'"]').count())
-        await p.locator('#mapSizes [data-scale="2"]')[act]();
+        await p.locator('#mapSizes [data-scale="'+(m>=6?3:m>=3?2:1)+'"]')[act]();
       await p.locator('#mapChoices [data-map="'+m+'"]')[act]();
       await p.selectOption("#rival",String(rival));
       await p.locator("#start")[act]();
@@ -154,12 +156,18 @@ try {
       await p.locator("#powers")[act]();
       assert.ok(await p.locator('[data-learn="'+power+'"]').isDisabled());
       await p.locator("#powerBack")[act]();
+      if(m>=6) {
+        await p.locator("#attack")[act]();
+        assert.equal(await p.locator("#fronts [data-front]").count(),m===7?3:2);
+        await p.locator("#cancelFront")[act]();
+        await p.screenshot({path:"test-output/live-"+m+"-"+width+".png"});
+      }
       await p.locator("#clear")[act]();
       await p.locator("#"+ally)[act]();
       await p.locator("#"+ally+".training").waitFor();
     }
     await context.close();
-    console.log(width+"px published preview, both links, original screenshot, castle selection, bilingual settings, Luce, training, refund and all four rosters across six maps passed.");
+    console.log(width+"px published preview, both links, original screenshot, castle selection, bilingual settings, Luce, training, refund and all four rosters across eight maps passed.");
   }
   assert.deepEqual(errors,[]);
 } finally {await b.close()}

@@ -9,8 +9,9 @@ import {KEEP_HP, BUFF, direction} from "./battle.js";
 import {bridgeHeight,contactShadow} from "./land.js";
 const reduce=matchMedia("(prefers-reduced-motion: reduce)");
 function castle(scene,side,faction,map) {
-  const keepGroup=new T.Group(),root=new T.Group(),x=-direction(side)*map.keepX;
-  keepGroup.add(root,contactShadow(x,0,5.66,.89,5.28,map));
+  const keepGroup=new T.Group(),root=new T.Group(),{x,z}=map.starts[side];
+  root.position.z=z;
+  keepGroup.add(root,contactShadow(x,z,5.66,.89,5.28,map));
   keepGroup.visible=false;
   scene.add(keepGroup);
   const lights=stage(root,faction),contains=keepPicker(root);
@@ -22,10 +23,10 @@ function castle(scene,side,faction,map) {
     const level=showcase?2:Math.round((keep.max-KEEP_HP)/BUFF.castle);
     const job=battle.research[side];
     const work=side===battle.player && job?.type==="castle" ? 1-job.remaining/job.duration : 0;
-    root.rotation.y=portrait?-Math.PI/2+(side?-.195:.195):direction(side)*.257;
+    root.rotation.y=portrait?-Math.PI/2+direction(side)*.195:direction(side)*.257;
     // The near keep projects into its own garrison in the rotated view.
     // Clear the soldiers without making them start farther from home.
-    const foreground=portrait && !side;
+    const foreground=portrait && x<0;
     const growth=level+(reduce.matches?0:work);
     root.position.x=x-(foreground?1.48+growth*.49:0);
     root.scale.y=keep.hp?(foreground?.875-.037*growth:portrait?1-.043*growth:1):Math.max(.12,root.scale.y*.84);
@@ -42,11 +43,12 @@ export function strongholds(scene,map,factions) {
 
 export function crossings(scene,map,shade) {
   // Keep the same indices as Battle.towers for direct model picking.
-  const towers=map.sites.map(p=>p.grove?grove(scene,p,shade):outpost(scene,p));
+  const towers=map.sites.map(p=>p.grove?grove(scene,p,shade,map.players):outpost(scene,p,map.players));
   const k=new Ink();
   const sidePanels={
     isle:["#929bea","#8867d2"],fork:["#f0888e","#b4669e"],
-    fen:["#74ddbb","#4badb2"],crown:["#ed967b","#e3be7f"],rift:["#a991f2","#717edd"]
+    fen:["#74ddbb","#4badb2"],crown:["#ed967b","#e3be7f"],rift:["#a991f2","#717edd"],
+    delta:["#ff9a78","#ffca89"],basin:["#65e6ce","#729bcf"]
   };
   for(const c of map.channels) for(const {z:lane,main} of c.lanes) {
     const width=main?3.9:3.1, n=main?13:Math.round(c.width*1.6), step=c.width/n;

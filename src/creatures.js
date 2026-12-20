@@ -588,7 +588,7 @@ function moth(model,pal) {
 
 
 export function creature(side,type,faction=side) {
-  const model={body:new Form()},pal={...palettes[side],faction,side};
+  const model={body:new Form()},pal={...palettes[side],faction,side:side&1};
   const make=(...parts)=>parts.forEach(k=>model[k]=new Form());
   if(type==="jelly") {
     make("thread");
@@ -618,7 +618,7 @@ export function creature(side,type,faction=side) {
     if(type==="pike") make("ear");
     if(type==="sage") make("orb");
     const draw={sword:flower,pike:rabbit,horse:cavalry,bow:leafArcher,sage,spore:mushroom};
-    draw[type](model,pal,side?1:-1);
+    draw[type](model,pal,(side&1)?1:-1);
   }
   return Object.fromEntries(Object.entries(model).map(([k,f])=>[k,f.finish()]));
 }

@@ -15,12 +15,14 @@ function dry(nav,p) {
   return !lane || Math.abs(p.z-lane.z)<=lane.half+1e-7;
 }
 
-test("six distinct crossing plans, stable ids and safe fallback",()=>{
+const duels=MAPS.filter(m=>m.players===2);
+
+test("eight distinct crossing plans, stable ids and safe fallback",()=>{
   assert.equal(mapFor(99),DEFAULT_MAP);
   assert.equal(mapFor(null),DEFAULT_MAP);
-  assert.deepEqual(MAPS.map(mapLayouts),[2,2,1,2,2,2]);
+  assert.deepEqual(MAPS.map(mapLayouts),[2,2,1,2,2,2,2,2]);
   assert.equal(mapLayouts(-1),0);
-  assert.deepEqual(MAPS.map(m=>m.channels.map(c=>c.lanes.length)),[[3],[2],[2,2],[5],[2,2],[3,2,3]]);
+  assert.deepEqual(MAPS.map(m=>m.channels.map(c=>c.lanes.length)),[[3],[2],[2,2],[5],[2,2],[3,2,3],[4,4],[5]]);
   for(const [id,map] of MAPS.entries()) {
     assert.equal(mapFor(id),map);
     assert.equal(mapFor(map),map);
@@ -29,7 +31,7 @@ test("six distinct crossing plans, stable ids and safe fallback",()=>{
   }
 });
 
-for(const original of MAPS) {
+for(const original of duels) {
   test(original.name+" keeps the woods, opening travel time and visible objectives consistent",()=>{
     const clear=clearings(original);
     assert.equal(clear.length,mapLayouts(original)*2);
@@ -54,7 +56,7 @@ for(const original of MAPS) {
     }
   });
 }
-const boards=MAPS.flatMap(m=>Array.from({length:mapLayouts(m)},(_,i)=>mapFor(m.id,i)));
+const boards=duels.flatMap(m=>Array.from({length:mapLayouts(m)},(_,i)=>mapFor(m.id,i)));
 for(const map of boards) {
   const label=map.name+" #"+(map.layout+1);
   const match=(factions=[0,1])=>new Battle(0,1,true,{map:map.id,layout:map.layout,factions});

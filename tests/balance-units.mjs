@@ -45,7 +45,7 @@ function skirmish(left,right,rank,gap,arena,flip,order,matchup) {
   // armies also exchange factions. Specials stay with their correct owner.
   for(const i of flip?[1,0]:[0,1]) {
     const side=i?1-owner:owner,dir=sign*(i?1:-1);
-    Object.assign(b.upgrades[side],{weapon:rank,arrow:rank,armor:rank,castle:/[DMLX]/.test(lines[i])?1:0});
+    Object.assign(b.upgrades[side],{weapon:rank,arrow:rank,armor:rank,castle:[...lines[i]].some(c=>ROSTER[code[c]].elite)?1:0});
     let depth=gap/2;
     // Front line then missile screen, respecting the wider formation on land.
     for(const ranged of [false,true]) {
@@ -197,6 +197,7 @@ const starts=6,end=80,openings={};
 function recruit(pattern) {
   const faction=courts.find(id=>legal(id,pattern));
   assert.notEqual(faction,undefined,"No faction can train "+pattern);
+  assert.ok([...pattern].every(c=>!ROSTER[code[c]].elite),"Opening requires a castle upgrade: "+pattern);
   const side=faction%2;
   const b=new Battle(side,1,true,{factions:side?[0,faction]:[faction,1]});
   const history=[],times=[];
@@ -212,12 +213,13 @@ function recruit(pattern) {
     assert.equal(b.recruited[side]+1,army.length);
     if(k%hz===0 && k/hz>=starts)history.push(army);
   }
+  assert.ok(times.length>=pattern.length,"Opening never trained its full cycle: "+pattern);
   return {history,times,faction};
 }
 function waves() {
   const opponents=["S","A","C","PA","SPA"];
   const tactics=["H","F","HASP","FASP","SPAH","SPAF","SA"];
-  if(courts.length===4) tactics.push("J","K","JASP","KASP","SPAJ","SPAK");
+  if(courts.length===4) tactics.push("J","X","JASP","XASP","SPAJ","SPAX");
   for(const pattern of [...opponents,...tactics]) openings[pattern]=recruit(pattern);
   const pct=rows=>[
     Math.round(mean(rows.map(t=>t.edge))),

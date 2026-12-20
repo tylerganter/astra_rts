@@ -165,7 +165,7 @@ async function invite(p) {
     await p.tap(`#soloSetup button[data-faction="${setup.factions[setup.side]}"]`);
   }
   await p.tap("#setupFriend");
-  const other=(setup.map+1)%MAPS.length;
+  const other=MAPS.find(m=>m.players===2 && m.id!==setup.map).id;
   if(MAPS[other].scale!==MAPS[setup.map].scale) await p.tap('#lobby [data-scale="'+MAPS[other].scale+'"]');
   await p.tap('#lobby button[data-map="'+other+'"]');
   await p.keyboard.press("Escape");

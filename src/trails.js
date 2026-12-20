@@ -6,12 +6,77 @@ const ease=u=>u<0?0:u>1?1:u*u*(3-2*u);
 const blend=(a,b,w)=>a+(b-a)*w;
 const join=(a,b)=>min(a,b)-max(0,.67-abs(a-b))**2/.67*.25;
 
+// Every new road starts at a public landmark. Hidden groves never leave
+// a telltale fork, even if the two possible clearings are on opposite banks.
+function freeRoutes(map) {
+  const roads=[];
+  const connect=(a,b)=>{
+    const dx=b.x-a.x,rise=b.z-a.z,length=hypot(dx,rise);
+    roads.push({start:a.x,end:b.x,paths:[{z:a.z,rise}],
+      x0:min(a.x,b.x)-4,x1:max(a.x,b.x)+4,z0:min(a.z,b.z)-4,z1:max(a.z,b.z)+4,
+      x:a.x,z:a.z,ux:dx/length,uz:rise/length,length});
+  };
+  const home=seat=>map.sites.find(p=>p.home===seat);
+  if(map.slug==="delta") {
+    const [prize,south]=map.sites.filter(p=>p.grove && !p.hidden && p.home===undefined);
+    connect(map.starts[2],home(2));
+    connect(home(2),prize);
+    connect(prize,south);
+    map.channels.forEach(({x,edge,lanes},i)=>{
+      const sign=Math.sign(x);
+      const bank=(j,d)=>({x:x+sign*d*(edge-.45),z:lanes[j].z});
+      const spur={x:sign*27,z:-9};
+      connect(home(i),map.starts[i]);
+      connect(map.starts[i],bank(3,1));
+      connect(home(i),bank(2,1));
+      connect(home(i),bank(1,1));
+      connect(bank(1,1),spur);
+      connect(spur,bank(0,1));
+      connect(bank(0,-1),map.starts[2]);
+      connect(bank(1,-1),home(2));
+      connect(bank(1,-1),prize);
+      connect(bank(2,-1),prize);
+      connect(bank(3,-1),south);
+    });
+  } else {
+    const {edge,lanes}=map.channels[0];
+    map.starts.forEach((p,i)=>{
+      const x=Math.sign(p.x)*(edge-.45);
+      const bank=j=>({x,z:lanes[p.z>0?4-j:j].z});
+      connect(p,home(i));
+      connect(p,{x:p.x,z:0});
+      connect(p,bank(0));
+      connect(home(i),bank(1));
+      connect(home(i),bank(2));
+    });
+  }
+  return roads;
+}
+
+// Project onto the segment rather than its x extent. This also handles
+// the north–south island path and the two roads up the banks of the basin.
+function freeDistance(x,z,roads) {
+  let d=Infinity;
+  for(const p of roads) {
+    if(x<p.x0 || x>p.x1 || z<p.z0 || z>p.z1) continue;
+    const u=x-p.x,v=z-p.z,t=u*p.ux+v*p.uz;
+    const bend=.37*sin(TAU*min(1,max(0,t/p.length)));
+    d=min(d,max(-t,t-p.length,abs(v*p.ux-u*p.uz-bend)+.21));
+  }
+  return d;
+}
+
 // Connect the ends of the planks on each bank. A five-way fork in the
 // fen, a diagonal across the crown and two successive Y junctions in the
 // rift. Keep their plan independent of the hidden groves drawn each round.
 const plans=new WeakMap();
 export function routes(map) {
   if(plans.has(map.channels)) return plans.get(map.channels);
+  if(map.players>2) {
+    const roads=freeRoutes(map);
+    plans.set(map.channels,roads);
+    return roads;
+  }
   const home=map.keepX-1;
   const routes=[];
   for(let i=0;i<=map.channels.length;i++) {
@@ -36,6 +101,7 @@ export function routes(map) {
 }
 function frontierDistance(x,z,map) {
   const plan=plans.get(map.channels) || routes(map);
+  if(map.players>2) return freeDistance(x,z,plan);
   let d=Infinity;
   for(const {start,end,paths} of plan) {
     const edge=max(start-x,x-end);

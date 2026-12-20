@@ -1,5 +1,6 @@
 // The models are assembled in local coordinates, facing +Z. Every articulated
 // part bakes down to one indexed geometry, including its reversed ink shell.
+import {SEAT_COLORS} from "./team-colors.js";
 import * as T from "three";
 
 const PI=Math.PI, TAU=2*PI, sides=[-1,1];
@@ -9,7 +10,11 @@ const palettes=[
   {base:"#28f2cb", shade:"#058cb4", light:"#a2ffe0", accent:"#f6f056", edge:"#ba70f7",
    enamel:"#115491",steel:"#9dfcff",silk:"#4f3bd3",gem:"#a9ff34",glow:"#38ffeb"},
   {base:"#ff5e9f", shade:"#b72774", light:"#ffb69c", accent:"#ff9f35", edge:"#9865ec",
-   enamel:"#681376",steel:"#ffc2ff",silk:"#b21d6d",gem:"#ff8232",glow:"#ff4a92"}
+   enamel:"#681376",steel:"#ffc2ff",silk:"#b21d6d",gem:"#ff8232",glow:"#ff4a92"},
+  {base:SEAT_COLORS[2], shade:"#d55c22", light:"#fff2a6", accent:"#ec5435", edge:"#f87851",
+   enamel:"#963044",steel:"#ffdfa1",silk:"#c1481e",gem:"#ffeb41",glow:"#ffc244"},
+  {base:SEAT_COLORS[3], shade:"#7546d7", light:"#ece5ff", accent:"#4ebdff", edge:"#896aff",
+   enamel:"#362684",steel:"#ddceff",silk:"#6732a5",gem:"#90aaff",glow:"#b390ff"}
 ];
 // The stone and woven cloth of Dune use the same palette on either team.
 // Keep the player color on coats, banners and the metal edge of upgrades.

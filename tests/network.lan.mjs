@@ -1,6 +1,7 @@
 // Runs a real client pair, countdown, transient disconnect, battle, rematch,
 // and explicit exit against the actual WebSocket server on an ephemeral port.
 // Set LAN_TEST=1 to also exercise the QR invitation's network interface.
+import {MAPS} from "../src/maps.js";
 import { test } from "node:test";
 import { once } from "node:events";
 import assert from "node:assert/strict";
@@ -317,7 +318,7 @@ test("map and faction choices cannot be forged or switched on resume, and abando
     return {socket,inbox};
   }
   const options={kind:"host",side:1,map:2,faction:3};
-  for(const invalid of [{side:2},{faction:"2"},{map:"1"},{map:6},{map:null},{faction:4},{faction:{id:0}}]) {
+  for(const invalid of [{side:2},{faction:"2"},{map:"1"},{map:MAPS.length},{map:null},{faction:4},{faction:{id:0}}]) {
     const rejected=await enter({...options,...invalid});
     assert.equal(rejected.inbox[0].kind,"error");
   }

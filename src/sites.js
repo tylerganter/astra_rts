@@ -9,7 +9,7 @@ const put=(element,value)=>{if(element.textContent!==value) element.textContent=
 // Use the same point for the model, the screen target and the bolt emitter.
 // In portrait the army crosses vertically. Leave enough room beside the
 // deck to tap a tower past the cavalry without clipping the outer flag.
-export const postZ=(z,portrait)=>z+(portrait?Math.sign(z)*2.25:-1.83);
+export const postZ=(z,portrait)=>z+(portrait?(Math.sign(z)||1)*2.25:-1.83);
 export const FRUIT_HEIGHT=2.56;
 export const groveAnchor=({x,z},portrait)=>portrait?[x+1.73,z]:[x-.86,z-1.3];
 export const siteAnchor=(site,portrait)=>site.grove?groveAnchor(site,portrait):[site.x,postZ(site.z,portrait)];

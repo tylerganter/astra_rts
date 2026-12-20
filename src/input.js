@@ -44,7 +44,7 @@ export function controls(game) {
     if(blocked()) return;
     game.lastTap=null;
     game.cursor=overlay.pointer=null;
-    w.focus(game.b.keeps[game.b.player].x,0,1);
+    w.home(game.b);
   }
   document.querySelector("#homeView").onclick=home;
   document.querySelector("#in").onclick=()=>zoom(1.32);
@@ -203,6 +203,7 @@ export function controls(game) {
       else game.pause();
       return;
     }
+    if (game.b.spectating && !["Equal","Minus"].includes(e.code)) return;
     const spell=e.code.startsWith("Key")?powerKeys.indexOf(e.code.slice(3)):-1;
     if(/^Digit[1-6]$/.test(e.code)) game.recruit(game.b.roster(game.b.player)[parseInt(e.code[5])-1]);
     else if(e.code==="KeyP") openPowers(game);

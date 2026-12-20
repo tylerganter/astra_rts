@@ -3,6 +3,8 @@ import {routes} from "./trails.js";
 import {REALMS,rosterFor,DUNE_FURY} from "./battle.js";
 import {unitName,stageName} from "./terms.js";
 import {t} from "./i18n.js";
+import {SEAT_COLORS} from "./team-colors.js";
+import {icon} from "./icons.js";
 
 export const mapName=id=>{const map=mapFor(id);return t(map.name,map.it)};
 export const factionName=id=>REALMS[id];
@@ -21,7 +23,9 @@ const palettes={
   isle:["#67407d","#341654","#49eedc","#216bbd","#3ebdda"],
   fen:["#23576b","#122f49","#89ffde","#136d9d","#56edfa"],
   crown:["#834567","#421d48","#ecc5fb","#414296","#9196ff"],
-  rift:["#403992","#21184d","#dcacff","#4444c3","#669fff"]
+  rift:["#403992","#21184d","#dcacff","#4444c3","#669fff"],
+  delta:["#844860","#451645","#ffd774","#25417a","#54ded1"],
+  basin:["#2c676c","#1e2653","#7affe5","#27649b","#98ceff"]
 };
 
 // Paint a tactical miniature from the same crossing data that drives movement.
@@ -62,19 +66,39 @@ function thumbnail(m) {
     const x=site.x/scale,z=site.z/scale;
     add("M"+x+" "+(z-2)+"l1.6 2 -1.6 2 -1.6 -2z","#ffed65","#321541",.55);
   }
-  for(const sign of [-1,1]) add("M"+(sign*keep-3)+" 3v-6h1.7v2h.65v-3h1.4v3h.65v-2H"+(sign*keep+3)+"v6z",sign===1?"#ff84ba":"#5bffd4","#24123b",.85);
+  m.starts.forEach((p,i)=>{
+    svg+='<g transform="translate('+p.x/scale+' '+p.z/scale+')">';
+    if(m.players>2) {
+      add("M-4 4v-8h2v1.6H-1v-2.2h2v2.2h1V-4h2v8z",SEAT_COLORS[i],"#24123b",.85);
+      svg+='<text x="0" y="3" font-size="5.8" font-weight="700" fill="#211037" text-anchor="middle">'+(i+1)+'</text>';
+    } else add("M-3 3v-6h1.7v2h.65v-3h1.4v3h.65v-2H3v6z",SEAT_COLORS[i],"#24123b",.85);
+    svg+='</g>';
+  });
   return svg+"</g></svg>";
 }
 
 const largeName=()=>t("Large · 4×","Grandi · 4×");
+const category=m=>m.players>2?3:m.scale;
+const players=n=>n+t(" players"," giocatori");
+export const friends=map=>mapFor(map).players>2?t("Invite friends","Sfida gli amici"):t("Play a friend","Sfida un amico");
+export const startName=({x,z},i)=>(i+1)+" · "+(z<0?"N":"S")+(x===0?"":x>0?"E":t("W","O"));
+export function playerCards(factions,local,status) {
+  return factions.map((id,i)=>`<li style="--seat:${SEAT_COLORS[i]}" ${i===local?'aria-current="true"':""}>
+    <div class="seatCrest">${id===null?"":'<i class="'+crestClass(id)+'"></i>'}<b>${i+1}</b></div>
+    <strong>${id===null?t("Open","Libero"):factionName(id)}</strong>
+    <small>${status(i)}</small>
+  </li>`).join("");
+}
 const advisory=()=>'<span class="mapHint">'+t("Best on desktop or tablet.","Meglio su computer o tablet.")+'</span>';
 function mapMarkup(map,editable) {
+  const m=mapFor(map);
   if(!editable) return '<p class="mapReadout">'+mapName(map)+
-    (mapFor(map).scale>1?" · 4×"+advisory():"")+'</p>';
+    (m.players>2?" · "+players(m.players):"")+(m.scale>1?" · 4×"+advisory():"")+'</p>';
   return '<div class="mapHead"><h3 id="mapHeading">'+t("Battlefield","Mappa")+'</h3>'+
-    '<div id="mapSizes" role="group" aria-label="'+t("Map size","Dimensioni della mappa")+'">'+
+    '<div id="mapSizes" role="group" aria-label="'+t("Map type","Tipo di mappa")+'">'+
     '<button type="button" data-scale="1" aria-controls="mapChoices">'+t("Classic","Classiche")+'</button>'+
-    '<button type="button" data-scale="2" aria-controls="mapChoices">'+largeName()+'</button></div></div>'+
+    '<button type="button" data-scale="2" aria-controls="mapChoices">'+largeName()+'</button>'+
+    '<button type="button" data-scale="3" aria-controls="mapChoices">'+players("3–4")+'</button></div></div>'+
     '<div class="choices" id="mapChoices" role="group" aria-labelledby="mapHeading"></div>'+
     '<p class="mapSummary dim" aria-live="polite"><span id="mapInfo"></span> '+advisory()+'</p>';
 }
@@ -104,17 +128,22 @@ export function choicePanel({faction=0,map=0,onFaction,onMap}) {
       '</div><div><strong>'+stageName(id)+'</strong> · '+units.map(unitName).join(" + ")+'<p>'+trait(id)+'</p></div>';
   },onFaction);
   if(onMap) {
-    // Switch the three cards as a group, remembering each size's last
-    // selection while browsing. Only the active group can receive focus.
-    const chosen=new Map([[mapFor(map).scale,map]]);
-    wire("#mapSizes button",mapFor(map).scale-1,index=>{
-      const scale=index+1,maps=MAPS.filter(m=>m.scale===scale);
-      panel.querySelector("#mapChoices").innerHTML=maps.map(m=>
-        '<button type="button" data-map="'+m.id+'">'+thumbnail(m)+'<strong>'+mapName(m.id)+'</strong></button>').join("");
-      panel.querySelector(".mapSummary").classList.toggle("large",scale>1);
-      wire("#mapChoices button",Math.max(0,maps.findIndex(m=>m.id===chosen.get(scale))),i=>{
+    // Remember the last map in each group while browsing.
+    const group=category(mapFor(map)),chosen=new Map([[group,map]]);
+    wire("#mapSizes button",group-1,index=>{
+      const tab=index+1,maps=MAPS.filter(m=>category(m)===tab);
+      const choices=panel.querySelector("#mapChoices");
+      choices.classList.toggle("ffa",tab===3);
+      choices.innerHTML=maps.map(m=>{
+        const name=mapName(m.id),label=m.players>2?name+" · "+players(m.players):name;
+        const count=m.players>2?'<span class="capacity">'+icon("people")+m.players+'</span>':"";
+        return '<button type="button" data-map="'+m.id+'" aria-label="'+label+'">'+thumbnail(m)+
+          '<span class="mapLabel"><strong>'+name+'</strong>'+count+'</span></button>';
+      }).join("");
+      panel.querySelector(".mapSummary").classList.toggle("large",tab>1);
+      wire("#mapChoices button",Math.max(0,maps.findIndex(m=>m.id===chosen.get(tab))),i=>{
         const m=maps[i];
-        chosen.set(scale,m.id);
+        chosen.set(tab,m.id);
         panel.querySelector("#mapInfo").textContent=t(m.description,m.descriptionIt);
       },i=>onMap(maps[i].id));
     },index=>onMap(chosen.get(index+1)));

@@ -1,3 +1,4 @@
+import {SEAT_COLORS} from "./team-colors.js";
 import {bodyHeight} from "./targeting.js";
 import {postZ} from "./sites.js";
 import {clamp, ROSTER} from "./battle.js";
@@ -66,8 +67,8 @@ function arrow(c,rank,phase,center) {
   }
 }
 
-function bolt(c,side) {
-  const tint=side?pink:mint;
+const shotTint=(w,side)=>w.terrain?.players>2?SEAT_COLORS[side??0]:side?pink:mint;
+function bolt(c,tint) {
   streak(c,36,4.8,tint);
   icon(c,glyph.bolt,0,0,1,tint,ink);
   icon(c,glyph.dart,.27,0,1,ivory);
@@ -184,7 +185,7 @@ export function projectile(c,w,s,progress,time,target=s.to) {
   // Opposing flying spells curve past one another and around the squad
   // badges, which sit directly in their line of fire on upright phones.
   const airborne=kind==="moon"||kind==="breath"||kind==="flare";
-  const bend=w.portrait && airborne?(s.side?1:-1)*w.ppu*Math.min(1.59,length*.22):0;
+  const bend=w.portrait && airborne?((s.side&1)?1:-1)*w.ppu*Math.min(1.59,length*.22):0;
   const x=x0+(x1-x0)*f+4*f*(1-f)*bend,y=y0+(y1-y0)*f-4*f*(1-f)*peak;
   const a=Math.atan2(y1-y0-(4-8*f)*peak,x1-x0+(4-8*f)*bend),r=scale(w);
   const phase=w.reduceMotion?.matches?0:time*16+s.start*2;
@@ -204,9 +205,9 @@ export function projectile(c,w,s,progress,time,target=s.to) {
         c.restore();
       }
     }
-  } else if(kind==="tower") {c.scale(.78,.78);bolt(c,s.side)}
+  } else if(kind==="tower") {c.scale(.78,.78);bolt(c,shotTint(w,s.side))}
   else if(kind==="stone") {
-    const tint=s.side?pink:mint;
+    const tint=shotTint(w,s.side);
     streak(c,26,5.5,tint);
     shine(c,0,0,15,tint);
     c.rotate(phase*.52);
@@ -215,7 +216,7 @@ export function projectile(c,w,s,progress,time,target=s.to) {
     c.beginPath();c.ellipse(0,0,7.68,3.8,-.36,0,Math.PI*2);c.stroke();
     dot(c,-2.2,-2.5,1.65,ivory);
   }
-  else if(kind==="bolt") bolt(c,s.side);
+  else if(kind==="bolt") bolt(c,shotTint(w,s.side));
   else if(kind==="breath") dragonFire(c,phase);
   else if(kind==="moon") moon(c,phase);
   else if(kind==="sting") sting(c,phase);
@@ -237,7 +238,7 @@ const impacts={
 export function impact(c,w,e,x,y,f,rank) {
   const kind=e.source==="arrows" && rank ? rank===2?"acid":"spark" : e.source;
   const [color,accent,shape,count]=impacts[kind]||impacts.arrows;
-  const hue=accent||(e.side?pink:mint),spread=kind==="stone"||kind==="breath"||kind==="spores"||kind==="surge"||kind==="flare"?1.75:1;
+  const hue=accent||shotTint(w,e.side),spread=kind==="stone"||kind==="breath"||kind==="spores"||kind==="surge"||kind==="flare"?1.75:1;
   const reach=Math.sqrt(f)*spread;
   c.save();c.translate(x,y);c.scale(scale(w),scale(w));
   c.lineJoin="round";

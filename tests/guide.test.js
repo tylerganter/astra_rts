@@ -21,9 +21,9 @@ function setup(ctx,language,touch,web=true,duels=true) {
 }
 
 for(const language of ["it","en"]) for(const side of [0,1]) for(const touch of [false,true]) {
-  test(`guide · ${language} · seat ${side} · ${touch?"touch":"desktop"} · every matchup and map`,ctx=>{
+  test(`guide · ${language} · seat ${side} · ${touch?"touch":"desktop"} · every duel matchup and map`,ctx=>{
     setup(ctx,language,touch);
-    for(const player of REALMS.keys()) for(const enemy of REALMS.keys()) for(const map of MAPS) {
+    for(const player of REALMS.keys()) for(const enemy of REALMS.keys()) for(const map of MAPS.filter(m=>m.players===2)) {
       const factions=side?[enemy,player]:[player,enemy];
       checkGuide(new Battle(side,1,false,{factions,map:map.id}),player,enemy,map,touch,language==="it");
     }
@@ -51,7 +51,8 @@ function checkGuide(b,player,enemy,map,touch,it) {
     assert.ok(html.indexOf(trait(enemy))<html.indexOf(strong(unitName(rosterFor(enemy)[4]))));
   }
   assert.ok(html.includes(it?map.it:map.name) && html.includes(it?map.descriptionIt:map.description));
-  assert.match(html,it?/funghi color ambra.*Lanterna magica/:/amber mushrooms.*Lantern Sight/);
+  assert.match(html,it?/funghi color ambra/:/amber mushrooms/);
+  assert.ok(html.includes(magicName(player===2?"watch":"scout")));
   assert.ok(html.includes(it?(touch?"Tocca il totale":"Fai clic sul totale"):(touch?"Tap your gold":"Click your gold")));
   assert.match(html,it?/primo ordine/:/first order/);
   assert.match(html,it?/nebbia.*castello.*nascosto/:/castle.*fog.*hidden/);
@@ -106,4 +107,20 @@ test("the guide follows round state and language changes without restarting",ctx
 test("the guide omits invitations in solo-only builds",ctx=>{
   setup(ctx,"it",true,true,false);
   assert.doesNotMatch(guideBody({b:new Battle()}),/codice QR|Sfida un amico/);
+});
+
+
+for(const language of ["en","it"]) test("Free-for-all field guide · "+language,ctx=>{
+  setup(ctx,language,true);
+  for (const map of MAPS.filter(m=>m.players>2)) for (const side of map.starts.keys()) {
+    const b=new Battle(side,1,false,{map}),html=guideBody({b});
+    for(const f of b.factions) {
+      assert.ok(html.includes(trait(f)));
+      assert.ok(html.includes(unitName(rosterFor(f)[5])));
+    }
+    assert.ok(html.includes(stageName(b.factions[side])));
+    assert.ok(html.includes(language==="it"?"Sfida gli amici":"Invite friends"));
+    assert.ok(guideBody({b,session:{}}).includes(language==="it"?"La partita continua":"The battle continues"));
+    assert.doesNotMatch(html,/undefined|NaN/);
+  }
 });

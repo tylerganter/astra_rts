@@ -56,7 +56,7 @@ try {
     await page.focus(sizeButton(2));
     await page.keyboard.press("Enter");
     assert.equal(await chosen(),"3");
-    for(const {id,name,it,description,descriptionIt} of MAPS.filter(m=>m.scale===2)) {
+    for(const {id,name,it,description,descriptionIt} of MAPS.filter(m=>m.scale===2 && m.players===2)) {
       await page.tap(mapButton(id));
       assert.equal(await chosen(),String(id));
       assert.equal(await page.textContent(mapButton(id)+" strong"),lang==="it"?it:name);

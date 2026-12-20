@@ -234,7 +234,7 @@ function undergrowth(scene,shade,rng,map) {
 
 export function forest(scene,shade,map) {
   const rng=randomStream(82366);
-  const wireColor={fen:"#62ffd6",crown:"#ffb184",rift:"#daa8ff"}[map.slug] || "#70e5ff";
+  const wireColor={fen:"#62ffd6",crown:"#ffb184",rift:"#daa8ff",delta:"#ffc767",basin:"#77ffec"}[map.slug] || "#70e5ff";
   undergrowth(scene,shade,rng,map);
   function row(out,places,radius) {
     let g=new Grove();

@@ -2,16 +2,16 @@
 // an invite does not contact a third party. The lobby requests consent first.
 import Peer from "peerjs";
 import QRCode from "qrcode/lib/browser.js";
-import {Battle} from "./battle.js";
-import {CommanderView, DUEL_VERSION, frame, perform, applyFrame, startView, validState, versionMessage,
-  validSeat, validMap, validFaction, invitationParams, nextLayout} from "./network.js";
+import {MAPS} from "./maps.js";
+import {HostRoom,tick} from "./room.js";
+import {DUEL_VERSION, applyFrame, startView, validState, versionMessage,
+  validSeat, validMap, validFaction, invitationParams} from "./network.js";
 import {t} from "./i18n.js";
 
 const options={secure:true,debug:0,config:{iceServers:[
   {urls:"stun:stun.cloudflare.com:3478"},
   {urls:"stun:stun.l.google.com:19302"}
 ]}};
-const tick=1/30;
 const randomId=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,"0")).join("");
 const roleId=id=>"bg-v"+DUEL_VERSION+"-"+id;
 const canPlay=()=>t("Keep both tabs open and try the same Wi-Fi network.","Tenete aperte entrambe le schede e provate a usare la stessa rete Wi-Fi.");
@@ -30,70 +30,54 @@ async function makeInvite(code,side,map) {
   return {url,qr,side,links:[{url,qr}]};
 }
 
-// The host runs one authoritative simulation. The host's own renderer also
-// receives a projected view, so both players play by the same visibility rules.
-export function createPeerRound(side,round=1,setup={}) {
-  const game=new Battle(0,1,true,{...setup,layout:setup.layout??nextLayout(setup.map??0)});
-  const views=[new CommanderView(0),new CommanderView(1)];
-  let steps=90, votes=[false,false];
-  return {
-    round,layout:game.layout,
-    get complete() {return game.winner!==null},
-    get countdown() {return Math.ceil(steps/30)},
-    advance() {
-      if (steps>0) {steps--;game.started=steps===0;}
-      else game.step(tick);
-    },
-    order(player,action) {perform(game,player,action,views[player]);},
-    vote(player) {
-      if (game.winner!==null) votes[player]=true;
-      return [...votes];
-    },
-    get ready() {return [...votes]},
-    states() {
-      const states=[frame(game,this.countdown,views[side]),frame(game,this.countdown,views[1-side])];
-      game.events.length=0;
-      return states;
-    }
-  };
-}
-
+export {createRound as createPeerRound} from "./room.js";
 export {validState} from "./network.js";
 
-export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onStart,onFrame,onLeave,onConnection,onRematch,onError}) {
+export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onRoster,onStart,onFrame,onLeave,onConnection,onRematch,onError}) {
   // The random public ID and the private ticket are independent. Neither the
   // ticket nor the reconnect nonce goes into a PeerJS signaling message.
   const host=!code, ticket=code||randomId()+randomId();
   const roomId=roleId(ticket.slice(0,24)), secret=ticket.slice(24), nonce=randomId();
   const hello={kind:"join",version:DUEL_VERSION,secret,nonce,map,faction};
-  let setup;
-  let peer,active,localBus,localGuest,battle,match,seat,closed=false,published=false;
-  let lastReceive=0,lastSim=0,budget=0,round=0,joining=false,pausedAt=0;
+  const room=host && validMap(map)?new HostRoom(side,map):null;
+  const count=MAPS[map]?.players??0;
+  let peer,upstream,localBus,localGuest,battle,closed=false,published=false,admitted=false;
+  let lastSim=0,budget=0,round=0,joining=false,pausedAt=0,waiting=false;
   let retry,timeout,connectDelay,heartbeat,loop,signalRetry;
   const pending=new Set();
   const session={
     countdown:3,
+    startBots() {
+      if (closed || !room?.multi || !room.start(true)) return false;
+      begin();
+      return true;
+    },
     send(action) {
-      if (closed || !active || !battle || battle.winner!==null || session.countdown>0) return false;
-      if (host) match.order(side,action);
-      else transmit(active,{kind:"order",action});
+      if (closed || waiting || pausedAt || !battle || battle.winner!==null || session.countdown>0) return false;
+      if (host) room.match.order(side,action);
+      else transmit(upstream,{kind:"order",action});
       return true;
     },
     rematch() {
-      if (closed || !active || !battle || battle.winner===null) return false;
+      if (closed || waiting || pausedAt || !battle || battle.winner===null) return false;
       if (host) vote(side);
-      else transmit(active,{kind:"rematch"});
+      else transmit(upstream,{kind:"rematch"});
       return true;
     },
-    close() {
-      if (closed) return;
-      if (active) transmit(active,{kind:"leave"});
-      close();
-    }
+    close() {close(true)}
   };
 
-  function close() {
+  // Each guest has one independent data channel. The host occupies a seat
+  // with a local session instead of a channel. Never broadcast a world frame.
+  function guests(run) {
+    for (const p of room.players) if (p?.socket && p.side!==side) run(p.socket,p.side);
+  }
+  function close(notify=false) {
     if (closed) return;
+    const channels=[];
+    if (room) guests(c=>channels.push(c));
+    if (upstream) channels.push(upstream);
+    if (notify) for (const c of channels) transmit(c,{kind:"leave"});
     closed=true;
     for (const timer of [retry,timeout,connectDelay,signalRetry]) clearTimeout(timer);
     clearInterval(heartbeat);clearInterval(loop);
@@ -101,11 +85,11 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onS
     localBus?.close();
     for (const c of pending) c.close();
     // Let an explicit leave reach the far browser before closing the channel.
-    setTimeout(()=>{active?.close();peer?.destroy()},100);
+    setTimeout(()=>{for(const c of channels) c.close();peer?.destroy()},100);
   }
   function fail(reason) {
     if (closed) return;
-    close();
+    close(host);
     if (battle) onLeave?.(reason);
     else onError?.(reason);
   }
@@ -126,110 +110,163 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onS
     }
   }
   function sync(start=false) {
-    const [mine,theirs]=match.states();
-    if (start) transmit(active,{kind:"start",side:1-side,round:match.round,state:theirs,ready:match.ready});
-    else if (active?.buffered()<65536 || match.complete) transmit(active,theirs);
-    consume(mine,match.round);
+    const {match,players}=room;
+    const frames=match.frames(i=>start || match.complete || i===side || players[i].socket?.buffered()<65536);
+    guests((c,i)=>{
+      const state=frames[i];
+      if (start) transmit(c,{kind:"start",side:i,round:match.round,state,ready:match.ready});
+      else if (state) transmit(c,state);
+    });
+    consume(frames[side],match.round);
+  }
+  function begin() {
+    lastSim=performance.now();budget=0;
+    sync(true);
+  }
+  function reportVotes(ready) {
+    if (!battle || battle.winner===null || !Array.isArray(ready) || ready.length!==count ||
+        !ready.every(v=>typeof v==="boolean")) return;
+    if (count>2) onRematch?.(ready[side],ready.every((v,i)=>i===side || v),ready);
+    else onRematch?.(ready[side],ready[1-side]);
   }
   function vote(player) {
-    const ready=match.vote(player);
-    if (ready.every(Boolean)) {
-      match=createPeerRound(side,match.round+1,{...setup,layout:nextLayout(map,match.layout)});
-      lastSim=performance.now();budget=0;
-      sync(true);
-    } else {
-      transmit(active,{kind:"rematch",ready});
-      onRematch?.(ready[side],ready[1-side]);
-    }
+    if (room.vote(player)) return begin();
+    const ready=room.match.ready;
+    guests(c=>transmit(c,{kind:"rematch",ready}));
+    reportVotes(ready);
   }
   function simulate() {
-    if (!active || !match || match.complete) return;
+    const match=room.match;
+    if (!match || match.complete || room.waiting) return;
     const now=performance.now();
     budget+=Math.min(1.1,(now-lastSim)/1000);
     lastSim=now;
     if (budget<tick) return;
-    const before=match.countdown;
-    while (budget>=tick && !match.complete) {match.advance();budget-=tick;}
-    if (!before || before!==match.countdown) sync();
+    let changed=false;
+    while (budget>=tick && !match.complete) {changed=match.advance()||changed;budget-=tick;}
+    if (changed) sync();
   }
-  function connected(c) {
-    active=c;
-    joining=false;
-    pending.delete(c);
-    clearTimeout(timeout);clearTimeout(retry);clearTimeout(connectDelay);
-    lastReceive=Date.now();
-    if (pausedAt) {pausedAt=0;onConnection?.("ready");}
+  function lobby() {
+    if (!room.multi || room.match) return;
+    guests((c,i)=>transmit(c,room.roster(i)));
+    onRoster?.(room.roster(side));
+  }
+  function connection(state) {
+    waiting=state==="waiting";
+    onConnection?.(state);
+  }
+  function status() {
+    const state=room.waiting?"waiting":"ready";
+    guests(c=>transmit(c,{kind:"connection",state}));
+    connection(state);
+  }
+  function release(i) {
+    const p=room.players[i];
+    room.players[i]=null;
+    p.socket?.close();
+    lobby();
   }
   function drop(c) {
     if (closed || !c) return;
     pending.delete(c);
-    if (active!==c) return;
-    active=null;
-    c.close();
-    pausedAt=Date.now();
-    onConnection?.(host?"waiting":"reconnecting");
-    if (!host) retry=setTimeout(dial,750);
+    if (host) {
+      const p=room.players[c.side];
+      if (p?.socket!==c) return;
+      p.socket=null;p.away=Date.now();
+      c.close();
+      if (room.match) status();else lobby();
+    } else if (upstream===c) {
+      upstream=null;
+      if (localGuest===c) localGuest=null;
+      pausedAt=Date.now();
+      c.close();
+      onConnection?.("reconnecting");
+      clearTimeout(retry);retry=setTimeout(dial,750);
+    }
+  }
+  function admit(c,m) {
+    if (!pending.delete(c)) return;
+    const refuse=kind=>{
+      transmit(c,{kind});
+      setTimeout(()=>c.close(),150);
+    };
+    if (m.version!==DUEL_VERSION) return refuse("version");
+    if (m.secret!==secret || typeof m.nonce!=="string" || !/^[a-f0-9]{24}$/.test(m.nonce) ||
+        m.map!==map || !validFaction(m.faction)) return refuse("expired");
+    // A reconnect may beat the old channel's close event. Only the same
+    // nonce can resume a seat, and it cannot change its faction.
+    const returning=room.players.find(p=>p?.nonce===m.nonce);
+    if (returning && returning.faction!==m.faction) return refuse("expired");
+    const seat=returning?.side??room.openSeat;
+    if (seat<0) return refuse("busy");
+    c.side=seat;
+    room.players[seat]={side:seat,faction:m.faction,nonce:m.nonce,socket:c};
+    returning?.socket?.close();
+    if (room.match) {
+      begin();
+      status();
+    } else if (room.start()) begin();
+    else lobby();
+  }
+  function hostMessage(c,m) {
+    if (m.kind==="join") return admit(c,m);
+    if (room.players[c.side]?.socket!==c) return;
+    if (m.kind==="leave") {
+      if (room.multi && !room.match) return release(c.side);
+      return left();
+    }
+    if (!room.match || room.waiting) return;
+    if (m.kind==="order") room.match.order(c.side,m.action);
+    if (m.kind==="rematch" && room.match.complete) vote(c.side);
+  }
+  function left() {
+    fail(count>2?t("A player left the match.","Un giocatore ha lasciato la partita."):
+      t("Your friend left the duel.","Il tuo amico ha lasciato il duello."));
+  }
+  function guestMessage(c,m) {
+    if (!upstream && pending.has(c)) {
+      if (m.kind==="version") return fail(versionMessage());
+      if (m.kind==="busy") return fail(count>2?t("This room is full.","La stanza è piena."):
+        t("Two commanders are already playing here.","In questa stanza ci sono già due giocatori."));
+      if (m.kind==="expired") return fail(expired());
+      if (m.kind!=="start" && m.kind!=="roster") return;
+      if (!validSeat(m.side,map) || (admitted && m.side!==side)) return fail(versionMessage());
+      upstream=c;side=m.side;admitted=true;joining=false;
+      pending.delete(c);
+      clearTimeout(timeout);clearTimeout(retry);clearTimeout(connectDelay);
+      if (pausedAt) {pausedAt=0;connection("ready");}
+    }
+    if (upstream!==c) return;
+    if (m.kind==="leave") return left();
+    if (m.kind==="connection" && ["waiting","ready"].includes(m.state)) return connection(m.state);
+    if (m.kind==="roster") {
+      if (count<3 || battle || m.side!==side || !validSeat(m.host,map) || m.host===side ||
+          !Array.isArray(m.factions) || m.factions.length!==count || m.factions[side]!==faction ||
+          !validFaction(m.factions[m.host]) || !m.factions.every(v=>v===null || validFaction(v)) ||
+          !Array.isArray(m.connected) || m.connected.length!==count || !m.connected[side] ||
+          !m.connected.every((v,i)=>typeof v==="boolean" && (!v || m.factions[i]!==null))) return fail(versionMessage());
+      return onRoster?.(m);
+    }
+    if (m.kind==="start" || m.kind==="frame") {
+      const start=m.kind==="start",state=start?m.state:m;
+      if ((!start && !battle) || !validState(state,side,battle,start && m.round!==round) ||
+          state.map!==map || state.factions[side]!==faction || (start && (m.side!==side ||
+            !Number.isSafeInteger(m.round) || m.round<Math.max(1,round) || m.round>round+1))) return fail(versionMessage());
+      try {consume(state,start?m.round:round);}
+      catch {return fail(t("The match update could not be read. Please refresh both tabs.","Impossibile leggere i dati della partita. Ricaricate entrambe le schede."));}
+    }
+    if (m.ready) reportVotes(m.ready);
   }
   function message(c,raw) {
-    if (closed || typeof raw!=="string" || raw.length>(host?2048:24576)) return;
+    if (closed || typeof raw!=="string" || raw.length>(host?2048:12288*count)) return;
     const now=Date.now();
     if (!c.since || now-c.since>1000) {c.since=now;c.count=0;}
     if (host && ++c.count>60) return;
     let m;
     try {m=JSON.parse(raw);} catch {return;}
     if (!m || typeof m.kind!=="string") return;
-    if (host && m.kind==="join") {
-      if (active===c || !pending.delete(c)) return;
-      if (m.version!==DUEL_VERSION) {
-        transmit(c,{kind:"version"});
-        return setTimeout(()=>c.close(),150);
-      }
-      const valid=m.secret===secret && typeof m.nonce==="string" && /^[a-f0-9]{24}$/.test(m.nonce)
-        && m.map===map && validFaction(m.faction) && (!setup || m.faction===setup.factions[1-side]);
-      if (!valid || (seat && seat!==m.nonce)) {
-        transmit(c,{kind:valid?"busy":"expired"});
-        return setTimeout(()=>c.close(),150);
-      }
-      // A reconnect can arrive before the old connection times out. Only
-      // the original guest has the private nonce needed to replace it.
-      const previous=active;
-      seat=m.nonce;
-      connected(c);
-      previous?.close();
-      if (!match) {
-        setup={map,factions:side===0?[faction,m.faction]:[m.faction,faction]};
-        match=createPeerRound(side,1,setup);
-      }
-      lastSim=performance.now();budget=0;
-      sync(true);
-      return;
-    }
-    if (!host && !active && pending.has(c)) {
-      if (m.kind==="version") return fail(versionMessage());
-      if (m.kind==="busy") return fail(t("Two commanders are already playing here.","In questa stanza ci sono già due giocatori."));
-      if (m.kind==="expired") return fail(expired());
-      if (m.kind!=="start") return;
-      if (!validSeat(m.side) || !m.state || (battle && m.side!==side)) return fail(versionMessage());
-      connected(c);
-      side=m.side;
-    }
-    if (active!==c) return;
-    lastReceive=Date.now();
-    if (m.kind==="leave") return fail(t("Your friend left the duel.","Il tuo amico ha lasciato il duello."));
-    if (host) {
-      if (m.kind==="order") match.order(1-side,m.action);
-      if (m.kind==="rematch" && match.complete) vote(1-side);
-      return;
-    }
-    const state=m.kind==="frame"?m:m.kind==="start"?m.state:null;
-    if (state) {
-      if (!validState(state,side,battle,m.kind==="start" && m.round!==round) || state.map!==map || state.factions[side]!==faction ||
-          (m.kind==="start" && (m.side!==side || !Number.isSafeInteger(m.round) ||
-            m.round<Math.max(1,round) || m.round>round+1))) return fail(versionMessage());
-      try {consume(state,m.kind==="start"?m.round:round);}
-      catch {return fail(t("The match update could not be read. Please refresh both tabs.","Impossibile leggere i dati della partita. Ricaricate entrambe le schede."));}
-    }
-    if (Array.isArray(m.ready) && m.ready.some(Boolean)) onRematch?.(m.ready[side],m.ready[1-side]);
+    c.lastReceive=now;
+    if (host) hostMessage(c,m);else guestMessage(c,m);
   }
 
   function wire(conn) {
@@ -242,13 +279,13 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onS
     pending.add(c);
     const timer=setTimeout(()=>{if(pending.delete(c)) c.close();},15000);
     conn.on("open",()=>{
-      if (!host && !active) transmit(c,hello);
+      if (!host && !upstream) transmit(c,hello);
     });
     conn.on("data",raw=>message(c,raw));
     const lost=()=>{
       clearTimeout(timer);
       drop(c);
-      if (!host && !active && pausedAt && !closed) {
+      if (!host && !upstream && pausedAt && !closed) {
         joining=false;
         clearTimeout(retry);retry=setTimeout(dial,1050);
       }
@@ -267,12 +304,12 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onS
     return c;
   }
   function dial() {
-    if (closed || active || joining) return;
-    if (localBus && !localGuest && !pausedAt) {
+    if (closed || upstream || joining) return;
+    if (localBus && !localGuest) {
       localGuest=localChannel(nonce);
       localBus.postMessage(hello);
       connectDelay=setTimeout(()=>{
-        if (active || closed) return;
+        if (upstream || closed) return;
         localGuest.close();pending.delete(localGuest);
         signal();
       },300);
@@ -294,7 +331,7 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onS
         clearTimeout(timeout);
         try {
           const invite=await makeInvite(ticket,side,map);
-          if (!closed) onRoom?.(invite);
+          if (!closed) {onRoom?.(invite);lobby();}
         } catch {fail(t("Couldn’t draw the invitation. Try again.","Impossibile generare il codice QR. Riprova."));}
       });
       peer.on("connection",conn=>{
@@ -310,7 +347,7 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onS
         },1300);
       });
       peer.on("error",err=>{
-        if (closed || active) return;
+        if (closed || upstream || room?.match) return;
         if (pausedAt) {
           joining=false;
           if (!host) { clearTimeout(retry);retry=setTimeout(dial,1200); }
@@ -325,14 +362,29 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onS
   }
   function watch() {
     if (closed) return;
-    if (active) {
-      if (Date.now()-lastReceive>10000) return drop(active);
-      if (!host || match?.complete) transmit(active,{kind:"ping"});
-    } else if (pausedAt && Date.now()-pausedAt>20000) fail(t("The connection timed out. ","Tempo di connessione scaduto. ")+canPlay());
+    const now=Date.now();
+    const timeout=()=>fail(t("The connection timed out. ","Tempo di connessione scaduto. ")+canPlay());
+    if (host) {
+      for(const p of room.players) {
+        if (!p || p.side===side) continue;
+        const c=p.socket;
+        if (c) {
+          if (now-c.lastReceive>10000) drop(c);
+          else if (!room.match || room.waiting || room.match.complete) transmit(c,{kind:"ping"});
+        } else if (now-p.away>20000) {
+          if (room.match) return timeout();
+          release(p.side);
+        }
+      }
+    } else if (upstream) {
+      if (now-upstream.lastReceive>10000) return drop(upstream);
+      transmit(upstream,{kind:"ping"});
+    } else if (pausedAt && now-pausedAt>20000) timeout();
   }
   queueMicrotask(()=>{
     if (closed) return;
-    if (!validSeat(side) || !validMap(map) || !validFaction(faction)) return fail(versionMessage());
+    if (!validMap(map) || (host && !validSeat(side,map)) || !validFaction(faction)) return fail(versionMessage());
+    if (host) room.players[side]={side,faction,socket:session};
     if (!window.isSecureContext || !/^https?:$/.test(location.protocol)) {
       return fail(t("Open the hosted game over HTTPS to play a friend.","Apri il gioco online tramite HTTPS per sfidare un amico."));
     }

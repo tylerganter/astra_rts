@@ -55,11 +55,42 @@ export function murals(c,map) {
       }
     }
   }
+  function sundial() {
+    c.strokeStyle="#ffcf6885";c.fillStyle="#ffbd5c41";
+    for(const r of [.51,.72,1.14]) {
+      c.beginPath();c.arc(0,0,r,0,TAU);c.stroke();
+    }
+    dot(0,0,.43);
+    arc(18,(a,i)=>{
+      c.save();c.rotate(a);
+      c.beginPath();c.moveTo(-.077,.806);c.lineTo(0,i%3?1.023:1.43);
+      c.lineTo(.077,.806);c.closePath();c.fill();
+      if(i%3===0) c.stroke();
+      c.restore();
+    });
+  }
+  function echo() {
+    c.lineCap="round";
+    for(let i=0;i<5;i++) {
+      c.strokeStyle=i%2?"#b880ff83":"#80f9ff8b";
+      const a=.54+.41*i;
+      c.beginPath();c.arc(0,0,.313+.166*i,a,a+TAU*.69);c.stroke();
+    }
+    c.fillStyle="#fffad47d";dot(0,0,.171);
+  }
+  if(map.slug==="delta") imprint(0,1,2.81,.28,sundial);
   if(map.slug==="crown") imprint(0,0,2.96,0,crown);
   for(const s of [-1,1]) {
     if(map.slug==="fen") {
       imprint(s*15,s*5.8,2.14,s*.39,dragonfly);
       imprint(s*34,s*16.5,1.65,-s*.47,dragonfly);
+    } else if(map.slug==="delta") {
+      imprint(32*s,4.8,1.97,s*.14,sundial);
+    } else if(map.slug==="basin") {
+      for(const d of [-1,1]) {
+        imprint(13*s,3.61*d,1.63,s*d,echo);
+        imprint(32*s,13*d,2.21,-s*d,echo);
+      }
     } else if(map.slug==="rift") {
       imprint(s*12,s*3.5,2.15,-.41,stars);
       imprint(s*36,s*9.1,2.65,.82,stars);
@@ -103,6 +134,22 @@ function planet(k) {
   k.orb("#e7cbfe",1.42,.91,.58,.174);
 }
 
+// Half-submerged brass sun wheels and clusters of echo rings. Both sit
+// below the bridges, away from playable sites and their capture markers.
+function sundisk(k) {
+  k.pen=.035;
+  k.orb("#994351",0,.08,0,.937,.295,.88);
+  k.ring("#f9b044",0,.451,0,.731,.12,-1);
+  k.orb("#ffdf7d",0,.494,0,.458,.226,.458,-.57);
+  arc(8,a=>k.box("#ffac59",.803*Math.cos(a),.50+.342*Math.sin(a),-.658*Math.sin(a),
+    .211,.211,.211,0,.5,.77));
+}
+function chime(k) {
+  k.pen=.023;
+  for(let i=0;i<3;i++) k.ring(i===1?"#bb84fb":"#78d7e9",0,.231+i*.35,0,.843-i*.236,.061,-1.39,i*.71);
+  k.orb("#ffeab3",0,.449,0,.226);
+}
+
 export function islands(scene,map,riverX) {
   const k=new Ink();
   function island(channel,z,s,make) {
@@ -116,6 +163,12 @@ export function islands(scene,map,riverX) {
       const channel=map.channels[d>0?1:0];
       island(channel,-6*d,1.21,amber);
       island(channel,19*d,.79,amber);
+    } else if(map.slug==="delta") {
+      const channel=map.channels[d>0?1:0];
+      island(channel,-12,1.14,sundisk);
+      island(channel,15.56,.83,sundisk);
+    } else if(map.slug==="basin") {
+      island(map.channels[0],16.13*d,1.08,chime);
     } else if(map.slug==="rift") {
       island(map.channels[d>0?2:0],11*d,.83,planet);
     }

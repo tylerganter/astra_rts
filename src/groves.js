@@ -1,3 +1,4 @@
+import {SEAT_COLORS} from "./team-colors.js";
 import {Ink, arc, cream, ink, mint, pop} from "./ink.js";
 import {modelPicker} from "./keep-picking.js";
 import {groveAnchor, FRUIT_HEIGHT} from "./sites.js";
@@ -41,7 +42,7 @@ function sunfruit(root) {
   return k.finish(root);
 }
 
-export function grove(scene,point,shade) {
+export function grove(scene,point,shade,players=2) {
   // Roots sit on the back rim of the clearing. The contested centre stays
   // open for troops, even when their formation is facing the camera.
   if(!point.hidden) shade(point.x+.4,point.z-.64,2.6,.77);
@@ -59,7 +60,10 @@ export function grove(scene,point,shade) {
     k.orb(cream,s*1.49,1.29,.49,.054);
   }
   const root=k.finish(scene);
-  const crowns=[leaves(root,"#b99ee0","#775ca9"),leaves(root,mint,"#0caa9b"),leaves(root,pop,"#c73378")];
+  const shades=["#0caa9b","#c73378","#ad5b12","#6434bc"];
+  const tints=players>2?SEAT_COLORS.slice(0,players):[mint,pop];
+  const neutral=players>2?leaves(root,"#d8e1e8","#6c7995"):leaves(root,"#b99ee0","#775ca9");
+  const crowns=[neutral,...tints.map((color,i)=>leaves(root,color,shades[i]))];
   const fruit=sunfruit(root);
   fruit.rotation.x=-.79;
   const animate=(time,site,portrait,known)=>{

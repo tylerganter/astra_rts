@@ -18,6 +18,8 @@ export function noise(x,z) {
 // The same indigo ink runs through all three frontiers. Shift the wash
 // under it from marsh greens to warm amber and deep ultramarine.
 const palettes={
+  delta:{base:[105,57,109],sun:[44,34,-14],edge:[236,132,88],glow:[252,213,127]},
+  basin:{base:[39,62,123],sun:[11,27,-5],edge:[44,195,197],glow:[147,228,241]},
   fen:{base:[32,83,115],sun:[18,32,-3],edge:[78,203,186],glow:[171,255,150]},
   crown:{base:[106,55,119],sun:[47,22,-24],edge:[235,87,122],glow:[255,194,100]},
   rift:{base:[50,54,137],sun:[40,6,29],edge:[148,86,224],glow:[175,210,253]}
@@ -241,6 +243,8 @@ export function water(scene,terrain=DEFAULT_MAP) {
   if(terrain.scale>1) islands(scene,terrain,riverX);
   if(terrain.slug==="fen") fireflies(scene,time);
   const wash={
+    delta:[[.08,.027,.22],[.37,.67,.94],[1.,.79,.44]],
+    basin:[[.013,.054,.19],[.08,.76,.86],[.64,.93,.92]],
     fen:[[.006,.059,.174],[.017,.85,.64],[.64,1.,.54]],
     crown:[[.077,.031,.23],[.43,.46,.99],[1.,.73,.52]],
     rift:[[.028,.021,.24],[.218,.54,.99],[.83,.67,.99]]

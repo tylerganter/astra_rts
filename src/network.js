@@ -7,12 +7,12 @@ import {showEvent, showShot, showZone} from "./visibility.js";
 
 // Increment when a snapshot or order becomes incompatible. Public peer IDs
 // and same-tab invite channels also carry this version before a seat is taken.
-export const DUEL_VERSION=11;
+export const DUEL_VERSION=12;
 export const versionError="These games use different versions. Refresh both games and create a new invite.";
 export const versionMessage=()=>t(versionError,"Le versioni del gioco sono diverse. Ricaricate entrambe le pagine e create un nuovo invito.");
 export const validMap=id=>Number.isInteger(id) && id>=0 && id<MAPS.length;
 export const validFaction=id=>Number.isInteger(id) && id>=0 && id<REALMS.length;
-export const validSeat=id=>id===0 || id===1;
+export const validSeat=(id,map=0)=>validMap(map) && Number.isInteger(id) && id>=0 && id<MAPS[map].players;
 export {nextLayout};
 // The host's faction stays private until both players commit. The map is
 // shown to the guest and checked against the actual room before admission.
@@ -27,10 +27,13 @@ function serverMessage(message) {
     "The invitation could not be generated.":"Impossibile creare l’invito.",
     "This invite has expired. Ask your friend for a new code.":"L’invito è scaduto. Chiedi un nuovo codice al tuo amico.",
     "Two commanders are already playing in this room.":"In questa stanza ci sono già due giocatori.",
+    "This room is full.":"La stanza è piena.",
+    "A player left the match.":"Un giocatore ha lasciato la partita.",
     "Your place in the room expired.":"Il tuo posto nella stanza non è più disponibile.",
     "Could not open this room.":"Impossibile aprire questa stanza.",
     "Unable to open this room.":"Impossibile aprire questa stanza.",
     "Your friend left the room.":"Il tuo amico ha lasciato la stanza.",
+    "A player disconnected.":"Un giocatore si è disconnesso.",
     "Your friend disconnected.":"Il tuo amico si è disconnesso.",
     "The game server stopped.":"Il server di gioco è stato arrestato."
   };
@@ -71,46 +74,48 @@ function validProject(row) {
 // LAN and WebRTC use the same wire format. Ability IDs are data, never
 // arbitrary object keys supplied by the remote player.
 function validZone(name,caster,side,f) {
-  if (name==="meteor" || name==="watch" || !validSeat(caster) || !spellSchools[f.factions[caster]].includes(name)) return false;
+  if (name==="meteor" || name==="watch" || !validSeat(caster,f.map) || !spellSchools[f.factions[caster]].includes(name)) return false;
   return side===undefined || (caster===side ? f.powers.includes(name) : name!=="scout");
 }
 function validPowers(f,side) {
   if (!Number.isSafeInteger(f.points) || f.points<0 ||
       !Array.isArray(f.powers) || f.powers.length>POWER_TIERS.length) return false;
-  const choicesFit=s=>validSeat(s) && f.powers.every((id,i)=>f.points>=POWER_TIERS[i] && powerChoices(f.factions[s])[i].includes(id));
-  if (side===undefined ? !choicesFit(0) && !choicesFit(1) : !choicesFit(side)) return false;
+  const choicesFit=s=>validSeat(s,f.map) && f.powers.every((id,i)=>f.points>=POWER_TIERS[i] && powerChoices(f.factions[s])[i].includes(id));
+  if (side===undefined ? !f.factions.some((_,i)=>choicesFit(i)) : !choicesFit(side)) return false;
   return Array.isArray(f.spells) && f.spells.length===spellNames.length &&
     f.spells.every((cd,i)=>timer(cd) && cd<=MAGIC[spellNames[i]].cd && (cd===0 || f.powers.includes(spellNames[i]))) &&
-    Array.isArray(f.zones) && f.zones.length<=POWER_TIERS.length*2 &&
+    Array.isArray(f.zones) && f.zones.length<=POWER_TIERS.length*f.factions.length &&
     f.zones.every(row=>Array.isArray(row) && row.length===6 && validZone(row[0],row[1],side,f) &&
       validRally(row[2],row[3],f.map) && timer(row[4]) && timer(row[5]) && row[5]>row[4]);
 }
 function validEvent(e,side,f) {
   if (typeof e?.kind!=="string" || !Number.isFinite(e.x) || !Number.isFinite(e.z) ||
-      (e.side!==undefined && !validSeat(e.side)) || e.source!==undefined && e.kind!=="hit") return false;
-  if (e.kind==="upgrade") return validSeat(e.side) && (side===undefined || side===e.side)
+      (e.side!==undefined && !validSeat(e.side,f.map)) || e.source!==undefined && e.kind!=="hit") return false;
+  if (e.kind==="upgrade") return validSeat(e.side,f.map) && (side===undefined || side===e.side)
     && typeof e.upgrade==="string" && Object.prototype.hasOwnProperty.call(UPGRADES,e.upgrade)
     && rank(e.level) && e.level>0;
-  if (e.kind==="hit") return validSeat(e.side) && shotKinds.has(e.source) && (e.arrow===undefined || rank(e.arrow));
+  if (e.kind==="hit") return validSeat(e.side,f.map) && shotKinds.has(e.source) && (e.arrow===undefined || rank(e.arrow));
   if (["capture","lost","build","built","discover"].includes(e.kind))
-    return validSeat(e.side) && (e.kind!=="discover" || side===undefined || side===e.side)
+    return validSeat(e.side,f.map) && (e.kind!=="discover" || side===undefined || side===e.side)
       && mapFor(f.map,f.layout).sites.some(s=>s.x===e.x && s.z===e.z);
-  if (e.kind==="power" && e.name==="watch") return validSeat(e.side) && (side===undefined || e.side===side)
+  if (e.kind==="power" && e.name==="watch") return validSeat(e.side,f.map) && (side===undefined || e.side===side)
     && f.factions[e.side]===2 && f.powers.includes("watch") && validRally(e.x,e.z,f.map);
   if (e.kind==="power") return validZone(e.name,e.side,side,f) && validRally(e.x,e.z,f.map);
   if (e.kind!=="unlock" && e.kind!=="learn") return true;
   return (side===undefined || e.side===side) && Number.isInteger(e.tier) && e.tier>=1 &&
     e.tier<=POWER_TIERS.length && (e.kind==="unlock" || f.powers[e.tier-1]===e.name);
 }
-function validSite(row,site) {
+function validSite(row,site,f) {
   if (site.hidden && (row===null || Array.isArray(row) && row.length===0)) return true;
-  return Array.isArray(row) && row.length===5 && [null,0,1].includes(row[0])
+  const multi=f.factions.length>2;
+  return Array.isArray(row) && row.length===(multi?6:5) && (row[0]===null || validSeat(row[0],f.map))
+    && (!multi || row[5]===null || row[0]===null && validSeat(row[5],f.map))
     && Number.isFinite(row[1]) && Math.abs(row[1])<=1 && typeof row[2]==="boolean"
     && timer(row[3]) && typeof row[4]==="boolean" && (!site.grove || !row[2] && !row[3]);
 }
-function validUnit(row,factions) {
-  if (!Array.isArray(row) || row.length!==22 || !validSeat(row[1]) ||
-      !rosterFor(factions[row[1]]).includes(row[2])) return false;
+function validUnit(row,f) {
+  if (!Array.isArray(row) || row.length!==22 || !validSeat(row[1],f.map) ||
+      !rosterFor(f.factions[row[1]]).includes(row[2])) return false;
   const order=row[14];
   return Number.isSafeInteger(row[0]) && row[0]>0 && row.slice(3,14).every(Number.isFinite)
     && Number.isFinite(row[15]) && row[15]>=1 && row[5]>=0 && row[5]<=row[15]
@@ -125,7 +130,7 @@ function validJellies(f,side) {
   for(const row of f.jellies) {
     if (!Array.isArray(row) || row.length!==6) return false;
     const [id,owner,x,z,hp,hit]=row;
-    if (!validSeat(owner) || f.factions[owner]!==2 || (owner===side && !f.powers.includes("watch")) ||
+    if (!validSeat(owner,f.map) || f.factions[owner]!==2 || (owner===side && !f.powers.includes("watch")) ||
         !Number.isSafeInteger(id) || id<1 || ids.has(id) || owners.has(owner) ||
         !validRally(x,z,f.map) || !(Number.isFinite(hp) && hp>0 && hp<=MAGIC.watch.hp) || !timer(hit) || hit>.19) return false;
     ids.add(id);owners.add(owner);
@@ -135,20 +140,32 @@ function validJellies(f,side) {
 export function validState(f,side,battle,rematch=false) {
   if (f?.kind!=="frame" || f.version!==DUEL_VERSION || !validMap(f.map) ||
       !Number.isInteger(f.layout) || f.layout<0 || f.layout>=mapLayouts(f.map)) return false;
-  const sites=mapFor(f.map,f.layout).sites;
+  const {sites,players}=mapFor(f.map,f.layout);
+  if (side!==undefined && !validSeat(side,f.map)) return false;
+  if (players>2) {
+    if (!Array.isArray(f.eliminated) || f.eliminated.length!==players ||
+        !f.eliminated.every(v=>typeof v==="boolean")) return false;
+    const left=f.eliminated.filter(v=>!v).length;
+    if (f.winner===null) {
+      if (left<2 || f.scores!==undefined) return false;
+    } else {
+      if (left>1 || (left===0 ? f.winner!==DRAW : f.eliminated[f.winner]!==false)) return false;
+      if (!Array.isArray(f.scores) || f.scores.length!==players || !f.scores.every(n=>Number.isSafeInteger(n) && n>=0)) return false;
+    }
+  }
   return Number.isFinite(f.time) && Number.isFinite(f.countdown)
-    && Array.isArray(f.factions) && f.factions.length===2 && f.factions.every(validFaction)
+    && Array.isArray(f.factions) && f.factions.length===players && f.factions.every(validFaction)
     && (!battle || battle.player===side && battle.mapId===f.map && f.factions.every((id,i)=>battle.factions[i]===id)
       && f.layout===(rematch?nextLayout(f.map,battle.layout):battle.layout))
     && timer(f.gold) && timer(f.kills) && timer(f.recruited)
-    && (f.winner===null || f.winner===0 || f.winner===1 || f.winner===DRAW)
-    && Array.isArray(f.keeps) && f.keeps.length===2
+    && (f.winner===null || validSeat(f.winner,f.map) || f.winner===DRAW)
+    && Array.isArray(f.keeps) && f.keeps.length===players
     && f.keeps.every(row=>row===null || Array.isArray(row) && row.length===3 && row.every(Number.isFinite))
     && validPowers(f,side)
     && Array.isArray(f.shrines) && f.shrines.length===sites.length
-    && f.shrines.every((row,i)=>validSite(row,sites[i]))
-    && Array.isArray(f.units) && f.units.length<=MAX_SQUADS*2
-    && f.units.every((row,i)=>validUnit(row,f.factions) && (!i || row[0]>f.units[i-1][0]))
+    && f.shrines.every((row,i)=>validSite(row,sites[i],f))
+    && Array.isArray(f.units) && f.units.length<=MAX_SQUADS*players
+    && f.units.every((row,i)=>validUnit(row,f) && (!i || row[0]>f.units[i-1][0]))
     && validJellies(f,side)
     && Array.isArray(f.upgrades) && f.upgrades.length===4 && f.upgrades.every(rank)
     && validProject(f.research)
@@ -159,14 +176,14 @@ export function validState(f,side,battle,rematch=false) {
       && Object.prototype.hasOwnProperty.call(ROSTER,row[0]) && timer(row[1]) && row[1]<=ROSTER[row[0]].build
       && Number.isSafeInteger(row[2]) && row[2]>(i?f.queue[i-1][2]:0))
     && Array.isArray(f.events) && f.events.every(e=>validEvent(e,side,f)) && Array.isArray(f.shots)
-    && f.shots.every(s=>Array.isArray(s) && shotKinds.has(s[0]) && validSeat(s[1]) && s.slice(2).every(Number.isFinite)
+    && f.shots.every(s=>Array.isArray(s) && shotKinds.has(s[0]) && validSeat(s[1],f.map) && s.slice(2).every(Number.isFinite)
       && (s[0]==="arrows"?s.length===9 && rank(s[8]):s[0]==="stone"?s.length===9 && Math.abs(s[8])===1:s.length===8));
 }
 
 // Only relay player intent. The match host owns prices, targets, spell timers,
 // army limits, capture progress, combat, victory and both realms' treasury.
 export function perform(b,side,action,view=null) {
-  if (!action || !validSeat(side) || !b.started || b.winner!==null) return;
+  if (!action || !validSeat(side,b.mapId) || !b.active(side) || !b.started || b.winner!==null) return;
   const {kind,type,point,ids,target,hold,name,index,id:itemId}=action;
   if (kind==="recruit" && b.roster(side).includes(type)) return b.recruit(side,type);
   if (kind==="cancel" || kind==="rally") {
@@ -200,7 +217,7 @@ export function perform(b,side,action,view=null) {
   if (!group.length) return;
   if (hold===true) return b.command(group,null,null,true);
   if (target!=null) {
-    const enemy=[...b.army(1-side),b.keeps[1-side],...b.jellies].find(u=>u.side!==side && id(u)===target);
+    const enemy=[...b.rivals(side),...b.keeps,...b.jellies].find(u=>u.side!==side && b.active(u.side) && id(u)===target);
     // Attack Keep uses a fixed objective even when its walls are in fog.
     if (enemy && (enemy.type==="keep" || b.visible(side,enemy))) b.command(group,null,enemy);
   } else if (valid) b.command(group,{x:point.x,z:point.z});
@@ -237,7 +254,7 @@ export function frame(b,countdown,view) {
   const targets=new Set([...units,...jellies,...b.keeps]);
   const targetId=t=>targets.has(t)?view.id(t):0;
   const keepInSight=b.keeps.map(k=>b.keepVisible(side,k));
-  const archerInSight=units.some(u=>u.side!==side && u.type==="bow");
+  const archers=new Set(units.filter(u=>u.type==="bow").map(u=>u.side));
   const cds=b.cooldownsBySide[side],levels=b.upgrades[side],project=b.research[side];
   const shots=b.shots.filter(s=>showShot(b,s,side));
   const events=b.events.filter(e=>showEvent(b,e,side)).map(e=>{
@@ -247,7 +264,7 @@ export function frame(b,countdown,view) {
     }
     // An arrow can land after its shooter vanishes into the fog. The impact
     // stays visible, but cannot advertise an unseen archer's equipment.
-    if (e.kind==="hit" && e.source==="arrows" && e.side!==side && !archerInSight) {
+    if (e.kind==="hit" && e.source==="arrows" && e.side!==side && !archers.has(e.side)) {
       const {arrow,...impact}=e;
       return impact;
     }
@@ -256,6 +273,8 @@ export function frame(b,countdown,view) {
   return {
     kind:"frame",version:DUEL_VERSION,countdown,time:round(b.time),winner:b.winner,
     map:b.mapId,layout:b.layout,factions:[...b.factions],
+    ...(b.multi?{eliminated:[...b.eliminated]}:{}),
+    ...(b.multi && b.winner!==null?{scores:[...b.kills]}:{}),
     units:units.map(u=>{
       const own=u.side===side,order=own?u.order:null;
       // Only send equipment that this visible squad is actually wearing.
@@ -274,7 +293,7 @@ export function frame(b,countdown,view) {
     // null = undiscovered, [] = known terrain only. Neither transmits control,
     // progress or occupancy. The map itself supplies the landmark position.
     shrines:b.towers.map(s=>b.siteVisible(side,s)
-      ? [s.side,round(s.progress),s.built,remaining(s.remaining),s.contested]
+      ? [s.side,round(s.progress),s.built,remaining(s.remaining),s.contested,...(b.multi?[s.claimant]:[])]
       : b.knownSite(s,side)?[]:null),
     shots:shots.map(s=>[s.kind,s.side,round(s.start),round(s.end),...xy(s.from),...xy(s.to),
       ...(s.kind==="arrows"?[s.arrow||0]:s.kind==="stone"?[s.arm]:[])]),
@@ -298,6 +317,11 @@ export function applyFrame(b,f) {
   const {player}=b;
   b.gold[player]=f.gold;
   b.kills[player]=f.kills;
+  if (b.multi) {
+    b.eliminated=[...f.eliminated];
+    if (f.scores) b.kills=[...f.scores];
+    if (!b.active(b.enemy)) b.enemy=b.nearestRival(player)?.side??b.enemy;
+  }
   b.recruited[player]=f.recruited;
   b.queues[player]=f.queue.map(([type,remaining,id])=>({type,remaining,id}));
   b.rallies[player]=f.rally && {x:f.rally[0],z:f.rally[1]};
@@ -308,15 +332,16 @@ export function applyFrame(b,f) {
   b.powers[player]=[...f.powers];
   spellNames.forEach((name,i)=>{b.cooldowns[name]=f.spells[i];});
   b.zones=f.zones.map(([name,side,x,z,start,end])=>({name,side,x,z,start,end}));
-  for (const side of [0,1]) {
+  for (const side of b.seats) {
     // Forget previous sightings on retreat. Preserve a neutral, targetable
     // object for the attack button without retaining damage or castle levels.
-    [b.keeps[side].hp,b.keeps[side].hit,b.keeps[side].max]=f.keeps[side]??[KEEP_HP,0,KEEP_HP];
+    [b.keeps[side].hp,b.keeps[side].hit,b.keeps[side].max]=f.keeps[side]??[b.eliminated[side]?0:KEEP_HP,0,KEEP_HP];
   }
   b.towers.forEach((s,index)=>{
     const row=f.shrines[index];
     s.discovered[player]=row!==null;
     s.snapshotVisible=!!row?.length;
+    s.claimant=row?.[5]??null;
     [s.side,s.progress,s.built,s.remaining,s.contested]=row?.length?row:[null,0,false,0,false];
   });
   const existing=new Map(b.units.map(u=>[u.id,u]));
@@ -351,13 +376,13 @@ export function applyFrame(b,f) {
 export function startView(side,state) {
   const battle=new Battle(side,1,true,{map:state.map,layout:state.layout,factions:[...state.factions]});
   battle.units.length=0;
-  battle.gold[1-side]=null;
+  for (const i of battle.seats) if (i!==side) battle.gold[i]=null;
   applyFrame(battle,state);
   return battle;
 }
 
 export function connectMatch({
-  code="",side=0,map=0,faction=side,onRoom,onStart,onFrame,onConnection,onRematch,onLeave,onError
+  code="",side=0,map=0,faction=side,onRoom,onRoster,onStart,onFrame,onConnection,onRematch,onLeave,onError
 }={}) {
   let socket,token,room,round=0,battle,closed=false,retryAt=0,delay,timeout;
   const session={
@@ -367,6 +392,7 @@ export function connectMatch({
       return write({kind:"action",action});
     },
     rematch() { return write({kind:"rematch"}); },
+    startBots() { return !code && !battle && !!token && MAPS[map]?.players>2 && write({kind:"startBots"}); },
     close() {
       if (closed) return;
       write({kind:"leave"});
@@ -401,7 +427,7 @@ export function connectMatch({
       case "leave": return end(serverMessage(msg.message));
       case "room":
       case "joined":
-        if (!validSeat(msg.side) || (token && msg.side!==side) || typeof msg.token!=="string" ||
+        if (!validSeat(msg.side,map) || (token && msg.side!==side) || typeof msg.token!=="string" ||
             (msg.kind==="room" && (!Array.isArray(msg.links) || !msg.links.length))) return end(versionMessage());
         clearTimeout(timeout);
         token=msg.token;
@@ -409,6 +435,18 @@ export function connectMatch({
         side=msg.side;
         if (msg.kind==="room") onRoom?.({code:room,side,links:msg.links,...msg.links[0]});
         break;
+      case "roster": {
+        const n=MAPS[map]?.players;
+        if (!token || !n || n<=2 || battle || msg.side!==side || !validSeat(msg.host,map) ||
+            (code?msg.host===side:msg.host!==side) || !Array.isArray(msg.factions) ||
+            msg.factions.length!==n || msg.factions[side]!==faction || !validFaction(msg.factions[msg.host]) ||
+            !msg.factions.every(f=>f===null || validFaction(f)) || !Array.isArray(msg.connected) ||
+            msg.connected.length!==n || !msg.connected.every((v,i)=>typeof v==="boolean" && (!v || msg.factions[i]!==null)))
+          return end(versionMessage());
+        retryAt=0;
+        onRoster?.(msg);
+        break;
+      }
       case "connection":
         clearTimeout(timeout);
         retryAt=0;
@@ -435,7 +473,12 @@ export function connectMatch({
         session.countdown=msg.countdown;
         onFrame?.(battle);
         break;
-      case "rematch": onRematch?.(msg.ready[side],msg.ready[1-side]);break;
+      case "rematch":
+        if (!battle || !Array.isArray(msg.ready) || msg.ready.length!==battle.seats.length ||
+            !msg.ready.every(v=>typeof v==="boolean")) return end(versionMessage());
+        if (battle.multi) onRematch?.(msg.ready[side],msg.ready.every((v,i)=>i===side || v),msg.ready);
+        else onRematch?.(msg.ready[side],msg.ready[1-side]);
+        break;
     }
   }
   function connect() {

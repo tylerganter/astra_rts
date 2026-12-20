@@ -1,3 +1,4 @@
+import {teamColors} from "./team-colors.js";
 import * as T from "three";
 import {Ink,cream} from "./ink.js";
 import {bloom,paintedSprite} from "./stages.js";
@@ -9,7 +10,7 @@ const pearl="#cdffff",aqua="#4eeeff",rose="#ff8cf4",indigo="#6951df",lilac="#c29
 
 // Suspended jellyfish. A glass bell and wire ribs sit over the neon core.
 // The longer droplights sway a little later than the bell at the top.
-function lantern(scene,sign,reach,large,watch=false) {
+function lantern(scene,sign,reach,large,watch=null) {
   const mount=new T.Group(),jelly=new T.Group();
   scene.add(mount); mount.add(jelly);
   const lamps=new Ink(), fabric=new Ink();
@@ -26,7 +27,7 @@ function lantern(scene,sign,reach,large,watch=false) {
   lamps.ring(rose,0,.104,0,1.19,.026,Math.PI/2,0,0,28);
   if (watch) {
     fabric.eye(0,.485,.774,.512,"#70fdec");
-    lamps.ring(sign<0?"#ff5d9f":"#35efce",0,-.143,0,1.32,.079,Math.PI/2,0,0,28);
+    lamps.ring(watch,0,-.143,0,1.32,.079,Math.PI/2,0,0,28);
   } else {
     // A clamp and braided cord lead to the dark boughs.
     lamps.stem("#7255af",[[0,.89,0],[-sign*.58,1.85,-.22],[-sign*2.1,2.94,-.3]],.027,.022,5,8);
@@ -113,7 +114,7 @@ export function lanterns(scene,map) {
   return (time,portrait,battle)=>{
     for(const lamp of lamps) lamp(time,portrait);
     for(const j of battle.jellies) if (!sentries.has(j.side) && battle.visible(battle.player,j)) {
-      sentries.set(j.side,lantern(scene,j.side?-1:1,0,false,true));
+      sentries.set(j.side,lantern(scene,(j.side&1)?-1:1,0,false,teamColors(map)[j.side]));
     }
     for(const [side,draw] of sentries) {
       draw(time,portrait,battle.jellies.find(j=>j.side===side && battle.visible(battle.player,j)));

@@ -10,7 +10,7 @@ const wire=(b,side)=>JSON.parse(JSON.stringify(frame(b,0,new CommanderView(side)
 const variants=MAPS.flatMap(({id})=>Array.from({length:mapLayouts(id)},(_,i)=>mapFor(id,i)));
 for (const {id:map,name:title,sites,layout} of variants) {
   const name=title+" layout "+layout;
-  test(name+" supports each ordered faction pair, including mirrors and reversed seats",()=>{
+  if (MAPS[map].players===2) test(name+" supports each ordered faction pair, including mirrors and reversed seats",()=>{
     for (const a of REALMS.keys()) for (const c of REALMS.keys()) {
       const factions=[a,c],setup={map,layout,factions};
       const b=new Battle(0,1,true,setup);

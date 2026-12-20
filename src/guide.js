@@ -23,15 +23,22 @@ function introduction({b,session}) {
   const count=b.map.sites.length;
   const sites=count===6?t("six","sei"):count===8?t("eight","otto"):count;
   const castle=faction=>strong(stageName(faction));
-  const color=side=>strong(side?t("pink","rosa"):t("mint","verde acqua"));
+  const color=side=>strong([t("mint","verde acqua"),t("pink","rosa"),t("amber","ambra"),t("violet","viola")][side]);
+  const scouting=strong(magicName(player===2?"watch":"scout"));
+  const hidden=b.map.sites.filter(g=>g.hidden).length;
   const yours=color(b.player),theirs=color(b.enemy);
   const status=winner!=null?t("Battle over.","Battaglia conclusa."):
+    session && b.multi?t("The battle continues while you read.","La partita continua mentre leggi."):
     session?t("Your duel continues while you read.","Il duello continua mentre leggi."):
     started?t("Your solo battle is paused.","La partita in solitaria è in pausa."):
     t("Your first order or recruit starts the battle.","La battaglia inizia al primo ordine o reclutamento.");
   return `<h2>${t("Field guide","Guida")}</h2>
     <p class="dim">${status}</p>`+
-    (player===enemy?paragraph(`Both armies belong to ${realm}. Defend your ${yours} castle (${castle(player)}) and destroy the ${theirs} one to win.`,
+    (b.multi?paragraph(`You command ${realm} in ${yours}. Protect ${castle(player)}. The last castle standing wins.`,
+      `Comandi la fazione ${realm}, in ${yours}. Proteggi ${castle(player)}. Vince l’ultimo castello rimasto in piedi.`)+
+    paragraph("Select squads and use <strong>Attack keep</strong> to choose a rival by crest, color and starting position. If your keep falls, tap a surviving crest to watch the rest of the battle.",
+      "Seleziona le squadre e usa <strong>Attacca il castello</strong> per scegliere un rivale in base allo stemma, al colore e alla posizione iniziale. Se il tuo castello cade, tocca uno stemma rimasto per seguire la partita."):
+    player===enemy?paragraph(`Both armies belong to ${realm}. Defend your ${yours} castle (${castle(player)}) and destroy the ${theirs} one to win.`,
       `Entrambi comandate la fazione ${realm}. Difendi il tuo castello ${yours} (${castle(player)}) e distruggi quello ${theirs} per vincere.`):
     paragraph(`You command ${realm} in ${yours}. Defend your castle (${castle(player)}) and destroy the enemy castle (${castle(enemy)}) to win.`,
       `Comandi la fazione ${realm}, in ${yours}. Difendi il tuo castello (${castle(player)}) e distruggi quello avversario (${castle(enemy)}) per vincere.`))+
@@ -41,8 +48,8 @@ function introduction({b,session}) {
     (b.map.scale>1?paragraph(
       "Drag the minimap to look around without changing your orders. The yellow frame shows your view. Tap your faction crest to return home.",
       "Trascina sulla minimappa per esplorare senza cambiare gli ordini. Il riquadro giallo indica la tua visuale. Tocca lo stemma della tua fazione per tornare alla base."):"")+
-    paragraph(`Each castle earns ${BASE_INCOME} gold per second. All ${sites} sites start neutral. Two gold groves are hidden. Look for rings of amber mushrooms. Send a squad or cast Lantern Sight to see which clearings hold gold. Discovered groves stay on your map. Scout them again to check who holds them.`,
-      `Ogni castello rende ${BASE_INCOME} monete d’oro al secondo. ${count===8?"Gli":"I"} ${sites} siti sono neutrali e due boschi d’oro sono nascosti. Cerca i cerchi di funghi color ambra. Manda una squadra o usa la Lanterna magica per scoprire quali radure nascondono oro. I boschi scoperti restano sulla mappa. Esplorali di nuovo per sapere chi li controlla.`);
+    paragraph(`Each castle earns ${BASE_INCOME} gold per second. All ${sites} sites start neutral. ${hidden} gold groves are hidden. Look for rings of amber mushrooms. Send a squad or cast ${scouting} to see which clearings hold gold. Discovered groves stay on your map. Scout them again to check who holds them.`,
+      `Ogni castello rende ${BASE_INCOME} monete d’oro al secondo. ${count===8?"Gli":"I"} ${sites} siti sono neutrali e ${hidden} boschi d’oro sono nascosti. Cerca i cerchi di funghi color ambra. Manda una squadra o usa la ${scouting} per scoprire quali radure nascondono oro. I boschi scoperti restano sulla mappa. Esplorali di nuovo per sapere chi li controlla.`);
 }
 
 function orders(touch,large) {
@@ -120,15 +127,18 @@ function towersAndSpells(touch,tide) {
       "Vicino al tuo castello le squadre ferite recuperano punti vita dopo quattro secondi senza subire danni.");
 }
 
-function settings(session) {
+function settings(session,multi) {
   const invite=!session && (typeof __DUELS__==="undefined" || __DUELS__);
   const lan=typeof __STATIC__!=="undefined" && !__STATIC__;
   return heading("Settings","Impostazioni")+
-    paragraph("Use the gear in the top right to change language, sound or music. Menus pause solo battles. Live duels keep going.",
-      "Usa l’ingranaggio in alto a destra per cambiare lingua, audio o musica. I menu mettono in pausa la partita in solitaria. I duelli continuano.")+
+    paragraph("Use the gear in the top right to change language, sound or music. Menus pause solo battles. Multiplayer battles keep going.",
+      "Usa l’ingranaggio in alto a destra per cambiare lingua, audio o musica. I menu mettono in pausa la partita in solitaria. Le partite multigiocatore continuano.")+
     (invite && lan?paragraph("For a local duel, use the game server on the same Wi-Fi network.",
       "Per un duello in rete locale, usate il server di gioco sulla stessa rete Wi-Fi."):"")+
-    (invite?paragraph(
+    (invite && multi?paragraph(
+      "Choose <strong>Invite friends</strong> and <strong>Create room</strong>. Friends can scan the same QR code, pick a faction and choose <strong>Join battle</strong>. A full room starts automatically. The host can fill empty places with bots.",
+      "Scegli <strong>Sfida gli amici</strong> e <strong>Crea stanza</strong>. Gli amici possono inquadrare lo stesso codice QR, scegliere la fazione e premere <strong>Entra in battaglia</strong>. Quando la stanza è piena si parte. Chi crea la stanza può riempire i posti liberi con i bot."):
+    invite?paragraph(
       "In Settings, choose <strong>Play a friend</strong>. Pick your faction, map and starting side, then <strong>Create room</strong>. Keep this tab open. Your friend can scan the QR code or open the link, pick a faction and select <strong>Join battle</strong>.",
       "In Impostazioni scegli <strong>Sfida un amico</strong>. Scegli fazione, mappa e lato di partenza, poi premi <strong>Crea stanza</strong>. Tieni aperta la scheda. Il tuo amico può inquadrare il codice QR o aprire il link, scegliere una fazione e premere <strong>Entra in battaglia</strong>."):"");
 }
@@ -146,10 +156,11 @@ export function guideBody(game) {
   const b=game.b,player=b.factions[b.player],enemy=b.factions[b.enemy];
   const touch=matchMedia("(pointer:coarse)").matches;
   const specialists=id=>signature(id).map(type=>troopRow(type,id)).join("");
-  const label=player===enemy?t("Both armies","Entrambi gli eserciti"):t("Your army","Il tuo esercito");
+  const opponents=[...new Set(b.factions)].filter(id=>id!==player);
+  const label=!b.multi && player===enemy?t("Both armies","Entrambi gli eserciti"):t("Your army","Il tuo esercito");
   const troops=heading("All factions","Tutte le fazioni")+TYPES.map(type=>troopRow(type,player)).join("")+
     heading(REALMS[player]+" · "+label)+specialists(player)+
-    (player===enemy?"":heading(REALMS[enemy]+t(" · Opponent"," · Avversario"))+paragraph(trait(enemy))+specialists(enemy));
+    opponents.map(id=>heading(REALMS[id]+t(" · Opponent"," · Avversario"))+paragraph(trait(id))+specialists(id)).join("");
   return introduction(game)+orders(touch,b.map.scale>1)+training(touch)+troops+upgrades(player)+towersAndSpells(touch,b.factions.includes(2))+
-    settings(game.session)+(touch?"":shortcuts());
+    settings(game.session,b.multi)+(touch?"":shortcuts());
 }

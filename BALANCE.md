@@ -1,5 +1,24 @@
 # Battle balance and controls
 
+## V4.0
+
+Every seat starts with one sword squad, 180 gold and a neutral grove within sight. Income pauses as soon as another army challenges a site. Two rival armies occupying the same capture ring freeze progress, and only the original claimant can resume its partial claim. The loss of a castle releases its territory without awarding combat points for the vanishing army.
+
+The first Sunspire Delta trial favored the northern island with 31 of 48 Normal wins. Reinforcements now leave the angled gates from the center. Scouts finish a claim before redeploying. Bots contest the shared groves on the Delta and approach supply sites along their first front in the Basin. The public lineup determines their initial attack direction. They need actual scouting to identify hidden sites. After six minutes they regroup more quickly to finish sieges.
+
+Run `npm run balance:ffa` for 192 fixed-step matches at 30 Hz. Each row covers 24 distinct faction assignments on both hidden layouts. The 15-minute limit is a measurement cutoff. The game has no time limit.
+
+| Map and level | Wins by seat in map order | Median first fight | Median finish | Unresolved |
+| --- | --- | --- | --- | --- |
+| Sunspire Delta, Normal | 19 / 13 / 16 | 24s | 6m 47s | 0 |
+| Sunspire Delta, Hard | 17 / 13 / 18 | 20s | 6m 50s | 0 |
+| Echo Basin, Normal | 11 / 12 / 13 / 12 | 29s | 7m 03s | 0 |
+| Echo Basin, Hard | 11 / 14 / 12 / 11 | 27s | 6m 54s | 0 |
+
+Bloom won 52 games, Gloam 47, Tide 32 and Dune 61. These results measure bot decisions as well as the armies. The uneven Tide and Dune results warrant a separate look at head-to-head matchups.
+
+The unit harness now treats the Sunbird as Dune’s opening specialist and the Mesa Titan as its champion. It stops on an illegal opening. The 10,010 fixed skirmishes all resolved. Swords beat pikes, pikes beat cavalry and cavalry beat swords for every faction at every equipment level. Of 10,176 repeated-purchase skirmishes, eight reached the 50-second cutoff.
+
 ## V3.4
 
 Castle I replaces defensive bolts with two catapults that alternate shots every 1.36 seconds. A stone takes 0.14 seconds longer to arrive. It deals 32% of its direct damage to other enemy ground troops within 2.75 tiles. An airborne hit scatters no chips. This rewards spacing around a castle and gives a single siege unit a little more time to swing. The same 4,336 specialist and champion trials as V3.3 found that an unequipped Mesa Titan removed 86%, 54% and 39% of a castle’s health at levels 0, I and II. First-tier gear and combat rank let it remove 95% of a level II castle alone.

@@ -18,6 +18,19 @@ const frontier=(flag,home,front,flank)=>[
   ...pair(...flag),...pair(...home,{grove:true}),...pair(...front,{grove:true}),
   ...pair(...flank,{grove:true,hidden:true})
 ];
+// Free-for-all seats begin south-west, south-east, then the north bank.
+// Twelve and a half units keeps the first squad outside the capture ring
+// while still putting a source of income in sight at every gate.
+const grove=(x,z)=>({x,z,grove:true});
+const homes=starts=>starts.map(({x,z,dx,dz},home)=>({...grove(x+12.5*dx,z+12.5*dz),home}));
+const hidden=(...points)=>points.map(([x,z])=>({...grove(x,z),hidden:true}));
+const south=[-1,1].map(sign=>({x:sign*26.25,z:21,dx:-sign*.5,dz:-Math.sqrt(3)/2}));
+const delta=[...south,{x:0,z:-23,dx:0,dz:1}];
+const basin=[1,-1].flatMap(v=>[-1,1].map(u=>({
+  x:u*21.5,z:v*21.5,dx:-u*Math.SQRT1_2,dz:-v*Math.SQRT1_2
+})));
+const corners=(x,z)=>basin.map(start=>[Math.sign(start.x)*x,Math.sign(start.z)*z]);
+
 export const MAPS=[
   {
     id:0,layout:0,slug:"prism",name:"Prism Crossing",it:"Guado del prisma",
@@ -60,22 +73,46 @@ export const MAPS=[
     descriptionIt:"Tre fiumi dividono il campo. Fortifica un passo e aggira il nemico dall’altro.",
     channels:[frontierChannel(-24,4,-23,0,19),frontierChannel(0,4.6,-15,15),frontierChannel(24,4,-19,0,23)],
     sites:frontier([0,-15],[-35,-10],[-11,5],[-13,-26])
+  },
+  {
+    id:6,layout:0,slug:"delta",name:"Sunspire Delta",it:"Delta del Sole",
+    description:"Race three ways to the central grove or flank through the northern passes.",
+    descriptionIt:"Tre eserciti per il bosco centrale. Aggira i rivali dai passi a nord.",
+    starts:delta,
+    channels:[-13.2,13.2].map(x=>frontierChannel(x,4,-23,-1,10,21)),
+    sites:[{x:-13.2,z:-1},{x:13.2,z:-1},...homes(delta),grove(0,10),grove(0,21),
+      ...hidden([-46.5,3.8],[46.5,3.8],[-24.5,-23])]
+  },
+  {
+    id:7,layout:0,slug:"basin",name:"Echo Basin",it:"Conca dell’eco",
+    description:"Four corners, one central bridge. Hold the river or raid along your bank.",
+    descriptionIt:"Quattro angoli, un ponte centrale. Difendi il fiume o attacca sulla tua riva.",
+    starts:basin,
+    channels:[frontierChannel(0,4.6,-21.5,-10.5,0,10.5,21.5)],
+    sites:[{x:0,z:0},...pair(0,-21.5),...homes(basin),grove(-21.5,0),grove(21.5,0),
+      ...hidden(...corners(45,17.5))]
   }
-].map(m=>({...dimensions(m.id<3?1:2),...m}));
+].map(m=>{
+  const size=dimensions(m.id<3?1:2);
+  const starts=m.starts??[-1,1].map(sign=>({x:size.keepX*sign,z:0,dx:-sign,dz:0}));
+  return {...size,...m,starts,players:starts.length};
+});
 export const DEFAULT_MAP=MAPS[0];
-// Rotate a whole pair together. The alternate clearings need a deliberate
-// excursion but cost the starting swords the same travel time on either bank.
-function alternate(map,x,z) {
-  const flank=pair(x,z,{grove:true,hidden:true});
+// Rotate all hidden sites together. Each seat has a scouting route on
+// either layout, with no changes to visible sites or crossing geometry.
+function alternate(map,flank) {
   return {...map,layout:1,sites:[...map.sites.filter(s=>!s.hidden),...flank]};
 }
+const flank=(x,z)=>pair(x,z,{grove:true,hidden:true});
 const layouts=[
-  [MAPS[0],alternate(MAPS[0],-17.5,-12.9)],
-  [MAPS[1],alternate(MAPS[1],-17.8,13)],
+  [MAPS[0],alternate(MAPS[0],flank(-17.5,-12.9))],
+  [MAPS[1],alternate(MAPS[1],flank(-17.8,13))],
   [MAPS[2]],
-  [MAPS[3],alternate(MAPS[3],-18,-23)],
-  [MAPS[4],alternate(MAPS[4],-6,-25)],
-  [MAPS[5],alternate(MAPS[5],-36,23)]
+  [MAPS[3],alternate(MAPS[3],flank(-18,-23))],
+  [MAPS[4],alternate(MAPS[4],flank(-6,-25))],
+  [MAPS[5],alternate(MAPS[5],flank(-36,23))],
+  [MAPS[6],alternate(MAPS[6],hidden([-42,-3.2],[42,-3.2],[24.5,-23]))],
+  [MAPS[7],alternate(MAPS[7],hidden(...corners(39,5)))]
 ];
 function variants(map) {
   const id=typeof map==="object"?map?.id:map;
@@ -101,29 +138,41 @@ export function clearings(map) {
 
 const clamp=(a,l,h)=>Math.min(h,Math.max(l,a));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-function outsideKeep(p,keepX) {
-  if(Math.abs(p.x)<keepX-KEEP_RADIUS) return p;
-  const side=Math.sign(p.x),dx=p.x-side*keepX,d=Math.hypot(dx,p.z);
-  if(d>=KEEP_RADIUS) return p;
-  p.x=side*keepX+KEEP_RADIUS*(d?dx/d:-side);
-  p.z=d?KEEP_RADIUS*p.z/d:0;
+function outsideKeep(p,starts) {
+  for(const keep of starts) {
+    const x=p.x-keep.x,z=p.z-keep.z;
+    if(Math.abs(x)>=KEEP_RADIUS || Math.abs(z)>=KEEP_RADIUS) continue;
+    const d=Math.hypot(x,z);
+    if(d>=KEEP_RADIUS) continue;
+    p.x=keep.x+KEEP_RADIUS*(d?x/d:keep.dx);
+    p.z=keep.z+KEEP_RADIUS*(d?z/d:keep.dz);
+    break;
+  }
   return p;
 }
 export function onMap(x,z,map=DEFAULT_MAP) {
-  const {maxX,maxZ,keepX}=mapFor(map);
-  return outsideKeep({x:clamp(x,-maxX,maxX),z:clamp(z,-maxZ,maxZ)},keepX);
+  const {maxX,maxZ,starts}=mapFor(map);
+  return outsideKeep({x:clamp(x,-maxX,maxX),z:clamp(z,-maxZ,maxZ)},starts);
 }
 
-// Go around a keep on the shortest side, taking a small arc after the tangent.
-function skirtKeep(a,b,cx) {
-  const dx=a.x-cx,dz=a.z,tx=b.x-cx,tz=b.z;
-  const d=Math.hypot(dx,dz),t=Math.hypot(tx,tz);
-  if(t<KEEP_RADIUS-.01 || Math.min(dx,tx)>KEEP_RADIUS || Math.max(dx,tx)<-KEEP_RADIUS) return b;
-  const angle=Math.atan2(dx*tz-dz*tx,dx*tx+dz*tz);
-  const tangent=Math.acos(Math.min(1,KEEP_RADIUS/d));
-  if(Math.abs(angle)<=tangent+Math.acos(Math.min(1,KEEP_RADIUS/t))+.01) return b;
-  const bearing=Math.atan2(dz,dx)+Math.sign(angle)*Math.min(tangent+.32,Math.abs(angle));
-  return {x:cx+(KEEP_RADIUS+.19)*Math.cos(bearing),z:(KEEP_RADIUS+.19)*Math.sin(bearing)};
+// A route may pass several keeps, even on the same bank. Go around the
+// first obstruction on the shortest side, then check the new line of travel.
+function skirtKeeps(a,b,starts) {
+  let nearest=Infinity,next=b;
+  for(const {x,z} of starts) {
+    const dx=a.x-x,dz=a.z-z,tx=b.x-x,tz=b.z-z;
+    if(Math.min(dx,tx)>KEEP_RADIUS || Math.max(dx,tx)<-KEEP_RADIUS ||
+       Math.min(dz,tz)>KEEP_RADIUS || Math.max(dz,tz)<-KEEP_RADIUS) continue;
+    const d=Math.hypot(dx,dz),t=Math.hypot(tx,tz);
+    if(d>=nearest || t<KEEP_RADIUS-.01) continue;
+    const angle=Math.atan2(dx*tz-dz*tx,dx*tx+dz*tz);
+    const tangent=Math.acos(Math.min(1,KEEP_RADIUS/d));
+    if(Math.abs(angle)<=tangent+Math.acos(Math.min(1,KEEP_RADIUS/t))+.01) continue;
+    const bearing=Math.atan2(dz,dx)+Math.sign(angle)*Math.min(tangent+.32,Math.abs(angle));
+    next={x:x+(KEEP_RADIUS+.19)*Math.cos(bearing),z:z+(KEEP_RADIUS+.19)*Math.sin(bearing)};
+    nearest=d;
+  }
+  return next;
 }
 function closest(items,score) {
   let best,value=Infinity;
@@ -140,9 +189,8 @@ export const crossesWater=spec=>!!(spec?.flying || spec?.amphibious);
 
 export function navigation(map,roster) {
   const terrain=mapFor(map);
-  const {channels,maxX,maxZ,keepX}=terrain;
+  const {channels,maxX,maxZ,starts}=terrain;
   const bound=(x,z)=>onMap(x,z,terrain);
-  const nearKeep=p=>p.x<0?-keepX:keepX;
   const bankDistance=(x,c)=>Math.abs(x-c.x)-c.edge;
   const nearest=x=>channels.length===1?channels[0]:closest(channels,c=>bankDistance(x,c));
   const margin=p=>bankDistance(p.x,nearest(p.x));
@@ -163,7 +211,7 @@ export function navigation(map,roster) {
   }
   function inWater(p) {
     const lane=laneAt(p);
-    return !!lane && Math.abs(p.z-lane.z)>lane.half;
+    return !!lane && Math.abs(p.z-lane.z)>lane.half+1e-8;
   }
   function groundPoint(x,z) {
     const p=bound(x,z), c=channelAt(p.x);
@@ -182,7 +230,7 @@ export function navigation(map,roster) {
       if(Math.abs(oldZ-l.z)>l.half+.01) u.x=c.x+Math.sign(u.x-c.x||1)*c.edge;
       else u.z=clamp(u.z,l.z-l.half,l.z+l.half);
     }
-    outsideKeep(u,keepX);
+    outsideKeep(u,starts);
   }
 
   // Only the first crossing is actionable. Compare the complete trip,
@@ -210,11 +258,7 @@ export function navigation(map,roster) {
     return {c,lane,sign};
   }
   function waypoint(a,b,type=a.type) {
-    if(crossesWater(roster[type])) {
-      const cx=nearKeep(a);
-      const exit=skirtKeep(a,b,cx);
-      return exit===b?skirtKeep(a,b,-cx):exit;
-    }
+    if(crossesWater(roster[type])) return skirtKeeps(a,b,starts);
     const water=channelAt(b.x);
     if(water && (b.type==="watch" || crossesWater(roster[b.type]))) {
       const bank={x:water.x+Math.sign(a.x-water.x||1)*water.edge,z:b.z};
@@ -222,7 +266,7 @@ export function navigation(map,roster) {
     }
     const inside=channelAt(a.x);
     const route=inside?null:crossing(a,b);
-    if(!inside && !route) return skirtKeep(a,b,nearKeep(a));
+    if(!inside && !route) return skirtKeeps(a,b,starts);
     const c=inside||route.c;
     const lane=inside?nearestLane(c,a.z):route.lane;
     // Line up with the assigned slot before reaching a narrow bridge, instead
@@ -231,7 +275,7 @@ export function navigation(map,roster) {
     const file=water===c && !lane.main?b.z:a.z;
     const z=lane.z+clamp(file-lane.z,-lane.half*.76,lane.half*.76);
     if(!inside && (Math.abs(a.z-lane.z)>lane.half+.001 || bankDistance(a.x,c)>.48)) {
-      return skirtKeep(a,{x:c.x-route.sign*(c.edge+.08),z},nearKeep(a));
+      return skirtKeeps(a,{x:c.x-route.sign*(c.edge+.08),z},starts);
     }
     const sameChannel=channelAt(b.x)===c;
     if(sameChannel && nearestLane(c,b.z)===lane) return b;

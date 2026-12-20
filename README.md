@@ -2,15 +2,15 @@
 
 [Play the published game](https://tylerganter.com/blog/assets/bloom-vs-gloam.html) · [Read the post and see the original](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/)
 
-An original Three.js strategy game set at a forest rave. Destroy the rival castle to win. Pick your faction, battlefield, opponent and difficulty on the opening screen, then press **Start battle**. Recruiting or issuing your first order starts the clock. For a different matchup, open **Settings → New battle**.
+An original Three.js strategy game set at a forest rave. Be the last commander with a castle standing. Pick your faction, battlefield, opponent and difficulty on the opening screen, then press **Start battle**. Recruiting or issuing your first order starts the clock. For a different matchup, open **Settings → New battle**.
 
-Choose **Play a friend** on the opening screen to bring your map and faction into the QR lobby. The host picks the map. Each player picks their own faction, including mirror matches. A QR invite opens the join screen directly. Backing out returns you to your previous choices.
+Choose **Play a friend** on the opening screen to bring your map and faction into the QR lobby. The host picks the map. Each player picks their own faction, including mirror matches. Share a single invite with up to three friends. The room starts when full. On a larger battlefield the host can also fill empty seats with bots. A QR invite opens the join screen directly. Backing out returns you to your previous choices.
 
 [Version history and rollback](RELEASES.md) · [V2 archive](archives/bloom-vs-gloam-v2.html) · [V1 archive](archives/bloom-vs-gloam-v1.html). Download an archived HTML file and open it locally for solo play. The early experiments under `design/` use the V1 engine.
 
 ## Armies and maps
 
-Every army fields swordsmen, pikemen, cavalry and archers. Each also has two exclusive units, four signature powers and a faction trait. Team colors identify ownership even when both players pick the same faction.
+Every army fields swordsmen, pikemen, cavalry and archers. Each also has two exclusive units, four signature powers and a faction trait. Team colors identify ownership even when several players pick the same faction.
 
 | Faction | Advantage | Specialist | Champion after Castle I |
 | --- | --- | --- | --- |
@@ -23,13 +23,18 @@ Every army fields swordsmen, pikemen, cavalry and archers. Each also has two exc
 
 As Tide, choose **Watch Jelly** at 200 combat points to place a floating lookout. It reveals a nine-tile radius, including hidden groves. Enemies can target its bell or eye badge to destroy it. It has 120 HP, costs no squad slot and cannot capture sites. Casting again after 34 seconds replaces the old jelly.
 
-Choose **Battlefield → Large · 4×** for four times the playable area at the same unit size and zoom range. Start at your castle and use the minimap to explore. A tablet or desktop gives you more room for controls. Phones can play all six maps.
+Choose **Battlefield → Large · 4×** for four times the playable area at the same unit size and zoom range. Start at your castle and use the minimap to explore. A tablet or desktop gives you more room for controls. Phones can play all eight maps.
 
 - **Firefly Fen** has five bridges. Slip cavalry past a central defense to raid the outer groves.
 - **Amber Crown** has an island with two gold groves and staggered crossings. Reinforcements can approach from either end.
 - **Starfall Rift** has three rivers. Hold a central pass or loop around the other one.
 
-All sites start neutral. Classic maps have two bridge flags, two public groves and two hidden groves. Large maps add two public groves. Search rings of amber mushrooms with a scout or Lantern Sight. After the scout leaves, the map remembers the location and hides changes in ownership until you return. Rematches rotate the hidden pair except on Moonlit Isle, where the groves stay at opposite ends of the island.
+Choose **3–4 players** for a free-for-all. In solo play the computer takes every other seat. Choose your starting position and use the minimap to find the other gates. Select troops and press **F** or **Attack castle** to pick a rival. When a castle falls, its troops and towers disappear and its sites become neutral. Defeated players can follow the remaining armies by tapping a crest. All human players must agree to a rematch.
+
+- **Sunspire Delta** seats three. Two southern banks face a northern island. Eight bridges lead to flanking paths, shared groves and two buildable tower sites.
+- **Echo Basin** seats four. Five bridges divide the two banks. Choose between taking the near bank and cutting off a rival at the middle bridge.
+
+All sites start neutral. Classic maps have two bridge flags, two public groves and two hidden groves. Large duels add two public groves. Free-for-all maps have a nearby grove and a hidden grove per seat plus shared land. Search rings of amber mushrooms with a scout or Lantern Sight. After the scout leaves, the map remembers the location and hides changes in ownership until you return. Rematches rotate the hidden sites except on Moonlit Isle, where the groves stay at opposite ends of the island.
 
 ## Play
 
@@ -42,11 +47,11 @@ All sites start neutral. Classic maps have two bridge flags, two public groves a
 - Your castle makes 6 gold per second. Each side starts with 180 gold and one sword squad. Every uncontested grove or bridge flag adds 2 gold per second. Send a squad to hold a site alone for three seconds to claim it. Raids interrupt income immediately.
 - Tap the gold counter for an income breakdown. If a raid interrupts income, the rate turns orange. Select troops, tap the threatened grove, flag or tower, then choose **Defend here** (the shield on narrow screens). Tap a captured bridge flag to build a watchtower. It takes five seconds of enemy occupation to dismantle it before capture can begin.
 - Upgrades take time and share one research slot. The training queue keeps running separately. Castle I takes 11 seconds and costs 340 gold. It unlocks one champion at a time, including recruits still training. Castle I adds two alternating catapults that damage clusters of ground troops. Castle II raises a central lookout. Health, damage, range and sight improve at both levels. Troops change equipment as soon as research finishes.
-- The gear opens Settings. Choose English or Italiano, change sound and music, read the field guide or open a QR invite. Tyler’s blog opens in a new tab. Solo battles pause in menus. A friend duel continues while you use a menu. Music is opt-in and the browser saves your preferences when storage is available.
+- The gear opens Settings. Choose English or Italiano, change sound and music, read the field guide or open a QR invite. Tyler’s blog opens in a new tab. Solo battles pause in menus. A multiplayer match continues while you use a menu. Music is opt-in and the browser saves your preferences when storage is available.
 - The enemy castle and its defenders disappear beyond your sight. Swordsmen can scout the other bank. The attack command can still send squads toward the castle through the fog.
 - Idle squads under fire pursue nearby shooters, try to dismantle hostile towers and evade fliers they can't hit. Hold keeps a squad on its spot. Archers need to enter castle bolt range to attack the walls.
 - Earn points from direct squad attacks. Wounding an enemy earns up to half its training cost, and finishing it earns the other half. The losing side gets a quarter of those points. Healing cannot refill the reward.
-- At 200, 500, 1,000 and 1,600 points choose one of two new powers for the rest of the match. Each tier also adds 40% of base damage to your squads’ attacks against the castle. Send in an army while its defenses are weak. The clock never damages a castle. Both castles falling in one combat step is a draw.
+- At 200, 500, 1,000 and 1,600 points choose one of two new powers for the rest of the match. Each tier also adds 40% of base damage to your squads’ attacks against the castle. Send in an army while its defenses are weak. The clock never damages a castle. If the last castles fall in one combat step, the match ends in a draw.
 - The paw print in Settings reveals a local option to let Luce roam. She appears only within sight. She has no effect on combat, scouting, flags or other players.
 
 | Shortcut | Action |
@@ -73,12 +78,12 @@ npm run build
 
 Open `index.html` for offline solo play. Run `npm run watch` during development to rebuild both editions on changes to the game or art. Refresh the browser to see the result.
 
-- `index.html` also supports LAN duels when served by `npm start`. The default port is 8080. Both devices use the same local network.
+- `index.html` also supports LAN matches when served by `npm start`. The default port is 8080. Both devices use the same local network.
 - `blog/assets/bloom-vs-gloam.html` is the standalone blog build. Its HTML includes Three.js, graphics, fonts, sound code and notices. Use this file when updating the game on the blog. The game source, LAN server and node_modules stay in the project.
 - The post in `blog/_posts/` links to the game from the yellow play button and the live battle screenshot. Reading the post loads only the pictures. Both `bloom-vs-gloam-battle.webp` and the original `battle-of-dawnford-original.jpg` live in `blog/assets/images/`. The legacy game URL redirects existing links.
 - The Settings link uses a losslessly compressed copy of the blog's favicon in `assets/blog-favicon.png`. It ships inside each HTML file so it still works offline.
 
-For the HTTPS blog edition, open Settings → Play a friend and share the QR with the other player. The host runs the game. PeerJS signaling and STUN help set up the direct connection after opt-in. There is no TURN relay, so some VPNs, browser privacy settings or networks may block the connection. Refresh both devices after updates before creating a new room. The QR is a private invitation.
+For the HTTPS blog edition, open Settings → Play a friend and share the QR with the other players. The host runs the game and must keep the tab open, even after losing a castle. PeerJS signaling and STUN help set up the direct connection after opt-in. There is no TURN relay, so some VPNs, browser privacy settings or networks may block the connection. Refresh every device after updates before creating a new room. The QR is a private invitation.
 
 ## Checks and art
 
@@ -114,6 +119,10 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:layout` | Mobile, embedded and desktop controls |
 | `npm run test:blog -- /path/to/blog/_site` | Both screenshots, deferred game loading and both play links on the built Jekyll post |
 | `npm run test:published` | Both links on the live site, favicon, localization, Luce, queue and refund |
+| `npm run test:rooms` | Full and mixed lobbies on WebRTC, local tabs and LAN |
+| `npm run test:ffa` | Mobile room setup, targeting, spectator controls, final scores and rematch |
+| `npm run test:colors` | Markers, shroud and 40 squads across four seats |
+| `npm run balance:ffa` | Rotate all distinct lineups and both layouts on Normal and Hard |
 | `npm run test:lan` and `npm run test:duel` | Local server and two-player browser flow |
 | `npm run test:peer` | Real local WebRTC with isolated signaling. Set MATCHUP=rift to test Starfall Rift or FULL=1 for a siege and rematch on Prism Crossing. |
 | `npm run test:firefox` | Firefox pairing guidance in a temporary profile with WebRTC disabled |

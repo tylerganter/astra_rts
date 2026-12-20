@@ -111,6 +111,10 @@ export class World {
     this.renderer.setSize(w,h,false);
     this.cameraUpdate();
   }
+  home(battle) {
+    const k=battle.keeps[battle.player];
+    this.focus(battle.map.scale>1?k.x:0,k.z,1);
+  }
   focus(x,z,zoom=this.zoom) {
     this.zoom=zoom;
     this.cx=x;this.cz=z;
@@ -150,7 +154,11 @@ export class World {
     return {x:this.cx+(this.portrait?-dz:dx),z:this.cz+(this.portrait?dx:dz)};
   }
   pickKeep(x,y,touch=false,modelOnly=false) {
-    return this.castles[0].pick(this,x,y,touch,modelOnly)||this.castles[1].pick(this,x,y,touch,modelOnly);
+    for (const castle of this.castles) {
+      const keep=castle.pick(this,x,y,touch,modelOnly);
+      if (keep) return keep;
+    }
+    return null;
   }
   pickPost(x,y,touch=false) {
     return this.crossings.pickPost(this,x,y,touch);

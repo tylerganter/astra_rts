@@ -1,3 +1,4 @@
+import {Fronts} from "./fronts.js";
 import {Luce} from "./luce.js";
 import {reinforcements,armyUI,rallyOrder} from "./reinforce.js";
 import {SitePanel} from "./sites.js";
@@ -26,6 +27,7 @@ const clock=t=>[Math.floor(t/60),Math.floor(t%60)].map(n=>String(n).padStart(2,"
 class Game {
   constructor() {
     this.menu=$("menu");
+    this.fronts=new Fronts(this);
     this.sound=new Sound();
     this.groove=new Groove();
     this.music=false;
@@ -144,7 +146,7 @@ class Game {
     this.networkState="ready";$("duel").hidden=true;
     this.acc=0;this.endTime=null;this.shown=false;this.blocked=false;
     this.introAt=this.now+5;
-    this.w.focus(battle.map.scale>1?battle.keeps[battle.player].x:0,0,1);
+    this.w.home(battle);
     this.overlay.fx=[];this.overlay.groveHint=null;this.lastTap=null;this.lowKeep=false;this.damaged=false;this.box=this.gesture=null;
     this.select([]);
     this.menu.close();
@@ -152,6 +154,7 @@ class Game {
     $("toast").classList.remove("show");
     $("resources").querySelector(".magic").className=crestClass(battle.factions[battle.player]);
     document.body.classList.toggle("red",battle.player===1);
+    this.fronts.reset();
     this.updateUI();
     this.draw(0);
   }
@@ -259,7 +262,8 @@ class Game {
     if(hit?.type==="keep") {
       // Keep the regroup point the same distance from the gate on every map.
       const courtyard=KEEP_X-KEEP_X*.74;
-      return {kind:"regroup",point:{x:hit.x-Math.sign(hit.x)*courtyard,z:0}};
+      const {dx,dz}=this.b.map.starts[hit.side];
+      return {kind:"regroup",point:{x:hit.x+dx*courtyard,z:hit.z+dz*courtyard}};
     }
     if(site) return {kind:site.side===this.b.player?"move":site.built?"dismantle":"capture",
       point:{x:site.x,z:site.z}};
@@ -292,6 +296,8 @@ class Game {
     this.orderUI();
   }
   attack() {
+    if (!this.selected.size) return;
+    if (this.b.multi) return this.fronts.choose();
     const target=this.b.keeps[this.b.enemy];
     this.command({x:target.x,z:target.z},target);
   }
@@ -358,6 +364,7 @@ class Game {
     if(!this.selected.size) {
       if(hit?.type==="keep") this.notify(stageName(b.factions[hit.side])+"  ·  "+Math.ceil(hit.hp)+" / "+hit.max+t(" HP"," PV"));
       else if(hit) this.notify(t("Enemy "+unitName(hit.type).toLowerCase(),"Nemico · "+unitName(hit.type))+"  ·  "+unitHint(hit.type));
+      else if(b.multi) this.notify(t("Select one of your squads or use Select all","Scegli una delle tue squadre o premi Seleziona tutto"));
       else this.notify(t("Select a "+(b.player?"pink":"mint")+" squad or use Select all",
         "Scegli una squadra "+(b.player?"rosa":"verde acqua")+" o premi Seleziona tutto"));
       return;
@@ -367,7 +374,7 @@ class Game {
   }
   suggestGrove() {
     const {b,overlay}=this, side=b.player;
-    if(this.session || b.pvp || this.menu.open || b.winner!==null || b.time<14) return;
+    if(b.spectating || this.session || b.pvp || this.menu.open || b.winner!==null || b.time<14) return;
     if(!overlay.groveHint && (this.groveHintShown || b.time>24)) return;
     const toast=$("toast"), army=b.army(side);
     // Offer one early hint to a player still relying on the castle alone.
@@ -384,7 +391,7 @@ class Game {
     if(claiming) this.groveHintShown=true;
     if(claiming || !army.length || this.damaged || this.aim || this.gesture ||
       this.w.zoom>1.15 || !$("sitePanel").hidden || toast.classList.contains("show")) return;
-    const site=b.towers.find(s=>s.grove && !s.hidden && s.side===null && s.x*b.keeps[side].x>0);
+    const site=b.towers.find(s=>s.grove && !s.hidden && s.side===null && (b.multi?s.home===side:s.x*b.keeps[side].x>0));
     if(!site) return;
     this.groveHintShown=true;
     this.notify(t(`Send a squad to the gold grove for +${SITE_INCOME} gold/s`,
@@ -394,6 +401,7 @@ class Game {
   }
   updateUI() {
     const {b}=this, side=b.player;
+    if(b.multi) this.fronts.refresh();
     const count=b.army(side).length;
     const gold=Math.floor(b.gold[side]), rate=b.income(side);
     if(this.recruitNotice) {
@@ -495,7 +503,7 @@ class Game {
     if(this.opening) {
       // Use the same castle positions as the match. The backdrop is only
       // drawn when the selection or screen changes, with the clock stopped.
-      this.w.setMap(b.map,sides(this.opening));
+      this.w.setMap(b.map,sides(this.opening,b.map));
       this.w.render(0,b,true);
       return;
     }
@@ -516,7 +524,7 @@ class Game {
       const count=Math.ceil(this.session.countdown);
       this.blocked=count>0||this.networkState!=="ready";
       $("duel").hidden=!this.blocked;
-      if(this.blocked) put($("duel"),this.networkState==="waiting"?t("Waiting for your friend…","In attesa del tuo amico…"):this.networkState==="reconnecting"?t("Reconnecting…","Riconnessione in corso…"):REALMS[b.factions[b.player]]+" · "+count);
+      if(this.blocked) put($("duel"),this.networkState==="waiting"?(b.multi?t("Waiting for players…","In attesa degli altri giocatori…"):t("Waiting for your friend…","In attesa del tuo amico…")):this.networkState==="reconnecting"?t("Reconnecting…","Riconnessione in corso…"):REALMS[b.factions[b.player]]+" · "+count);
     }
     this.updateInput(dt);
     if(!this.session) {

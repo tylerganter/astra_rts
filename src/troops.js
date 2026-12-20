@@ -1,3 +1,4 @@
+import {SEAT_COLORS} from "./team-colors.js";
 import * as T from "three";
 import {bodyHeight} from "./targeting.js";
 import {floorAt} from "./land.js";
@@ -39,7 +40,7 @@ function gaze(facing) {
 }
 
 function footsoldier(g,u,idle,walk,hop,strike,lean,look,turn,facing) {
-  const w=u.side?1:-1;
+  const w=(u.side&1)?1:-1;
   const breathe=.036*Math.sin(idle);
   const lunge=u.type==="bow"?-.089:.211;
   const pike=u.type==="pike",sage=u.type==="sage",spore=u.type==="spore";
@@ -96,7 +97,7 @@ function footsoldier(g,u,idle,walk,hop,strike,lean,look,turn,facing) {
 }
 
 function cavalry(g,u,idle,walk,hop,strike,lean,look,turn,faction) {
-  const w=u.side?1:-1;
+  const w=(u.side&1)?1:-1;
   const bob=(faction===1?.201:.067)*hop+.025*Math.sin(idle);
   pose(base,0,bob,.213*strike,.04*walk,.052*walk+.047*strike,.038*walk,1,torso);
   place(g.body,torso);
@@ -131,7 +132,7 @@ function cavalry(g,u,idle,walk,hop,strike,lean,look,turn,faction) {
 }
 
 function titan(g,u,idle,walk,hop,strike,lean,look,turn) {
-  const w=u.side?1:-1;
+  const w=(u.side&1)?1:-1;
   // Weight settles on the leading foot as the hammer comes down.
   const blow=strike*strike,near=Math.max(0,w*turn);
   pose(base,0,.026*Math.sin(idle)+.079*hop-.099*blow,.227*blow,
@@ -245,7 +246,7 @@ function groundMarks(scene) {
     vertexShader:`varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 v;void main(){gl_FragColor=vec4(.096,.018,.176,.59*(1.-smoothstep(.11,.5,length(v))));}`
   });
-  const shadows=new T.InstancedMesh(shape,soft,12*MAX_SQUADS);
+  const shadows=new T.InstancedMesh(shape,soft,6*MAX_SQUADS*SEAT_COLORS.length);
   const ringGeo=new T.RingGeometry(.857,1,32);
   ringGeo.rotateX(-Math.PI/2);
   const rings=new T.InstancedMesh(ringGeo,new T.MeshBasicMaterial({color:0xfeff81,depthWrite:false,transparent:true,opacity:.96}),6*MAX_SQUADS);
@@ -266,7 +267,7 @@ function copies(type,part,faction) {
 
 export function troops(scene) {
   const material=creaturePaint();
-  const groups=[{},{}],factions=[],meshes=new Set(),people=new Map();
+  const groups=SEAT_COLORS.map(()=>({})),factions=[],meshes=new Set(),people=new Map();
   const {shadows,rings}=groundMarks(scene);
   // Allocate only the squads this match actually sees. Discard cached
   // geometry when a player changes faction, preserving other-side batches.
@@ -286,7 +287,7 @@ export function troops(scene) {
   }
   return function update(battle,time,dt,selection,portrait=false) {
     material.uniforms.time.value=time;
-    for(const side of [0,1]) {
+    for(let side=0;side<groups.length;side++) {
       const faction=battle.factions[side];
       if(factions[side]===faction) continue;
       for(const group of Object.values(groups[side])) for(const mesh of Object.values(group)) {

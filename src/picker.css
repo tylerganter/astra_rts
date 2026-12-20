@@ -9,13 +9,21 @@ dialog:has(.choicePanel) {width:min(536px,95vw);padding:22px 20px 20px;max-heigh
 .choicePanel #realms button strong {font-size:17px}
 .choicePanel #realms button[data-faction="2"] strong {color:#87e2ff}
 .choicePanel #realms button[data-faction="3"] strong {color:#ffa970}
-.choicePanel #mapChoices svg {width:100%;height:auto}
+.choicePanel #mapChoices button>svg {width:100%;height:auto}
+.choicePanel #mapChoices.ffa button>svg {max-height:96px}
+.mapLabel,.capacity {display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.capacity {gap:2px;font-size:12px;line-height:1;color:var(--accent)}
 .choicePanel #mapChoices strong {font:400 16px/1.1 var(--serif)}
 .mapHead {display:flex;align-items:center;justify-content:space-between;gap:5px;margin:10px 0 7px}
 #menu .choicePanel .mapHead h3 {margin:0}
 #mapSizes {display:flex;align-items:center;gap:2px;padding:2px;border-radius:24px;background:#1d0d36;box-shadow:0 0 0 1px #854e9f}
-#menu #mapSizes button {min-height:34px;padding:0 14px;white-space:nowrap;border-radius:22px;font:400 15px var(--serif);color:#f3cffc}
+#menu #mapSizes button {min-height:34px;padding:0 12px;white-space:nowrap;border-radius:22px;font:400 15px var(--serif);color:#f3cffc}
 #menu #mapSizes button.chosen {background:var(--accent);color:var(--ink)}
+@media (max-width:448px),(max-height:640px) and (max-width:806px) {
+  #menu .mapHead #mapHeading {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #menu .mapHead #mapSizes {width:100%}
+  #menu .mapHead #mapSizes button {flex:1;padding:0 3px}
+}
 .mapHint {display:none;color:var(--light);font-weight:700}
 @media (max-width:600px),(max-height:510px) {
   .mapSummary.large .mapHint {display:inline}
@@ -87,7 +95,7 @@ dialog:has(.choicePanel) {width:min(536px,95vw);padding:22px 20px 20px;max-heigh
   #menu #soloSetup #realms button {padding:5px 0 4px;gap:3px}
   #menu #soloSetup #realms button span {width:36px}
   #menu #soloSetup #mapChoices button {padding-bottom:4px;gap:3px}
-  #menu #soloSetup #mapChoices svg {max-height:48px}
+  #menu #soloSetup #mapChoices button>svg {max-height:48px}
   #menu #soloSetup #stageInfo,#menu #soloSetup p {font-size:12px;line-height:1.2;margin-top:7px}
   #menu #soloSetup #stageInfo p {margin-top:2px}
   #soloSetup .enemySetup {gap:5px;margin-top:7px}
@@ -99,7 +107,7 @@ dialog:has(.choicePanel) {width:min(536px,95vw);padding:22px 20px 20px;max-heigh
 @media (min-width:720px) and (min-height:375px) and (max-height:450px),
        (max-width:479px) and (min-height:641px) and (max-height:710px) {
   #menu #soloSetup h2 {font-size:25px}
-  #menu #soloSetup #mapChoices svg {max-height:60px}
+  #menu #soloSetup #mapChoices button>svg {max-height:60px}
   #menu #soloSetup .choices strong {font-size:14px}
   #menu #soloSetup #realms button span {width:42px}
 }
@@ -113,7 +121,7 @@ dialog:has(.choicePanel) {width:min(536px,95vw);padding:22px 20px 20px;max-heigh
   #menu #soloSetup #realms button {padding:3px 0;gap:2px}
   #menu #soloSetup #realms button span {width:30px}
   #menu #soloSetup #mapChoices button {padding-bottom:3px;gap:2px}
-  #menu #soloSetup #mapChoices svg {max-height:30px}
+  #menu #soloSetup #mapChoices button>svg {max-height:30px}
   #menu #soloSetup #stageInfo,#menu #soloSetup p {margin-top:4px;line-height:1.12}
   #soloSetup .enemySetup {margin-top:5px}
   #soloSetup .setupActions {margin-top:5px}
@@ -139,7 +147,7 @@ dialog:has(.choicePanel) {width:min(536px,95vw);padding:22px 20px 20px;max-heigh
     color:var(--accent);font:400 14px var(--serif)}
   #soloSetup #level button {font-size:12px;padding:0}
   #menu #soloSetup .mapHead {margin:3px 0}
-  #menu #soloSetup #mapChoices svg {max-height:min(6.5dvh,40px)}
+  #menu #soloSetup #mapChoices button>svg {max-height:min(6.5dvh,40px)}
   #menu #soloSetup .mapSummary {margin-top:4px}
 }
 @media (max-width:319px) {
@@ -164,6 +172,30 @@ dialog:has(.choicePanel) {width:min(536px,95vw);padding:22px 20px 20px;max-heigh
   box-shadow:0 0 0 2px #17082a,0 7px #17082a,0 16px 70px #140728a8,inset 0 0 0 2px #d187d4;
 }
 #setupTitle {outline:0}
+.commanders {display:flex;gap:5px;list-style:none;padding:0;margin:10px 0}
+.commanders li {flex:1;min-width:0;display:grid;justify-items:center;align-content:start;gap:3px;
+  background:#25103d;border-radius:15px;font:400 16px/1.1 var(--serif);padding:8px 1px}
+.commanders [aria-current] {box-shadow:inset 0 0 0 2px var(--seat);background:#421d61}
+#menu .commanders strong {font-weight:400;color:var(--seat)}
+.commanders small {font:500 13px/1.1 var(--body)}
+.seatCrest {position:relative;width:39px;aspect-ratio:1;border-radius:50%;border:2px dashed var(--seat);margin-bottom:2px}
+.seatCrest:has(i) {border-style:solid}
+.seatCrest b {position:absolute;bottom:-3px;right:-6px;min-width:19px;font:400 14px/19px var(--serif);
+  background:var(--seat);color:#1d0d36;border-radius:50%;box-shadow:0 0 0 1px #25103d}
+@media (max-height:510px) {
+  #menu:has(>.commanders) {padding:12px;max-height:96dvh}
+  #menu:has(>.commanders) .action {display:inline-flex;width:48%;vertical-align:middle;margin:4px .5% 0;font-size:15px}
+  #menu:has(>.commanders) p {margin:5px auto;line-height:1.2}
+}
+@media (max-height:360px) {
+  #menu:has(>.commanders) .medallion {display:none}
+}
+@media (max-width:370px),(max-height:550px) {
+  .commanders {margin:6px 0;gap:3px}
+  .commanders li {font-size:14px;padding-block:6px}
+  .commanders small {font-size:12px}
+  .seatCrest {width:30px}
+}
 #setupSettings {position:absolute;top:9px;right:10px;z-index:1;width:42px;height:42px}
 .opening #soloSetup #setupTitle {
   color:var(--gold);paint-order:stroke fill;-webkit-text-stroke:.13em var(--ink);
@@ -194,7 +226,7 @@ dialog:has(.choicePanel) {width:min(536px,95vw);padding:22px 20px 20px;max-heigh
   #menu #soloSetup h3 {margin-top:5px}
   #menu #soloSetup #stageInfo,#menu #soloSetup .mapSummary,#menu #soloSetup #description {margin-top:7px}
   #soloSetup .enemySetup,#soloSetup .setupActions {margin-top:9px}
-  #menu #soloSetup #mapChoices svg {max-height:70px}
+  #menu #soloSetup #mapChoices button>svg {max-height:70px}
   #menu #soloSetup #realms button span {max-width:46px}
 }
 @media (max-width:490px) and (min-height:791px) {

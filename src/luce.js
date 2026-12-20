@@ -22,6 +22,18 @@ export class Walk {
     this.angle=-this.home*1.12;
     this.phase=this.speed=this.rest=this.sniff=0;
     this.path=[{x:this.home*(this.bank-.2+2*rng()),z:4+3*rng()}];
+    if(map.players>2) {
+      // Pass beside the player's gate on the way out. The northern Delta
+      // seat is on an island, so leave it via a bridge before the first ramble.
+      const {x,z,dx,dz}=map.starts[side];
+      this.x=x+dx*7-dz*3;
+      this.z=z+dz*7+dx*3;
+      this.angle=Math.atan2(dx,dz);
+      if(!x) {
+        const c=this.channels[0], lane=c.lanes[1];
+        this.path.unshift({x:c.x+c.edge+1.05,z:lane.z},{x:c.x-c.edge-1.05,z:lane.z});
+      }
+    }
     this.pace=1.8;
     this.outings=0;
   }

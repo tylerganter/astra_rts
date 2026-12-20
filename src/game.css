@@ -514,3 +514,26 @@ dialog:has(#powerBook) {
 .powerCard .action {margin-top:12px;font-size:17px;height:44px;background:var(--gold)}
 .powerCard button:disabled {color:#dfc8eb;background:#532875;box-shadow:none}
 #powerBack {margin-top:14px;height:45px}
+
+/* Identical factions can face one another. Each gate keeps its seat color. */
+.frontChoices {display:flex;justify-content:center;gap:8px}
+.frontChoice {display:grid;gap:3px;justify-items:center;flex:1 1 0;min-height:52px;
+  border-radius:18px;background:#25103d;border:2px solid var(--seat);padding:10px 3px}
+.frontChoice .round {border-color:var(--seat);position:relative;width:clamp(38px,10vw,54px);height:clamp(38px,10vw,54px)}
+.frontChoice strong {font:400 clamp(15px,3vw,19px) var(--serif)}
+.frontChoice b {color:var(--seat);font-size:14px}
+.frontChoice:hover {background:#532773}
+#fronts .action {margin-top:14px}
+#spectator {position:absolute;bottom:var(--bottom);max-width:90vw;left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:9px 13px;padding:10px 15px;
+  background:#30144aeb;border-radius:22px;width:max-content}
+#spectator .frontChoice {padding:2px 6px;grid-template-columns:auto auto;min-height:44px;border-radius:24px}
+#spectator .frontChoice span {grid-row:1/3;width:36px;height:36px}
+#spectator .frontChoice strong,#spectator .frontChoice b {font-size:13px}
+#spectatorMenu {min-height:42px}
+.spectating :is(#commandDeck,#resources,#upgrades,#powers,#barracks) {visibility:hidden;pointer-events:none}
+@media(max-width:1000px) {
+  #spectator {padding:8px 12px;max-width:calc(100% - 22px);gap:6px;font-size:14px}
+  #spectator .frontChoice {padding:2px}
+  #spectator .frontChoice :is(strong,b),#spectatorMenu {display:none}
+}

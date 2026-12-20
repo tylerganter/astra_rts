@@ -73,7 +73,7 @@ export const STAGES = ["Wildwave Keep", "Roseglass Hall", "Pearlspire", "Sunston
 export const LANES = [-11.6, 0, 11.6];
 export const MAX_SQUADS = 10, EDGE = 4.55;
 export const clamp = (a,l,h) => Math.min(h, Math.max(l,a));
-export const direction = side => 1 - side * 2;
+export const direction = side => 1 - (side % 2) * 2;
 export const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
 export const laneOf = z => LANES[+(z > -5.8) + +(z > 5.8)];
 export const members = u => Math.max(0, Math.ceil(u.hp/u.max * ROSTER[u.type].count));
@@ -111,18 +111,22 @@ function slipPast(u,dx,dz,dt) {
 
 export class Battle {
   // Independent sequences keep another commander's training history private.
-  #nextTrainingId=[1,1];
+  #nextTrainingId;
   constructor(player=0, difficulty=1, pvp=false, options={}) {
     this.map=mapFor(options.map??0,options.layout);
     this.layout=this.map.layout;
     this.mapId=this.map.id;
     this.nav=navigation(this.map,ROSTER);
-    this.factions=[0,1].map(side=>{
+    this.seats=this.map.starts.map((_,i)=>i);
+    this.multi=this.map.players>2;
+    this.eliminated=this.seats.map(()=>false);
+    this.#nextTrainingId=this.seats.map(()=>1);
+    this.bots=this.seats.filter(s=>pvp ? options.bots?.includes(s) : s!==player);
+    this.factions=this.seats.map(side=>{
       const id=options.factions?.[side];
       return Number.isInteger(id) && id>=0 && id<REALMS.length ? id : side;
     });
     this.player=player;
-    this.enemy=1-player;
     this.difficulty=difficulty;
     this.pvp=pvp;
     this.time=0;
@@ -133,50 +137,68 @@ export class Battle {
     // A Watch Jelly is a stationary, destructible sight source. It can be
     // targeted, but never trains, captures, occupies a slot or takes orders.
     this.jellies=[];
-    this.keeps=[0,1].map(side=>({id:-(side+1),type:"keep",side,x:-direction(side)*this.map.keepX,z:0,hp:KEEP_HP,max:KEEP_HP,cooldown:.2,hit:0}));
+    this.keeps=this.map.starts.map(({x,z},side)=>({id:-(side+1),type:"keep",side,x,z,hp:KEEP_HP,max:KEEP_HP,cooldown:.2,hit:0}));
+    this.enemy=this.nearestRival(player).side;
     this.towers=this.shrines=this.map.sites.map(site=>({...site,side:null,progress:0,
-      discovered:[!site.hidden,!site.hidden],built:false,remaining:0,contested:false,cooldown:0}));
-    this.gold=[180,180];
-    this.upgrades=[0,1].map(()=>({weapon:0, arrow:0, armor:0, castle:0}));
-    this.research=[null,null];
-    this.points=[0,0];
-    this.powers=[[],[]];
+      claimant:null,discovered:this.seats.map(()=>!site.hidden),built:false,remaining:0,contested:false,cooldown:0}));
+    this.gold=this.seats.map(()=>180);
+    this.upgrades=this.seats.map(()=>({weapon:0, arrow:0, armor:0, castle:0}));
+    this.research=this.seats.map(()=>null);
+    this.points=this.seats.map(()=>0);
+    this.powers=this.seats.map(()=>[]);
     this.zones=[];
-    this.cooldownsBySide=[0,1].map(()=>Object.fromEntries(Object.keys(MAGIC).map(name=>[name,0])));
+    this.cooldownsBySide=this.seats.map(()=>Object.fromEntries(Object.keys(MAGIC).map(name=>[name,0])));
     this.cooldowns=this.cooldownsBySide[player];
     this.shots=[];
     this.events=[];
-    this.kills=[0,0];
-    this.recruited=[0,0];
-    this.queues=[[],[]];
-    this.rallies=[null,null];
+    this.kills=this.seats.map(()=>0);
+    this.recruited=this.seats.map(()=>0);
+    this.queues=this.seats.map(()=>[]);
+    this.rallies=this.seats.map(()=>null);
     this.nextThink=0;
+    // Each bot owns its patrol, treasury priorities and attack clock.
+    // Retain the duel commander's public timers for solo scenarios.
+    if (this.multi) this.plans=this.seats.map(side=>this.botPlan(side));
+    else Object.assign(this,this.botPlan(this.enemy));
+    for (const side of this.seats) {
+      const sign=direction(side);
+      const start=this.map.starts[side];
+      if (this.multi) this.spawn(side,"sword",start.x+7.6*start.dx,start.z+7.6*start.dz);
+      else this.spawn(side,"sword",-sign*(14+(this.map.keepX-KEEP_X)),-.2*sign);
+    }
+  }
+  botPlan(side) {
+    const plan={}, difficulty=this.difficulty;
     // On long routes give the opening patrols time to claim a crossing
     // before they join the first siege.
-    this.nextWave=(this.map.scale>1 ? [40,35,39] : [40,33,32])[difficulty];
-    this.nextBuy=0;
-    this.nextSpell=14;
-    this.nextBeast=0;
+    plan.nextWave=(this.map.scale>1 ? [40,35,39] : [40,33,32])[difficulty];
+    plan.nextBuy=0;
+    plan.nextSpell=14;
+    plan.nextBeast=0;
     // On Easy an early castle and flier can pin a new player in a long
     // defensive loop. Give them time to learn the sites before fortifying.
-    this.nextUpgrade=[210,55,38][difficulty];
-    this.nextTower=[70,55,45][difficulty];
-    this.nextScout=[17,5,0][difficulty];
-    this.patrol=0;
+    plan.nextUpgrade=[210,55,38][difficulty];
+    plan.nextTower=[70,55,45][difficulty];
+    plan.nextScout=[17,5,0][difficulty];
+    plan.patrol=0;
     // Patrol only public landmarks. All layouts list the same candidate
     // clearings. The AI learns which of them pays on the ground.
-    const bank=direction(this.enemy);
+    const bank=direction(side);
     // With three approaches the two outer bridgeheads need early cover.
     // Elsewhere, search the near bank first. Only terrain determines the route.
     const bridgeheads=difficulty===2 && this.map.slug==="prism";
-    this.patrolRoute=clearings(this.map).map(p=>({x:p.x,z:p.z})).sort((a,b)=>
+    plan.patrolRoute=clearings(this.map).map(p=>({x:p.x,z:p.z})).sort((a,b)=>
+      this.multi ? distance(a,this.keeps[side])-distance(b,this.keeps[side]) :
       (bridgeheads && Math.abs(a.x)-Math.abs(b.x)) || bank*(a.x-b.x || a.z-b.z));
-    this.wave=0;
-    for (const side of [0,1]) {
-      const sign=direction(side);
-      this.spawn(side,"sword",-sign*(14+(this.map.keepX-KEEP_X)),-.2*sign);
-    }
+    plan.wave=0;
+    return plan;
   }
+  active(side) { return Number.isInteger(side) && this.eliminated[side]===false; }
+  get spectating() { return this.multi && this.eliminated[this.player] && this.winner===null; }
+  nearestRival(side,from=this.keeps[side]) {
+    return near(this.keeps.filter(k=>k.side!==side && !this.eliminated[k.side]),from);
+  }
+  rivals(side) { return this.units.filter(u=>u.side!==side && u.hp>0); }
   roster(side) { return rosterFor(this.factions[side]); }
   choices(side) { return powerChoices(this.factions[side]); }
   canHit(u,t) {
@@ -191,6 +213,7 @@ export class Battle {
   // Hidden clearings require a patrol or a lantern. Neither a distant castle
   // nor a second-hand report of a capture reveals their current owner.
   siteVisible(side,site) {
+    if (this.multi && this.eliminated[side]) return true;
     if (side===this.player && site.snapshotVisible!==undefined) return site.snapshotVisible;
     if (!site.hidden || site.side===side) return true;
     const radius=this.factions[side]===1?9.5:7.5;
@@ -204,7 +227,7 @@ export class Battle {
     const hp=unitHealth(type,this.upgrades[side].armor);
     const unit={
       id:this.nextId++, side,type,x,z,hp,max:hp,lowest:1,
-      angle:direction(side)*Math.PI/2,order:null, target:null,hold:false,
+      angle:Math.atan2(this.map.starts[side].dx,this.map.starts[side].dz),order:null, target:null,hold:false,
       cooldown:0, hit:0, attack:0, stun:0, slow:0, acid:0, burn:0, lastHurt:-10, run:0, walk:0, moving:false,
       brace:0, stalled:0, pushX:0, pushZ:0, headingX:0, headingZ:0, response:null,
       nextPulse:0, lastPulse:-10
@@ -214,9 +237,11 @@ export class Battle {
   }
   army(side) { return this.units.filter(u=>u.side===side && u.hp>0); }
   income(side) {
+    if (this.eliminated[side]) return 0;
     return BASE_INCOME+SITE_INCOME*this.towers.filter(s=>s.side===side && !s.contested).length;
   }
   vision(side) {
+    if (this.multi && this.eliminated[side]) return [{x:0,z:0,r:2*this.map.maxX}];
     const keep=this.keeps[side];
     const sources=[{x:keep.x,z:keep.z,r:CASTLE_SIGHT[this.upgrades[side].castle]}];
     for(const t of this.towers) if(t.side===side) sources.push({x:t.x,z:t.z,r:t.built?TOWER.sight:TOWER.siteSight});
@@ -228,7 +253,7 @@ export class Battle {
   }
   keepVisible(side,k) {
     // Scouts need only see the nearest wall, not the center of the keep.
-    return k.side===side || this.vision(side).some(p=>distance(p,k)<=p.r+KEEP_RADIUS);
+    return !this.eliminated[k.side] && (k.side===side || this.vision(side).some(p=>distance(p,k)<=p.r+KEEP_RADIUS));
   }
   visible(side,u) {
     if (u.type==="keep") return this.keepVisible(side,u);
@@ -242,7 +267,7 @@ export class Battle {
   }
   upgrade(side,kind) {
     const cost=this.upgradeCost(side,kind);
-    if (this.winner!==null || this.research[side] || cost===null || this.gold[side]<cost) return false;
+    if (!this.active(side) || this.winner!==null || this.research[side] || cost===null || this.gold[side]<cost) return false;
     this.gold[side]-=cost;
     const duration=this.upgradeTime(side,kind);
     this.research[side]={type:kind,remaining:duration,duration};
@@ -273,7 +298,7 @@ export class Battle {
   }
   event(kind,at,details={}) { this.events.push({kind,x:at.x,z:at.z,...details}); }
   recruitError(side,type) {
-    if (this.winner!==null) return "Battle ended";
+    if (!this.active(side) || this.winner!==null) return "Battle ended";
     if (!this.roster(side)?.includes(type)) return "Unavailable to this faction";
     const army=this.army(side),spec=ROSTER[type],queue=this.queues[side];
     if (spec.elite && !this.upgrades[side].castle) return "Upgrade your castle to unlock this unit";
@@ -292,7 +317,7 @@ export class Battle {
     return item;
   }
   cancelTraining(side,index,id) {
-    if (this.winner!==null || (side!==0 && side!==1) || !Number.isInteger(index) ||
+    if (this.winner!==null || !this.active(side) || !Number.isInteger(index) ||
         !Number.isSafeInteger(id) || id<1) return false;
     const queue=this.queues[side],item=queue[index];
     // A deployment or a previous cancellation may have shifted this slot.
@@ -302,7 +327,7 @@ export class Battle {
     return true;
   }
   setRally(side,point) {
-    if (this.winner!==null || (side!==0 && side!==1)) return false;
+    if (this.winner!==null || !this.active(side)) return false;
     if (point!==null && (typeof point!=="object" || Array.isArray(point) ||
         !Number.isFinite(point.x) || !Number.isFinite(point.z))) return false;
     this.rallies[side]=point===null ? null : this.nav.groundPoint(point.x,point.z);
@@ -328,22 +353,28 @@ export class Battle {
     // Move the entire courtyard with the gate. Its footprint, initial
     // sword distance and the spacing of a fresh squad stay the same.
     const offset=this.map.keepX-KEEP_X;
-    const spots=[3.6,-3.6,0,3.6,-3.6,6.9,-6.9].map((z,i)=>this.nav.groundPoint(
+    const {x,z,dx,dz}=this.map.starts[side];
+    const gate=(forward,lateral)=>this.nav.groundPoint(x+dx*forward-dz*lateral,z+dz*forward+dx*lateral);
+    const spots=[3.6,-3.6,0,3.6,-3.6,6.9,-6.9].map((z,i)=>this.multi ? gate(i<2?4.2:i<5?7.8:1.9,z) : this.nav.groundPoint(
       -sign*(offset+(i<2?17.4:i<5?13.8:19.7)),z*sign
     )).filter(p=>!this.towers.some(s=>distance(p,s)<TOWER.radius+.7));
     const spot=this.rallies[side] ? this.nav.rallySpot(this.rallies[side],army,sign)
       : near(spots,null,(_,p)=>-Math.min(6,...army.map(u=>distance(u.order?.rally?u.order:u,p))));
-    const u=this.spawn(side,type,-sign*(offset+17.92),sign*(k%3-1)*1.15);
+    // Stagger reinforcements on parallel banks. At the three angled gates
+    // a lateral offset gives one flank a shorter race to the shared grove.
+    const lateral=this.seats.length===3 ? 0 : (k%3-1)*1.15;
+    const start=this.multi?gate(3.68,lateral):{x:-sign*(offset+17.92),z:sign*lateral};
+    const u=this.spawn(side,type,start.x,start.z);
     u.courtyard=!this.rallies[side];
     u.order={...spot,rally:true};
     this.event("spawn",u,{side});
   }
   command(group,point,target=null,hold=false) {
     if (group.some(u=>u.type==="watch")) group=group.filter(u=>u.type!=="watch");
-    if (!group.length || this.winner!==null) return;
+    if (!group.length || !this.active(group[0].side) || this.winner!==null) return;
     // The enemy base is a fixed map objective. An army can march on its
     // known location even before any scout sees its walls or health.
-    if (target && (target.side===group[0].side || (target.type!=="keep" &&
+    if (target && (!this.active(target.side) || target.side===group[0].side || (target.type!=="keep" &&
       (!target.hp || !this.visible(group[0].side,target))))) return;
     if (target) group=group.filter(u=>this.canHit(u,target));
     if (!group.length) return;
@@ -400,7 +431,7 @@ export class Battle {
     }
   }
   learn(side,name) {
-    if (this.winner!==null || (side!==0 && side!==1)) return false;
+    if (this.winner!==null || !this.active(side)) return false;
     const i=this.powers[side].length;
     if (!this.choices(side)[i]?.includes(name) || this.points[side]<POWER_TIERS[i]) return false;
     this.powers[side].push(name);
@@ -408,7 +439,7 @@ export class Battle {
     return true;
   }
   cast(name,p,side=this.player) {
-    if ((side!==0 && side!==1) || !this.powers[side].includes(name) ||
+    if (!this.active(side) || !this.powers[side].includes(name) ||
         !Number.isFinite(p?.x) || !Number.isFinite(p.z) || Math.abs(p.x)>26*this.map.scale || Math.abs(p.z)>this.map.maxZ ||
         this.cooldownsBySide[side][name]>0 || this.winner!==null) return false;
     const spec=MAGIC[name];
@@ -440,6 +471,10 @@ export class Battle {
     return this.zones.find(z=>z.name===name && z.side===side && this.time<z.end &&
       distance(z,point)<=MAGIC[name].radius);
   }
+  hostileZone(name,side,point) {
+    return this.zones.find(z=>z.name===name && z.side!==side && this.time<z.end &&
+      distance(z,point)<=MAGIC[name].radius);
+  }
   advancePowers(dt) {
     if (!this.zones.length) return;
     for (const z of this.zones) {
@@ -447,7 +482,7 @@ export class Battle {
       if (span<=0) continue;
       const name=z.name;
       if (!["heal","roots","rain","solar","swarm","stampede","undertow","tidepool","tempest","cinders","anvil","volcano"].includes(name)) continue;
-      const target=name==="heal" || name==="tidepool" ? z.side : 1-z.side;
+      const friendly=name==="heal" || name==="tidepool";
       // Record the last pulse on the authoritative zone. Reconstructing the
       // previous time from dt can count an exact tick twice or skip it.
       let bursts=0;
@@ -461,28 +496,28 @@ export class Battle {
       if (name==="anvil" && this.time<z.end-1e-8) continue;
       if (name==="anvil" || bursts) this.event("meteor",z,{side:z.side});
       for (const u of this.units) {
-        if (u.side!==target || !u.hp || distance(z,u)>MAGIC[name].radius) continue;
+        if ((u.side===z.side)!==friendly || !u.hp || distance(z,u)>MAGIC[name].radius) continue;
         if (name==="heal") u.hp=Math.min(u.max,u.hp+MAGIC.heal.healing*span);
         else if (name==="tidepool") {
           u.acid=u.burn=u.slow=0;
           u.hp=Math.min(u.max,u.hp+MAGIC.tidepool.healing*span);
         } else if (name==="anvil") {
-          this.hurt(u,130);
+          this.hurt(u,130,true,false,z.side);
           u.stun=2;u.run=0;
         } else if (name==="volcano") {
-          if (bursts) this.hurt(u,74*bursts);
+          if (bursts) this.hurt(u,74*bursts,true,false,z.side);
         } else if (name==="cinders") {
-          this.hurt(u,13*span,false);
-          u.burn=3;
+          this.hurt(u,13*span,false,false,z.side);
+          u.burn=3;u.burnSide=z.side;
         } else if (name==="undertow") {
           if (ROSTER[u.type].flying) continue;
           const pull=Math.min(1,span*2.3/Math.max(.1,distance(z,u))), oldZ=u.z;
           u.x+=(z.x-u.x)*pull;u.z+=(z.z-u.z)*pull;
           this.nav.constrain(u,oldZ);
           u.run=0;u.slow=Math.max(.5,u.slow);
-          this.hurt(u,21*span,false);
+          this.hurt(u,21*span,false,false,z.side);
         } else if (name==="tempest") {
-          this.hurt(u,12*span,false);
+          this.hurt(u,12*span,false,false,z.side);
           u.slow=Math.max(.5,u.slow);
         } else if (name==="stampede") {
           // One contact per squad as the front sweeps through the circle.
@@ -490,7 +525,7 @@ export class Battle {
           const progress=(this.time-z.start)/MAGIC.stampede.duration;
           if ((u.x-z.x)*direction(z.side)>(progress*2-1)*MAGIC.stampede.radius) continue;
           (z.trampled??=new Set()).add(u.id);
-          this.hurt(u,142);
+          this.hurt(u,142,true,false,z.side);
           u.stun=1.15;
           u.run=0;
           Object.assign(u,this.nav.groundPoint(u.x+direction(z.side)*3.3,u.z));
@@ -499,13 +534,13 @@ export class Battle {
           if (name==="roots" && ROSTER[u.type].flying) continue;
           if (name==="rain" || name==="swarm") u.slow=Math.max(u.slow,.45);
           const dps=name==="solar" ? 25 : name==="swarm" ? 18 : name==="rain" ? 24 : 17;
-          this.hurt(u,dps*span,false);
+          this.hurt(u,dps*span,false,false,z.side);
         }
       }
     }
     this.zones=this.zones.filter(z=>z.end>this.time+1e-8);
   }
-  hurt(u,dmg,flash=true,credit=false) {
+  hurt(u,dmg,flash=true,credit=false,source=this.multi?null:1-u.side) {
     if (u.hp<=0) return;
     if (u.type==="watch") {
       u.hp=Math.max(0,u.hp-dmg);
@@ -523,9 +558,9 @@ export class Battle {
       // by squads earn points. Healing and armor can't refill the budget.
       const fraction=u.hp/u.max, lost=Math.max(0,u.lowest-fraction);
       u.lowest=Math.min(u.lowest,fraction);
-      if (credit && (lost || !u.hp)) {
+      if (credit && source!==null && (lost || !u.hp)) {
         const value=ROSTER[u.type].cost*.5*(lost+Number(!u.hp));
-        this.earn(1-u.side,value);
+        this.earn(source,value);
         this.earn(u.side,value*.25);
       }
     }
@@ -533,20 +568,51 @@ export class Battle {
     u.lastHurt=this.time;
     if (!u.hp) {
       this.event("fall",u,{side:u.side});
-      if (u.type==="keep") this.winner=this.keeps[1-u.side].hp>0 ? 1-u.side : DRAW;
-      else this.kills[1-u.side]++;
+      if (u.type==="keep") {
+        if (!this.multi) this.winner=this.keeps[1-u.side].hp>0 ? 1-u.side : DRAW;
+        else this.fallen=true;
+      } else if (source!==null) this.kills[source]++;
     }
+  }
+  resolveDefeats() {
+    // Resolve all simultaneous blows first. A falling gate cannot cancel
+    // another player's lethal hit on this tick or win by iteration order.
+    if (!this.fallen) return;
+    this.fallen=false;
+    for (const k of this.keeps) {
+      const side=k.side;
+      if (k.hp>0 || !this.active(side)) continue;
+      this.eliminated[side]=true;
+      this.research[side]=this.rallies[side]=null;
+      this.queues[side].length=0;
+      for (const s of this.towers) if (s.side===side || s.claimant===side) {
+        Object.assign(s,{side:null,claimant:null,progress:0,built:false,remaining:0,contested:false,cooldown:0});
+      }
+    }
+    const alive=u=>this.active(u.side);
+    for (const u of [...this.units,...this.jellies]) if (!alive(u)) u.hp=0;
+    this.jellies=this.jellies.filter(alive);
+    this.units=this.units.filter(alive);
+    this.zones=this.zones.filter(alive);
+    this.shots=this.shots.filter(s=>alive(s) && (s.to.side===undefined || alive(s.to)));
+    for (const u of this.units) {
+      if (u.order?.target && !alive(u.order.target)) u.order=null;
+      if (u.target && !alive(u.target)) u.target=null;
+    }
+    const left=this.seats.filter(side=>this.active(side));
+    if (left.length<=1) this.winner=left[0]??DRAW;
+    if (!this.active(this.enemy)) this.enemy=this.nearestRival(this.player)?.side??this.enemy;
   }
   impact(s) {
     if (s.kind==="meteor") {
-      for (const u of this.army(1-s.side)) if (distance(u,s.to)<=MAGIC.meteor.radius) {
-        this.hurt(u,155);
+      for (const u of this.rivals(s.side)) if (distance(u,s.to)<=MAGIC.meteor.radius) {
+        this.hurt(u,155,true,false,s.side);
         u.stun=.65;
       }
       this.event("meteor",s.to,{side:s.side});
     } else {
       if (s.to.hp>0) {
-        this.hurt(s.to,s.damage,true,s.kind!=="bolt" && s.kind!=="stone" && s.kind!=="tower");
+        this.hurt(s.to,s.damage,true,s.kind!=="bolt" && s.kind!=="stone" && s.kind!=="tower",s.side);
         if (s.to.type==="watch") {
           this.event("hit",s.to,{side:s.side,source:s.kind,arrow:s.arrow});
           return;
@@ -556,30 +622,30 @@ export class Battle {
         if (s.kind==="sting" && s.to.type!=="keep") {
           s.to.slow=Math.max(1.2,s.to.slow);
           if (!s.chain) {
-            const next=near(this.army(1-s.side).filter(u=>u!==s.to),s.to);
+            const next=near(this.rivals(s.side).filter(u=>u!==s.to),s.to);
             if (next && distance(next,s.to)<=4.25) this.shots.push({...s,
               start:this.time,end:this.time+.16,from:{x:s.to.x,z:s.to.z},to:next,damage:s.damage*.8,chain:true});
           }
         }
         // Multiple acid volleys refresh the same effect on a living squad.
-        if (s.arrow===2 && s.to.hp>0 && s.to.type!=="keep") s.to.acid=BUFF.acidDuration;
+        if (s.arrow===2 && s.to.hp>0 && s.to.type!=="keep") { s.to.acid=BUFF.acidDuration;s.to.acidSide=s.side; }
       }
       // Stones scatter chips among nearby ground troops. Defensive fire
       // grants no combat points, including on secondary hits.
       if (s.kind==="stone" && !ROSTER[s.to.type]?.flying) {
-        for(const u of this.army(1-s.side)) {
+        for(const u of this.rivals(s.side)) {
           if (u===s.to || ROSTER[u.type].flying || distance(u,s.to)>CATAPULT.radius) continue;
-          this.hurt(u,s.damage*CATAPULT.splash,true,false);
+          this.hurt(u,s.damage*CATAPULT.splash,true,false,s.side);
           this.onRangedHit(u,s);
         }
       }
       if (s.kind==="surge" || s.kind==="flare") {
-        for (const u of this.army(1-s.side)) if (distance(u,s.to)<=(s.kind==="flare"?3.45:3.65)) {
-          if (s.kind==="flare") u.burn=3;
+        for (const u of this.rivals(s.side)) if (distance(u,s.to)<=(s.kind==="flare"?3.45:3.65)) {
+          if (s.kind==="flare") { u.burn=3;u.burnSide=s.side; }
           else {
             u.slow=Math.max(1.75,u.slow);u.run=0;
             if (u!==s.to) {
-              this.hurt(u,s.damage*.39,true,true);
+              this.hurt(u,s.damage*.39,true,true,s.side);
               this.onRangedHit(u,s);
             }
           }
@@ -587,9 +653,9 @@ export class Battle {
       }
       if (s.kind==="breath" || s.kind==="spores") {
         const radius=s.kind==="breath" ? 3.2 : 3.35;
-        for (const u of this.army(1-s.side)) {
+        for (const u of this.rivals(s.side)) {
           if (u!==s.to && distance(u,s.to)<=radius) {
-            this.hurt(u,s.damage*.57,true,true);
+            this.hurt(u,s.damage*.57,true,true,s.side);
             this.onRangedHit(u,s);
           }
         }
@@ -655,7 +721,7 @@ export class Battle {
     if (!r) return null;
     if (r.tower) {
       // Walk into the capture circle to dismantle a watchtower.
-      return r.tower.built && r.tower.side===1-u.side && distance(u,r.tower)>TOWER.radius-.35 ? r.tower : null;
+      return r.tower.built && r.tower.side!==u.side && distance(u,r.tower)>TOWER.radius-.35 ? r.tower : null;
     }
     if (r.exit) return distance(u,r.exit)>.36 ? r.exit : null;
     const t=this.units.find(t=>t.id===r.id);
@@ -686,7 +752,7 @@ export class Battle {
     }
     if (this.zone("kindle",u.side,u)) damage*=1.35;
     const period=spec.period/(this.zone("current",u.side,u)?1.2:1);
-    const mirage=this.zone("mirage",t.side,u);
+    const mirage=this.hostileZone("mirage",u.side,u);
     if (mirage && u.lastDecoy!==mirage.start) {
       // The first attack and alternate attacks hit a phantom. Keep real
       // attack timing so luring a heavy attacker wastes its entire volley.
@@ -698,7 +764,7 @@ export class Battle {
       return;
     }
     u.lastDecoy=null;
-    if (this.zone("swarm",t.side,u) || this.zone("eclipse",t.side,u)) damage*=.55;
+    if (this.hostileZone("swarm",u.side,u) || this.hostileZone("eclipse",u.side,u)) damage*=.55;
     if (t.type==="keep") {
       damage*=spec.shot ? (u.type==="bow" ? .7 : .76) : u.type==="horse" ? .94 : 1.46;
       // Rank is earned in combat. The bonus applies while the player is
@@ -733,11 +799,11 @@ export class Battle {
           if (!victim.hp || victim.side===u.side || ROSTER[victim.type].flying || distance(t,victim)>spec.slamRadius) continue;
           victim.stun=Math.max(.8,victim.stun);
           victim.run=0;
-          if (victim!==t) this.hurt(victim,damage*.5,true,true);
+          if (victim!==t) this.hurt(victim,damage*.5,true,true,u.side);
         }
         this.event("hammer",t);
       }
-      this.hurt(t,damage,true,true);
+      this.hurt(t,damage,true,true,u.side);
       this.event("clash",{x:(u.x+t.x)/2,z:(u.z+t.z)/2},{advantage:strong});
     }
     u.run=0;
@@ -745,8 +811,9 @@ export class Battle {
     u.attack=.42;
   }
   acquire(u) {
-    const spec=ROSTER[u.type], keep=this.keeps[1-u.side], reach=spec.reach;
+    const spec=ROSTER[u.type],reach=spec.reach;
     const explicit=u.order?.target;
+    const keep=explicit?.type==="keep"?explicit:this.multi?this.nearestRival(u.side,u):this.keeps[1-u.side];
     // A ground order permits retreats. Only fight on the way if a foe physically
     // blocks the march. Otherwise resume guarding the area after arrival.
     const direct=u.order && !u.order.rally && !explicit;
@@ -767,11 +834,11 @@ export class Battle {
     }
     // A committed siege should finish off a vulnerable gate rather than
     // changing targets every time a single defender exits the castle.
-    if (explicit===keep && distance(u,keep)<=siegeReach(spec) &&
+    if (keep && explicit===keep && distance(u,keep)<=siegeReach(spec) &&
         (keep.hp<keep.max*.4 || this.zone("siege",u.side,u))) return keep;
     if (explicit && explicit!==keep && distance(u,explicit)<=reach+.025) return explicit;
     if (threat || explicit) return threat || explicit;
-    if (!direct && distance(u,keep)<=siegeReach(spec)+(!u.order && !u.hold?1.8:0)) return keep;
+    if (keep && !direct && distance(u,keep)<=siegeReach(spec)+(!u.order && !u.hold?1.8:0)) return keep;
     // A light cannot divert a march, break a siege or distract a defender
     // from an attacking squad. Idle patrols will extinguish it on sight.
     if (u.order || u.response || !this.jellies.length) return null;
@@ -821,7 +888,7 @@ export class Battle {
       if (u.cooldown<=0) attacks.push({u,focus,power:u.hp/u.max});
       return;
     }
-    if (u.hold || (!spec.flying && this.zone("roots",1-u.side,u))) return;
+    if (u.hold || (!spec.flying && this.hostileZone("roots",u.side,u))) return;
     const goal=this.nav.waypoint(u,dest);
     const len=distance(u,goal);
     if (len<.0001) return;
@@ -883,7 +950,7 @@ export class Battle {
     }
   }
   buildTower(side,index) {
-    if (this.winner!==null || (side!==0 && side!==1) || !Number.isInteger(index)) return false;
+    if (this.winner!==null || !this.active(side) || !Number.isInteger(index)) return false;
     const s=this.towers[index];
     if (!s || s.grove || s.side!==side || s.built || s.remaining>0 || s.contested || this.gold[side]<TOWER.cost) return false;
     this.gold[side]-=TOWER.cost;
@@ -894,7 +961,7 @@ export class Battle {
   }
   capture(dt) {
     for (const s of this.towers) {
-      if (s.hidden) for (const side of [0,1]) {
+      if (s.hidden) for (const side of this.seats) {
         if (s.discovered[side] || !this.siteVisible(side,s)) continue;
         s.discovered[side]=true;
         this.event("discover",s,{side});
@@ -902,18 +969,19 @@ export class Battle {
         const scout=this.units.find(u=>u.side===side && u.order?.explore && distance(u,s)<=9.5);
         if (scout && s.side!==side) scout.order={x:s.x,z:s.z};
       }
-      const present=[false,false];
+      let first=null, both=false;
       // At most one side can advance. A single specialist speeds the whole
       // party, even if it arrives midway through the capture. No stacking.
       let claimRate=1,dismantleRate=1;
       for (const u of this.units) if (u.hp && !u.courtyard && distance(u,s)<TOWER.radius) {
-        present[u.side]=true;
+        if (first===null) first=u.side;
+        else if (first!==u.side) both=true;
         const spec=ROSTER[u.type];
         if (spec.claimRate) claimRate=spec.claimRate;
         if (spec.dismantleRate) dismantleRate=spec.dismantleRate;
       }
-      const owner=s.side, both=present[0] && present[1];
-      s.contested=owner===null ? both : present[1-owner];
+      const owner=s.side;
+      s.contested=both || (owner!==null && first!==null && first!==owner);
       let elapsed=dt;
       if (owner!==null) {
         // Dismantling precedes capture. An unfinished tower offers no protection.
@@ -941,19 +1009,24 @@ export class Battle {
       }
       if (s.side===null) {
         if (both) continue;
-        if (!present[0] && !present[1]) { s.progress=0; continue; }
-        const side=+present[1],sign=direction(side);
+        if (first===null) { s.progress=0;s.claimant=null;continue; }
+        const side=first,sign=direction(side);
+        // Even seats share a progress direction. Only this commander
+        // may resume its own partial claim after the fight clears.
+        if (s.claimant!==null && s.claimant!==side) s.progress=0;
+        s.claimant=side;
         const progress=Math.max(0,s.progress*sign)+elapsed*claimRate/TOWER.capture;
         s.progress=progress*sign;
         if (progress>=1-1e-8) {
           s.side=side;
+          s.claimant=null;
           s.progress=sign;
           this.event("capture",s,{side});
         }
       }
       if (s.built) {
         s.cooldown=Math.max(0,s.cooldown-dt);
-        if (s.cooldown>1e-8 || this.zone("eclipse",1-s.side,s) || this.zone("tempest",1-s.side,s)) continue;
+        if (s.cooldown>1e-8 || this.hostileZone("eclipse",s.side,s) || this.hostileZone("tempest",s.side,s)) continue;
         const target=this.defenseTarget(s,TOWER.range);
         if (target && distance(target,s)<=TOWER.range) {
           this.shoot({...s,type:"tower"},target,TOWER.damage);
@@ -963,12 +1036,12 @@ export class Battle {
     }
   }
   defenseTarget(post,range) {
-    const threat=near(this.army(1-post.side),post);
+    const threat=near(this.rivals(post.side),post);
     if (!this.jellies.length || (threat && distance(threat,post)<=range)) return threat;
     return near(this.jellies.filter(j=>j.side!==post.side && j.hp>0),post);
   }
-  castForBot(units,rivals) {
-    const side=this.enemy, level=this.difficulty, foe=this.keeps[1-side];
+  castForBot(units,rivals,side=this.enemy,plan=this,foe=this.nearestRival(side)) {
+    const level=this.difficulty;
     const tier=this.powers[side].length, choices=this.choices(side)[tier];
     if (choices && this.points[side]>=POWER_TIERS[tier] && (level || tier<2)) {
       // Adapt to the army we can see. Never inspect shrouded ranks or
@@ -1012,12 +1085,12 @@ export class Battle {
             // Scout a public crossing from the water. Do not look up
             // undiscovered groves or enemy positions to choose the post.
             const flag=near(this.towers.filter(s=>!s.grove && s.side!==side && !s.built),foe);
-            const p=flag || {x:foe.x-direction(side)*12,z:0};
+            const p=flag || {x:foe.x-direction(side)*12,z:foe.z};
             target={x:p.x,z:p.z-Math.sign(p.z||1)*4};
           }
           break;
         case "scout":
-          if (!rivals.length && units.some(u=>u.order?.target===foe)) target={x:foe.x-direction(side)*7,z:0};
+          if (!rivals.length && units.some(u=>u.order?.target===foe)) target={x:foe.x-direction(side)*7,z:foe.z};
           break;
         default:
           target=pack(rivals,u=>{
@@ -1028,58 +1101,71 @@ export class Battle {
           });
       }
       if(target && this.cast(name,target,side)) {
-        this.nextSpell=this.time+[12,6,3.5][level];
+        plan.nextSpell=this.time+[12,6,3.5][level];
         return;
       }
     }
-    this.nextSpell=this.time+[4,1.8,.9][level];
+    plan.nextSpell=this.time+[4,1.8,.9][level];
   }
-  raid(units,rivals) {
-    const side=this.enemy, own=this.keeps[side], foe=this.keeps[1-side];
-    const opening=this.wave===0, hard=this.difficulty===2;
-    const scouts=units.filter(u=>!u.target && (!u.order || (hard && u.courtyard)) &&
+  raid(units,rivals,side=this.enemy,plan=this,foe=this.nearestRival(side)) {
+    const own=this.keeps[side];
+    const opening=plan.wave===0, hard=this.difficulty===2;
+    // Dispatch from the gate, but let a scout finish claiming the ground
+    // under its feet before assigning another destination.
+    const scouts=units.filter(u=>!u.target && (!u.order || ((hard || this.multi) && u.courtyard)) &&
+      !(this.multi && this.towers.some(s=>s.side!==side && distance(u,s)<TOWER.radius)) &&
       distance(u,foe)>12 && (u.type==="horse" || u.type==="sword" || u.type==="pike" || u.type==="moth" || u.type==="phoenix"));
     if (!scouts.length || (!hard && units.length<2)) return;
+    const home=s=>this.multi?s.home===side:s.x*own.x>0;
     const options=this.towers.filter(s=>{
-      if (!this.knownSite(s,side) || s.side===side || (s.grove && s.x*own.x<0 && (opening || !this.difficulty))) return false;
+      if (!this.knownSite(s,side) || s.side===side) return false;
+      const rivalHome=s.grove && !home(s) && (!this.multi || s.home!==undefined);
+      if (rivalHome && (opening || !this.difficulty)) return false;
       if (units.some(u=>distance(s,u)<TOWER.radius || (u.order && distance(u.order,s)<1))) return false;
       return rivals.filter(u=>distance(u,s)<TOWER.radius+2).length<(hard?2:1);
     });
     const scout=near(scouts,own,(a,b)=>distance(a,b)-(b.type==="moth"?28:b.type==="phoenix"?12:b.type==="horse"?9:b.type==="sword"?4:0));
-    const site=near(options,scout,(u,s)=>distance(u,s)+(s.built?12:0)-
-      (s.grove && s.x*own.x>0?28:this.siteOwner(s,side)!==null && hard?7:0));
-    const patrol=this.patrol<this.patrolRoute.length && this.time>(hard?4:12) && this.income(side)>BASE_INCOME &&
+    // Race the shared groves in the Delta. In the Basin, spread out along
+    // the routes to each bot's first opponent instead of dogpiling one bank.
+    const flank=opening && this.seats.length===4;
+    const site=near(options,flank?own:scout,(u,s)=>{
+      const cost=distance(u,s)+(flank ? .65*distance(s,foe) : 0)+(s.built?12:0);
+      if (s.grove && home(s)) return cost-28;
+      if (opening && this.seats.length===3 && s.grove && !s.hidden) return cost-12;
+      return hard && this.siteOwner(s,side)!==null ? cost-7 : cost;
+    });
+    const patrol=plan.patrol<plan.patrolRoute.length && this.time>(hard?4:12) && this.income(side)>BASE_INCOME &&
       this.towers.some(s=>!this.knownSite(s,side)) && !units.some(u=>u.order?.explore);
-    if (patrol && (!site || !site.grove || site.x*own.x<0)) {
+    if (patrol && (!site || !site.grove || !home(site))) {
       // Skip groves a different patrol already discovered.
-      while (this.patrol<this.patrolRoute.length && this.towers.some(s=>this.knownSite(s,side) && distance(s,this.patrolRoute[this.patrol])<1))
-        this.patrol++;
-      if (this.patrol===this.patrolRoute.length) return;
-      const goal=this.patrolRoute[this.patrol++];
+      while (plan.patrol<plan.patrolRoute.length && this.towers.some(s=>this.knownSite(s,side) && distance(s,plan.patrolRoute[plan.patrol])<1))
+        plan.patrol++;
+      if (plan.patrol===plan.patrolRoute.length) return;
+      const goal=plan.patrolRoute[plan.patrol++];
       scout.order={...goal,explore:true};
     } else if (site) scout.order={x:site.x,z:site.z};
     else return;
     // A patrol comes out of the same army as the assault. Normal contests
     // a second route before its next wave, easing early pressure at the gate.
-    this.nextScout=this.time+[42,6,5][this.difficulty];
+    plan.nextScout=this.time+[42,6,5][this.difficulty];
   }
-  provision(units,rivals,underAttack,breach=false) {
-    const side=this.enemy, upgrades=this.upgrades[side], level=this.difficulty;
+  provision(units,rivals,underAttack,breach=false,side=this.enemy,plan=this) {
+    const upgrades=this.upgrades[side], level=this.difficulty;
     const [support,beast]=this.roster(side).slice(TYPES.length);
     const queue=this.queues[side],total=units.length+queue.length;
     const count=type=>units.filter(u=>u.type===type).length+queue.filter(q=>q.type===type).length;
     const archers=count("bow"),fliers=rivals.some(u=>ROSTER[u.type].flying);
     const garrison=level===2 ? 4 : 2;
-    const wantsBeast=this.time>=this.nextBeast && !count(beast);
+    const wantsBeast=this.time>=plan.nextBeast && !count(beast);
     const saveForBeast=!breach && wantsBeast && !underAttack && (upgrades.castle || this.research[side]?.type==="castle") &&
-      total>=garrison && total<MAX_SQUADS && this.time>=this.nextBuy;
+      total>=garrison && total<MAX_SQUADS && this.time>=plan.nextBuy;
     // Once the castle is paid for, protect an exposed bridge between raids.
-    if (!underAttack && !saveForBeast && total>=3 && this.time>=this.nextTower && upgrades.castle) {
+    if (!underAttack && !saveForBeast && total>=3 && this.time>=plan.nextTower && upgrades.castle) {
       const site=this.towers.findIndex(s=>!s.grove && s.side===side && !s.built && !s.remaining && !s.contested);
-      if (site>=0 && this.buildTower(side,site)) this.nextTower=this.time+70;
+      if (site>=0 && this.buildTower(side,site)) plan.nextTower=this.time+70;
     }
     // Easy unlocks its champion, leaving time to learn equipment and spells.
-    if (!breach && !saveForBeast && (level>0 || !upgrades.castle) && this.time>=this.nextUpgrade && !this.research[side]) {
+    if (!breach && !saveForBeast && (level>0 || !upgrades.castle) && this.time>=plan.nextUpgrade && !this.research[side]) {
       const rangedArmy=archers>0 && !units.some(u=>u.type==="horse" || u.type==="pike");
       const favorArrows=archers>=2 || fliers || (rangedArmy && level===2 && this.time>=90);
       const order=rangedArmy ? ["castle","armor","weapon"] : ["castle","weapon","armor"];
@@ -1089,7 +1175,7 @@ export class Battle {
         (favorArrows || (upgrades.weapon && upgrades.armor));
       const kind=acid ? "arrow" : order.find(k=>!upgrades[k]) || order.find(k=>this.upgradeCost(side,k));
       if (kind && (!underAttack || units.length>=4 || this.gold[side]>=this.upgradeCost(side,kind)+ROSTER.bow.cost)) {
-        if (this.upgrade(side,kind)) this.nextUpgrade=this.time+[46,48,24][level];
+        if (this.upgrade(side,kind)) plan.nextUpgrade=this.time+[46,48,24][level];
         // A full garrison can bank gold instead of spending every last coin
         // on fresh recruits and never affording its first improvement.
         else if (!underAttack && total>=(upgrades.castle?3:garrison) && !(fliers && archers<2)) return;
@@ -1102,14 +1188,14 @@ export class Battle {
       : level===2 && units.length<2);
     // Late in a siege, gold can arrive faster than the normal recruit timer.
     const surplus=level>0 && this.gold[side]>=ROSTER[beast].cost && (this.income(side)>=12 || this.gold[side]>=320);
-    if (total>=MAX_SQUADS || queue.length || (this.time<this.nextBuy && !emergency && !surplus)) return;
+    if (total>=MAX_SQUADS || queue.length || (this.time<plan.nextBuy && !emergency && !surplus)) return;
     const common=near(TYPES,null,(_,type)=>-rivals.filter(u=>u.type===type).length);
     const wanted=counter[common];
     // Hard trains archers for defense and divides two cheap patrols between the grove and woods.
-    const plan=level===2
+    const sequence=level===2
       ? ["bow","sword","sword","horse",support,wanted,"bow","pike"]
       : ["pike","sword",support,"bow","horse",wanted,support,"sword"];
-    let pick=plan[this.recruited[side]%plan.length];
+    let pick=sequence[this.recruited[side]%sequence.length];
     if (level && fliers && archers<2) pick="bow";
     else if (level>0 && rivals.filter(u=>u.type===common).length>=3 && count(wanted)<2) pick=wanted;
     else if (level>0 && !archers && total>=3 && !saveForBeast && this.time>=70) pick="bow";
@@ -1118,25 +1204,51 @@ export class Battle {
     if (level===2 && underAttack && !units.length && this.gold[side]<ROSTER[pick].cost) pick="sword";
     if (this.recruit(side,pick)) {
       // Give the bot a chance to invest in an army between champions.
-      if (pick===beast) this.nextBeast=this.time+(level?80:160);
+      if (pick===beast) plan.nextBeast=this.time+(level?80:160);
       const opening=this.recruited[side]<3;
-      this.nextBuy=this.time+(opening ? [17,large?10:12,3][level] : [upgrades.castle?21:20,large?13:16,6][level]);
+      plan.nextBuy=this.time+(opening ? [17,large?10:12,3][level] : [upgrades.castle?21:20,large?13:16,6][level]);
     }
   }
-  think() {
-    const side=this.enemy, own=this.keeps[side], foe=this.keeps[this.player];
-    const units=this.army(side), rivals=this.army(this.player).filter(u=>this.visible(side,u));
+  chooseFront(side,plan,units) {
+    // Open on a different neighbour at each gate. Later waves can exploit
+    // a visible breach, but never read the health of a hidden castle.
+    const count=this.seats.length,ring=count===4?[0,1,3,2]:this.seats;
+    if (!this.active(plan.front)) {
+      // Vary clockwise and counterclockwise openings using only the public
+      // lineup. A change in the hidden groves must never steer the first scout.
+      const lineup=this.factions.reduce((sum,id,seat)=>sum+(seat+1)*id,0);
+      const i=ring.indexOf(side),step=direction(lineup);
+      for (let j=1;j<count;j++) {
+        const id=ring[(i+count+j*step)%count];
+        if (this.active(id)) {plan.front=id; break;}
+      }
+    }
+    const target=this.keeps[plan.front];
+    if (!target || !this.active(target.side)) return null;
+    if (this.time>=plan.nextWave && !units.some(u=>distance(u,target)<12)) {
+      const seen=this.keeps.filter(k=>k.side!==side && this.active(k.side) && this.keepVisible(side,k) && k.hp<.55*k.max);
+      const weak=near(seen,this.keeps[side]);
+      if (weak) plan.front=weak.side;
+    }
+    return this.keeps[plan.front];
+  }
+  think(side=this.enemy,plan=this.multi?this.plans[side]:this) {
+    if (!this.active(side)) return;
+    const own=this.keeps[side],units=this.army(side);
+    const rivals=this.rivals(side).filter(u=>this.visible(side,u));
+    const foe=this.multi?this.chooseFront(side,plan,units):this.keeps[this.player];
+    if (!foe) return;
     const invaders=rivals.filter(u=>distance(own,u)<12.5);
-    if (this.time>=this.nextSpell) this.castForBot(units,rivals);
+    if (this.time>=plan.nextSpell) this.castForBot(units,rivals,side,plan,foe);
     // Reinforce a visible breach immediately. A scout must still be alive
     // to see the gate, and an attack at home takes precedence.
     const breach=this.difficulty===2 && !invaders.length && this.keepVisible(side,foe) &&
       foe.hp<foe.max*.65 && !rivals.some(u=>distance(foe,u)<10);
     if (breach) {
-      this.nextBuy=this.time;
-      if(units.some(u=>u.order?.rally || !u.order)) this.nextWave=this.time;
+      plan.nextBuy=this.time;
+      if(units.some(u=>u.order?.rally || !u.order)) plan.nextWave=this.time;
     }
-    this.provision(units,rivals,invaders.length>0,breach);
+    this.provision(units,rivals,invaders.length>0,breach,side,plan);
     // Keep scouting when one lone raider approaches the perimeter. The
     // nearest effective counter intercepts. A real breach still calls everyone.
     const lone=this.difficulty===2 && invaders.length===1 && distance(invaders[0],own)>8 && own.hp>own.max*.6;
@@ -1159,9 +1271,13 @@ export class Battle {
     }
     // Regrouping revisits the wave every three seconds. A commander down
     // to one site must still be able to free a scout to restore income.
-    const starving=this.difficulty===2 && this.wave>0 && this.income(side)<=BASE_INCOME+SITE_INCOME;
-    if (this.time>=this.nextScout && (starving || this.time<this.nextWave-3)) this.raid(units,rivals);
-    if (this.time>=this.nextWave) {
+    const starving=this.difficulty===2 && plan.wave>0 && this.income(side)<=BASE_INCOME+SITE_INCOME;
+    // Late in a free-for-all, re-form an assault before sending another
+    // expedition. Shorter gaps let survivors reinforce the previous wave.
+    const late=this.multi && this.time>360;
+    if ((!late || starving || units.length>=4) && this.time>=plan.nextScout && (starving || this.time<plan.nextWave-3))
+      this.raid(units,rivals,side,plan,foe);
+    if (this.time>=plan.nextWave) {
       const ready=units.filter(u=>!u.order?.explore && (!u.order?.target || u.order.target===foe) && !this.towers.some(s=>this.knownSite(s,side) && s.side!==side && (distance(u,s)<TOWER.radius ||
         (u.order && !u.order.target && distance(u.order,s)<1))) &&
         (distance(u,own)<18 || this.towers.some(s=>s.side===side && distance(u,s)<TOWER.radius)));
@@ -1176,10 +1292,10 @@ export class Battle {
       const troop=ready.sort((a,b)=>priority(a)-priority(b)).slice(0,waveSize);
       if (troop.length) {
         for (const u of troop) u.order={target:foe};
-        this.wave++;
+        plan.wave++;
       }
       const easyInterval=this.points[side]>=POWER_TIERS.at(-1) ? 25 : 39;
-      this.nextWave=this.time+(regroup?3:[easyInterval,22,16][this.difficulty]);
+      plan.nextWave=this.time+(regroup?3:late?10:[easyInterval,22,16][this.difficulty]);
     }
     for (const u of units) {
       if (u.order || u.target) continue;
@@ -1196,13 +1312,13 @@ export class Battle {
     // lasts the full duration. Only the initial strike flashes the target.
     for (const u of this.units) if (u.acid>0 && u.hp>0) {
       const elapsed=Math.min(dt,u.acid);
-      this.hurt(u,BUFF.acid*elapsed,false);
+      this.hurt(u,BUFF.acid*elapsed,false,false,u.acidSide);
       u.acid-=elapsed;
       if (u.acid<1e-8) u.acid=0;
     }
     for (const u of this.units) if (u.burn>0 && u.hp>0) {
       const elapsed=Math.min(dt,u.burn);
-      this.hurt(u,8*elapsed,false);
+      this.hurt(u,8*elapsed,false,false,u.burnSide);
       u.burn=Math.max(0,u.burn-elapsed);
     }
     for (const j of this.jellies) j.hit=Math.max(0,j.hit-dt);
@@ -1210,6 +1326,7 @@ export class Battle {
       for (const name of Object.keys(MAGIC)) cds[name]=cds[name]<=dt+1e-8 ? 0 : cds[name]-dt;
     }
     for (const k of this.keeps) {
+      if (!this.active(k.side)) continue;
       this.advanceResearch(k.side,dt);
       // A cancellation can temporarily refund above the passive income cap.
       const balance=this.gold[k.side];
@@ -1219,13 +1336,16 @@ export class Battle {
       k.cooldown-=dt; k.hit-=dt;
       const castle=this.upgrades[k.side].castle;
       const t=this.defenseTarget(k,KEEP_FIRE_RANGE+castle*BUFF.reach);
-      if (t && distance(t,k)<KEEP_FIRE_RANGE+castle*BUFF.reach && k.cooldown<=0 && !this.zone("eclipse",1-k.side,k) && !this.zone("tempest",1-k.side,k)) {
+      if (t && distance(t,k)<KEEP_FIRE_RANGE+castle*BUFF.reach && k.cooldown<=0 && !this.hostileZone("eclipse",k.side,k) && !this.hostileZone("tempest",k.side,k)) {
         this.shoot(k,t,27+castle*BUFF.bolt);
         k.cooldown=1.36;
       }
     }
-    if (!this.pvp && this.time>=this.nextThink) { this.think(); this.nextThink=this.time+.55; }
-    for (const side of [0,1]) this.train(side,dt);
+    if (this.time>=this.nextThink && this.bots.length) {
+      for (const side of this.bots) this.think(side);
+      this.nextThink=this.time+.55;
+    }
+    for (const side of this.seats) this.train(side,dt);
     for (const s of this.shots) if (s.end<=this.time) this.impact(s);
     this.shots=this.shots.filter(s=>s.end>this.time);
     // Decide from one shared position/health snapshot, then resolve both armies.
@@ -1243,6 +1363,7 @@ export class Battle {
     for (const {u,focus,power} of attacks) {
       this.attack(u,focus,power);
     }
+    this.resolveDefeats();
     for (const {u,dx,dz,z} of moves) {
       if (!u.hp || u.stun>0) continue;
       u.angle=Math.atan2(dx,dz);

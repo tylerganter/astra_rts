@@ -11,7 +11,8 @@ import {pathToFileURL} from "node:url";
 
 const source=pathToFileURL(resolve(process.argv[2]||"src/battle.js"));
 const {Battle,ROSTER,TYPES,REALMS,POWER_TIERS,rosterFor,direction,distance}=await import(source);
-const {MAPS}=await import(new URL("./maps.js",source));
+const {MAPS:allMaps}=await import(new URL("./maps.js",source));
+const MAPS=allMaps.filter(m=>m.players===2);
 const tune=JSON.parse(process.env.TUNE||"{}");
 for(const [type,stats] of Object.entries(tune)) for(const [key,value] of Object.entries(stats)) {
   assert.ok(typeof ROSTER[type]?.[key]==="number" && Number.isFinite(value) && value>0,`Bad override ${type}.${key}`);
