@@ -1,5 +1,37 @@
 # Bloom vs Gloam releases
 
+## V3 · Four armies and three maps
+
+[Play V3](https://tylerganter.com/blog/assets/bloom-vs-gloam.html) · [Play V2](https://tylerganter.com/blog/assets/bloom-vs-gloam-v2.html) · [Play V1](https://tylerganter.com/blog/assets/bloom-vs-gloam-v1.html) · [Blog post](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/)
+
+Choose **Map & faction** before the first order, or **Settings → New battle** later. Bloom, Gloam, Tide and Cinder each have six units and four signature powers. All six sites open neutral, including the nearest grove. Search the amber mushrooms for two hidden groves. Armor leaves archers at 158 HP. See the [field guide](README.md) and [scouting results](BALANCE.md).
+
+| Release | Local game commit | Blog commit on main |
+| --- | --- | --- |
+| v3.0.0 | `44b1dbd87f8674ee9b90743f27342c661ae93e9c` | `f46e222ce18c3f96c59aa84d4d5f482f78138a4a` |
+| v3.0.1 | `ec124441d5f9a4deab87f8d6c7092315ab00b888` | `b95fcd73fb6bd6d663871753dce9466ba028913a` |
+| v3.0.2 / v3 | `3ef385b359dce7cb6d2daf2151884c0a4e71aa09` | `0bf0aa5123106087b379f825b2b5159c764f9247` |
+
+V3.0.1 rotates clearings on Prism Crossing and Split Falls, adjusts the four armies, and fits the setup screen into small blog embeds. V3.0.2 adds a first-capture hint for solo players, changes Normal and Hard patrol routes and timing, and gives Cinder hammer strikes their own stun feedback. The published V3.0.2 HTML has SHA-256 `c23bea3943bb4d35d163cf56465e54ae6778847b023bbc3593eec06f5888cdfc`.
+
+The blog serves a single HTML game file. The local `index.html` uses the LAN server. For V3 duels both players should load the same build and make a new invite. The host sets the map and both players can pick their own faction, including a mirror match. V3 uses protocol 8.
+
+## V2 rollback point
+
+The local tag `v2` points to `58d0a7b933908812c082baba2df814e40fb2ba0c` (V2.0.1). Blog commit `7dfd38e7ebd3ae8270cee4fc41da5951368a5e22` preserved a byte-for-byte copy of the prior public game at `assets/bloom-vs-gloam-v2.html`. Both archives stay outside the build targets.
+
+To restore V2 on the blog, check for edits to the game and post first. If the post has changed since V3, restore just the game file and update the play links separately. For a smaller rollback to either V3 patch, use its blog commit from the table and restore only the game file.
+
+```sh
+cd ~/code/tylerganter/blog
+git status --short
+git restore --source=dcb5f5d5575a896aa12479bc9662f44dc91a88e9 -- assets/bloom-vs-gloam.html _posts/2026-12-19-a-few-prompts-and-an-rts.md
+cmp assets/bloom-vs-gloam.html assets/bloom-vs-gloam-v2.html
+bundle exec jekyll build
+git commit -m "Restore Bloom vs Gloam V2" -- assets/bloom-vs-gloam.html _posts/2026-12-19-a-few-prompts-and-an-rts.md
+git push origin main
+```
+
 ## V1 rollback point
 
 [Play V1](https://tylerganter.com/blog/assets/bloom-vs-gloam-v1.html) · [Play the current game](https://tylerganter.com/blog/assets/bloom-vs-gloam.html)

@@ -1,5 +1,48 @@
 # Battle balance and controls
 
+## V3.0.2
+
+Both armies start with a single sword squad, 180 gold, and 6 gold per second. Six neutral objectives each pay 2 gold per second while held uncontested. Two bridge flags accept watchtowers. Two groves are marked on the map and two more can be discovered among the amber mushrooms. A raid cuts the site's income as soon as it is contested. Holding one extra site for a minute funds an archer squad with 20 gold left over.
+
+### Does exploring pay off?
+
+In 2,560 simulated battles the attacking script trained the same cycle of swords, archers, cavalry and pikes. Both plans took the home grove and raided. One chose only public targets. The other also searched candidate clearings and raided discovered groves. It had no access to the hidden layout. Each row covers all 16 faction pairs, both starting sides, four opening and power profiles, and five terrain layouts across the three maps.
+
+| Opponent | Plan | Wins | Losses | Still playing at 6 min | Gold/s in minute one | Gold/s after minute one |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Normal | Public raids | 537 | 77 | 26 | 8.8 | 11.7 |
+| Normal | Scout and raid | 625 | 13 | 2 | 10.7 | 14.8 |
+| Hard | Public raids | 254 | 336 | 50 | 8.6 | 9.8 |
+| Hard | Scout and raid | 502 | 124 | 14 | 10.2 | 13.3 |
+
+Against Hard the scouting plan went from a mean deficit of 725 gold to a lead of 88. This comparison measures two repeatable strategies in a 30 Hz simulation. Human players can use different build orders, react to each raid or punish a lightly defended castle. A six-minute cutoff is only a testing limit. Gold rates include ongoing games and exclude any window a game never reached.
+
+### How much does the opening matter?
+
+The shorter test rotates opponents and plans over 40 matches per row. It overlaps the larger comparison. On Normal, issuing no site orders produced 12 wins, taking just the nearby grove produced 26, raiding public sites produced 34 and scouting as well produced 38. On Hard the same sequence produced 0, 2, 12 and 29 wins.
+
+Normal can send a patrol every six seconds, down from nineteen. It sends units from its actual army, giving a new player space at the gate while contesting other routes. Hard checks the outer bridgeheads on Prism Crossing first. Both bots use public landmarks and their own sight. The solo hint highlights the home grove if the player has yet to contest a site.
+
+### Can each army still answer the others?
+
+All 10,010 fixed skirmishes and 10,176 distinct production-wave trials settled within 50 seconds. The fixed tests use even upgrade ranks and reverse the starting sides. The wave tests also account for a free starting squad, prices and training times. They isolate troop combat from powers and castle defenses.
+
+- Swords beat pikes, pikes beat cavalry and cavalry beat swords in all 1,440 checks across the four factions, five distances and three equipment ranks.
+- Cavalry beat a lone archer squad in all 480 direct encounters. Armor leaves new and existing archers at 158 HP. Arrow research still applies.
+- Two archer squads defeated one flier in all 480 formation checks, including the Sun dragon, Moon moth, Leviathan and Phoenix.
+
+### Reproduce the V3 tests
+
+Use the game repository at `v3.0.2` with dependencies installed. The territory runs use the same simulation as play. The fixed and wave reports count repeated formations only once per distinct scenario.
+
+```sh
+npm test
+LEVELS=0,1,2 npm run balance:territory
+FACTORIAL=1 LEVELS=1,2 npm run balance:territory
+npm run balance:units
+WAVES=1 npm run balance:units
+```
+
 ## V2.0.1
 
 The following are deterministic 30 Hz scenarios. They measure the behavior of specific strategies. Human players can change plans, dodge a spell or break a stalemate by raiding the opposite bank. All matches continue until a castle falls. The time limits below apply only to the tests.
