@@ -1,0 +1,160 @@
+import assert from "node:assert/strict";
+import {mkdir,readFile} from "node:fs/promises";
+import {launchChrome} from "./peer-browser.mjs";
+
+const dir="test-output", url="https://settings.test/play";
+const html=await readFile("blog/assets/bloom-vs-gloam.html","utf8");
+const b=await launchChrome(["--enable-unsafe-swiftshader"]);
+const errors=[];
+await mkdir(dir,{recursive:true});
+
+const label=async(p,id)=>p.locator("#"+id).innerText();
+async function watch(p) {
+  p.setDefaultTimeout(12000);
+  p.on("pageerror",e=>errors.push(e.stack));
+  p.on("console",m=>{if(m.type()==="error") errors.push(m.text())});
+  p.on("websocket",ws=>errors.push("Unexpected connection to "+ws.url()));
+  await p.route("**/*",r=>r.request().url()===url?r.fulfill({contentType:"text/html",body:html}):r.abort());
+  await p.goto(url);
+  await p.locator("#sword").waitFor();
+  await p.evaluate(()=>document.fonts.ready);
+}
+async function inspect(p,tag) {
+  const issues=await p.evaluate(()=>{
+    const dialog=document.querySelector("#menu");
+    const root=dialog.open?dialog:document.querySelector("#game");
+    const issues=[];
+    if(dialog.open && dialog.scrollWidth>dialog.clientWidth+1) issues.push("Horizontal scroll");
+    if(dialog.open && dialog.querySelector("#preferences") && dialog.scrollHeight>dialog.clientHeight+1)
+      issues.push("Vertical scroll "+(dialog.scrollHeight-dialog.clientHeight));
+    for(const el of root.querySelectorAll("button,a")) {
+      const {top,bottom,left,right,width,height}=el.getBoundingClientRect();
+      if(!width || !height) continue;
+      const name=el.id||el.dataset.lang||el.textContent;
+      if(left<-.6 || right>innerWidth+.6) issues.push(name+" beyond page");
+      if(el.scrollWidth>el.clientWidth+3 && !el.matches(".card,.spell")) issues.push(name+" overflow "+(el.scrollWidth-el.clientWidth));
+      if(top>=0 && bottom<=innerHeight) {
+        const hit=document.elementFromPoint(left+width/2,top+height/2);
+        if(!el.contains(hit) && (!dialog.open || root.contains(hit))) issues.push(name+" covered by "+(hit?.id||hit?.className));
+      }
+    }
+    return issues;
+  });
+  if(issues.length) errors.push({tag,issues});
+  await p.screenshot({path:dir+"/"+tag+".png"});
+}
+
+try {
+  const p=await b.newPage({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+  await watch(p);
+  const tap=sel=>p.tap(sel);
+  assert.equal(await p.locator("nav button:not(.time)").count(),1);
+  assert.equal(await p.getAttribute("#pause","aria-label"),"Settings");
+  assert.equal(await p.locator("#luce,#toggle,#music,#friend,#help").count(),0);
+  await tap("#pause");
+  await inspect(p,"prefs-en");
+  assert.equal(await label(p,"blogLink"),"Tyler’s blog");
+  assert.equal(await p.getAttribute("#blogLink","href"),"https://tylerganter.com/blog/");
+  assert.equal(await p.getAttribute("#blogLink","target"),"_blank");
+  assert.ok(await p.locator("#blogLink i").evaluate(i=>getComputedStyle(i).backgroundImage.includes("data:image/png")));
+
+  assert.equal(await label(p,"prefTitle"),"Settings");
+  assert.equal(await p.isVisible("#luce"),false);
+  await tap("#tracks");
+  assert.equal(await p.getAttribute("#luce","aria-pressed"),"false");
+  await tap("#luce");
+  assert.equal(await p.getAttribute("#luce","aria-pressed"),"true");
+  await tap('[data-lang="it"]');
+  assert.equal(await p.getAttribute("html","lang"),"it");
+  assert.equal(await label(p,"prefTitle"),"Impostazioni");
+  assert.equal(await label(p,"resume"),"Riprendi");
+  assert.equal(await label(p,"friend"),"Sfida un amico");
+  assert.equal(await label(p,"blogLink"),"Blog di Tyler");
+  assert.equal(await p.getAttribute("#luce","aria-pressed"),"true");
+  assert.equal(await p.getAttribute("#language [lang=it]","aria-pressed"),"true");
+  assert.match(await p.getAttribute("#pike","data-tip"),/Picchieri/);
+  assert.match(await p.getAttribute("#sword","aria-label"),/Recluta Spadaccini/);
+  for(const [width,height] of [[390,844],[320,568],[290,454],[523,296],[568,320],[675,448],[844,390],[1440,900]]) {
+    await p.setViewportSize({width,height});
+    await p.waitForTimeout(120);
+    await inspect(p,"prefs-it-"+width);
+  }
+  await p.setViewportSize({width:390,height:844});
+  await tap("#resume");
+  await p.waitForTimeout(240);
+  await inspect(p,"luce-field-it");
+  assert.equal(await label(p,"clock"),"00:00");
+  assert.equal(await label(p,"squadCount"),"1");
+  await tap("#bow");
+  await tap("#all");
+  await tap("#pause");
+  const clock=await label(p,"clock"),gold=await label(p,"goldCount");
+  const queue=await p.locator("#bow .queueTag").innerText();
+  await tap('[data-lang="en"]');
+  await tap("#friend");
+  await p.waitForSelector("#lobbyGo");
+  assert.equal(await label(p,"lobbyGo"),"Create room");
+  await tap("#lobbyExit");
+  await tap('[data-lang="it"]');
+  await tap("#help");
+  await inspect(p,"guide-it");
+  await tap("#back");
+  await tap("#new");
+  await inspect(p,"new-it");
+  await tap("#back");
+  assert.equal(await label(p,"clock"),clock);
+  assert.equal(await label(p,"goldCount"),gold);
+  assert.equal(await p.textContent("#bow .queueTag"),queue);
+  await tap("#resume");
+  assert.equal(await p.isVisible("#orders"),true);
+  await inspect(p,"orders-it");
+  await tap("#meteor");
+  await tap("#pause");
+  await tap('[data-lang="en"]');
+  await tap("#resume");
+  assert.match(await label(p,"aim"),/Tap where/);
+  await tap("#aim button");
+  await tap("#pause");
+  await tap('[data-lang="it"]');
+  await tap("#new");
+  await tap("#realms button:last-child");
+  await tap("#level button:last-child");
+  await tap("#start");
+  await inspect(p,"luce-gloam-it");
+  assert.match(await p.getAttribute("#moth","aria-label"),/Falena lunare/);
+  await p.reload();
+  await p.waitForSelector("#sword");
+  assert.equal(await p.getAttribute("html","lang"),"it");
+  await tap("#pause");
+  assert.equal(await p.getAttribute("#luce","aria-pressed"),"true");
+  await tap("#luce");
+  await tap('[data-lang="en"]');
+  await tap("#resume");
+  await p.reload();
+  await p.waitForSelector("#sword");
+  await tap("#pause");
+  assert.equal(await p.isVisible("#luce"),false);
+  assert.equal(await label(p,"prefTitle"),"Settings");
+  await p.close();
+  // A privacy setting or restricted embed may deny access to all persistent storage.
+  const d=await b.newPage({viewport:{width:1366,height:768}});
+  await d.addInitScript(()=>Object.defineProperty(window,"localStorage",{get(){throw new DOMException("No storage","SecurityError")}}));
+  await watch(d);
+  await d.keyboard.press("Space");
+  await d.click("[data-lang=it]");
+  await d.click("#tracks");
+  await d.click("#luce");
+  await inspect(d,"desktop-prefs-it");
+  await d.keyboard.press("Escape");
+  assert.equal(await d.getAttribute("html","lang"),"it");
+  await d.waitForTimeout(100);
+  await inspect(d,"desktop-luce");
+  await d.keyboard.press("KeyP");
+  assert.equal(await d.getAttribute("#luce","aria-pressed"),"true");
+  await d.close();
+  assert.deepEqual(errors,[]);
+  console.log("Settings, language, Luce, pausing, QR navigation, gear, reloads, blocked storage and responsive layouts passed.");
+} finally {
+  if(errors.length) console.error(errors);
+  await b.close();
+}

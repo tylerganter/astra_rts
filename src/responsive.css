@@ -1,0 +1,387 @@
+/* The title shares the top row with the resource totals and clock. */
+@media (max-width:1120px) {
+  h1::before,h1::after {display:none}
+}
+
+/* Keep the training count and income readable as the army fills up. */
+@media (max-width:600px) {
+  #resources {
+    padding-left:calc(var(--circle)*.72);
+    padding-right:.58em;
+    font-size:clamp(11px,3vw,14px);
+  }
+  .wealth,.supply {gap:.23em}
+  .supply {margin-left:.42em;padding-left:.42em}
+  .time {font-size:12px;padding:0 .58em}
+  .time .icon {display:none}
+}
+@media (max-width:370px) {
+  #resources {left:var(--left);padding:0 .64em}
+  .crest {display:none}
+}
+@media (max-width:319px) {
+  nav .round {width:32px;height:32px}
+  #resources {font-size:11px}
+}
+/* On portrait screens the title and orders share the space between
+   spells and Select all. Let the spell prompt wrap before its close button. */
+@media (max-aspect-ratio:10/11),(max-width:600px) and (min-height:500px) {
+  :root {--orb:clamp(42px,min(6.4dvh,14vw),66px)}
+  #title h1 {font-size:min(clamp(12px,3.73vw,23px),calc(var(--orb)*.42))}
+  #aim {flex:1 1 0;min-width:0;width:auto;justify-content:space-between}
+  #aim span {min-width:0;line-height:1.15;text-wrap:balance}
+  #aim button {width:36px;height:36px}
+}
+@media (max-width:350px) {
+  #all .icon {display:none}
+}
+
+/* In short, narrow embeds give the spell buttons a dedicated column.
+   Recruitment, orders and spell prompts share the remaining width. */
+@media (max-width:520px) and (min-aspect-ratio:10/11) and (max-height:499px) {
+  :root {
+    --actions-w:clamp(78px,23vw,102px);
+    --orb:clamp(35px,10vw,42px);
+    --deck-w:calc(100vw - var(--left) - var(--right) - var(--actions-w) - 9px);
+    --card:min(17vh,calc(var(--deck-w)/6.41));
+  }
+  #actions {width:var(--actions-w);gap:5px}
+  #spells {gap:4px}
+  #all {width:100%;padding:0 .4em;min-height:34px;font-size:13px}
+  #all .icon,.caption {display:none}
+  #orders,#aim {left:var(--left);width:var(--deck-w);transform:none}
+  #aim {font-size:12px;padding:1px 2px 1px 8px;white-space:normal}
+  #aim span {text-wrap:balance}
+  .price {font-size:clamp(9px,3vw,12px)}
+  i.lock {right:1px;top:1px;font-size:10px}
+  .queued .queueTag {top:1px;right:1px;padding:1px .17em;font-size:10px}
+}
+
+/* Keep four upgrade paths within thumb reach in short embeds and landscape. */
+@media (max-height:680px) {
+  dialog[data-forge] {padding:14px 12px;max-height:95dvh}
+  dialog[data-forge] h2 {margin:0 0 5px;font-size:22px}
+  .purse {margin-bottom:8px;font-size:14px}
+  .upgradeList {gap:4px}
+  .upgradeRow {padding:5px 6px;gap:6px;border-radius:12px}
+  .upgradeInfo strong {font-size:16px}
+  .upgradeInfo p {font-size:13px;line-height:1.16;margin-top:2px}
+  #menu #forgeMessage {margin-top:8px;line-height:1.2;font-size:13px}
+  #menu #forgeBack {margin-top:9px}
+}
+@media (max-height:520px) and (min-width:460px) {
+  dialog[data-forge] {width:min(840px,96vw);padding:12px 10px}
+  dialog[data-forge] h2,dialog[data-forge] .purse {display:inline-flex;vertical-align:middle;margin:0 6px 10px}
+  dialog[data-forge] .upgradeList {grid-template-columns:repeat(2,1fr);gap:6px}
+  .buy {width:62px;font-size:14px}
+  .sigil {width:30px;height:30px;font-size:16px}
+  #menu #forgeMessage,#menu #forgeBack {display:inline-flex;vertical-align:middle;width:48%;justify-content:center;margin:8px 0 0}
+  #menu #forgeMessage {padding-right:6px}
+}
+@media (max-height:520px) and (max-width:690px) {
+  .sigil {width:30px;height:30px}
+  .upgradeInfo p {font-size:12px}
+  .upgradeInfo strong {font-size:15px}
+  .levels i {height:6px;width:6px}
+  dialog[data-forge] h2 {font-size:19px}
+}
+@media (min-width:460px) and (max-height:310px) {
+  dialog[data-forge] {padding:8px 7px}
+  dialog[data-forge] .upgradeRow {padding:4px 5px}
+  dialog[data-forge] h2,dialog[data-forge] .purse {margin-bottom:6px}
+  #menu #forgeMessage,#menu #forgeBack {margin-top:6px}
+}
+@media (min-width:460px) and (max-width:520px) and (max-height:520px) {
+  dialog[data-forge] h2 {font-size:17px}
+  dialog[data-forge] .purse {font-size:13px;margin-right:20px}
+}
+
+/* Keep the spires in frame and allow names to wrap inside either card. */
+dialog:has(#realms),dialog[data-forge] {overflow:auto}
+dialog:has(#realms) {max-height:95dvh}
+#realms .courtArt {height:auto;aspect-ratio:.84;background-position-y:6%}
+#realms small {padding:0 3px;text-wrap:balance;flex:1;display:grid;place-items:center}
+#realms button,#level button {min-width:0}
+#level button,dialog[data-forge] .buy {min-height:44px}
+dialog[data-forge] .buy {flex-shrink:0;padding:0}
+dialog[data-forge] .upgradeInfo {min-width:0}
+dialog[data-forge] .upgradeInfo p {text-wrap:pretty}
+@media (max-width:350px) {
+  dialog[data-forge] {padding:10px}
+  dialog[data-forge] .dismiss {top:2px}
+  dialog[data-forge] h2 {font-size:19px}
+  dialog[data-forge] .buy {width:60px;font-size:14px}
+}
+
+@media (max-height:780px) {
+  dialog:has(#realms) {padding:14px}
+  dialog:has(#realms) h2 {font-size:23px;margin:0 0 6px}
+  dialog:has(#realms) h3 {font-size:18px;margin:10px 0 6px}
+  #menu:has(#realms) p {margin:7px 0;font-size:14px;line-height:1.27;text-wrap:balance}
+  #menu #start {margin-top:8px}
+}
+@media (max-height:710px) {
+  dialog:has(#realms) {padding:12px 10px}
+  dialog:has(#realms) h2 {font-size:20px;margin-bottom:4px}
+  dialog:has(#realms) h3 {font-size:16px;margin:6px 0 4px}
+  #menu:has(#realms) p {font-size:13px;line-height:1.16;margin:5px 0}
+  #realms button {gap:2px;padding-bottom:7px}
+  #realms strong {font-size:17px}
+  #realms .courtArt {margin-bottom:2px;max-height:30dvh}
+  #menu #start {margin-top:4px}
+}
+@media (max-width:459px) and (max-height:610px) {
+  dialog:has(#realms) {padding:9px 8px;width:96vw}
+  dialog:has(#realms) h3 {margin:4px 0 3px}
+  #menu:has(#realms) p {margin:4px 0;font-size:12.5px}
+  #realms {gap:6px}
+  #realms small {padding:0 1px;letter-spacing:-.01em}
+  #realms button {padding-bottom:5px}
+  #realms .courtArt {
+    width:auto;height:clamp(78px,calc(95dvh - 375px),160px);
+    max-width:100%;max-height:none;aspect-ratio:.92;border-radius:8px;
+  }
+}
+
+/* A landscape phone has room for two columns, with the primary action
+   opposite the selected castle's name. The warning only appears mid-game. */
+@media (min-width:460px) and (max-height:620px) {
+  dialog[open]:has(#realms) {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-areas:
+      "title title"
+      "faction difficulty"
+      "realms level"
+      "realms description"
+      "realms shared"
+      "realms warning"
+      "stage start";
+    gap:6px 15px;align-items:center;
+    width:min(810px,96vw);padding:15px;
+  }
+  #menu:has(#realms) :is(h2,h3,p,#start) {margin:0}
+  #menu:has(#realms) h2 {grid-area:title;font-size:24px}
+  #menu:has(#realms) h3 {grid-area:faction;font-size:18px}
+  #menu:has(#realms) #stageInfo ~ h3 {grid-area:difficulty}
+  #menu:has(#realms) #level {grid-area:level}
+  #menu:has(#realms) #description {grid-area:description}
+  #menu:has(#realms) #stageInfo + p {grid-area:shared}
+  #menu:has(#realms) #description + p {grid-area:warning}
+  #menu:has(#realms) #stageInfo {grid-area:stage}
+  #menu:has(#realms) #start {grid-area:start}
+  #menu:has(#realms) p {font-size:14px;line-height:1.25}
+  #realms {grid-area:realms}
+  #realms .courtArt {max-height:calc(95dvh - 212px)}
+}
+@media (min-width:460px) and (max-height:355px) {
+  dialog[open]:has(#realms) {padding:7px 11px;gap:3px 9px}
+  #menu:has(#realms) h2 {font-size:20px}
+  #menu:has(#realms) h3 {font-size:16px}
+  #menu:has(#realms) p {font-size:12px;line-height:1.16}
+  #realms .courtArt {
+    width:clamp(74px,calc(90dvh - 171px),146px);
+    max-width:100%;max-height:none;aspect-ratio:.95;border-radius:7px;
+  }
+  #realms small {font-size:11.5px}
+  #realms button {gap:1px;padding-bottom:4px}
+  #level {gap:4px}
+  #level button {font-size:14px}
+}
+
+@media (max-width:370px),(max-height:520px) and (max-width:620px) {
+  .upgradeInfo strong {font-size:15px}
+  .upgradeInfo p {font-size:12px;line-height:1.18}
+  .levels {margin-left:5px}
+  .levels i {width:6px;height:6px}
+  .upgradeRow {padding:5px;gap:4px}
+}
+@media (max-height:520px) and (max-width:520px) and (min-width:460px) {
+  .sigil {width:25px;height:25px}
+  .levels {display:block}
+}
+@media (max-width:310px) {
+  #sitePanel {font-size:12px;padding-left:8px}
+  #siteEffect {font-size:10px}
+  #buildTower {padding:0 6px;font-size:13px}
+  #closeSite {width:28px}
+}
+/* Short portrait fields have a castle immediately above the command deck.
+   Share the upgrades row while a bridge is selected, leaving both bases,
+   recruitment and orders accessible. */
+@media (max-aspect-ratio:10/11) and (max-height:790px),
+       (max-width:600px) and (min-height:500px) and (max-height:790px) {
+  #game:has(#sitePanel:not([hidden])) #upgrades {
+    width:40px;min-height:40px;padding:0;top:calc(var(--top) + var(--circle) + 11px)
+  }
+  #game:has(#sitePanel:not([hidden])) #upgrades span {display:none}
+  #sitePanel {
+    top:calc(var(--top) + var(--circle) + 7px);bottom:auto;
+    left:calc(var(--left) + 46px);right:auto;transform:none;
+    max-width:calc(100vw - var(--left) - var(--right) - 46px);
+    padding:2px 3px 2px 8px;gap:3px;line-height:1.12;white-space:normal
+  }
+  #sitePanel>div {min-width:0}
+  #buildTower {padding:0 6px;font-size:13px}
+  #closeSite,#buildTower {flex:none}
+  #game:has(#sitePanel:not([hidden])) #toast {top:calc(var(--top) + var(--circle) + 67px)}
+}
+@media (max-width:405px) and (max-height:790px),
+       (max-width:630px) and (min-aspect-ratio:10/11) and (max-height:499px) {
+  #sitePanel:has(#buildTower:not([hidden])) #siteName {display:none}
+  #sitePanel #siteEffect {font-size:11px}
+  #sitePanel #buildTower {padding-inline:6px;font-size:12px}
+  #sitePanel #closeSite {width:30px}
+}
+@media (max-aspect-ratio:10/11) and (max-height:515px) {
+  #sitePanel,#game:has(#sitePanel:not([hidden])) #upgrades {
+    top:calc(var(--top) + var(--circle) + 3px)
+  }
+  #sitePanel {padding-block:0;line-height:1.05}
+  #sitePanel #buildTower {height:36px}
+}
+
+/* The squad counter opens training orders. Keep the full height tappable. */
+#supply {height:100%;border:0}
+#supply::before {content:"";height:49%;width:1px;background:#ab74c5;position:absolute;left:0}
+#supply.rallied .icon,#reserved {color:var(--gold)}
+dialog .forgeActions,.rallyOrders,.armyStatus {display:flex;align-items:center;gap:8px}
+#menu .forgeActions {margin-top:14px}
+#menu .forgeActions .action {margin:0;padding:0 .8em;width:auto;min-height:44px}
+#menu .forgeActions #forgeBack {flex:1}
+.rallyOrders {justify-content:center}
+.rallyOrders button {height:44px;font:400 17px var(--serif)}
+#setRally {background:var(--gold);color:var(--ink)}
+#rallyHelp {font-size:14px;text-wrap:balance;line-height:1.26}
+.armyStatus {justify-content:space-between;margin:17px 0 9px}
+.armyStatus h3 {margin:0}
+.armyStatus span {color:var(--gold)}
+#trainingList {max-height:36dvh;overflow:auto;overscroll-behavior:contain}
+.trainItem {display:flex;align-items:center;padding:7px;gap:10px;border-radius:15px;background:#241139;margin-bottom:5px}
+.trainItem .portrait {width:49px;height:49px;border-radius:12px;flex-shrink:0}
+.trainLabel {text-align:left;flex:1}
+.trainLabel strong {font:400 18px var(--serif)}
+.trainLabel span,.refund span {display:block;font:500 14px var(--body)}
+.trainLabel span {color:var(--accent)}
+.refund {height:46px;min-width:77px;font-size:15px;gap:1px;flex-direction:column}
+.refund span {color:var(--gold)}
+.refund .icon {width:1em;margin-left:3px}
+@media(max-height:680px),(max-width:370px) {
+  #menu .forgeActions {gap:5px;margin-top:8px}
+  #menu .forgeActions .action,.rallyOrders button {font-size:15px;padding:0 .74em}
+  .trainItem {padding:5px;gap:7px}
+  .trainItem .portrait {width:41px;height:41px}
+  .trainLabel strong {font-size:16px}
+  .trainLabel span {font-size:12px}
+  dialog:has(#trainingList) {padding:14px 10px 10px}
+  dialog:has(#trainingList) h2 {font-size:20px;margin-bottom:9px}
+  .rallyOrders button {height:42px}
+  .armyStatus {margin:10px 0 6px}
+  .armyStatus h3 {font-size:16px}
+  #rallyHelp,dialog:has(#trainingList) .dim {font-size:13px}
+}
+@media(max-height:520px) and (min-width:460px) {
+  #menu .forgeActions {display:inline-flex;width:51%;vertical-align:middle}
+  #menu .forgeActions .action {font-size:14px;padding:0 .68em}
+  #menu #forgeMessage {width:47%}
+  dialog[open]:has(#trainingList) {width:min(810px,96vw);display:grid;grid-template-columns:41% 1fr;
+    grid-template-rows:auto auto auto 1fr auto;gap:5px 14px;align-items:center;padding:14px}
+  dialog:has(#trainingList) :is(.armyStatus,#rallyHelp,h2,.dim,#armyBack) {margin:0}
+  dialog:has(#trainingList) .armyStatus {grid-area:1/2/2/3;padding-right:29px}
+  #trainingList {grid-area:2/2/6/3;align-self:start;max-height:calc(89dvh - 51px)}
+  .rallyOrders {flex-wrap:wrap;gap:4px}
+  .rallyOrders button {height:38px}
+  #menu:has(#trainingList) .dismiss {top:4px;right:4px}
+}
+
+#upgrades.ready::after {
+  content:"";position:absolute;right:-2px;top:-3px;width:.71em;height:.71em;
+  background:var(--accent);border:2px solid var(--ink);transform:rotate(45deg);border-radius:3px
+}
+
+@media(max-width:380px),(max-height:550px) {
+  #menu:has(#preferences) {padding:14px;max-height:96dvh}
+  #preferences {--gap:8px;gap:12px}
+  #preferences .gameState {font-size:13px;margin-top:-6px}
+  #preferences .switch {font-size:16px;height:43px;padding:0 .64em}
+  #preferences .action {min-height:43px;font-size:16px}
+  #preferences #resume {min-height:44px;margin-top:0}
+  .languageLine {font-size:15px;padding:0}
+  #language button {font-size:14px;height:34px;padding:0 .85em}
+}
+@media(max-width:340px) {
+  #menu:has(#preferences) {padding:14px 10px}
+  #preferences .switch {gap:.28em;padding:0 .46em;font-size:15px}
+  #preferences .switch::after {width:32px}
+  #preferences .action {font-size:14px;gap:.3em}
+  #language button {padding:0 .69em}
+  :lang(it) dialog[data-forge] h2 {font-size:18px}
+}
+@media(min-width:485px) and (max-height:460px) {
+  #menu:has(#preferences) {width:min(698px,96vw);padding:14px 16px 16px}
+  #preferences {display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;align-items:center}
+  #preferences h2,#preferences .gameState {grid-column:1/-1}
+  #preferences .gameState {margin:0}
+  #preferences .settingsActions {grid-template-columns:1fr 1fr}
+  #preferences .action {font-size:15px}
+  #preferences .switches {grid-template-columns:1fr}
+  #preferences .switch {height:39px}
+  #language button {padding:0 .65em}
+}
+@media(min-width:485px) and (max-width:644px) and (max-height:460px) {
+  #preferences .action {font-size:14px;gap:3px}
+  #preferences .action:not(#resume,#friend) .icon {display:none}
+  .languageLine {font-size:13px}
+  #language button {padding:0 .51em}
+}
+/* Leave room for the upgrade button and its research marker. */
+@media(max-width:620px) and (max-height:499px) and (min-aspect-ratio:10/11) {
+  #toast {left:calc(var(--left) + 143px);right:var(--right);transform:none;
+    max-width:calc(100% - var(--left) - var(--right) - 143px);width:max-content;
+    margin-inline:auto;text-wrap:balance}
+}
+@media(max-width:380px) {
+  #toast {top:calc(var(--top) + var(--circle) + 52px);left:50%;right:auto;
+    margin-inline:0;transform:translateX(-50%);max-width:94%}
+}
+/* Fit both next steps after a siege on a landscape phone. */
+@media(max-height:410px) {
+  #menu:has(#again) {padding:12px 18px 15px;max-height:96dvh}
+  #menu:has(#again) .medallion {width:45px;height:45px;margin:0 auto 7px}
+  #menu:has(#again) h2 {font-size:22px;margin-bottom:8px}
+  #menu:has(#again) p {margin:4px auto}
+  #menu:has(#again) .action {margin-top:8px}
+}
+/* Allow for the longer Italian order and faction labels. */
+html:lang(it) #preferences .action:not(#resume) {padding-inline:3px;gap:.3em}
+html:lang(it) #realms small {text-wrap:balance}
+@media(max-width:438px) {
+  html:lang(it) #all .icon {display:none}
+  html:lang(it) #all {padding:0 .65em;font-size:14px}
+  html:lang(it) #realms small {font-size:12px;line-height:1.16}
+}
+@media(max-width:374px) {
+  html:lang(it) #all {font-size:13px;padding:0 .5em}
+  html:lang(it) #preferences #new .icon {display:none}
+  html:lang(it) #buildTower {font-size:12px;padding:0 6px}
+  html:lang(it) #sitePanel {white-space:normal}
+  html:lang(it) #sitePanel>div {min-width:0}
+  html:lang(it) #buildTower {flex:none}
+}
+@media(max-width:350px) and (max-height:499px) {
+  html:lang(it) #attack span {display:none}
+}
+@media(max-width:350px) and (max-height:510px) {
+  #menu:has(#trainingList),#menu[data-forge] {max-height:96dvh;padding:9px 8px 10px}
+  #menu:has(#trainingList) p {margin-block:6px;line-height:1.22}
+  #menu #armyBack,#menu .forgeActions {margin-top:4px}
+  #trainingList {max-height:30dvh}
+  html:lang(it) #menu[data-forge] h2 {font-size:16px}
+  #menu[data-forge] .upgradeInfo p {line-height:1.1}
+  #menu[data-forge] .upgradeRow {padding:4px}
+  #menu[data-forge] .forgeActions .action {min-height:41px}
+}
+
+@media(max-width:374px),(max-width:644px) and (max-height:460px) {
+  #preferences #friend .icon,#blogLink svg {display:none}
+  #preferences #friend,#preferences #blogLink {font-size:14px;padding-inline:3px}
+}

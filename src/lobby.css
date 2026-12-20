@@ -1,0 +1,52 @@
+#lobby {--ink:#0b1425}
+#lobby h2 {outline:0}
+#lobby strong {color:var(--gold)}
+#lobby .rivals {display:flex;align-items:center;justify-content:center;gap:18px;margin:18px 0}
+#lobby .rivals .round {display:block;position:relative;width:72px;height:72px}
+#lobby .rivals .icon {width:32px;height:32px;color:var(--gold)}
+#lobby ol {text-align:left;padding-left:1.45em;line-height:1.6;font-size:15px}
+#lobby a,#lobby code,#inviteURL {user-select:text;-webkit-user-select:text;color:var(--light)}
+#lobby code {display:inline-block;background:var(--ink);padding:0 .5em;border-radius:4px}
+#lobby button {min-height:44px}
+#lobby .inviteStatus {display:flex;justify-content:center;align-items:center;gap:.65em;color:#ffe5aa}
+#lobby .inviteStatus::before {content:"";display:block;width:8px;height:8px;border-radius:50%;
+  background:#a5f5bd;box-shadow:0 0 8px #66df8b;flex:none}
+#lobby .codeFrame {margin:0 auto 14px;padding:4px;width:min(234px,63vw,41dvh);min-width:156px;
+  border-radius:10px;background:#fff;box-shadow:0 0 0 2px #bc8d4b,0 0 0 4px var(--ink),0 5px 16px #04091666}
+#inviteQR {display:block;width:100%;aspect-ratio:1;border-radius:6px}
+.inviteControls {min-width:0}
+#lobby .inviteHelp:empty {display:none}
+.copyInvite {display:flex;align-items:center;gap:7px;margin-top:14px}
+#inviteURL {width:100%;min-width:0;height:44px;border:1px solid #60563f;border-radius:6px;background:var(--ink);
+  font:500 14px var(--body);padding:0 9px;text-overflow:ellipsis}
+#inviteURL:focus {outline:1px solid var(--light)}
+#copyInvite {flex:none;--panel:linear-gradient(#315995,#193461 56%,#1b3561);min-width:90px}
+#lobby .networkChoice {font-size:14px;color:#d6dce6}
+#lobby select {padding:.45em .75em;border:1px solid #74653f;background:var(--ink);border-radius:5px;
+  color:var(--ivory);font:500 14px var(--body);margin-left:.32em}
+@media (pointer:coarse) {
+  #inviteURL,#lobby select {font-size:16px}
+}
+@media (max-width:559px) and (max-height:650px) {
+  #menu[data-lobby] {padding:16px 18px}
+  #lobby h2 {margin-bottom:10px}
+  #lobby .codeFrame {width:clamp(150px,31dvh,205px);margin-bottom:10px}
+  #lobby p,#menu #lobby .dim {font-size:14px;margin:5px 0}
+  #lobby .copyInvite {margin-top:8px}
+}
+@media (max-height:510px) and (min-width:560px) {
+  #menu[data-lobby] {width:min(94vw,635px);padding:18px 22px}
+  #lobby h2 {font-size:21px;margin-bottom:10px}
+  #lobby .inviteBody {display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr);gap:22px}
+  #lobby .codeFrame {width:clamp(145px,49dvh,208px);margin:0 auto}
+  #lobby p {margin:6px 0;font-size:14px}
+  #lobby .copyInvite {margin-top:7px}
+  #lobby .rivals {gap:12px;margin:8px 0}
+  #lobby .rivals .round {width:45px;height:45px}
+  #lobby:has(#lobbyGo) > .action {display:inline-flex;vertical-align:middle;width:48%;margin:8px .5% 0}
+}
+@media (max-height:360px) and (min-width:560px) {
+  #menu[data-lobby] {max-height:96dvh;padding:11px 16px}
+  #lobby .rivals {display:none}
+  #lobby p,#menu #lobby .dim {margin:5px 0;line-height:1.3}
+}

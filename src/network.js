@@ -1,0 +1,319 @@
+// Both browsers read the same authoritative simulation. A local
+// Battle is kept only as a render model, preserving squad identities for taps.
+import { Battle, rosterFor, MAX_SQUADS, KEEP_HP } from "./battle.js";
+import {t} from "./i18n.js";
+import {showEvent, showShot} from "./visibility.js";
+
+// Increment when a snapshot or order becomes incompatible. Public peer IDs
+// and same-tab invite channels also carry this version before a seat is taken.
+export const DUEL_VERSION=5;
+export const versionError="These games use different versions. Refresh both games and create a new invite.";
+export const versionMessage=()=>t(versionError,"Le versioni del gioco sono diverse. Ricaricate entrambe le pagine e create un nuovo invito.");
+
+// LAN servers speak the same protocol to both players. Translate the existing
+// server messages on receipt so each player gets their own language.
+function serverMessage(message) {
+  if (message===versionError) return versionMessage();
+  const italian={
+    "This server is full. Please try again later.":"Il server è pieno. Riprova più tardi.",
+    "The invitation could not be generated.":"Impossibile creare l’invito.",
+    "This invite has expired. Ask your friend for a new code.":"L’invito è scaduto. Chiedi un nuovo codice al tuo amico.",
+    "Two commanders are already playing in this room.":"In questa stanza ci sono già due giocatori.",
+    "Your place in the room expired.":"Il tuo posto nella stanza non è più disponibile.",
+    "Could not open this room.":"Impossibile aprire questa stanza.",
+    "Unable to open this room.":"Impossibile aprire questa stanza.",
+    "Your friend left the room.":"Il tuo amico ha lasciato la stanza.",
+    "Your friend disconnected.":"Il tuo amico si è disconnesso.",
+    "The game server stopped.":"Il server di gioco è stato arrestato."
+  };
+  return Object.hasOwn(italian,message)?t(message,italian[message]):
+    t("Could not connect to this room. Please try again.","Impossibile connettersi alla stanza. Riprova.");
+}
+
+export function joinCode() {
+  return (new URLSearchParams(location.search).get("join") || "").trim().toUpperCase();
+}
+export function isServer() { return /^https?:$/.test(location.protocol); }
+export async function probeServer() {
+  if (!isServer()) return false;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),3000);
+  try {
+    const response=await fetch(new URL("/lan",location.href),{signal:controller.signal,cache:"no-store"});
+    return response.ok && (await response.json()).dawnford===1;
+  } catch { return false; }
+  finally { clearTimeout(timeout); }
+}
+
+export const validRally=(x,z)=>Number.isFinite(x) && Number.isFinite(z)
+  && Math.abs(x)<=26 && Math.abs(z)<=15;
+
+// Only relay player intent. The match host owns prices, targets, spell timers,
+// army limits, capture progress, combat, victory and both realms' treasury.
+export function perform(b,side,action,view=null) {
+  if (!action || !b.started || b.winner!==null) return;
+  const {kind,type,point,ids,target,hold,name,index,id:itemId}=action;
+  if (kind==="recruit" && rosterFor(side).includes(type)) return b.recruit(side,type);
+  if (kind==="cancel" || kind==="rally") {
+    if (action.side!==undefined && action.side!==side) return false;
+    if (kind==="rally") {
+      if (point===null) return b.setRally(side,null);
+      if (!validRally(point?.x,point?.z)) return false;
+      return b.setRally(side,{x:point.x,z:point.z});
+    }
+    // An index may point to a different squad by the time a tap arrives.
+    if (!Number.isInteger(index) || index<0 || index>=MAX_SQUADS ||
+        !Number.isSafeInteger(itemId) || itemId<=0) return false;
+    return b.cancelTraining(side,index,itemId);
+  }
+  if (kind==="upgrade" && ["weapon","armor","arrow","castle"].includes(type)) return b.upgrade(side,type);
+  if (kind==="tower" && (index===0 || index===1)) return b.buildTower(side,index);
+  const valid=Number.isFinite(point?.x) && Number.isFinite(point?.z)
+    && Math.abs(point.x)<64 && Math.abs(point.z)<64;
+  if (kind==="cast" && valid && (name==="meteor" || name==="heal")) {
+    return b.cast(name,{x:point.x,z:point.z},side);
+  }
+  if (kind!=="order" || !Array.isArray(ids) || !ids.length || ids.length>MAX_SQUADS) return;
+  // A selected squad may fall while its order is in transit. Still let the
+  // survivors march. Foreign or stale unit IDs can never select a new target.
+  const id=u=>view?view.id(u):u.id;
+  const group=b.army(side).filter(u=>ids.includes(id(u)));
+  if (!group.length) return;
+  if (hold===true) return b.command(group,null,null,true);
+  if (target!=null) {
+    const enemy=[...b.army(1-side),b.keeps[1-side]].find(u=>id(u)===target);
+    // Attack Keep uses a fixed objective even when its walls are in fog.
+    if (enemy && (enemy.type==="keep" || b.visible(side,enemy))) b.command(group,null,enemy);
+  } else if (valid) b.command(group,{x:point.x,z:point.z});
+}
+
+// Each commander sees an independent sequence of IDs, assigned only at
+// discovery. IDs issued to your reinforcements never reveal hidden purchases.
+export class CommanderView {
+  constructor(side) {
+    this.side=side;
+    this.ids=new WeakMap();
+    this.nextId=1;
+  }
+  discover(u) {
+    if (!this.ids.has(u)) this.ids.set(u,this.nextId++);
+  }
+  id(u) { return u?.type==="keep"?u.id:this.ids.get(u); }
+}
+
+const round=n=>Math.round(n*1000)/1000;
+const positive=n=>Math.ceil(n*100)/100;
+const remaining=n=>Math.max(0,round(n));
+const xy=p=>[round(p.x),round(p.z)];
+
+// Project each update on the server. Never send an unseen squad and rely on a
+// client-side mask to hide it. Both views read the events before they expire.
+export function frame(b,countdown,view) {
+  const {side}=view;
+  const shown=point=>b.visible(side,point);
+  const units=b.units.filter(shown);
+  for (const u of units) view.discover(u);
+  const targets=new Set([...units,...b.keeps]);
+  const targetId=t=>targets.has(t)?view.id(t):0;
+  const keepInSight=b.keeps.map(k=>b.keepVisible(side,k));
+  const archerInSight=units.some(u=>u.side!==side && u.type==="bow");
+  const cds=b.cooldownsBySide[side],levels=b.upgrades[side],project=b.research[side];
+  const shots=b.shots.filter(s=>showShot(b,s,side));
+  const events=b.events.filter(e=>showEvent(b,e,side)).map(e=>{
+    // An arrow can land after its shooter vanishes into the fog. The impact
+    // stays visible, but cannot advertise an unseen archer's equipment.
+    if (e.kind==="hit" && e.source==="arrows" && e.side!==side && !archerInSight) {
+      const {arrow,...impact}=e;
+      return impact;
+    }
+    return e;
+  });
+  return {
+    kind:"frame",version:DUEL_VERSION,countdown,time:round(b.time),winner:b.winner,
+    units:units.map(u=>{
+      const own=u.side===side,order=own?u.order:null;
+      // Only send equipment that this visible squad is actually wearing.
+      const rank=b.upgrades[u.side];
+      const melee=u.type==="sword" || u.type==="pike" || u.type==="horse";
+      return [
+        view.id(u),u.side,u.type,...xy(u),positive(u.hp),round(u.angle),remaining(u.hit),remaining(u.attack),
+        remaining(u.stun),round(u.walk),+u.moving,+(own && u.hold),own?targetId(u.target):0,
+        order?(order.target?targetId(order.target)||null:xy(order)):null,u.max,remaining(u.slow||0),
+        remaining(u.acid||0),melee?rank.weapon:0,rank.armor,u.type==="bow"?(rank.arrow||0):0
+      ];
+    }).sort((a,b)=>a[0]-b[0]),
+    keeps:b.keeps.map(k=>keepInSight[k.side]?[positive(k.hp),remaining(k.hit),k.max]:null),
+    shrines:b.towers.map(s=>[s.side,round(s.progress),s.built,remaining(s.remaining),s.contested]),
+    shots:shots.map(s=>[s.kind,s.side,round(s.start),round(s.end),...xy(s.from),...xy(s.to),
+      ...(s.kind==="arrows"?[s.arrow||0]:[])]),
+    gold:Math.floor(b.gold[side]),kills:b.winner===null?0:b.kills[side],recruited:b.recruited[side],
+    queue:b.queues[side].map(({type,remaining,id})=>[type,round(remaining),id]),
+    rally:b.rallies[side]?xy(b.rallies[side]):null,
+    spells:[positive(cds.meteor),positive(cds.heal)],
+    upgrades:[levels.weapon,levels.armor,levels.castle,levels.arrow||0],
+    research:project?[project.type,project.duration,remaining(project.remaining)]:null,
+    events
+  };
+}
+
+export function applyFrame(b,f) {
+  b.time=f.time;
+  b.started=f.countdown===0;
+  b.winner=f.winner;
+  const {player}=b;
+  b.gold[player]=f.gold;
+  b.kills[player]=f.kills;
+  b.recruited[player]=f.recruited;
+  b.queues[player]=f.queue.map(([type,remaining,id])=>({type,remaining,id}));
+  b.rallies[player]=f.rally && {x:f.rally[0],z:f.rally[1]};
+  b.research[player]=f.research && {type:f.research[0],duration:f.research[1],remaining:f.research[2]};
+  const levels=b.upgrades[player];
+  [levels.weapon,levels.armor,levels.castle,levels.arrow]=f.upgrades;
+  [b.cooldowns.meteor,b.cooldowns.heal]=f.spells;
+  for (const side of [0,1]) {
+    // Forget previous sightings on retreat. Preserve a neutral, targetable
+    // object for the attack button without retaining damage or castle levels.
+    [b.keeps[side].hp,b.keeps[side].hit,b.keeps[side].max]=f.keeps[side]??[KEEP_HP,0,KEEP_HP];
+  }
+  b.towers.forEach((s,index)=>{
+    [s.side,s.progress,s.built,s.remaining,s.contested]=f.shrines[index];
+  });
+  const existing=new Map(b.units.map(u=>[u.id,u]));
+  const targets=new Map(b.keeps.map(k=>[k.id,k]));
+  b.units=f.units.map(([id,side,type,x,z,hp,angle,hit,attack,stun,walk,moving,hold,,,max,slow,acid,weapon,armor,arrow])=>{
+    const u=existing.get(id)||b.spawn(side,type,x,z);
+    Object.assign(u,{id,x,z,hp,max,angle,hit,attack,stun,walk,slow,acid,weapon,armor,arrow,moving:!!moving,hold:!!hold});
+    targets.set(id,u);
+    existing.delete(id);
+    return u;
+  });
+  for (const u of existing.values()) u.hp=0;
+  f.units.forEach((row,i)=>{
+    const u=b.units[i], order=row[14];
+    u.target=targets.get(row[13])||null;
+    u.order=Array.isArray(order)?{x:order[0],z:order[1]}:
+      targets.has(order)?{target:targets.get(order)}:null;
+  });
+  b.shots=f.shots.map(([kind,side,start,end,x,z,x2,z2,arrow])=>
+    ({kind,side,start,end,from:{x,z},to:{x:x2,z:z2},...(kind==="arrows"?{arrow}:{})}));
+  b.events.push(...f.events);
+  if (b.events.length>200) b.events.splice(0,b.events.length-200);
+}
+
+export function startView(side,state) {
+  const battle=new Battle(side,1,true);
+  battle.units.length=0;
+  battle.gold[1-side]=null;
+  applyFrame(battle,state);
+  return battle;
+}
+
+export function connectMatch({
+  code="",side=0,onRoom,onStart,onFrame,onConnection,onRematch,onLeave,onError
+}={}) {
+  let socket,token,room,round=0,battle,closed=false,retryAt=0,delay,timeout;
+  const session={
+    countdown:3,
+    send(action) {
+      if (!battle || session.countdown || battle.winner!==null || retryAt) return false;
+      return write({kind:"action",action});
+    },
+    rematch() { return write({kind:"rematch"}); },
+    close() {
+      if (closed) return;
+      write({kind:"leave"});
+      stop();
+    }
+  };
+  function write(message) {
+    if (closed || socket?.readyState!==WebSocket.OPEN) return false;
+    socket.send(JSON.stringify(message));
+    return true;
+  }
+  function stop() {
+    closed=true;
+    clearTimeout(delay);
+    clearTimeout(timeout);
+    socket?.close();
+  }
+  function end(message) {
+    if (closed) return;
+    stop();
+    if (token) onLeave?.(message);
+    else onError?.(message);
+  }
+  function receive(event) {
+    if (closed || event.target!==socket) return;
+    let msg;
+    try { msg=JSON.parse(event.data); }
+    catch { return end(t("The game server sent an unreadable update.","Impossibile leggere i dati inviati dal server di gioco.")); }
+    switch(msg.kind) {
+      case "error":
+      case "leave": return end(serverMessage(msg.message));
+      case "room":
+      case "joined":
+        clearTimeout(timeout);
+        token=msg.token;
+        room=msg.code;
+        side=msg.side;
+        if (msg.kind==="room") onRoom?.({code:room,side,links:msg.links,...msg.links[0]});
+        break;
+      case "connection":
+        clearTimeout(timeout);
+        retryAt=0;
+        onConnection?.(msg.state);
+        break;
+      case "start":
+        if (msg.state?.version!==DUEL_VERSION) return end(versionMessage());
+        if (msg.round!==round) {
+          round=msg.round;
+          battle=startView(side,msg.state);
+          session.countdown=msg.state.countdown;
+          onStart?.(battle,session);
+        } else {
+          applyFrame(battle,msg.state);
+          session.countdown=msg.state.countdown;
+          onFrame?.(battle);
+        }
+        break;
+      case "frame":
+        if (!battle) break;
+        if (msg.version!==DUEL_VERSION) return end(versionMessage());
+        applyFrame(battle,msg);
+        session.countdown=msg.countdown;
+        onFrame?.(battle);
+        break;
+      case "rematch": onRematch?.(msg.ready[side],msg.ready[1-side]);break;
+    }
+  }
+  function connect() {
+    if (closed) return;
+    if (!isServer()) return end(t("Start the game server to invite a friend on Wi-Fi.","Avvia il server di gioco per invitare un amico sulla stessa rete Wi-Fi."));
+    try {
+      const url=new URL("/match",location.href);
+      url.protocol=location.protocol==="https:"?"wss:":"ws:";
+      socket=new WebSocket(url);
+    } catch { return end(t("Your browser could not connect to this game server.","Il browser non riesce a connettersi al server di gioco.")); }
+    const remaining=retryAt?Math.max(1,20000-(Date.now()-retryAt)):6500;
+    timeout=setTimeout(()=>end(t("The game server did not respond.","Il server di gioco non ha risposto.")),remaining);
+    socket.onopen=()=>{
+      const hello=token?{kind:"resume",code:room,token}:
+        code?{kind:"join",code:String(code).trim().toUpperCase()}:{kind:"host",side};
+      write({...hello,version:DUEL_VERSION});
+    };
+    socket.onmessage=receive;
+    socket.onclose=()=>{
+      if (closed) return;
+      clearTimeout(timeout);
+      if (!token) return end(t("Could not reach the game server. Check that you are on the same Wi-Fi.","Server di gioco irraggiungibile. Verifica che siate sulla stessa rete Wi-Fi."));
+      if (!retryAt) {
+        retryAt=Date.now();
+        onConnection?.("reconnecting");
+      }
+      if (Date.now()-retryAt>=20000) return end(t("The Wi-Fi connection timed out.","Tempo di connessione alla rete Wi-Fi scaduto."));
+      delay=setTimeout(connect,850);
+    };
+  }
+  queueMicrotask(connect);
+  return session;
+}

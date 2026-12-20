@@ -1,0 +1,119 @@
+// Smoke-test the published post and the standalone game in a fresh browser.
+// No multiplayer actions here. Only request first-party site assets.
+import assert from "node:assert/strict";
+import {mkdir} from "node:fs/promises";
+import {launchChrome} from "./peer-browser.mjs";
+const origin="https://tylerganter.com";
+const url=origin+"/blog/2026/12/19/a-few-prompts-and-an-rts/";
+const game=origin+"/blog/assets/bloom-vs-gloam.html";
+const b=await launchChrome(["--enable-unsafe-swiftshader"]);
+const errors=[];
+try {
+  await mkdir("test-output",{recursive:true});
+  for(const [width,height] of [[390,844],[1366,768]]) {
+    const mobile=width<600;
+    const p=await b.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile});
+    p.setDefaultTimeout(22000);
+    p.on("websocket",ws=>errors.push("unexpected connection "+ws.url()));
+    p.on("pageerror",e=>errors.push(e.message));
+    await p.context().route("**/*",route=>{
+      const u=new URL(route.request().url());
+      if(u.pathname.endsWith("glightbox.min.js") && u.origin!==origin) return route.fulfill({body:"function GLightbox(){}",contentType:"application/javascript"});
+      return u.origin===origin && !u.pathname.includes("analytics")?route.continue():route.abort();
+    });
+    const post=await p.goto(url,{waitUntil:"domcontentloaded"});
+    assert.equal(post.status(),200);
+    assert.equal(await p.locator("h1.post-title").innerText(),"A Few Prompts and an RTS");
+    const play=p.locator("a.bloom-play");
+    await p.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+    assert.deepEqual(await play.evaluate(el=>[el.href,el.innerText.trim(),getComputedStyle(el).backgroundColor,
+      el.getBoundingClientRect().height>=44]),[game,"Play the full game","rgb(255, 242, 115)",true]);
+    const frame=p.frameLocator(".bloom-game");
+    const iframe=p.locator(".bloom-game");
+    await frame.locator("#sword").waitFor();
+    await p.evaluate(()=>document.fonts.ready);
+    await p.waitForTimeout(250);
+    await p.screenshot({path:"test-output/live-play-"+width+".png"});
+    await iframe.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+    assert.equal(await iframe.evaluate(el=>el.src),game);
+    assert.equal(await frame.locator("#goldCount").innerText(),"180");
+    const act=mobile?"tap":"click";
+    await p.waitForTimeout(250);
+    await p.screenshot({path:"test-output/live-post-"+width+".png"});
+    await frame.locator("#supply")[act]();
+    await frame.locator("#setRally").waitFor();
+    await frame.locator("#armyBack")[act]();
+    await frame.locator("#upgrades")[act]();
+    assert.equal(await frame.locator(".upgradeRow").count(),4);
+    await frame.locator("#upgrade-castle")[act]();
+    assert.match(await frame.locator("#forgeMessage").innerText(),/Need 160 more gold/);
+    await frame.locator("#forgeBack")[act]();
+    assert.equal(await frame.locator("nav button:not(.time)").count(),1);
+    await frame.locator("button.time")[act]();
+    assert.match(await frame.locator("#toast").innerText(),/Eclipse at 3:00.*80 HP/);
+    await frame.locator("#pause")[act]();
+    assert.equal(await frame.locator("#blogLink").innerText(),"Tyler’s blog");
+    assert.equal(await frame.locator("#blogLink").getAttribute("href"),origin+"/blog/");
+    assert.equal(await frame.locator("#blogLink").getAttribute("target"),"_blank");
+    assert.ok(await frame.locator("#blogLink i").evaluate(async i=>{
+      const icon=new Image();
+      icon.src=getComputedStyle(i).backgroundImage.split('"')[1];
+      await icon.decode();
+      return icon.naturalWidth>0 && icon.src.startsWith("data:image/png");
+    }));
+    await iframe.screenshot({path:"test-output/live-settings-"+width+".png"});
+    const [blog]=await Promise.all([p.context().waitForEvent("page"),frame.locator("#blogLink")[act]()]);
+    await blog.waitForURL(origin+"/blog/",{waitUntil:"domcontentloaded"});
+    assert.equal(await blog.evaluate(()=>window.opener===null),true);
+    assert.ok(await blog.locator('a[href="/blog/2026/12/19/a-few-prompts-and-an-rts/"]').count());
+    await blog.close();
+    assert.equal(p.url(),url);
+    assert.equal(await frame.locator("#prefTitle").innerText(),"Settings");
+    await frame.locator('[data-lang="it"]')[act]();
+    assert.equal(await frame.locator("#prefTitle").innerText(),"Impostazioni");
+    assert.equal(await frame.locator("#blogLink").innerText(),"Blog di Tyler");
+    assert.equal(await frame.locator("#luce").isVisible(),false);
+    await frame.locator("#tracks")[act]();
+    await frame.locator("#luce")[act]();
+    await frame.locator("#resume")[act]();
+    assert.equal(await frame.locator("#upgrades").innerText(),"Potenziamenti");
+    assert.equal(await p.locator("figcaption em").innerText(),"Battle of Dawnford, nearly one-shot");
+    const photo=p.locator(".dawnford-original img");
+    await photo.scrollIntoViewIfNeeded();
+    assert.deepEqual(await photo.evaluate(async el=>{
+      await el.decode();return [el.naturalWidth,el.naturalHeight];
+    }),[1440,900]);
+    const [response]=await Promise.all([p.waitForResponse(game),play[act]()]);
+    assert.equal(response.status(),200);
+    await p.waitForSelector("#sword");
+    assert.equal(await p.title(),"L’IA sta esagerando!");
+    await p.locator("#pause")[act]();
+    assert.equal(await p.getAttribute("#luce","aria-pressed"),"true");
+    await p.locator('[data-lang="en"]')[act]();
+    assert.equal(await p.title(),"AI is getting ridiculous!");
+    await p.locator("#resume")[act]();
+    await p.evaluate(()=>document.fonts.ready);
+    await p.screenshot({path:"test-output/live-game-"+width+".png"});
+    // Check the exact deployed build with the initial sword selected. The
+    // roof is well above the ground footprint, the left wall inside it.
+    await p.locator("#all")[act]();
+    for(const [x,y] of mobile?[[161,611],[201,551],[67,587]]:[[150,350],[211,226],[161,438]]) {
+      if(mobile) await p.touchscreen.tap(x,y);
+      else await p.mouse.click(x,y);
+      await p.locator('#menu[open] [data-row="castle"].attention').waitFor({timeout:3000});
+      await p.locator("#forgeBack")[act]();
+      assert.equal(await p.locator("#orders").isVisible(),true,"Inspecting the castle should preserve selection");
+      assert.equal(await p.locator("#goldCount").innerText(),"180","Only orders should start the game");
+    }
+    await p.locator("#clear")[act]();
+    await p.locator("#bow")[act]();
+    await p.locator("#bow.training").waitFor();
+    await p.locator("#supply")[act]();
+    await p.locator(".refund")[act]();
+    assert.equal(await p.locator(".refund").count(),0);
+    assert.ok(Number(await p.locator("#armyGold").innerText())>=180);
+    await p.close();
+    console.log(width+"px published embed, first screenshot, standalone, castle selection, bilingual settings, Luce, training and refund passed.");
+  }
+  assert.deepEqual(errors,[]);
+} finally {await b.close()}

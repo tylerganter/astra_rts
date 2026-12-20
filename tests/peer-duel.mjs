@@ -1,0 +1,348 @@
+// Build the static version first. Default test uses two independent Chrome
+// processes, real data channels and an in-process PeerServer. LIVE=1 tests
+// public signaling. Add LOCAL_ICE=1 on VPNs without NAT hairpinning to send
+// loopback candidates only. TABS=1 uses a shared browser for the two-tab path.
+// FULL=1 adds a siege through victory, then a two-vote rematch.
+import assert from "node:assert/strict";
+import {launchChrome,research,save,setRallyAndRefund,clearRally,verifyLiveSettings} from "./peer-browser.mjs";
+import {ROSTER} from "../src/battle.js";
+import {readFile,mkdir} from "node:fs/promises";
+import QRCode from "qrcode";
+
+const live=process.env.LIVE==="1",tabs=process.env.TABS==="1";
+const localICE=!tabs && (!live || process.env.LOCAL_ICE==="1");
+const source=await readFile("blog/assets/bloom-vs-gloam.html","utf8");
+const game="https://bloom-game.test/blog/assets/bloom-vs-gloam.html";
+const errors=[],signals=[],requests=[],sockets=new Map(),pages=[],browsers=[];
+const localArgs=["--enable-unsafe-swiftshader","--allow-loopback-in-peer-connection"];
+if(localICE) localArgs.push("--use-fake-device-for-media-stream","--disable-features=WebRtcHideLocalIpsWithMdns");
+async function launch() {
+  const b=await launchChrome(localArgs);
+  browsers.push(b);
+  return b;
+}
+
+// Forward PeerJS OFFER, ANSWER and ICE signaling only. No game messages or
+// mock game state ever pass through this server.
+function routeSignal(socket) {
+  const url=new URL(socket.url()),id=url.searchParams.get("id");
+  assert.equal(url.hostname,"0.peerjs.com");
+  sockets.set(id,socket);
+  socket.onMessage(data=>{
+    const m=JSON.parse(data);
+    signals.push(m);
+    if (m.type==="HEARTBEAT") return;
+    if (m.type==="CANDIDATE" && m.payload.candidate.candidate.split(" ")[4]!=="127.0.0.1") return;
+    const destination=sockets.get(m.dst);
+    if (!destination) return socket.send(JSON.stringify({type:"EXPIRE",src:m.dst}));
+    destination.send(JSON.stringify({...m,src:id}));
+  });
+  socket.onClose(()=>{
+    if (sockets.get(id)===socket) sockets.delete(id);
+    socket.close();
+  });
+  socket.send(JSON.stringify({type:"OPEN"}));
+}
+// Even in public signaling mode the local ICE test may negotiate only via
+// loopback. Other host addresses must never be sent to the public service.
+function loopbackSignal(socket) {
+  const url=new URL(socket.url());
+  assert.equal(url.hostname,"0.peerjs.com");
+  requests.push(url.hostname);
+  const server=socket.connectToServer();
+  socket.onMessage(data=>{
+    const m=JSON.parse(data);
+    if (m.type==="CANDIDATE" && m.payload.candidate.candidate.split(" ")[4]!=="127.0.0.1") return;
+    if (m.payload?.sdp) {
+      const addresses=m.payload.sdp.sdp.matchAll(/\bIN IP\d (\S+)/g);
+      for(const [,addr] of addresses) assert.ok(["127.0.0.1","0.0.0.0"].includes(addr));
+      assert.ok(!m.payload.sdp.sdp.includes("a=candidate:"));
+    }
+    signals.push(m);
+    server.send(data);
+  });
+}
+async function phone(browser,width,height,context) {
+  const p=context?await context.newPage():await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true});
+  pages.push(p);
+  // Chromium enumerates loopback ICE candidates only with media permissions.
+  // Test-profile devices are simulated and the game never calls getUserMedia.
+  if (localICE) await p.context().grantPermissions(["microphone"],{origin:new URL(game).origin});
+  await p.setViewportSize({width,height});
+  p.setDefaultTimeout(25000);
+  p.on("pageerror",e=>{
+    const summary=(e.stack||e.message).split("\n").slice(0,3).join("\n");
+    if (!errors.includes(summary)) {errors.push(summary);console.error("browser error",summary);}
+  });
+  if (!live) await p.routeWebSocket("**/*",routeSignal);
+  else if (localICE) await p.routeWebSocket("**/*",loopbackSignal);
+  else p.on("websocket",ws=>{
+    requests.push(new URL(ws.url()).hostname);
+    ws.on("framesent",f=>signals.push(JSON.parse(f.payload)));
+  });
+  await p.route("**/*",r=>{
+    const url=r.request().url();
+    requests.push(url);
+    if(url!==game)return r.abort();
+    return r.fulfill({status:200,contentType:"text/html",body:source});
+  });
+  await p.addInitScript(noExternalICE=>{
+    window.rtcState=[];
+    window.iceState=[];
+    window.dataChannels=[];
+    window.observations={};
+    window.localChannels=[];
+    // Record native ICE transitions without faking a WebRTC connection.
+    const PC=window.RTCPeerConnection;
+    window.RTCPeerConnection=class extends PC {
+      constructor(configuration,...args) {
+        super(noExternalICE?{...configuration,iceServers:[]}:configuration,...args);
+        this.addEventListener("connectionstatechange",()=>window.rtcState.push(this.connectionState));
+        this.addEventListener("iceconnectionstatechange",()=>window.iceState.push(this.iceConnectionState));
+        this.addEventListener("icecandidate",({candidate:c})=>window.iceState.push(c?[c.type,c.protocol,c.address?.endsWith(".local")?"mDNS":"IP"].join("/"):"end"));
+      }
+      createDataChannel(...args) {
+        const channel=super.createDataChannel(...args);
+        window.dataChannels.push(channel);
+        channel.addEventListener("message",({data})=>{
+          const message=JSON.parse(data);
+          const frame=message.kind==="start"?message.state:message;
+          if(frame.kind!=="frame")return;
+          const seen=window.observations;
+          seen.initial??=frame;
+          seen.latest=frame;
+          if(frame.research) (seen.projects??={})[frame.research[0]]=true;
+          seen.spore??=frame.units.find(r=>r[1]===1 && r[2]==="spore");
+          seen.bow??=frame.units.find(r=>r[1]===0 && r[2]==="bow");
+          seen.shot??=frame.shots.find(r=>r[0]==="arrows" && r[1]===0);
+          seen.acid??=frame.units.find(r=>r[1]===1 && r[17]>0);
+        });
+        return channel;
+      }
+    };
+    if (window.BroadcastChannel) window.BroadcastChannel=class extends BroadcastChannel {
+      constructor(name) { super(name);window.localChannels.push(name.startsWith("bg-data")?"data":"invite"); }
+    };
+  },localICE);
+  return p;
+}
+
+async function invite(p) {
+  assert.equal(await p.isVisible("#invite"),false);
+  await p.tap("#pause");
+  // The two-tab mode intentionally shares one browser's saved preferences.
+  // In the usual two-browser test only the host switches to Italian.
+  if(!tabs) await p.tap('#language [data-lang="it"]');
+  assert.match(await p.textContent("#friend"),tabs?/Play a friend/:/Sfida un amico/);
+  await p.tap("#friend");
+  assert.match(await p.textContent("#lobby"),/PeerJS/);
+  assert.match(await p.textContent("#lobby"),tabs?/your IP address/:/tuo indirizzo IP/);
+  assert.match(await p.textContent("#lobbyGo"),tabs?/Create room/:/Crea stanza/);
+  assert.equal(sockets.size,0,"no signaling before explicit consent");
+  assert.equal(signals.length,0);
+  await p.tap("#lobbyGo");
+  const qr=p.locator("#inviteQR");
+  await qr.waitFor();
+  assert.equal(await p.textContent("#copyInvite"),tabs?"Copy link":"Copia link");
+  assert.match(await p.textContent(".scanHint"),tabs?/Join battle/:/Entra in battaglia/);
+  assert.match(await p.textContent(".inviteStatus"),tabs?/Waiting for your friend/:/In attesa del tuo amico/);
+  const url=await p.inputValue("#inviteURL");
+  assert.equal(url.split("#")[0],game);
+  assert.match(url,/#join=[a-f0-9]{48}$/);
+  const matrix=QRCode.create(url,{errorCorrectionLevel:"M"}).modules;
+  const visible=await qr.evaluate(async(img,n)=>{
+    await img.decode();
+    const canvas=document.createElement("canvas"),d=canvas.width=canvas.height=(n+8)*6;
+    const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0,d,d);
+    const pixels=ctx.getImageData(0,0,d,d).data;
+    return Array.from({length:n*n},(_,i)=>{
+      const x=27+(i%n)*6,y=27+Math.floor(i/n)*6;
+      return +(pixels[(y*d+x)*4]<128);
+    });
+  },matrix.size);
+  assert.deepEqual(visible,Array.from(matrix.data));
+  if(!live) await p.screenshot({path:"test-output/peer-invite.png"});
+  return url;
+}
+try {
+  await mkdir("test-output",{recursive:true});
+  const a=await launch(), b=tabs?a:await launch();
+  const shared=tabs?await a.newContext({hasTouch:true,isMobile:true}):null;
+  const host=await phone(a,390,844,shared),guest=await phone(b,844,390,shared);
+  await host.goto(game);
+  await host.waitForSelector("#sword");
+  assert.deepEqual(requests,[game]);
+  assert.deepEqual(await host.evaluate(()=>localChannels),[]);
+  const link=await invite(host);
+  console.log("No multiplayer side effects at startup. QR contents and asset path verified.");
+  const before=requests.length;
+  await guest.goto(link);
+  await guest.waitForSelector("#lobbyGo");
+  assert.equal(await guest.getAttribute("html","lang"),"en");
+  assert.equal(await host.getAttribute("html","lang"),tabs?"en":"it");
+  assert.match(await guest.textContent("#lobbyGo"),/Join battle/);
+  assert.equal(requests.length,before+1,"a guest must opt in before connecting");
+  assert.equal(requests.at(-1),game,"private invite fragment never reaches the HTTP server");
+  if (!live) await guest.screenshot({path:"test-output/peer-join.png"});
+  await guest.tap("#lobbyGo");
+  await Promise.all([host,guest].map(page=>page.waitForFunction(
+    ()=>!document.querySelector("dialog").open && document.querySelector("#clock").textContent!=="00:00")));
+  assert.equal(guest.url(),game);
+  if (!tabs) {
+    assert.ok(signals.some(m=>m.type==="OFFER"));
+    assert.ok(signals.some(m=>m.type==="ANSWER"));
+    for(const p of pages)assert.ok((await p.evaluate(()=>rtcState)).includes("connected"));
+    const start=await guest.evaluate(()=>observations.initial);
+    assert.equal(start.keeps[0],null);
+    assert.equal(start.units.length,1);
+    assert.equal(start.units[0][1],1);
+  } else {
+    assert.equal(signals.some(m=>m.type==="OFFER"),false);
+  }
+  const privatePart=link.slice(-24);
+  assert.ok(!JSON.stringify(signals).includes(privatePart));
+  for(const m of signals) assert.ok(["HEARTBEAT","OFFER","ANSWER","CANDIDATE"].includes(m.type));
+  assert.equal(await guest.locator("#moth").count(),1);
+  assert.equal(await host.locator("#dragon").count(),1);
+  for(const p of pages) assert.equal(await p.textContent("#squadCount"),"1");
+  console.log("Duel started on",tabs?"two local tabs":live?"two Chrome processes via PeerJS Cloud":"two Chrome processes via isolated signaling");
+  await verifyLiveSettings(guest,host);
+  const canceled=await setRallyAndRefund(guest,host);
+  await guest.tap("#spore");
+  await guest.waitForSelector("#spore.training[data-queued='1']");
+  assert.equal(await guest.textContent("#reserved"),"+1");
+  assert.equal(await host.textContent("#reserved"),"");
+  if (!tabs) assert.ok(await guest.evaluate(id=>observations.latest.queue[0][2]>id,canceled));
+  await Promise.all([research(guest,"arrow",1),research(host,"castle",1)]);
+  if (!tabs) {
+    const state=await guest.evaluate(()=>observations);
+    assert.deepEqual(state.projects,{arrow:true});
+    assert.deepEqual(state.spore[14],state.latest.rally);
+    assert.ok(state.latest.rally);
+  }
+  await clearRally(guest);
+  console.log("Private rally and refund, fresh queue ID, timed research and flag removal passed.");
+  await save(host,ROSTER.dragon.cost);
+  await host.tap("#dragon");
+  await host.waitForSelector("#dragon.training[data-queued='1']");
+  assert.equal(await host.textContent("#squadCount"),"1");
+  assert.equal(await host.textContent("#reserved"),"+1");
+  if (!tabs) assert.deepEqual(await guest.evaluate(()=>observations.latest.upgrades),[0,0,0,1]);
+  for(const p of pages) {
+    await p.waitForFunction(()=>document.querySelector("#squadCount").textContent==="2");
+    assert.equal(await p.textContent("#reserved"),"");
+  }
+  await host.tap("#meteor");await host.tap("#field");
+  await guest.tap("#heal");await guest.tap("#field");
+  await guest.waitForFunction(()=>+document.querySelector("#heal span").textContent>0);
+  await host.waitForFunction(()=>+document.querySelector("#meteor span").textContent>0);
+  assert.equal(await guest.textContent("#meteor span"),"");
+  assert.equal(await host.textContent("#heal span"),"");
+  if (!live) {
+    const outsider=await phone(b,390,844,shared);
+    pages.pop();
+    try {
+      if (!tabs) await outsider.addInitScript(()=>{
+        if(location.protocol==="https:") localStorage.setItem("bloom-language","it");
+      });
+      await outsider.goto(link);
+      assert.match(await outsider.textContent("#lobbyGo"),tabs?/Join battle/:/Entra in battaglia/);
+      assert.match(await outsider.textContent("#lobby"),tabs?/your IP address/:/tuo indirizzo IP/);
+      await outsider.tap("#lobbyGo");
+      const alert=outsider.locator('#lobby [role="alert"]');
+      await alert.waitFor();
+      assert.match(await alert.textContent(),tabs?/already playing/:/già due giocatori/);
+      if (!tabs) {
+        assert.equal(await outsider.textContent("#lobbyGo"),"Riprova");
+        await outsider.goto("about:blank");
+        await outsider.goto(link.slice(0,-1)+(link.endsWith("f")?"e":"f"));
+        await outsider.tap("#lobbyGo");
+        await alert.waitFor();
+        assert.match(await alert.textContent(),/invito non è più valido/);
+      }
+    } finally {await outsider.close();}
+    console.log("Additional players rejected.");
+  }
+  if (!tabs) {
+    const connections=await guest.evaluate(()=>rtcState.filter(s=>s==="connected").length);
+    for (const p of pages) await p.evaluate(()=>{
+      const banner=document.querySelector("#duel");
+      window.connectionNotices=[];
+      new MutationObserver(()=>{
+        if(!banner.hidden) window.connectionNotices.push(banner.textContent);
+      }).observe(banner,{childList:true,attributes:true});
+    });
+    await guest.evaluate(()=>dataChannels.find(c=>c.readyState==="open").close());
+    await guest.waitForFunction(n=>rtcState.filter(s=>s==="connected").length>n,connections);
+    for(const p of pages) {
+      await p.waitForFunction(()=>document.querySelector("#duel").hidden);
+      assert.equal(await p.textContent("#squadCount"),"2");
+    }
+    assert.match(await guest.evaluate(()=>connectionNotices.join(" ")),/Reconnecting/);
+    assert.match(await host.evaluate(()=>connectionNotices.join(" ")),/In attesa del tuo amico/);
+    await guest.tap("#sword");
+    await guest.waitForFunction(()=>document.querySelector("#squadCount").textContent==="3");
+    console.log("Data channel reconnect and resumed match passed.");
+  }
+  assert.ok(!JSON.stringify(signals).includes(privatePart));
+  if (process.env.FULL==="1") {
+    const started=Date.now();
+    while (!await guest.isVisible("#again") && Date.now()-started<240000) {
+      if (+await guest.textContent("#goldCount")>=ROSTER.sword.cost) await guest.keyboard.press("1");
+      if (await guest.textContent("#all span")==="Select all") await guest.keyboard.press("a");
+      await guest.keyboard.press("f");
+      await guest.waitForTimeout(2400);
+    }
+    for (const p of pages) await p.waitForSelector("#again");
+    assert.equal(await host.textContent("#menu h2"),tabs?"Defeat":"Sconfitta");
+    assert.equal(await guest.textContent("#menu h2"),"Victory");
+    assert.equal(await guest.textContent("#clock"),await host.textContent("#clock"));
+    await host.tap("#again");
+    await guest.waitForFunction(()=>document.querySelector("#again").textContent==="Accept rematch");
+    await guest.tap("#again");
+    for (const p of pages) {
+      await p.waitForFunction(()=>!document.querySelector("#menu").open && document.querySelector("#squadCount").textContent==="1");
+      await p.waitForFunction(()=>document.querySelector("#duel").hidden);
+    }
+    assert.equal(await host.locator("#dragon.locked").count(),1);
+    for(const rank of [1,2]) await research(host,"arrow",rank);
+    await save(host,ROSTER.bow.cost);
+    await host.tap("#bow");
+    await host.waitForFunction(()=>document.querySelector("#squadCount").textContent==="2");
+    if(!tabs) {
+      assert.equal(await guest.evaluate(()=>Boolean(observations.bow)),false);
+      await host.tap("#all");
+      await host.tap("#attack");
+      await guest.waitForFunction(()=>observations.acid);
+      const seen=await guest.evaluate(()=>observations);
+      assert.equal(seen.bow[20],2);
+      assert.equal(seen.shot[8],2);
+      assert.ok(seen.acid[17]>0);
+      assert.deepEqual(seen.latest.upgrades,[0,0,0,0]);
+      console.log("Hidden equipment, first sight, acid arrows and target corrosion passed.");
+    }
+    console.log("Guest victory, accurate outcomes, accepted rematch and independent new round passed.");
+  }
+  await guest.tap("#pause");
+  assert.equal(await guest.locator("#friend").count(),0);
+  await guest.tap("#leave");
+  await guest.tap("#leave");
+  assert.match(await host.textContent("#reason"),tabs?/left the duel/:/ha lasciato il duello/);
+  await host.tap("#return");
+  for(const p of pages){
+    await p.waitForSelector("#sword");
+    assert.equal(await p.textContent("#squadCount"),"1");
+  }
+  assert.deepEqual(errors,[]);
+  console.log("Both rosters, upgrade, independent spells, leave, return to solo passed.");
+} catch(e) {
+  for(const page of pages){
+    console.error(await page.evaluate(()=>({text:document.querySelector("#menu")?.textContent.slice(0,300),rtc:rtcState,ice:iceState,local:localChannels})).catch(()=>null));
+  }
+  console.error(signals.map(m=>m.type));
+  throw e;
+} finally {
+  // Release WebSocket routing and browser contexts before shutting Chrome down.
+  await Promise.all(pages.map(p=>p.close().catch(()=>{})));
+  for (const browser of browsers) await browser.close();
+}

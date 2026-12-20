@@ -1,0 +1,121 @@
+import {TAU,randomStream} from "./geometry.js";
+import {Ink,acid,pop,cream,mint,arc} from "./ink.js";
+import {height,shore,roadDistance} from "./land.js";
+import {laneOf} from "./battle.js";
+import {forest} from "./forest.js";
+
+// Thick clusters of dream flora, arranged like the borders of a screenprint.
+// The clumps share a mesh, including their thin outline pass.
+export function wilds(scene,_,__,shade) {
+  const b=new Ink(), rng=randomStream(91247);
+  const forestView=forest(scene,shade);
+  const pick=a=>a[Math.floor(rng()*a.length)];
+  const pinks=["#e952a1","#ff846b","#ff7985","#c63db8"];
+  const blues=["#4775c5","#8a54c1","#c389dd","#6b53bb"];
+  const greens=["#18bcad","#5cd99d","#b4df53","#46ded0"];
+  const flora=[...pinks,...greens,...blues];
+  function shrub(x,z,s,color) {
+    const y=height(x,z);
+    b.pen=.062;
+    b.orb(color,x,y+s*.47,z,s,s*.93,s*.82,0,rng()*4,(rng()-.5)*.6,8);
+    shade(x,z,s*1.4,.6);
+  }
+  function fan(x,z,s,colors) {
+    b.pen=.065;
+    b.group(x,height(x,z),z,(rng()-.5)*1.8,()=>{
+      for(let j=-2;j<=2;j++) {
+        const t=j*.55, k=1+.32*rng();
+        const cx=Math.sin(t)*.77*k,cy=Math.cos(t)*.88*k;
+        b.orb(colors[(j+2)%colors.length],cx,cy,j%2*.36,.322,k,.239,.19,0,-t,8);
+        if(s>1.2 && j%2===0) b.orb(cream,cx+Math.sin(t)*.48,cy+Math.cos(t)*.48,.305,.08,.203,.06,0,0,-t,7);
+      }
+    },s);
+    shade(x,z,1.45*s,.59);
+  }
+  function cap(x,z,h,colors,eye=false) {
+    const y=height(x,z), turn=rng()-.5;
+    shade(x,z,h*.73,.71);
+    b.group(x,y,z,turn,()=>{
+      b.pen=.056;
+      b.stem(colors[0],[[0,-.08,0],[-.107,.443,0],[.01,.872,0]],.196,.139,7,5);
+      b.orb(cream,0,.8,0,.694,.214,.702);
+      b.orb(colors[1],0,.918,0,.742,.412,.71,-.035,0,turn*.413,12);
+      if(eye) b.eye(0,1.164,.47,.244,colors[0]);
+      else {
+        for(let i=0;i<5;i++){
+          const a=i*TAU/5, r=i%2?.088:.125;
+          b.orb(colors[2],Math.sin(a)*.496,1.21+Math.sin(a)*turn*.156,Math.cos(a)*.472,r,.047,r,.55,a,0,7);
+        }
+        b.orb(colors[2],-.09,1.33,0,.162,.043,.149,.05,0,turn*.6,8);
+      }
+    },h);
+  }
+  function sprout(x,z,h,c) {
+    const y=height(x,z), sign=rng()>.5?1:-1;
+    shade(x,z,h*.36,.56);
+    b.group(x,y,z,rng()*.76-.35,()=>{
+      b.pen=.048;
+      const points=[[0,-.09,0],[-sign*.178,.31,0],[sign*.126,.71,0],[0,1,0]];
+      b.stem(c,points,.125,.085,7,8);
+      arc(8,t=>b.orb(pick([acid,pop]),Math.sin(t)*.304,1+Math.cos(t)*.293,-Math.cos(t)*.087,.092,.165,.123,-.23,0,-t,7));
+      b.orb("#833298",0,1,0,.25,.258,.24);
+      b.eye(0,1.073,.122,.231,c);
+    },h);
+  }
+  for(let i=0;i<150;i++) {
+    const x=rng()*69-34.5,z=rng()*42-21;
+    if((Math.abs(z)<15.1 && Math.abs(x)<25.44) || shore(x,z)<.14) continue;
+    if(Math.abs(z)<12.6 && Math.abs(x)<28) continue;
+    const nearLights=Math.abs(z)>15.58 && Math.abs(z)<19.1 && Math.abs(x)<22;
+    const s=(.88+rng()*1.81)*(nearLights?.53:1);
+    const q=rng();
+    if(q<.269) fan(x,z,s*.603,pick([pinks,greens,blues]));
+    else if(q<.398) cap(x,z,s,[pick(blues),pick(pinks),pick([acid,cream])],rng()>.72);
+    else fan(x,z,s*.38,blues);
+  }
+  for (const sign of [-1,1]) {
+    for(const [xx,zz,n,s] of [[23,-8.95,5,.88],[22.85,8.79,6,.84],[14.9,14.32,5,.73],[15.6,-13.9,6,.91],[7.66,14.89,4,.74],[7,-15.25,4,.84]]) {
+      const x=xx*sign,z=zz*sign;
+      const ps=pick([greens,blues,pinks]);
+      for(let i=0;i<n;i++){
+        const a=i*2.69,dx=x+Math.sqrt(i)*Math.cos(a)*1.143,dz=z+Math.sqrt(i)*Math.sin(a);
+        const r=s*(.41+rng()*.72);
+        if(i===0) {
+          if(zz<0) sprout(x,z,s*2.96,pick(greens));
+          else cap(x,z,s*2.67,[pick([mint,cream]),pick(pinks),acid],xx>20);
+        } else if(i%3===1) fan(dx,dz,r,pick([greens,blues]));
+        else shrub(dx,dz,r,pick(ps));
+      }
+    }
+    for (const zz of [-1,1]) {
+      const x=sign*18.83,z=zz*11.08;
+      cap(x,z,1.32,["#f8d79a",pick(pinks),acid]);
+      cap(x+.83,z+.67,.79,[cream,"#e9569c",acid]);
+      fan(x-.8,z-.47,.78,greens);
+    }
+    for(let j=0;j<20;j++) {
+      const z=rng()*31-15.5;
+      if(Math.abs(z-laneOf(z))<2.43) continue;
+      const x=sign*3.25+Math.sin(.53*z)*1.32+Math.sin(.94*z)*.44;
+      if(shore(x,z)<.57) continue;
+      if(j%4===1) cap(x,z,.51+rng()*.434,[cream,pop,acid]);
+      else fan(x,z,.35+rng()*.384,pick([blues,greens]));
+    }
+  }
+  // Small buds and lanky stalks make the ground feel alive without hiding troops.
+  for(let i=0;i<365;i++) {
+    const x=rng()*56-28,z=rng()*33-16.5;
+    if(shore(x,z)<.65 || roadDistance(x,z)<2.87 || (Math.abs(x)>17 && Math.abs(z)<6)) continue;
+    const outer=Math.abs(x)>21 || Math.abs(z)>13.9;
+    const y=height(x,z);
+    const r=(.176+rng()*.21)*(outer?1.7:.79);
+    const c=pick(flora);
+    b.pen=.054;
+    for(const j of [-1,0,1]) b.orb(j===1?mint:c,x+j*r*.61,y+r*.5,z+Math.abs(j)*.05,r*.28,j===0?r:r*.67,r*.241,0,0,-j*.721,6);
+    if(i%4===0) b.orb(acid,x,y+r*1.59,z,r*.311,r*.37,r*.29,0,0,0,6);
+    shade(x,z,r*1.46,.48);
+  }
+  b.finish(scene);
+  forestView(false);
+  return forestView;
+}

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#281443">
+<title>AI is getting ridiculous!</title>
+<!--styles-->
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><linearGradient id="gold" x1="0" x2=".3" y1="0" y2="1"><stop stop-color="#fffbc8"/><stop offset=".47" stop-color="#ffdc65"/><stop offset="1" stop-color="#e4881b"/></linearGradient></defs>
+</svg>
+<main id="game">
+  <canvas id="world" aria-label="Battlefield"></canvas>
+  <div id="shade"></div>
+  <canvas id="field" aria-label="Select squads and issue orders here" tabindex="0"></canvas>
+  <header>
+    <div id="resources" class="panel">
+      <div class="round crest"><div class="magic lion"></div></div>
+      <div class="wealth" data-tip="Gold • Train squads and buy upgrades. Each bridge flag adds one gold per second.">
+        <i data-icon="coin"></i><strong id="goldCount">180</strong><span id="income">+6/s</span>
+      </div>
+      <button id="supply" class="supply" aria-label="Manage reinforcements" aria-haspopup="dialog" data-tip="Training queue and rally point">
+        <i data-icon="people"></i><strong id="squadCount">1</strong><b id="reserved"></b><span>/10</span>
+      </button>
+    </div>
+    <button class="action" id="upgrades" data-tip="Improve melee weapons, arrows, armor and castle • U"><i data-icon="upgrade"></i> Upgrades</button>
+    <div id="title">
+      <div class="ribbon"><h1>AI is getting ridiculous!</h1></div>
+
+    </div>
+    <nav>
+      <button type="button" class="time" data-tip=""><i data-icon="hourglass"></i><i data-icon="eclipse"></i><span id="clock">00:00</span></button>
+      <button class="round" id="pause" aria-label="Settings" aria-haspopup="dialog" aria-controls="menu" data-tip="Settings &amp; pause • Space"><i data-icon="gear"></i></button>
+    </nav>
+  </header>
+  <aside id="survey">
+    <div id="atlas" class="panel"><canvas id="mini" width="408" height="270" aria-label="Minimap, tap to focus"></canvas></div>
+    <div id="zoom">
+      <button class="round" id="in" aria-label="Zoom in" data-tip="Zoom in"><i data-icon="plus"></i></button>
+      <button class="round" id="out" aria-label="Zoom out" data-tip="Zoom out"><i data-icon="minus"></i></button>
+    </div>
+  </aside>
+  <section id="barracks" aria-label="Recruit troops">
+    <div class="caption" id="caption"><span>Recruit troops</span></div>
+    <div id="cards"></div>
+  </section>
+  <div id="commandDeck">
+  <section id="actions" aria-label="Orders and spells">
+    <div id="spells">
+      <button class="round spell" id="meteor" aria-label="Cast Meteor" data-tip="Meteor  [Q] • Strike enemy squads in an area. 37s recharge."><div class="charm"></div><span></span><kbd>Q</kbd></button>
+      <button class="round spell" id="heal" aria-label="Cast Heal" data-tip="Heal  [E] • Restore health to nearby allied squads. 30s recharge."><div class="charm"></div><span></span><kbd>E</kbd></button>
+    </div>
+    <button id="all" class="action primary" data-tip="Select all squads • A"><i data-icon="flag"></i><span>Select all</span><kbd>A</kbd></button>
+  </section>
+  <div id="orders" hidden>
+    <button id="attack" aria-label="Attack keep" class="smallAction" data-tip="March on the enemy keep • F"><i data-icon="sword"></i><b>Attack</b><span> keep</span></button>
+    <button id="hold" aria-label="Hold position" class="smallAction" data-tip="Stop and guard this position • H"><i data-icon="shield"></i><span>Hold</span></button>
+    <button id="clear" class="smallAction" aria-label="Clear selection"><i data-icon="close"></i></button>
+  </div>
+  <div id="aim" hidden><span></span><button class="round" aria-label="Cancel spell"><i data-icon="close"></i></button></div>
+  </div>
+  <aside id="sitePanel" class="panel" aria-label="Bridge flag" hidden>
+    <div><strong id="siteName"></strong><span id="siteEffect"></span></div>
+    <button class="smallAction" id="buildTower">Build tower <span><i data-icon="coin"></i><b id="towerPrice"></b></span></button>
+    <button class="round" id="closeSite" aria-label="Dismiss bridge flag"><i data-icon="close"></i></button>
+  </aside>
+  <div id="duel" hidden></div>
+  <div id="toast" role="status"></div>
+  <div id="tip" role="tooltip" hidden></div>
+</main>
+<dialog id="menu"></dialog>
+<noscript>Enable JavaScript to play. <span lang="it">Attiva JavaScript per giocare.</span></noscript>
+<!--script-->
+<!--licenses-->
+</body>
+</html>

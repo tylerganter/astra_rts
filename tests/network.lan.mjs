@@ -1,0 +1,297 @@
+// Runs a real client pair, countdown, transient disconnect, battle, rematch,
+// and explicit exit against the actual WebSocket server on an ephemeral port.
+// Set LAN_TEST=1 to also exercise the QR invitation's network interface.
+import { test } from "node:test";
+import { once } from "node:events";
+import assert from "node:assert/strict";
+import { setTimeout as wait } from "node:timers/promises";
+import { WebSocket } from "ws";
+import { createGameServer } from "../server.mjs";
+import { connectMatch, DUEL_VERSION, probeServer, joinCode } from "../src/network.js";
+import { ROSTER, TOWER, UPGRADES, BUFF, KEEP_HP } from "../src/battle.js";
+
+async function until(condition,label,max=4000) {
+  const end=Date.now()+max;
+  while (!condition()) {
+    assert.ok(Date.now()<end,"timed out waiting for "+label);
+    await wait(5);
+  }
+}
+test("two clients can use a QR invite, reconnect, finish, rematch and leave",async t=>{
+  const server=createGameServer({tickMs:2});
+  server.listen(0,process.env.LAN_TEST?"0.0.0.0":"127.0.0.1");
+  await once(server,"listening");
+  const base="http://127.0.0.1:"+server.address().port;
+  const clients=[],sockets=[],errors=[];
+  const OriginalWebSocket=globalThis.WebSocket;
+  t.after(()=>{
+    for (const p of clients) p.session.close();
+    for (const ws of sockets) ws.terminate();
+    server.close();
+    globalThis.WebSocket=OriginalWebSocket;
+    delete globalThis.location;
+  });
+  globalThis.location=new URL(base);
+  globalThis.WebSocket=class extends WebSocket {
+    constructor(url) {
+      super(url,{origin:location.origin});
+      sockets.push(this);
+    }
+  };
+  // Simulate WebSocket setup from an unrelated origin.
+  const stranger=new WebSocket(base.replace("http:","ws:")+"/match",{origin:"https://example.invalid"});
+  const [error]=await once(stranger,"error");
+  assert.match(error.message,/403/);
+  assert.equal(await probeServer(),true);
+  assert.equal((await fetch(base+"/src/battle.js")).status,404);
+  assert.equal((await fetch(base+"/package.json")).status,404);
+  const client=(options={})=>{
+    const p={starts:0,status:[],error:null,leave:null};
+    p.session=connectMatch({
+      ...options,
+      onRoom:invite=>p.invite=invite,
+      onStart:(battle,session)=>{p.b=battle;p.starts++;assert.equal(p.session,session);},
+      onLeave:message=>p.leave=message,
+      onRematch:(me,them)=>p.vote=[me,them],
+      onConnection:state=>p.status.push(state),
+      onError:message=>{p.error=message;errors.push(message);}
+    });
+    clients.push(p);
+    return p;
+  };
+  const bad=client({code:"NOTAROOM"});
+  await until(()=>bad.error,"invalid invite rejection");
+  const host=client({side:1});
+  await until(()=>host.invite,"room code");
+  const {code,url,qr}=host.invite;
+  assert.match(code,/^[A-HJ-NP-Z2-9]{8}$/);
+  assert.match(qr,/^data:image\/svg\+xml;base64,/);
+  assert.match(Buffer.from(qr.split(",")[1],"base64").toString(),/<svg/);
+  globalThis.location=new URL(url);
+  assert.equal(joinCode(),code);
+  assert.equal(await probeServer(),true);
+  const invitation=await fetch(url);
+  assert.equal(invitation.status,200);
+  assert.match(await invitation.text(),/<canvas id="world"/);
+  const guest=client({code:joinCode()});
+  await until(()=>host.b && guest.b,"two active players");
+  assert.equal(host.b.player,1);
+  assert.equal(guest.b.player,0);
+  assert.equal(guest.session.send({kind:"recruit",type:"bow"}),false);
+  assert.equal(guest.session.send({kind:"rally",point:{x:0,z:0}}),false);
+  const third=client({code});
+  await until(()=>third.error,"third player rejected");
+  await until(()=>host.b.started && guest.b.started,"countdown");
+  const oldGuest=guest.b;
+  for (const p of [host,guest]) {
+    const b=p.b;
+    assert.deepEqual(b.army(b.player).map(u=>u.type),["sword"]);
+    assert.equal(b.army(b.enemy).length,0,"both opening squads start out of enemy sight");
+    assert.deepEqual(b.queues,[[],[]]);
+    assert.deepEqual(b.rallies,[null,null]);
+    assert.ok(b.units.every(u=>b.visible(b.player,u)));
+    assert.equal(b.gold[b.enemy],null);
+  }
+  const selected=guest.b.army(0)[0];
+  const flag={x:-10.25,z:4.5};
+  guest.session.send({kind:"rally",point:flag});
+  guest.session.send({kind:"recruit",type:"sage"});
+  await until(()=>guest.b.queues[0].length===1 && guest.b.rallies[0],"private rally and training");
+  assert.deepEqual(guest.b.rallies,[flag,null]);
+  assert.deepEqual(host.b.rallies,[null,null]);
+  assert.deepEqual(host.b.queues,[[],[]]);
+  const id=guest.b.queues[0][0].id,paid=guest.b.gold[0];
+  for (const cancel of [{index:1,id},{index:0,id:id+1},{index:0,id,side:1},{index:0,id:1e40}]) {
+    guest.session.send({kind:"cancel",...cancel});
+  }
+  guest.session.send({kind:"rally",point:{x:-999,z:0}});
+  guest.session.send({kind:"rally",point:null,side:1});
+  guest.session.send({kind:"order",ids:[selected.id],hold:true});
+  await until(()=>selected.hold,"following order received");
+  assert.equal(guest.b.queues[0][0].id,id);
+  assert.deepEqual(guest.b.rallies,[flag,null]);
+  guest.session.send({kind:"cancel",index:0,id});
+  guest.session.send({kind:"recruit",type:"sage"});
+  guest.session.send({kind:"cancel",index:0,id});
+  await until(()=>guest.b.queues[0][0]?.id>id,"replacement recruit with a new private ID");
+  guest.session.send({kind:"cancel",index:0,id:guest.b.queues[0][0].id});
+  await until(()=>!guest.b.queues[0].length && guest.b.time===host.b.time,"refunded replacement at a shared tick");
+  assert.ok(guest.b.gold[0]>=paid+ROSTER.sage.cost);
+  assert.equal(guest.b.gold[0],host.b.gold[1],"the full cost is refunded once");
+  const castleCost=UPGRADES.castle.costs[0],arrowCost=UPGRADES.arrow.costs[0];
+  await until(()=>host.b.gold[1]>=ROSTER.spore.cost+arrowCost && guest.b.gold[0]>=castleCost,"early savings",10000);
+  // Only legal recruits and upgrades for each commander reach the simulation.
+  assert.equal(guest.session.send({kind:"recruit",type:"spore"}),true);
+  guest.session.send({kind:"upgrade",type:"castle"});
+  guest.session.send({kind:"recruit",type:"dragon"});
+  host.session.send({kind:"recruit",type:"sage"});
+  host.session.send({kind:"recruit",type:"spore"});
+  host.session.send({kind:"upgrade",type:"arrow"});
+  host.session.send({kind:"cast",name:"heal",point:{x:21,z:0}});
+  await until(()=>host.b.queues[1].length && guest.b.research[0] && host.b.cooldowns.heal>0,"reserve research, queue and cast");
+  assert.deepEqual(host.b.queues.map(q=>q.map(item=>item.type)),[[],["spore"]]);
+  assert.deepEqual(guest.b.queues,[[],[]],"flying beasts remain locked until the castle project finishes");
+  assert.deepEqual(host.b.research.map(p=>p?.type??null),[null,"arrow"]);
+  assert.deepEqual(guest.b.research.map(p=>p?.type??null),["castle",null]);
+  for (const p of [host,guest]) {
+    assert.equal(p.b.army(p.b.player).length,1);
+    assert.equal(p.b.recruited[p.b.player],0);
+    assert.ok(p.b.research[p.b.player].remaining>0);
+    assert.ok(!p.b.events.some(e=>e.kind==="spawn"));
+  }
+  assert.equal(guest.b.events.some(e=>e.kind==="heal"),false);
+  assert.equal(host.b.events.some(e=>e.kind==="upgrade" && e.side===0),false);
+  assert.equal(guest.b.events.some(e=>e.kind==="upgrade" && e.side===1),false);
+  assert.equal(host.b.upgrades[0].castle,0);
+  assert.equal(guest.b.upgrades[0].castle,0);
+  assert.equal(host.b.upgrades[1].arrow,0);
+  assert.equal(guest.b.upgrades[1].arrow,0);
+  assert.equal(host.b.keeps[0].max,KEEP_HP,"opponent castle level stays private behind fog");
+  assert.equal(guest.b.keeps[0].max,KEEP_HP);
+  assert.equal(guest.b.cooldowns.heal,0);
+  assert.equal(guest.b.units[0],selected);
+  sockets[2].terminate();
+  await until(()=>host.status.includes("waiting") && guest.status.includes("reconnecting"),"loss of guest");
+  const frozen=host.b.time;
+  const remaining=host.b.queues[1][0].remaining;
+  const project=host.b.research[1].remaining;
+  await wait(100);
+  assert.equal(host.b.time,frozen);
+  assert.equal(host.b.queues[1][0].remaining,remaining);
+  assert.equal(host.b.research[1].remaining,project);
+  await until(()=>host.status.includes("ready") && guest.status.includes("ready"),"reconnect");
+  assert.equal(guest.b,oldGuest);
+  assert.deepEqual(guest.b.rallies,[flag,null]);
+  assert.deepEqual(host.b.rallies,[null,null]);
+  assert.equal(guest.b.army(0)[0],selected);
+  assert.equal(guest.b.research[0].type,"castle");
+  assert.equal(host.b.research[1].type,"arrow");
+  await until(()=>guest.b.upgrades[0].castle===1 && host.b.upgrades[1].arrow===1,"pending projects finish");
+  assert.equal(guest.b.keeps[0].max,KEEP_HP+BUFF.castle);
+  assert.equal(host.b.keeps[0].max,KEEP_HP);
+  assert.ok(host.b.events.some(e=>e.kind==="upgrade" && e.side===1));
+  assert.ok(guest.b.events.some(e=>e.kind==="upgrade" && e.side===0));
+  assert.deepEqual(host.b.research,[null,null]);
+  assert.deepEqual(guest.b.research,[null,null]);
+  await until(()=>guest.b.gold[0]>=ROSTER.dragon.cost,"dragon savings",10000);
+  guest.session.send({kind:"recruit",type:"dragon"});
+  await until(()=>guest.b.queues[0][0]?.type==="dragon","dragon training");
+  await until(()=>host.b.army(1).length===2 && guest.b.army(0).length===2,"both recruits leave training");
+  assert.equal(host.b.army(1).at(-1).type,"spore");
+  assert.equal(guest.b.army(0).at(-1).type,"dragon");
+  assert.deepEqual(guest.b.army(0).at(-1).order,flag);
+  guest.session.send({kind:"rally",point:null});
+  await until(()=>guest.b.rallies[0]===null,"rally cleared");
+  assert.deepEqual(host.b.queues,[[],[]]);
+  assert.deepEqual(guest.b.queues,[[],[]]);
+  assert.equal(guest.b.army(1).some(u=>u.type==="spore"),false);
+  assert.equal(host.b.army(0).some(u=>u.type==="dragon"),false);
+  assert.equal(host.starts,1);
+  assert.equal(guest.starts,1);
+  let next=0;
+  await until(()=>{
+    const b=guest.b,send=guest.session.send;
+    if (b.time>=next) {
+      next=b.time+4;
+      for(const type of ["sword","bow","horse","pike"]) send({kind:"recruit",type});
+      const army=b.army(0), enemy=b.army(1);
+      send({kind:"order",ids:army.map(u=>u.id),target:-2});
+      if (enemy.length) send({kind:"cast",name:"meteor",point:{x:enemy[0].x,z:enemy[0].z}});
+      if (army.length) send({kind:"cast",name:"heal",point:{x:army[0].x,z:army[0].z}});
+    }
+    return host.b.winner!==null && guest.b.winner!==null;
+  },"siege",15000);
+  assert.equal(guest.b.winner,0);
+  assert.equal(host.b.winner,0);
+  assert.equal(guest.b.keeps[1].hp,0);
+  assert.equal(guest.b.time,host.b.time);
+  assert.equal(guest.b.gold[1],null);
+  assert.equal(host.b.gold[0],null);
+  assert.ok(guest.b.kills[0]>0);
+  assert.equal(host.b.recruited[1],1,"no bot");
+  assert.equal(host.session.rematch(),true);
+  await until(()=>host.vote && guest.vote,"first rematch vote");
+  assert.deepEqual(host.vote,[true,false]);
+  assert.deepEqual(guest.vote,[false,true]);
+  assert.equal(guest.session.rematch(),true);
+  await until(()=>host.starts===2 && guest.starts===2,"new round");
+  assert.notEqual(guest.b,oldGuest);
+  assert.equal(host.b.winner,null);
+  await until(()=>host.b.started && guest.b.started,"rematch countdown");
+  assert.equal(guest.b.upgrades[0].castle,0);
+  assert.equal(host.b.upgrades[1].arrow,0);
+  assert.deepEqual(guest.b.queues,[[],[]]);
+  assert.equal(guest.b.army(0).length,1);
+  assert.equal(guest.b.army(1).length,0);
+  assert.equal(host.b.army(0).length,0);
+  assert.deepEqual(guest.b.rallies,[null,null]);
+  const site=guest.b.towers[0],unit=guest.b.army(0)[0];
+  guest.session.send({kind:"order",ids:[unit.id],point:{x:site.x,z:site.z}});
+  await until(()=>site.side===0 && host.b.towers[0].side===0,"both sides see capture");
+  assert.ok(guest.b.gold[0]>=TOWER.cost);
+  guest.session.send({kind:"tower",index:0});
+  await until(()=>site.remaining>0 && host.b.towers[0].remaining>0,"tower building");
+  guest.session.send({kind:"order",ids:[unit.id],point:{x:-14,z:0}});
+  await until(()=>site.built && host.b.towers[0].built,"tower built");
+  for (const p of [host,guest]) {
+    assert.ok(p.b.events.some(e=>e.kind==="build" && e.side===0));
+    assert.ok(p.b.events.some(e=>e.kind==="built" && e.side===0));
+  }
+  await until(()=>host.b.gold[1]>=castleCost && guest.b.gold[0]>=ROSTER.sage.cost+ROSTER.bow.cost+arrowCost,"rematch savings",10000);
+  host.session.send({kind:"upgrade",type:"castle"});
+  guest.session.send({kind:"recruit",type:"sage"});
+  guest.session.send({kind:"recruit",type:"bow"});
+  guest.session.send({kind:"upgrade",type:"arrow"});
+  await until(()=>guest.b.queues[0].length===2,"two-unit queue");
+  assert.deepEqual(guest.b.queues[0].map(x=>x.type),["sage","bow"]);
+  await until(()=>host.b.upgrades[1].castle===1 && host.b.gold[1]>=ROSTER.moth.cost,"moth unlock and savings",10000);
+  host.session.send({kind:"recruit",type:"moth"});
+  await until(()=>host.b.army(1).at(-1).type==="moth" && guest.b.army(0).at(-1).type==="bow","rematch creatures");
+  assert.deepEqual(guest.b.army(0).map(u=>u.type),["sword","sage","bow"]);
+  const moth=host.b.army(1).at(-1);
+  host.session.send({kind:"order",ids:[moth.id],point:{x:0,z:6}});
+  await until(()=>guest.b.army(1).some(u=>u.type==="moth"),"scout crossing into the other commander's vision");
+  const scout=guest.b.army(1).find(u=>u.type==="moth");
+  assert.equal(scout.order,null,"visible opponent orders are still private");
+  assert.equal(scout.target,null);
+  const archer=guest.b.army(0).find(u=>u.type==="bow");
+  assert.equal(archer.arrow,1);
+  assert.equal(host.b.upgrades[0].arrow,0);
+  guest.session.send({kind:"order",ids:[archer.id],target:scout.id});
+  await until(()=>archer.order?.target===scout,"command with perspective-specific IDs");
+  host.session.close();
+  await until(()=>guest.leave,"host exit");
+  assert.equal(errors.length,2,"only invalid code and third player saw an error");
+});
+
+test("an abandoned room expires and releases the other player",async t=>{
+  const server=createGameServer({reconnectMs:120});
+  server.listen(0,"127.0.0.1");
+  await once(server,"listening");
+  const origin="http://127.0.0.1:"+server.address().port;
+  const sockets=[];
+  t.after(()=>{
+    for (const socket of sockets) socket.terminate();
+    server.close();
+  });
+  async function enter(hello) {
+    const socket=new WebSocket(origin.replace("http:","ws:")+"/match",{origin});
+    const inbox=[];
+    sockets.push(socket);
+    socket.on("message",data=>inbox.push(JSON.parse(data)));
+    await once(socket,"open");
+    socket.send(JSON.stringify({version:DUEL_VERSION,...hello}));
+    await until(()=>inbox.length,"room response");
+    return {socket,inbox};
+  }
+  const host=await enter({kind:"host",side:0});
+  const code=host.inbox[0].code;
+  const old=await enter({kind:"join",code,version:DUEL_VERSION-1});
+  assert.match(old.inbox[0].message,/different versions/);
+  const guest=await enter({kind:"join",code});
+  assert.equal(guest.inbox[0].side,1);
+  guest.socket.terminate();
+  await until(()=>host.inbox.some(m=>m.kind==="leave"),"expired player");
+  const newcomer=await enter({kind:"join",code});
+  assert.equal(newcomer.inbox[0].kind,"error");
+});

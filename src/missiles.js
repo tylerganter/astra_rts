@@ -1,0 +1,239 @@
+import {postZ} from "./sites.js";
+import {clamp, ROSTER} from "./battle.js";
+import {floorAt} from "./land.js";
+
+// The same ink and jewel colours as the soldiers and spell buttons. All
+// projectile paths are drawn once at a nominal 18 screen pixels per tile.
+const {cos,sin,PI}=Math;
+const ink="#351340", ivory="#fff9e0", amber="#ffb215", gold="#fff44a";
+const acid="#b4ff21",leaf="#36e34b", mint="#63ffdf",blue="#60d9ff",pink="#ff78df";
+const ember="#ff4157",fire="#ff882d",lilac="#d292ff";
+const glyph={
+  spark:new Path2D("M0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Q-1-1 0-9Z"),
+  dart:new Path2D("M6 0L-3 3.5L-1 0L-3-3.5Z"),
+  bolt:new Path2D("M9 0L-3 6L-1 2L-10 2L-14 5L-13 0L-14-5L-10-2L-1-2L-3-6Z"),
+  drop:new Path2D("M0-8C0-5-4 0-4 2A4 4 0 0 0 4 2C4 0 0-5 0-8Z"),
+  fire:new Path2D("M7 0C7-8-6-6-10-10L-7-5Q-19-5-25-10Q-22-4-16-2L-33-1Q-27 4-20 3L-24 6Q-15 6-9 4L-12 8C-7 5 7 8 7 0Z"),
+  crescent:new Path2D("M6-8A10 10 0 1 0 7 7Q-7 1 6-8Z"),
+  star:new Path2D("M-2-14Q0-18 2-14L6-7L14-6Q18-5 15-2L9 4L10 11Q11 16 7 14L0 10L-7 14Q-11 16-10 11L-9 4L-15-2Q-18-5-14-6L-6-7Z"),
+  tail:new Path2D("M2 0Q-9-15-23-11L-18-7Q-36-11-55-3Q-40-5-31 0L-39 4Q-27 2-16 7L-21 11Q-9 11 2 0Z")
+};
+function icon(c,path,x,y,r,color,border,angle=0) {
+  c.save();
+  c.translate(x,y);c.rotate(angle);c.scale(r,r);
+  c.fillStyle=color;c.fill(path);
+  if(border) {c.strokeStyle=border;c.lineWidth=1.33;c.stroke(path)}
+  c.restore();
+}
+function dot(c,x,y,r,color,rim) {
+  c.beginPath();c.arc(x,y,r,0,2*PI);c.fillStyle=color;c.fill();
+  if(rim) {c.strokeStyle=rim;c.lineWidth=1;c.stroke()}
+}
+function shine(c,x,y,r,tint) {
+  const g=c.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,ivory);g.addColorStop(.23,tint+"aa");g.addColorStop(1,tint+"00");
+  dot(c,x,y,r,g);
+}
+function streak(c,len,width,tint) {
+  const g=c.createLinearGradient(-len,0,0,0);
+  g.addColorStop(0,tint+"00");g.addColorStop(1,tint);
+  c.fillStyle=g;
+  c.beginPath();c.moveTo(-len,0);c.lineTo(0,-width);c.lineTo(0,width);c.fill();
+}
+function arrow(c,rank,phase,center) {
+  const tint=rank===1?gold:rank===2?acid:ivory;
+  streak(c,rank?33:22,rank?3.1:1.86,tint);
+  c.beginPath();c.moveTo(-14,0);c.lineTo(1,0);
+  if(!rank) {c.lineWidth=3.15;c.strokeStyle="#301242ae";c.stroke()}
+  c.lineWidth=1.6;c.strokeStyle=tint;c.stroke();
+  icon(c,glyph.dart,0,0,rank?1.24:.96,tint,ink);
+  const pulse=sin(phase);
+  if(rank===1) {
+    if(center) shine(c,0,0,14,amber);
+    icon(c,glyph.spark,.4,0,.94,gold);
+    icon(c,glyph.spark,0,0,.58,ivory);
+    icon(c,glyph.spark,-14+2*pulse,2.55,.58+.16*pulse,gold,0,.28);
+    if(center) icon(c,glyph.spark,-23,-3,.55-.12*pulse,ivory);
+  } else if(rank===2) {
+    if(center) shine(c,0,0,12,leaf);
+    icon(c,glyph.dart,1,0,.86,acid);
+    dot(c,-1,-.24,1.2,ivory);
+    dot(c,-12,1,1.54,acid);
+  }
+}
+
+function bolt(c,side) {
+  const tint=side?pink:mint;
+  streak(c,36,4.8,tint);
+  icon(c,glyph.bolt,0,0,1,tint,ink);
+  icon(c,glyph.dart,.27,0,1,ivory);
+}
+function dragonFire(c,phase) {
+  shine(c,-4,0,26,ember);
+  icon(c,glyph.fire,0,0,1.25+.096*sin(phase),ember,"#832352");
+  icon(c,glyph.fire,2,0,1,fire,0,.081*cos(phase));
+  icon(c,glyph.fire,3,0,.664,gold,0,-.12*sin(phase));
+  dot(c,5,0,3.5,ivory);
+  for(let i=0;i<3;i++) dot(c,-19-i*6,(i%2?-1:1)*(6+sin(phase+i)*2),2-i*.38,i===1?gold:fire);
+}
+function moon(c,phase) {
+  shine(c,0,0,22,blue);
+  for(let i=0;i<2;i++) {
+    const s=i?1:-1;
+    c.strokeStyle=i?pink:blue;c.lineWidth=1.8;
+    c.beginPath();c.moveTo(-32,0);
+    c.bezierCurveTo(-21,s*(10+2*sin(phase)),-14,-s*14,-2,0);
+    c.stroke();
+  }
+  dot(c,0,0,8.4,"#7146dc",pink);
+  icon(c,glyph.crescent,.34,0,.97,blue,ink,PI+.2*sin(phase));
+  icon(c,glyph.spark,-4,-.21,.49,ivory);
+}
+function spores(c,phase) {
+  for(let i=0;i<3;i++) dot(c,-(12+i*5),sin(phase+i*2)*2,2.5-i*.65,i%2?pink:lilac);
+  dot(c,0,0,6.98,"#632377",ink);
+  dot(c,.88,0,5.23,"#ff5b89");
+  for(let j=0;j<3;j++) {
+    const a=phase*.24+j*2.094;
+    dot(c,.89+cos(a)*3.05,sin(a)*3.05,1.42,ivory);
+  }
+  c.beginPath();c.moveTo(-3,-6);c.quadraticCurveTo(-3,-10,-10,-7);
+  c.strokeStyle=amber;c.lineWidth=1.92;c.stroke();
+  icon(c,glyph.spark,-10,-6.75,.52+.09*sin(phase),gold);
+}
+function sage(c,phase) {
+  streak(c,31,4.4,mint);
+  shine(c,0,0,17,mint);
+  dot(c,0,0,6.8,"#0ac8b5",ink);
+  icon(c,glyph.spark,0,0,1.03,gold,0,phase*.23);
+  icon(c,glyph.spark,-.16,0,.75,ivory,0,phase*.23+.785);
+  for(let i=0;i<3;i++) dot(c,-(9+i*6),4*cos(phase+i*2),2.43-i*.4,i%2?gold:mint);
+}
+function meteor(c,phase,angle) {
+  shine(c,-6,0,38,fire);
+  for(const [i,hue] of [ember,fire,gold,mint,"#843add"].entries()) {
+    icon(c,glyph.tail,-1,0,1.25-i*.195,hue,i===0?ink:null,.069*sin(phase+i*.61));
+  }
+  // Keep the face upright even when the battle rotates into phone layout.
+  c.rotate(-angle+.16*sin(phase));
+  icon(c,glyph.star,0,0,1.06,amber,ink);
+  icon(c,glyph.star,0,-.93,.94,gold);
+  for(const x of [-4.55,4.55]) {
+    dot(c,x,-1.86,3.15,ivory,ink);dot(c,x,-1.24,1.94,"#008b86");
+    dot(c,x-.63,-2.08,.79,ivory);
+  }
+  c.beginPath();c.arc(0,2.5,3.63,0,PI);c.fillStyle=ink;c.fill();
+  dot(c,0,4.32,1.18,pink);
+}
+
+const launch={
+  // height, forward offset from the source, arc relative to ground distance
+  arrows:[1.028,.84,.164], bolt:[4.16,.79,.083], tower:[3.48,0,.061], breath:[2.68,2.08,.045],
+  moon:[2.77,1,.108], sage:[2.01,.86,.122], spores:[1.16,.64,.362], meteor:[15,0,0]
+};
+const scale=w=>clamp(w.ppu/18,.63,2.15);
+
+// Project into screen space once per salvo. The derivative of the parabola
+// orients the glyphs along their course in both camera orientations.
+export function projectile(c,w,s,progress,time,target=s.to) {
+  const {kind,to}=s;
+  const from=kind==="tower"?{x:s.from.x,z:postZ(s.from.z,w.portrait)}:s.from;
+  if(!Array.isArray(launch[kind])) return;
+  const [height,offset,lift]=launch[kind];
+  const length=Math.hypot(to.x-from.x,to.z-from.z),ahead=Math.min(.56,offset/(length||1));
+  const h=kind==="meteor"?.21:target.type==="keep"?2.8:ROSTER[target.type]?.flying?2.55:floorAt(to.x,to.z)+.93;
+  const [x0,y0]=w.screen(from.x+(to.x-from.x)*ahead,from.z+(to.z-from.z)*ahead,height);
+  const [x1,y1]=w.screen(to.x,to.z,h);
+  const f=progress,peak=lift*length*w.ppu*w.cosine;
+  // Opposing flying spells curve past one another and around the squad
+  // badges, which sit directly in their line of fire on upright phones.
+  const airborne=kind==="moon"||kind==="breath";
+  const bend=w.portrait && airborne?(s.side?1:-1)*w.ppu*Math.min(1.59,length*.22):0;
+  const x=x0+(x1-x0)*f+4*f*(1-f)*bend,y=y0+(y1-y0)*f-4*f*(1-f)*peak;
+  const a=Math.atan2(y1-y0-(4-8*f)*peak,x1-x0+(4-8*f)*bend),r=scale(w);
+  const phase=w.reduceMotion?.matches?0:time*16+s.start*2;
+  c.save();c.translate(x,y);c.scale(r,r);c.rotate(a);
+  c.lineJoin="round";c.lineCap="round";
+  if(kind==="arrows") {
+    for(let i=-1;i<=1;i++) {
+      c.save();c.translate(i===0?0:i===1?-8:-5,i*8.96);c.scale(i===0?1:.764,i===0?1:.764);
+      arrow(c,s.arrow,phase+i*2,!i);
+      c.restore();
+    }
+    if(s.arrow===2) {
+      for(let i=0;i<2;i++) {
+        const dx=-16-11*i,dy=(i?-.8:1)*4;
+        c.save();c.translate(dx,dy);c.rotate(-a);
+        icon(c,glyph.drop,0,3+2*sin(phase*.53+i),.55-i*.154,i?leaf:acid,ink);
+        c.restore();
+      }
+    }
+  } else if(kind==="tower") {c.scale(.78,.78);bolt(c,s.side)}
+  else if(kind==="bolt") bolt(c,s.side);
+  else if(kind==="breath") dragonFire(c,phase);
+  else if(kind==="moon") moon(c,phase);
+  else if(kind==="spores") spores(c,phase);
+  else if(kind==="sage") sage(c,phase);
+  else meteor(c,phase,a);
+  c.restore();
+}
+
+const impacts={
+  arrows:[ivory,amber,glyph.dart,3], spark:[gold,ivory,glyph.spark,5],
+  acid:[leaf,acid,glyph.drop,4], moon:[blue,pink,glyph.crescent,4],
+  breath:[ember,fire,glyph.fire,5], spores:[pink,lilac,null,6],
+  sage:[mint,ivory,glyph.spark,4], bolt:[ivory,null,glyph.bolt,3], tower:[ivory,null,glyph.bolt,2]
+};
+export function impact(c,w,e,x,y,f,rank) {
+  const kind=e.source==="arrows" && rank ? rank===2?"acid":"spark" : e.source;
+  const [color,accent,shape,count]=impacts[kind]||impacts.arrows;
+  const hue=accent||(e.side?pink:mint),spread=kind==="breath"||kind==="spores"?1.75:1;
+  const reach=Math.sqrt(f)*spread;
+  c.save();c.translate(x,y);c.scale(scale(w),scale(w));
+  c.lineJoin="round";
+  shine(c,0,0,spread*23*(1-.66*f),color);
+  for(let i=0;i<count;i++) {
+    const a=i*2.399+e.x*3.12+e.z,d=(17+(i%3)*5)*reach;
+    const dx=cos(a)*d,dy=sin(a)*d*.73-f*(1-f)*27;
+    const r=(1-f*.68)*(i%2?.63:.86),tint=i%2?color:hue;
+    if(kind==="spores") dot(c,dx,dy,5*r,tint,ink);
+    else if(kind==="acid") {
+      icon(c,shape,dx,dy,r,tint,ink,-sin(a)*.46);
+      dot(c,dx-.47,dy,1.7*r,ivory);
+    } else {
+      const angle=a+(kind==="moon"?f*2:0);
+      icon(c,shape,dx,dy,kind==="breath"?r*.459:r,tint,null,angle);
+    }
+  }
+  c.restore();
+}
+
+// These orbit the actual affected squad, not the point of impact. Called
+// only from the visible-marker loop, so no particles survive a lost sighting.
+export function ailments(c,w,u,x,y,time) {
+  if(!(u.acid>0 || u.slow>0)) return;
+  const t=w.reduceMotion?.matches?0:time,phase=u.id*.628;
+  const r=scale(w),wide=ROSTER[u.type].flying?1.26:1;
+  c.save();c.translate(x,y);c.scale(r,r);
+  if(u.slow>0) {
+    c.globalAlpha=Math.min(.82,u.slow*3);
+    c.lineWidth=1.6;
+    for(let i=0;i<2;i++) {
+      const a=t*2.1+i*PI+phase;
+      c.strokeStyle=i?pink:blue;
+      c.beginPath();c.ellipse(0,7,24*wide,12,0,a,a+2.06);c.stroke();
+      icon(c,glyph.spark,24*wide*cos(a),7+12*sin(a),.544,i?pink:blue);
+    }
+  }
+  if(u.acid>0) {
+    for(let i=0;i<4;i++) {
+      const p=(t*1.43+phase+i*.237)%1;
+      const dx=(i%2?1:-1)*(14*wide+2.7*i+sin(6*p+i)*2.3);
+      const dy=9-27*p,size=2.07+1.76*p;
+      c.globalAlpha=Math.min(1,u.acid*2.7,Math.sin(p*PI)*2);
+      dot(c,dx,dy,size,acid,"#116930");
+      dot(c,dx-.61,dy-.76,size*.339,ivory);
+    }
+  }
+  c.restore();
+}

@@ -1,0 +1,77 @@
+import * as T from "three";
+import {KEEP_RADIUS} from "./battle.js";
+
+// The building models append adjacent faces together. Bound small runs of
+// them once so hovering over a turret only tests triangles near the pointer.
+function bounds(box) {
+  return {center:box.getCenter(new T.Vector3()),half:box.getSize(new T.Vector3()).multiplyScalar(.5)};
+}
+function indexMesh({attributes:{position},index}) {
+  const vertex=i=>index?index.getX(i):i;
+  const count=index?.count??position.count;
+  const box=new T.Box3(),all=new T.Box3(),v=new T.Vector3(),runs=[];
+  for(let start=0;start<count;start+=96) {
+    const end=Math.min(count,start+96);
+    box.makeEmpty();
+    for(let i=start;i<end;i++) box.expandByPoint(v.fromBufferAttribute(position,vertex(i)));
+    all.union(box);
+    runs.push({start,end,...bounds(box)});
+  }
+  return {position,vertex,runs,...bounds(all)};
+}
+
+// Under the orthographic camera the box's projected half extents are the
+// sum of the projections of its three half axes. No per-frame rebuilds.
+function overlaps({center:p,half:h},m,pad) {
+  return Math.abs(m[0]*p.x+m[4]*p.y+m[8]*p.z+m[12])<=pad+Math.abs(m[0])*h.x+Math.abs(m[4])*h.y+Math.abs(m[8])*h.z &&
+    Math.abs(m[1]*p.x+m[5]*p.y+m[9]*p.z+m[13])<=pad+Math.abs(m[1])*h.x+Math.abs(m[5])*h.y+Math.abs(m[9])*h.z;
+}
+
+export function modelPicker(root) {
+  const solids=new Map();
+  root.traverse(m=>{
+    // Skip light sprites, crystal seams and the duplicate outline pass.
+    if(m.isMesh && !m.material.transparent && m.material.side!==T.BackSide) solids.set(m,indexMesh(m.geometry));
+  });
+  const view=new T.Matrix4(),triangle=new T.Triangle(),origin=new T.Vector3(),near=new T.Vector3();
+  const {a,b,c}=triangle;
+  return (world,x,y,touch=false)=>{
+    const px=(x-world.width/2)/world.ppu,py=(world.centerY-y)/world.ppu;
+    const pad=.08+(touch?1.8:.35)/world.ppu; // Ink outline plus a small CSS-pixel allowance.
+    let found=false;
+    root.traverseVisible(mesh=>{
+      const data=solids.get(mesh);
+      if(found || !data) return;
+      // Use the last rendered pose, including the walls rising during upgrades.
+      view.multiplyMatrices(world.camera.matrixWorldInverse,mesh.matrixWorld);
+      const m=view.elements;
+      m[12]-=px;m[13]-=py;
+      if(!overlaps(data,m,pad)) return;
+      const {position,vertex,runs}=data;
+      for(const run of runs) {
+        if(!overlaps(run,m,pad)) continue;
+        for(let i=run.start;i<run.end;i+=3) {
+          a.fromBufferAttribute(position,vertex(i)).applyMatrix4(view);
+          b.fromBufferAttribute(position,vertex(i+1)).applyMatrix4(view);
+          c.fromBufferAttribute(position,vertex(i+2)).applyMatrix4(view);
+          a.z=b.z=c.z=0;
+          if(triangle.closestPointToPoint(origin,near).lengthSq()<=pad*pad) {
+            found=true;
+            return;
+          }
+        }
+      }
+    });
+    return found;
+  };
+}
+
+export function keepPicker(root) {
+  const onModel=modelPicker(root);
+  return (world,keep,x,y,touch)=>{
+    // The near portrait keep shifts toward the player, but its blocked
+    // footprint stays at the same location in the simulation.
+    const point=world.at(x,y);
+    return Math.hypot(point.x-keep.x,point.z-keep.z)<=KEEP_RADIUS || onModel(world,x,y,touch);
+  };
+}

@@ -1,0 +1,638 @@
+import {pickMarker} from "./targeting.js";
+import {postZ} from "./sites.js";
+import {showKeep,showEvent,showShot} from "./visibility.js";
+import {t} from "./i18n.js";
+import {weapons} from "./icons.js";
+import {TAU} from "./geometry.js";
+import {clamp, MAGIC, TOWER, eclipsed, CASTLE_SIGHT, KEEP_HP, BUFF, ROSTER, waypoint, distance} from "./battle.js";
+import {floorAt,riverX} from "./land.js";
+import {projectile,impact,ailments} from "./missiles.js";
+
+// Search nearby badge slots first. Extra slots let two full armies fit at
+// the edges of a bridge, where one side of the formation is off screen.
+const positions=[0,1,-1,2,-2,3,-3].flatMap(dy=>
+  [0,1,-1,2,-2,3,-3,4,-4].map(dx=>[dx,dy,dx*dx+1.5*dy*dy])
+).sort((a,b)=>a[2]-b[2]);
+const paths=Object.fromEntries(Object.entries(weapons).map(([k,d])=>[k,new Path2D(d)]));
+paths.flag=new Path2D("M3 1h2v21H3z M6 3Q10 1 14 3T23 3L19 9L23 15Q18 17 14 15T6 15Z");
+const team=["#35efce","#ff5d9f"],deep=["#0f9185","#bc285e"],hi=["#acfff4","#ffafc9"];
+const gold="#ffd46b";
+const fine="#fff3c8";
+function circle(c,x,y,r,fill,edge,line=1) {
+  c.beginPath();c.arc(x,y,r,0,TAU);
+  if(fill){c.fillStyle=fill;c.fill()}
+  if(edge){c.strokeStyle=edge;c.lineWidth=line;c.stroke()}
+}
+function sprite(c,type,x,y,size,color) {
+  c.save();c.translate(x-size/2,y-size/2);c.scale(size/24,size/24);
+  c.fillStyle=color;c.fill(paths[type]||paths.sword);c.restore();
+}
+function text(c,message,x,y,color,size) {
+  c.font="700 "+size+"px fredoka, sans-serif";c.textAlign="center";
+  c.lineJoin="round";c.lineWidth=3;c.strokeStyle="#101522d9";
+  c.strokeText(message,x,y);
+  c.fillStyle=color;c.fillText(message,x,y);
+}
+function glow(c,x,y,r,color) {
+  const g=c.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,color+"ce");g.addColorStop(.27,color+"66");g.addColorStop(1,color+"00");
+  circle(c,x,y,r,g);
+}
+const ink="#200e3c";
+function pill(c,x,y,w,h,fill) {
+  if(w<=0) return;
+  c.fillStyle=fill;
+  c.beginPath();c.roundRect(x,y,w,h,h/2);c.fill();
+}
+function actionLabel(c,w,x,y,label,color) {
+  c.save();
+  c.font="700 14px fredoka,sans-serif";
+  const width=Math.ceil(c.measureText(label).width)+24;
+  x=clamp(x,width/2+5,w.width-width/2-5);
+  pill(c,x-width/2-1.5,y-14.5,width+3,29,color);
+  pill(c,x-width/2,y-13,width,26,ink);
+  text(c,label,x,y+5,color,14);
+  c.restore();
+}
+function bar(c,x,y,w,h,u,selected) {
+  x=Math.round(x-w/2);y=Math.round(y);h=Math.max(3,Math.round(h));
+  if(selected) pill(c,x-3.5,y-3.5,w+7,h+7,"#fff784");
+  pill(c,x-2,y-2,w+4,h+4,ink);
+  pill(c,x,y,w,h,"#4e285d");
+  pill(c,x,y,w*u.hp/u.max,h,u.hit>0?"#fff":team[u.side]);
+}
+function badge(c,type,side,x,y,r,selected) {
+  if(selected) circle(c,x,y,r+3.8,"#fffc6b",ink,1.5);
+  circle(c,x,y+1.2,r+1,ink);
+  circle(c,x,y,r,team[side],ink,Math.max(1.6,r*.16));
+  sprite(c,type,x,y,r*1.57,ink);
+}
+function keepMarker(u,w,s) {
+  const [x,y]=w.screen(u.x,0,2);
+  const width=Math.round(91*s);
+  const rank=Math.round((u.max-KEEP_HP)/BUFF.castle);
+  let [bx,by]=w.screen(u.x,4.96+.19*rank);
+  if(w.portrait) {
+    const shift=(4.86+.38*rank)*w.ppu+width/2+9;
+    bx=clamp(x+Math.sign(u.x)*shift,width/2+15,w.width-width/2-14);
+    by=y+.42*w.ppu;
+  }
+  return {u,x,y,by,bx,r:width/2,bar:{x:bx+4*s,y:by,w:width,h:6*s}};
+}
+function aura(c,w,p,r,color) {
+  const [x,y]=w.screen(p.x,p.z,.12);
+  c.beginPath();c.ellipse(x,y,r*w.ppu,r*w.ppu*w.sine,0,0,TAU);
+  c.fillStyle=color+"26";c.fill();
+  c.strokeStyle=color;c.lineWidth=1.75;c.stroke();
+}
+
+export class Overlay {
+  constructor(w,canvas,map) {
+    this.canvas=canvas;
+    this.c=canvas.getContext("2d");
+    this.w=w;
+    this.map=map;
+    this.markers=[];
+    this.fx=[];
+    this.fog=document.createElement("canvas");
+    this.miniGround=document.createElement("canvas");
+    this.miniGround.width=408;this.miniGround.height=270;
+    // These controls can change width with language, income and research.
+    // Cache their rectangles so badge placement never queries layout in
+    // the inner search loop.
+    this.panels=document.querySelectorAll("#resources, #upgrades, nav, #sitePanel, #atlas, #zoom, #spells");
+    const observer=new ResizeObserver(()=>this.measureControls());
+    for(const el of this.panels) observer.observe(el);
+    this.paintMap();
+    this.resize();
+  }
+  measureControls() {
+    this.controls=Array.from(this.panels,el=>el.getBoundingClientRect()).filter(r=>r.width && r.height);
+  }
+  resize() {
+    this.pointer=null;
+    const {width,height}=this.w;
+    const dpr=Math.min(devicePixelRatio,2);
+    this.canvas.width=width*dpr;this.canvas.height=height*dpr;
+    this.c.setTransform(dpr,0,0,dpr,0,0);
+    this.fog.width=Math.ceil(width/3);this.fog.height=Math.ceil(height/3);
+    this.compact=width<740||height<550;
+    // Reserve space even with no selection, so opening orders can't cover
+    // another badge or cause it to jump while a second finger is tapping.
+    // Landscape orders use up to 39px plus a 10px gap above the cards.
+    this.badgeBottom=this.w.portrait
+      ?document.getElementById("commandDeck").getBoundingClientRect().top
+      :document.getElementById("cards").getBoundingClientRect().top-50;
+    this.measureControls();
+  }
+  paintMap() {
+    const c=this.miniGround.getContext("2d");
+    const m=this.w.map.width/100;
+    c.drawImage(this.w.map,22*m,31*m,56*m,38*m,0,0,408,270);
+    c.fillStyle="#22134744";c.fillRect(0,0,408,270);
+    const rand=k=>Math.sin(k*457)*.5+.5;
+    for(let i=0;i<800;i++) {
+      const x=rand(i)*408,y=rand(i*35)*270;
+      if(x>19 && x<389 && y>26 && y<241) continue;
+      circle(c,x,y,rand(i*16)*10+2,i%4?"#261640":"#503073");
+    }
+    for(let i=0;i<270;i++) {
+      const z=i/270*38-19,x=204+riverX(z)*7;
+      c.fillStyle="#38dde3";c.fillRect(x-16,i,32,1);
+      c.fillStyle="#5530af";c.fillRect(x-10,i,21,1);
+    }
+    for(let y of [52,135,218]) {c.fillStyle="#f38bc5";c.fillRect(176,y-7,59,14)}
+    const fade=c.createRadialGradient(204,135,60,204,135,226);
+    fade.addColorStop(0,"#06121912");fade.addColorStop(1,"#06131c8a");
+    c.fillStyle=fade;c.fillRect(0,0,408,270);
+  }
+  minimap(b,selected) {
+    if (!this.map.offsetWidth) return;
+    const c=this.map.getContext("2d"), sx=408/56,sy=270/38;
+    c.drawImage(this.miniGround,0,0);
+    for(const k of b.keeps) {
+      if(!showKeep(b,k)) continue;
+      const x=204+k.x*sx;
+      circle(c,x,135,23,deep[k.side],"#ffe1a8",2.5);
+      sprite(c,"keep",x,134,30,"#fff0bf");
+    }
+    for(const s of b.shrines) {
+      const y=135+s.z*sy;
+      if(s.built) {
+        circle(c,204,y,14,team[s.side],ink,2);
+        sprite(c,"keep",204,y,18,ink);
+        continue;
+      }
+      c.save();c.translate(204,y);c.rotate(Math.PI/4);
+      c.fillStyle=s.side===null?gold:team[s.side];c.fillRect(-7,-7,14,14);
+      c.strokeStyle="#352516";c.lineWidth=2;c.strokeRect(-7,-7,14,14);c.restore();
+    }
+    for(const u of b.units) {
+      if(!b.visible(b.player,u)) continue;
+      const x=204+u.x*sx,y=135+u.z*sy;
+      circle(c,x,y,7.6,team[u.side],selected.has(u)?"#fff5a1":"#101729",selected.has(u)?3:2);
+    }
+    const w=this.w;
+    if(w.zoom>1.01) {
+      const tl=w.at(0,0),br=w.at(w.width,w.height);
+      c.strokeStyle="#fff2ce";c.lineWidth=2;
+      c.strokeRect(204+tl.x*sx,135+tl.z*sy,(br.x-tl.x)*sx,(br.z-tl.z)*sy);
+    }
+  }
+  makeMarkers(b,selected,time=0,people) {
+    this.battle=b;
+    const w=this.w,c=this.c, list=[];
+    const s=clamp(w.ppu/22,this.compact?.64:.8,1.3);
+    const keeps=b.keeps.filter(k=>showKeep(b,k)).map(k=>keepMarker(k,w,s));
+    for(const u of b.units) {
+      if(!b.visible(b.player,u)) continue;
+      const y0=ROSTER[u.type].flying?1.89:u.type==="sage"? .73:floorAt(u.x,u.z);
+      const [x,y]=w.screen(u.x,u.z,y0+.79);
+      ailments(c,w,u,x,y,time);
+      const r=Math.max(this.compact?9.25:0,12.8*s);
+      const zLift=w.portrait && u.side===1?1:-1;
+      const offset=(ROSTER[u.type].flying?2.5:u.type==="horse"||u.type==="sage"?1.87:1.57)*w.ppu;
+      const by=y+zLift*(offset+r*1.65);
+      list.push({u,x,y,r,by,offset,zLift,selected:selected.has(u),anchor:x,
+        world:w,people:people?.get(u)?.points,size:Math.max(13,w.ppu*(ROSTER[u.type].flying?2.14:1.34))});
+    }
+    // Give each badge a stable lane clear of the flag and badges already
+    // placed. Preserve the original body position even when its icon shifts.
+    const barW=Math.round(37*s),barH=Math.max(3,Math.round(3.45*s));
+    for(let i=0;i<list.length;i++) {
+      const m=list[i],r=m.r;
+      const offset=barW+4,step=r*3.35;
+      const start=clamp(m.x,barW/2+3,w.width-barW/2-3);
+      const by=m.by,flip=m.x<w.width/2?1:-1;
+      if(m.x>=-r && m.x<=w.width+r) {
+        let best=Infinity;
+        for(const [dx,dy,travel] of positions) {
+          if(travel>=best) break;
+          const x=start+dx*offset*flip,y=by+dy*m.zLift*step;
+          if(x<barW/2+2 || x>w.width-barW/2-2 || y<r*1.95+4 || y>this.badgeBottom-r*1.95-4) continue;
+          if(this.controls.some(h=>x+barW/2+3>h.left && x-barW/2-3<h.right &&
+            y+2*r+3>h.top && y-2*r-3<h.bottom)) continue;
+          let cost=travel;
+          // Penalize covering the troops, including squads whose markers
+          // we haven't placed yet. The badge and HP bar sit at different Y.
+          const hpY=y+r*(m.zLift>0?-1.75:1.43)+barH*.5;
+          for(const a of list) {
+            if(a===m && !travel) continue;
+            const dx=Math.abs(x-a.anchor),dy=y-a.y,body=a.size*.94;
+            if(dx*dx+dy*dy<(body+r+3)**2 || (dx<barW*.5+body && Math.abs(hpY-a.y)<body+3)) cost+=7;
+          }
+          for(const site of this.postMarks) {
+            if(Math.abs(x-site.x)<r+site.r+5 && Math.abs(y-site.y)<r*2+site.r+4) cost+=120;
+          }
+          // A countdown or site button must stay accessible even in a
+          // crush. Move the squad badge farther out before obscuring it.
+          for(const site of this.siteMarks) {
+            if(Math.hypot(x-site.x,y-site.y)<r+site.r+3 ||
+              (Math.abs(hpY-site.y)<site.r+barH && Math.abs(x-site.x)<barW/2+site.r)) cost+=450;
+          }
+          for(const k of keeps) {
+            if(x+barW/2+4>k.bx-k.r-12*s && x-barW/2-4<k.bar.x+k.r && Math.abs(y-k.by)<step) cost+=120;
+          }
+          for(let j=0;j<i;j++) {
+            const a=list[j];
+            const dx=Math.abs(x-a.x),dy=Math.abs(y-a.by);
+            if(dx<offset-1 && dy<step-1) cost+=dx<r*1.5 && dy<r*1.6?390:160;
+          }
+          if(cost<best) {m.x=x;m.by=y;best=cost}
+        }
+      }
+      m.bar={x:m.x,y:m.by+r*(m.zLift>0?-1.75:1.43),w:barW,h:barH};
+      if(Math.abs(m.x-m.anchor)>r || Math.abs(m.by-by)>r) {
+        c.beginPath();c.moveTo(m.x,m.by);c.lineTo(m.anchor,m.y);
+        c.strokeStyle=m.selected?"#fff785bc":team[m.u.side]+"86";
+        c.lineWidth=1.4;c.stroke();
+      }
+    }
+    for(const {u,x,r,by,bar:hp,selected} of list) {
+      if(selected) glow(c,x,by,r*2.1,"#fff7ab");
+      badge(c,u.type,u.side,x,by,r,selected);
+      if(u.hold) {
+        circle(c,x+r,by-r*.66,r*.61,"#16213b",gold);
+        sprite(c,"keep",x+r,by-r*.69,r*.85,fine);
+      }
+      bar(c,hp.x,hp.y,hp.w,hp.h,u,selected);
+    }
+    for(const {u,bx,by,r,bar:hp} of keeps) {
+      if(eclipsed(b.time) && u.hp<u.max) {
+        pill(c,hp.x-r-4,by-4,hp.w+8,hp.h+8,"#ff9be3");
+      }
+      bar(c,hp.x,by,hp.w,hp.h,u,false);
+      circle(c,bx-r,by+3*s,12*s,team[u.side],ink,2);
+      sprite(c,"keep",bx-r,by+2*s,16*s,ink);
+    }
+    this.markers=list.concat(keeps);
+  }
+  towerAt(b,x,y,touch=false) {
+    return this.siteControl(x,y) || b.towers[this.w.pickPost(x,y,touch)] || this.nearSite(b,x,y,touch);
+  }
+  siteControl(x,y) {
+    return this.siteMarks.find(m=>Math.hypot(x-m.x,y-m.y)<=m.r+1)?.site;
+  }
+  nearSite(b,x,y,touch) {
+    // Allow a little imprecision on small screens. The middle of the deck
+    // remains a usable target, but never overrides a guard standing on it.
+    const w=this.w;
+    const pad=touch?20:10;
+    const mark=this.siteMarks.find(m=>Math.hypot(x-m.x,y-m.y)<=Math.max(pad,m.r+4));
+    if(mark) return mark.site;
+    return b.towers.find(s=>{
+      const [tx,ty]=w.screen(s.x,postZ(s.z,w.portrait),2.14);
+      const [mx,my]=w.screen(s.x,s.z,.24);
+      return Math.min(Math.hypot(x-tx,y-ty),Math.hypot(x-mx,y-my))<Math.max(pad,1.34*w.ppu);
+    });
+  }
+  drawFog(b) {
+    const w=this.w, mask=this.fog, c=mask.getContext("2d");
+    c.save();
+    c.clearRect(0,0,mask.width,mask.height);
+    c.fillStyle="rgba(20,6,61,.51)";c.fillRect(0,0,mask.width,mask.height);
+    c.scale(mask.width/w.width,mask.height/w.height);
+    c.globalCompositeOperation="destination-out";
+    const reveal=(x,y,r,sy,hardness=0.83)=>{
+      c.save();
+      c.translate(x,y);c.scale(1,sy);
+      const g=c.createRadialGradient(0,0,r*hardness,0,0,r*1.12);
+      g.addColorStop(0,"#000");g.addColorStop(.48,"#000a");g.addColorStop(1,"#0000");
+      c.fillStyle=g;c.fillRect(-r*1.13,-r*1.13,r*2.26,r*2.26);
+      c.restore();
+    };
+    for(const u of b.vision(b.player)) reveal(...w.screen(u.x,u.z,.3),w.ppu*u.r,w.sine);
+    // Bridge flags are public objectives. Castles use the same fog as troops.
+    c.globalAlpha=.87;
+    for(const u of b.towers) reveal(...w.screen(u.x,postZ(u.z,w.portrait),1.71),w.ppu*2.55,.98,.54);
+    c.restore();
+    this.c.drawImage(mask,0,0,w.width,w.height);
+  }
+  pick(x,y,touch=false) {
+    const b=this.battle;
+    const {hit,direct,solid}=pickMarker(this.markers,x,y,touch,
+      u=>u.hp>0 && (u.type==="keep"?showKeep(b,u):b.visible(b.player,u)));
+    if(direct) return {hit,site:null};
+    // The plus and the countdown are painted in front of soldiers. An
+    // individual soldier on the bridge still beats an expanded touch area.
+    const control=this.siteControl(x,y);
+    if(control) return {hit:null,site:control};
+    if(solid) return {hit,site:null};
+    const post=b.towers[this.w.pickPost(x,y,touch)];
+    if(post) return {hit:null,site:post};
+    const keep=this.w.pickKeep(x,y,touch);
+    if(keep && showKeep(b,keep)) return {hit:keep,site:null};
+    return {hit,site:hit?null:this.nearSite(b,x,y,touch)};
+  }
+  updateHover(selected,time) {
+    const {x,y}=this.pointer;
+    const {hit,site}=this.pick(x,y);
+    const target=hit || site;
+    const cursor=target?"pointer":selected.size?"crosshair":"default";
+    if(this.canvas.style.cursor!==cursor) this.canvas.style.cursor=cursor;
+    if(this.hovered!==target) this.hoverSince=time;
+    this.hovered=target;
+  }
+  hover(b,selected,time) {
+    // An army can run under a stationary mouse. Resolve against this
+    // frame's badges and models, not the last point that fired mousemove.
+    this.updateHover(selected,time);
+    const u=this.hovered;
+    if(!u) return;
+    const c=this.c,w=this.w,own=u.side===b.player;
+    const color=own?"#fff780":u.side===null?gold:"#ffb7a4";
+    if(u.type) {
+      const m=this.markers.find(m=>m.u===u);
+      if(!m) return;
+      const keep=u.type==="keep";
+      const cx=keep?m.bx-m.r:m.x,cy=keep?m.by+m.bar.h*.5:m.by;
+      const r=keep?2*m.bar.h+3:m.r+(m.selected?6:3);
+      circle(c,cx,cy,r,null,ink,4);
+      circle(c,cx,cy,r,null,color,2);
+      if(!keep) return;
+    }
+    if(time-this.hoverSince<.22) return;
+    const {x,y}=this.pointer;
+    const label=u.type==="keep" ? own?t("Upgrades","Potenziamenti"):
+      selected.size?t("Attack","Attacca"):t("Castle health","Salute del castello"):
+      own ? u.built?t("Tower range","Gittata della torre"):u.remaining?t("Construction","Costruzione"):
+        u.contested?t("Contested","Contesa"):t("Build tower","Costruisci torre"):
+      !selected.size?t("Bridge info","Info sul ponte"):u.built?t("Dismantle","Demolisci"):t("Capture","Conquista");
+    actionLabel(c,w,x,y<64?y+38:y-32,label,color);
+  }
+  orders(selected,time) {
+    // One squad exposes its actual attack radius or route to the next order.
+    if(selected.size!==1) return;
+    const u=selected.values().next().value;
+    const c=this.c,w=this.w;
+    const [x,y]=w.screen(u.x,u.z,.15);
+    c.save();
+    if(ROSTER[u.type].shot) {
+      const r=ROSTER[u.type].reach*w.ppu;
+      c.beginPath();c.ellipse(x,y,r,r*w.sine,0,0,TAU);
+      c.fillStyle=hi[u.side]+"12";c.fill();
+      c.strokeStyle="#10223966";c.lineWidth=3;c.stroke();
+      c.setLineDash([7,5]);c.strokeStyle="#fcfadbcc";c.lineWidth=1.6;c.stroke();
+    }
+    if(u.order) {
+      const goal=u.order.target||u.order;
+      if(distance(u,goal)>1.6) {
+        c.beginPath();c.moveTo(x,y);
+        let p=u;
+        for(let i=0;i<6 && p!==goal;i++) {
+          const next=waypoint(p,goal,u.type);
+          if(distance(p,next)<.01) break;
+          p=next;
+          c.lineTo(...w.screen(p.x,p.z,floorAt(p.x,p.z)+.12));
+        }
+        const [gx,gy]=w.screen(goal.x,goal.z,floorAt(goal.x,goal.z)+.12);
+        const color=u.order.target?"#ffce8b":"#ffffcf";
+        c.lineCap="round";c.lineWidth=2;c.setLineDash([1.4,7]);
+        c.lineDashOffset=-time*14;c.strokeStyle=color;c.stroke();
+        c.setLineDash([]);
+        if(!u.order.target) circle(c,gx,gy,4,"#fff5a4","#392b1e");
+      }
+    }
+    c.restore();
+  }
+  siege(keep,time) {
+    const c=this.c,w=this.w, ratio=keep.hp/keep.max;
+    if(ratio>.72) return;
+    const n=ratio>.42?1:ratio>.18?2:4;
+    const size=w.ppu;
+    for(let i=0;i<n;i++) {
+      const [dx,dz,h]=[[1.64,1.92,2.3],[-1.7,.6,3.1],[.48,-1.36,3.5],[.29,.24,4.4]][i];
+      const [x,y]=w.screen(keep.x+dx,dz,h);
+      const phase=time*1.3+i*3.1;
+      glow(c,x,y,size*1.28,"#ff6d1c");
+      for(let j=0;j<9;j++) {
+        const f=(phase*.49+j/9)%1;
+        c.globalAlpha=(1-f)*.61;
+        circle(c,x+size*(f*f+.22*Math.sin(phase+6*f)),y-size*3.9*f,size*(.31+.53*f),"#37323a");
+      }
+      for(let j=0;j<9;j++) {
+        const f=(phase*1.86+j/9)%1;
+        c.globalAlpha=1-f*f;
+        circle(c,x+Math.sin(j*3.66+phase)*size*.33,y-size*1.47*f,size*(.32-.28*f),j%3?"#ff982c":"#ffe785");
+      }
+      c.globalAlpha=1;
+    }
+  }
+  siteMark(site,x,y,r) {
+    const w=this.w,[deckX,deckY]=w.screen(site.x,site.z,.45);
+    // A zoomed-in post can project past the edge of a visible bridge.
+    // Keep the painted button and its hit area together. Let both scroll
+    // away when the player pans the bridge out of view.
+    if(deckX>=0 && deckX<w.width && deckY>=0 && deckY<w.height) {
+      x=clamp(x,r+3,w.width-r-3);
+      y=clamp(y,r+3,w.height-r-3);
+    }
+    this.siteMarks.push({x,y,r,z:site.z,site});
+    return [x,y];
+  }
+  sites(b,aim) {
+    const w=this.w,c=this.c;
+    this.siteMarks=[];
+    this.postMarks=[];
+    for(const site of b.towers) {
+      const {side,progress,remaining,contested,built}=site;
+      const [x,y]=w.screen(site.x,site.z,.45);
+      const [fx,fy]=w.screen(site.x,postZ(site.z,w.portrait),3.43);
+      const r=clamp(w.ppu*.85,11,19);
+      // Reserve a badge-free spot on every pennant and tower, including
+      // contested sites without a plus sign or construction countdown.
+      this.postMarks.push({x:fx,y:fy,r:Math.max(r,1.08*w.ppu)});
+      const turning=Math.abs(progress)>0 && Math.abs(progress)<1;
+      if(turning || contested) {
+        const extent=w.ppu*TOWER.radius;
+        c.beginPath();c.ellipse(x,y,extent,extent*w.sine,0,0,TAU);
+        c.strokeStyle=ink;c.lineWidth=5;c.stroke();
+        c.strokeStyle=contested?"#ffb074":hi[+(progress<0)];c.lineWidth=3;
+        c.beginPath();c.ellipse(x,y,extent,extent*w.sine,0,-Math.PI/2,TAU*(turning?Math.abs(progress):1)-Math.PI/2);
+        c.stroke();
+      }
+      if(this.rangeSite===site && !aim) {
+        c.save();c.setLineDash([7,5]);c.globalAlpha=.72;
+        aura(c,w,site,TOWER.range,team[b.player]);
+        c.restore();
+      }
+      if(remaining) {
+        const [mx,my]=this.siteMark(site,fx,fy,r);
+        circle(c,mx,my,r,ink,ink,4);
+        c.beginPath();c.arc(mx,my,r,-Math.PI/2,TAU*(1-remaining/TOWER.build)-Math.PI/2);
+        c.strokeStyle=contested?"#ffb074":team[side];c.lineWidth=2.8;c.stroke();
+        text(c,Math.ceil(remaining)+"s",mx,my+r*.32,fine,Math.round(r*.93));
+      } else if(!built && side===b.player && !contested) {
+        const [mx,my]=this.siteMark(site,fx,fy-r*.25,r*.83);
+        const bright=b.gold[b.player]>=TOWER.cost;
+        circle(c,mx,my,r*.8,bright?gold:ink,bright?ink:hi[side],2);
+        c.fillStyle=bright?ink:hi[side];
+        c.fillRect(mx-r*.45,my-r*.11,r*.9,r*.22);
+        c.fillRect(mx-r*.11,my-r*.45,r*.22,r*.9);
+      } else if(b.units.some(u=>distance(u,site)<TOWER.radius && b.visible(b.player,u))) {
+        // Leave a distinct target when a column of riders or a flying beast
+        // covers the post. Empty bridges keep their unobstructed artwork.
+        const size=clamp(.86*w.ppu,w.portrait?9.5:11,16);
+        const [mx,my]=this.siteMark(site,fx,fy-(built?1.2:.36)*w.cosine*w.ppu,size);
+        const tint=side===null?gold:team[side];
+        circle(c,mx,my,size+1.4,ink,ink,2);
+        circle(c,mx,my,size-1,ink,tint,2);
+        sprite(c,built?"keep":"flag",mx,my,size*1.34,tint);
+      }
+    }
+  }
+  draw(b,time,selected,aim,cursor,box,people,gesture) {
+    const c=this.c,w=this.w;
+    c.clearRect(0,0,w.width,w.height);
+    this.drawFog(b);
+    const point=b.rallies[b.player];
+    if(point) {
+      const [x,y]=w.screen(point.x,point.z,floorAt(point.x,point.z)+.19);
+      const size=clamp(w.ppu*1.28,16,30);
+      c.save();
+      c.translate(x,y);
+      if(b.units.some(u=>u.side===b.player && distance(u,point)<1.4)) c.globalAlpha=.52;
+      c.lineWidth=2;
+      c.beginPath();c.ellipse(0,0,size*.38,size*.21,0,0,TAU);
+      c.fillStyle=ink;c.fill();c.strokeStyle=team[b.player];c.stroke();
+      c.scale(size/24,size/24);c.translate(-4,-22);
+      c.strokeStyle=ink;c.lineWidth=3.4;c.lineJoin="round";
+      c.stroke(paths.flag);c.fillStyle=gold;c.fill(paths.flag);
+      c.restore();
+    }
+    this.sites(b,aim);
+    if(!aim) this.orders(selected,time);
+    for(const k of b.keeps) if(showKeep(b,k)) this.siege(k,time);
+    for(const s of b.shots) {
+      if(!showShot(b,s)) continue;
+      if(s.kind==="meteor") aura(c,w,s.to,MAGIC.meteor.radius,"#ff9f56");
+      const f=clamp((b.time-s.start)/(s.end-s.start),0,1);
+      // Network snapshots provide a visible endpoint without a target ID.
+      const same=u=>u.x===s.to.x && u.z===s.to.z;
+      const target=s.to.type||s.kind==="meteor"?s.to:b.units.find(same)||b.keeps.find(same);
+      projectile(c,w,s,f,time,target);
+    }
+    this.effects(time,b);
+    if (aim==="rally" && cursor) {
+      const [x,y]=w.screen(cursor.x,cursor.z,.3);
+      sprite(c,"flag",x+8,y-10,25,fine);
+    } else if (aim && cursor) aura(c,w,cursor,MAGIC[aim].radius,aim==="heal"?"#83ffd4":"#ffae6c");
+    this.makeMarkers(b,selected,time,people);
+    if(this.pointer && !aim && !gesture && !box) this.hover(b,selected,time);
+    else this.hovered=null;
+    if(gesture) this.preview(gesture,b);
+    if(box) {
+      c.fillStyle="#73ccff38";c.strokeStyle="#b7e6ff";c.lineWidth=1.5;
+      c.fillRect(...box);c.strokeRect(...box);
+    }
+    this.minimap(b,selected);
+  }
+  preview(g,b) {
+    const c=this.c,w=this.w,{origin,point,target}=g;
+    const lost=target && (!target.hp || !b.visible(b.player,target));
+    const kind=lost || !origin.hp?"cancel":g.kind;
+    const label=kind==="cancel"?t("Cancel","Annulla"):kind==="move"?t("Move","Sposta"):
+      kind==="regroup"?t("Regroup","Rientra"):kind==="dismantle"?t("Dismantle","Demolisci"):
+      kind==="capture"?t("Capture","Conquista"):t("Attack","Attacca");
+    const color=kind==="attack"||kind==="dismantle"?"#ff887a":kind==="cancel"?"#dec0fb":kind==="capture"?gold:"#fff98c";
+    c.save();
+    if(kind!=="cancel") {
+      const destination=target || point;
+      const [x,y]=w.screen(destination.x,destination.z,target?.type==="keep"?2.4:ROSTER[target?.type]?.flying?2.64:.25);
+      const [sx,sy]=w.screen(origin.x,origin.z,.65);
+      const r=clamp(w.ppu*1.4,17,35);
+      c.beginPath();c.moveTo(sx,sy);c.lineTo(x,y);
+      c.lineCap="round";c.strokeStyle=ink;c.lineWidth=4;c.stroke();
+      c.setLineDash([2,7]);c.strokeStyle=color;c.lineWidth=2.5;c.stroke();c.setLineDash([]);
+      circle(c,x,y,r,color+"1f",ink,4);
+      circle(c,x,y,r,null,color,2);
+      if(!target) sprite(c,"flag",x,y,20,color);
+    }
+    // Offset the short verb above the finger, or below it at the top edge.
+    actionLabel(c,w,g.x,g.y<109?g.y+63:g.y-59,label,color);
+    c.restore();
+  }
+  // Mark the exact squads receiving new equipment, wherever they are.
+  // A quick glint sits outside each formation, clear of the badge and HP.
+  equipment(b,event,f) {
+    const {upgrade:id,side,level}=event,c=this.c,w=this.w;
+    if(side!==b.player || w.reduceMotion.matches) return;
+    const color=id==="armor"?hi[side]:id==="arrow" && level===2?"#caff43":"#fff56b";
+    c.save();
+    for(const u of b.units) {
+      if(u.side!==side || u.hp<=0) continue;
+      if(id==="arrow" && u.type!=="bow") continue;
+      if(id==="weapon" && !["sword","pike","horse"].includes(u.type)) continue;
+      const [x,y]=w.screen(u.x,u.z,ROSTER[u.type].flying?2.64:floorAt(u.x,u.z)+.65);
+      const radius=w.ppu*(1.21+.53*f);
+      c.globalAlpha=.81*Math.sin(Math.PI*f);
+      for(let i=0;i<6;i++) {
+        const a=i*TAU/6+u.id*.12+.51*f;
+        const tx=x+radius*Math.cos(a),ty=y+radius*.69*Math.sin(a)-w.ppu*f*.76;
+        const size=clamp(w.ppu*.28,3.7,11.8)*(.72+.25*Math.cos(f*8+i*4));
+        c.fillStyle=color;c.beginPath();
+        c.moveTo(tx-size,ty);c.lineTo(tx,ty-size*1.47);c.lineTo(tx+size,ty);c.lineTo(tx,ty+size*1.47);c.closePath();c.fill();
+        circle(c,tx,ty,size*.52,"#fffde9");
+      }
+    }
+    c.restore();
+  }
+  effects(time,b) {
+    const c=this.c,w=this.w;
+    this.fx=this.fx.filter(e=>{
+      const f=(time-e.start)/e.duration;
+      if(f>1 || !showEvent(b,e)) return false;
+      const hit=e.kind==="hit";
+      if(hit && e.height===undefined) {
+        // The victim may move during the flash. Keep the burst at the
+        // original altitude instead of snapping it back to the ground.
+        const same=u=>u.x===e.x && u.z===e.z;
+        const target=b.units.find(same);
+        e.height=ROSTER[target?.type]?.flying?2.55:b.keeps.some(same)?2.8:.87;
+      }
+      const [x,y]=w.screen(e.x,e.z,e.height??.87);
+      c.globalAlpha=Math.min(1,(1-f)*2);
+      if(hit) {
+        const rank=e.arrow && (e.side===b.player || b.units.some(u=>
+          u.side===e.side && u.type==="bow" && b.visible(b.player,u)))?e.arrow:0;
+        impact(c,w,e,x,y,f,rank);
+      } else if(e.kind==="eclipse") {
+        const rise=w.ppu*(w.reduceMotion.matches?2.4:1.9+f*2.1);
+        text(c,"−"+e.amount,x,y-rise,"#ffbce5",this.compact?16:22);
+      } else if(e.kind==="upgrade" && e.upgrade==="castle") {
+        // Show the scouting ring sweeping out to its new radius.
+        const r=CASTLE_SIGHT[e.level]*w.ppu*(1-Math.pow(1-f,3));
+        c.beginPath();c.ellipse(x,y,r,r*w.sine,0,0,TAU);
+        c.lineWidth=2;c.strokeStyle=hi[e.side];c.globalAlpha=(1-f)*.82;c.stroke();
+      } else if(e.kind==="upgrade") {
+        this.equipment(b,e,f);
+      } else if(e.kind==="float" || e.kind==="trample" || e.kind==="impale") {
+        const label=e.text || (e.kind==="impale"?t("Impaled!","Infilzati!"):t("Trampled!","Travolti!"));
+        text(c,label,x,y-w.ppu*(2.5+f*2.9),e.color||"#ffe488",this.compact?12:16);
+      } else if(e.kind==="order") {
+        c.beginPath();c.ellipse(x,y+w.ppu*.58,w.ppu*(.65+f),w.ppu*(.42+f*.68),0,0,TAU);
+        c.strokeStyle=e.color;c.lineWidth=2.1;c.stroke();
+        sprite(c,e.attack?"sword":"flag",x,y-12,21,e.color);
+      } else {
+        const blast=e.kind==="meteor", heal=e.kind==="heal"||e.kind==="pulse";
+        const large=blast||heal, radius=(large?MAGIC[heal?"heal":"meteor"].radius:1)*w.ppu;
+        const color=blast?"#ff9c33":heal?"#7bffc0":e.kind==="spawn"?"#bcffff":"#ffe599";
+        glow(c,x,y,radius*(large?1.37:.76),color);
+        if(large) aura(c,w,e,radius/w.ppu*(.4+f*.7),color);
+        for(let i=0;i<(large?32:6);i++) {
+          const k=(i+1)*19.57, d=radius*Math.sqrt(f)*(.36+(i%7)*.115);
+          const xx=x+d*Math.cos(k), yy=y+d*.68*Math.sin(k)-w.ppu*(heal?2.9:1.72)*f*(1-(heal?0:f));
+          if(heal) {c.fillStyle=color;c.fillRect(xx-4,yy,9,2);c.fillRect(xx,yy-4,2,9)}
+          else circle(c,xx,yy,(blast?7:2.8)*(1-f*.77),i%3?color:"#fffad0");
+        }
+      }
+      c.globalAlpha=1;
+      return true;
+    });
+  }
+  push(e,start) {
+    if(["bow","capture","lost","incoming"].includes(e.kind)) return;
+    const duration=({eclipse:1.23,meteor:.88,upgrade:1.37,pulse:.74,heal:1.14,trample:1.05,impale:1.05,float:1.02,order:.78,spawn:.65,fall:.43})[e.kind]||.26;
+    this.fx.push({...e,start,duration});
+  }
+}

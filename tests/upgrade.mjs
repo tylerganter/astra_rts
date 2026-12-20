@@ -1,0 +1,387 @@
+// Exercise the single-file build as a player. Run "node tests/upgrade.mjs"
+// after building. Set SCREENSHOTS to an output directory for visual checks.
+import assert from "node:assert/strict";
+import {mkdir} from "node:fs/promises";
+import {resolve} from "node:path";
+import {pathToFileURL} from "node:url";
+import {launchChrome} from "./peer-browser.mjs";
+import {UPGRADES,ROSTER,TOWER} from "../src/battle.js";
+
+const file=pathToFileURL(resolve(process.env.FILE || "index.html")).href;
+const output=process.env.SCREENSHOTS;
+if(output) await mkdir(output,{recursive:true});
+const shot=(page,name)=>output && page.screenshot({path:resolve(output,name+".png")});
+const factions=[
+  {name:"Bloom",stage:"Wildwave Keep",beast:"dragon",unit:"Sun dragon",support:"sage"},
+  {name:"Gloam",stage:"Roseglass Hall",beast:"moth",unit:"Moon moth",support:"spore"}
+];
+const errors=[];
+const browser=await launchChrome(["--enable-unsafe-swiftshader"]);
+const text=(page,id)=>page.locator("#"+id).innerText();
+const button=(page,id)=>page.locator("#"+id).click();
+const key=(page,name)=>page.keyboard.press(name);
+const amount=async p=>Number(await text(p,"goldCount"));
+const advance=(p,seconds)=>p.evaluate(n=>window.advanceFrames(n),Math.round(seconds*5));
+async function save(p,gold) {
+  // Check the rendered HUD, including the shared income ramp and bridge bonus.
+  const saved=await p.evaluate(goal=>{
+    const wallet=document.querySelector("#goldCount");
+    for(let i=0;i<500 && Number(wallet.textContent)<goal;i++) window.advanceFrames(1);
+    return Number(wallet.textContent);
+  },gold);
+  assert.ok(saved>=gold,"Only earned "+saved+" of "+gold+" gold");
+}
+async function training(p,active,...queue) {
+  if(active!==null) assert.equal(await text(p,"squadCount"),String(active));
+  assert.equal(await text(p,"reserved"),queue.length?"+"+queue.length:"");
+  assert.equal(await p.locator("#cards .queued").count(),queue.length);
+  for(const [index,id] of queue.entries()){
+    const card=p.locator("#"+id+".queued");
+    assert.equal(await card.count(),1);
+    assert.equal(await card.evaluate(el=>el.classList.contains("training")),index===0);
+    const tag=await card.locator(".queueTag").textContent();
+    if(index===0) assert.match(tag,/^\d+s$/);
+    else assert.equal(tag,"#"+(index+1));
+  }
+}
+async function open(mobile=false) {
+  const page=await browser.newPage({
+    viewport:mobile?{width:390,height:844}:{width:1366,height:768},
+    hasTouch:mobile,isMobile:mobile,deviceScaleFactor:1
+  });
+  page.setDefaultTimeout(8000);
+  page.on("pageerror",e=>errors.push(e.stack));
+  page.on("console",m=>{if(m.type()==="error") errors.push(m.text())});
+  // The game consumes at most 200ms per frame and runs fixed 30 Hz ticks.
+  // Drive those same frames on demand. Browser input, rendering, real-time
+  // touch gestures and the game itself are unchanged.
+  await page.addInitScript(()=>{
+    let pending=[],time=0;
+    window.requestAnimationFrame=callback=>pending.push(callback);
+    window.advanceFrames=n=>{
+      for(let i=0;i<n;i++) {
+        const current=pending;
+        pending=[];
+        time=(time||performance.now())+200;
+        for(const callback of current) callback(time);
+      }
+    };
+  });
+  await page.goto(file);
+  await page.locator("#sword").waitFor();
+  await page.evaluate(()=>document.fonts.ready);
+  await advance(page,.2);
+  return page;
+}
+
+async function newBattle(p,side,mobile=false) {
+  const {stage,beast,support}=factions[side];
+  const action=mobile?"tap":"click";
+  if(mobile) await p.tap("#pause");
+  else await key(p,"Space");
+  await p.locator("#new")[action]();
+  await p.locator("#realms button").nth(side)[action]();
+  assert.ok((await text(p,"stageInfo")).includes(stage));
+  await p.locator("#level button").first()[action]();
+  await p.locator("#start")[action]();
+  assert.equal(await text(p,"clock"),"00:00");
+  await training(p,1);
+  assert.equal(await amount(p),180);
+  assert.equal(await text(p,"income"),"+6/s");
+  assert.deepEqual(await p.locator("#cards button").evaluateAll(cards=>cards.map(c=>c.id)),
+    ["sword","pike","horse","bow",support,beast]);
+  assert.ok(await p.locator("#"+beast+" > .lock").isVisible());
+}
+
+async function startSaving(p,mobile=false) {
+  if(mobile) { await p.tap("#all"); await p.tap("#hold"); }
+  else { await key(p,"a"); await key(p,"h"); }
+  assert.match(await text(p,"toast"),/holding position/i);
+}
+
+async function buy(p,id,tier,mobile=false) {
+  const spec=UPGRADES[id],cost=spec.costs[tier-1],duration=spec.times[tier-1];
+  const wallet=await amount(p);
+  const row=p.locator('[data-row="'+id+'"]');
+  const select=row.locator("button");
+  assert.equal(await row.locator(".full").count(),tier-1);
+  assert.match(await select.getAttribute("aria-label"),new RegExp(cost+" gold in "+duration+" seconds"));
+  assert.equal(await select.locator("small").innerText(),duration+"s");
+  if(mobile) await select.tap();
+  else await select.click();
+  assert.ok(await p.locator("#menu").isHidden());
+  assert.equal(await amount(p),wallet-cost);
+  assert.equal(await p.locator("#upgrades").getAttribute("data-job"),id);
+  assert.match(await text(p,"upgrades"),new RegExp(duration+"s"));
+}
+
+async function checkBusy(p,id) {
+  const time=await text(p,"clock"),wallet=await amount(p);
+  assert.equal(await p.locator('[data-row="'+id+'"].working .pending').count(),1);
+  assert.equal(await p.locator(".upgradeRow button:disabled").count(),4);
+  assert.match(await text(p,"forgeMessage"),/one upgrade at a time/i);
+  const label=await text(p,"upgrade-"+id);
+  await advance(p,2);
+  assert.equal(await text(p,"upgrade-"+id),label);
+  assert.equal(await text(p,"clock"),time);
+  assert.equal(await amount(p),wallet);
+  await button(p,"forgeBack");
+}
+
+// Inspect the lock before funding a castle. The upgrade and recruit both
+// take time, and a second flying beast must be blocked throughout training.
+async function flyingBeast(p,side,mobile=false) {
+  const {name,stage,beast,unit}=factions[side];
+  const press=id=>mobile ? p.tap("#"+id) : button(p,id);
+  if(!mobile) await newBattle(p,side);
+  await press(beast);
+  assert.equal(await p.locator('.upgradeRow.attention[data-row="castle"]').count(),1);
+  assert.ok((await text(p,"menu")).includes(stage));
+  assert.equal(await text(p,"treasury"),"180");
+  await press("upgrade-castle");
+  assert.match(await text(p,"forgeMessage"),/need 160 more gold.*move or recruit/i);
+  assert.equal(await text(p,"treasury"),"180");
+  await shot(p,beast+(mobile?"-locked-touch":"-locked"));
+  await press("forgeBack");
+  await startSaving(p,mobile);
+  await save(p,UPGRADES.castle.costs[0]);
+  if(mobile) await press(beast);
+  else await key(p,"6");
+  await buy(p,"castle",1,mobile);
+  await advance(p,10);
+  assert.ok(await p.locator("#"+beast+" > .lock").isVisible());
+  assert.match(await text(p,"upgrades"),/Castle [12]s/);
+  if(!mobile) {
+    await button(p,beast);
+    await checkBusy(p,"castle");
+  }
+  await advance(p,1.2);
+  assert.ok(await p.locator("#"+beast+" > .lock").isHidden());
+  assert.equal(await p.locator("#upgrades").getAttribute("data-job"),"idle");
+  assert.ok((await text(p,"toast")).includes(unit+" unlocked!"));
+  await save(p,ROSTER[beast].cost);
+  const wallet=await amount(p);
+  if(mobile) await press(beast);
+  else await key(p,"6");
+  assert.equal(await amount(p),wallet-ROSTER[beast].cost);
+  // The starting swords can fall while saving for the beast.
+  await training(p,null,beast);
+  assert.ok(await p.locator("#"+beast+" .meter").isVisible());
+  await press(beast);
+  assert.match(await text(p,"toast"),/already training/i);
+  await advance(p,9);
+  await training(p,null,beast);
+  await shot(p,beast+(mobile?"-training-touch":"-training"));
+  await advance(p,1.2);
+  await training(p,null);
+  assert.ok(Number(await text(p,"squadCount"))>=1);
+  if(output) {
+    await p.locator("#toast.show").waitFor({state:"hidden"});
+    if(!mobile) {
+      // Center the keep's gate and the newly deployed flying beast.
+      await p.mouse.move(side?1160:206,side?370:325);
+      await p.mouse.wheel(0,-525);
+      await p.mouse.move(1220,200);
+    }
+    await advance(p,.4);
+    await shot(p,beast+(mobile?"-touch":""));
+    if(!mobile) {
+      await key(p,"a");
+      await key(p,"f");
+      await advance(p,2);
+      await shot(p,beast+"-flight");
+    }
+  }
+  await press(beast);
+  assert.match(await text(p,"toast"),/one flying beast/i);
+  console.log(name+" "+(mobile?"touch":"desktop")+" castle, "+unit+" and one-beast limit passed.");
+}
+
+async function claimTower(p,side) {
+  await newBattle(p,side);
+  // At 1366×768, the outer bridge opposite the bot's opening scout.
+  const x=683,y=side?163:539;
+  await p.mouse.click(x,y);
+  assert.match(await text(p,"toast"),/flag.*3s.*gold/i);
+  await key(p,"a");
+  await p.mouse.click(x,y);
+  await advance(p,12);
+  assert.equal(await text(p,"income"),"+7/s");
+  assert.match(await text(p,"siteName"),/flag claimed/i);
+  assert.equal(await text(p,"towerPrice"),String(TOWER.cost));
+  const before=await amount(p);
+  await button(p,"buildTower");
+  assert.ok(await p.locator("#sitePanel").isHidden());
+  assert.equal(await amount(p),before-TOWER.cost);
+  // Use the elevated flag hitbox, away from the squad on the bridge.
+  await p.mouse.click(x,y-68);
+  assert.match(await text(p,"siteName"),/Building.*8s/);
+  assert.ok(await p.locator("#buildTower").isHidden());
+  await advance(p,7);
+  assert.match(await text(p,"siteName"),/Building/);
+  await advance(p,1.2);
+  assert.equal(await text(p,"siteName"),"Watchtower");
+  assert.equal(await text(p,"income"),"+7/s");
+  assert.match(await text(p,"toast"),/watchtower ready/i);
+  await shot(p,factions[side].beast+"-tower");
+  await button(p,"closeSite");
+  console.log(factions[side].name+" bridge capture, income and timed watchtower construction passed.");
+}
+
+async function upgrades(p,side) {
+  const {name,support}=factions[side];
+  await newBattle(p,side);
+  await startSaving(p);
+  await save(p,UPGRADES.weapon.costs[0]+ROSTER[support].cost);
+  await key(p,"u");
+  await buy(p,"weapon",1);
+  await key(p,"5");
+  await training(p,null,support);
+  await advance(p,3);
+  await training(p,null,support);
+  assert.match(await text(p,"upgrades"),/Melee [45]s/);
+  const research=await p.locator("#upgrades").evaluate(el=>parseFloat(el.style.getPropertyValue("--done")));
+  const trainingProgress=await p.locator("#"+support+" .meter span").evaluate(el=>new DOMMatrix(el.style.transform).a);
+  assert.ok(research>40 && research<45);
+  assert.ok(Math.abs(trainingProgress-research/100)<.01);
+  await button(p,"upgrades");
+  await checkBusy(p,"weapon");
+  await shot(p,support+"-parallel");
+  await advance(p,4.2);
+  await training(p,null);
+  assert.equal(await p.locator("#upgrades").getAttribute("data-job"),"idle");
+  await save(p,UPGRADES.armor.costs[0]);
+  await key(p,"u");
+  assert.equal(await p.locator('[data-row="weapon"] strong').innerText(),"Melee II");
+  assert.equal(await p.locator('[data-row="weapon"] .full').count(),1);
+  await buy(p,"armor",1);
+  await advance(p,7.2);
+  await button(p,"upgrades");
+  assert.equal(await p.locator(".levels .full").count(),2);
+  assert.equal(await p.locator('[data-row="armor"] strong').innerText(),"Armor II");
+  await key(p,"Escape");
+  assert.ok(await p.locator("#menu").isHidden());
+
+  await newBattle(p,side);
+  await startSaving(p);
+  for(const [i,label] of ["Spark arrows","Acid arrows"].entries()) {
+    await save(p,UPGRADES.arrow.costs[i]);
+    await button(p,"upgrades");
+    assert.equal(await p.locator('[data-row="arrow"] strong').innerText(),label);
+    await buy(p,"arrow",i+1);
+    await advance(p,UPGRADES.arrow.times[i]+.2);
+    assert.equal(await text(p,"toast"),label+" equipped!");
+    assert.equal(await p.locator("#upgrades").getAttribute("data-job"),"idle");
+  }
+  await button(p,"upgrades");
+  assert.equal(await p.locator('[data-row="arrow"] .full').count(),2);
+  assert.equal(await p.locator('[data-row="weapon"] .full').count(),0);
+  assert.ok(await p.locator("#upgrade-arrow").isDisabled());
+  await shot(p,support+"-acid");
+  await button(p,"forgeBack");
+  await save(p,ROSTER.bow.cost);
+  await button(p,"bow");
+  await training(p,null,"bow");
+  console.log(name+" armor, melee, both arrow tiers and parallel training passed.");
+}
+
+async function orders(p,side) {
+  await newBattle(p,side);
+  await startSaving(p);
+  const queue=["sword","pike","horse","bow"];
+  await save(p,queue.reduce((sum,type)=>sum+ROSTER[type].cost,0));
+  for(let i=1;i<=4;i++) await key(p,String(i));
+  await training(p,1,...queue);
+  await shot(p,factions[side].support+"-queue");
+  for(const [i,id] of queue.entries()) {
+    await advance(p,ROSTER[id].build+(i===0 ? .2 : 0));
+    await training(p,null,...queue.slice(i+1));
+  }
+  assert.ok(Number(await text(p,"squadCount"))>=4);
+  await key(p,"a");
+  await key(p,"h");
+  assert.match(await text(p,"toast"),/holding position/i);
+  await key(p,"f");
+  assert.equal(await p.locator("#hold.active").count(),0);
+  await key(p,"q");
+  assert.match(await text(p,"aim"),/meteor/i);
+  await p.mouse.click(683,350);
+  await advance(p,.2);
+  assert.match(await p.locator("#meteor span").innerText(),/^\d+$/);
+  await key(p,"e");
+  assert.match(await text(p,"aim"),/heal/i);
+  await key(p,"Escape");
+  assert.ok(await p.locator("#aim").isHidden());
+  console.log(factions[side].name+" recruitment queue and order shortcuts passed.");
+}
+
+// Only the friendly swords are in sight at the start. Measure the spacing
+// of their marker and the friendly castle bar on the rendered overlay.
+async function friendlySpan(p,side) {
+  return p.locator("#field").evaluate((canvas,team)=>{
+    const {width,height}=canvas;
+    const pixels=canvas.getContext("2d").getImageData(0,0,width,height).data;
+    const [r,g,b]=team?[255,93,159]:[53,239,206];
+    let top=height,bottom=-1;
+    for(let i=0;i<pixels.length;i+=4) {
+      if(pixels[i]!==r || pixels[i+1]!==g || pixels[i+2]!==b) continue;
+      const y=Math.floor(i/(4*width));
+      top=Math.min(top,y);
+      bottom=Math.max(bottom,y);
+    }
+    return bottom-top;
+  },side);
+}
+
+async function touch(p,side) {
+  const {name,support,beast}=factions[side];
+  await newBattle(p,side,true);
+  const session=await p.context().newCDPSession(p);
+  const gesture=(type,touchPoints=[])=>session.send("Input.dispatchTouchEvent",{type,touchPoints});
+  const card=await p.locator("#"+support).boundingBox();
+  await gesture("touchStart",[{x:card.x+card.width/2,y:card.y+card.height/2,id:1}]);
+  const hint=side?/Sporeling.*spores/i:/Toad sage.*heals/i;
+  await p.locator("#toast.show").filter({hasText:hint}).waitFor();
+  await gesture("touchEnd");
+  await training(p,1);
+  assert.equal(await amount(p),180);
+  await shot(p,support+"-inspect");
+
+  const before=await friendlySpan(p,side);
+  assert.ok(before>50,"Friendly keep and starting squad are both visible");
+  const y=side?192:520;
+  const fingers=d=>[{x:195-d,y,id:1},{x:195+d,y,id:2}];
+  await gesture("touchStart",fingers(45));
+  for(const d of [46,54,67,80,95,109]) await gesture("touchMove",fingers(d));
+  await gesture("touchEnd");
+  await advance(p,.4);
+  const after=await friendlySpan(p,side);
+  assert.ok(after>before*1.5,"Pinch expands the friendly side ("+before+" to "+after+")");
+  assert.equal(await text(p,"clock"),"00:00");
+  await shot(p,beast+"-pinch");
+  await session.detach();
+  console.log(name+" touch inspection and pinch zoom passed.");
+  await flyingBeast(p,side,true);
+}
+
+try {
+  const desktop=await open();
+  for (const side of [0,1]) {
+    await flyingBeast(desktop,side);
+    await claimTower(desktop,side);
+    await upgrades(desktop,side);
+    await orders(desktop,side);
+  }
+  await desktop.close();
+  const phone=await open(true);
+  for (const side of [0,1]) await touch(phone,side);
+  await phone.close();
+  assert.deepEqual(errors,[]);
+} catch(error) {
+  const p=browser.contexts().at(-1)?.pages().at(-1);
+  if(p) await shot(p,"upgrade-failure");
+  if(errors.length) console.error(errors.slice(0,3));
+  throw error;
+} finally {
+  await browser.close();
+}
