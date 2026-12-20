@@ -6,7 +6,7 @@ An original Three.js strategy game set at a forest rave. Destroy the rival castl
 
 Choose **Play a friend** on the opening screen to bring your map and faction into the QR lobby. The host picks the map. Each player picks their own faction, including mirror matches. A QR invite opens the join screen directly. Backing out returns you to your previous choices.
 
-[Play V2](https://tylerganter.com/blog/assets/bloom-vs-gloam-v2.html) · [Play V1](https://tylerganter.com/blog/assets/bloom-vs-gloam-v1.html) · [Version history and rollback](RELEASES.md). The early experiments under `design/` use the V1 engine.
+[Version history and rollback](RELEASES.md) · [V2 archive](archives/bloom-vs-gloam-v2.html) · [V1 archive](archives/bloom-vs-gloam-v1.html). Download an archived HTML file and open it locally for solo play. The early experiments under `design/` use the V1 engine.
 
 ## Armies and maps
 

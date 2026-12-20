@@ -1,12 +1,9 @@
 <div class="bloom-links">
 <a class="bloom-play" href="{{ '/assets/bloom-vs-gloam.html' | relative_url }}"><svg aria-hidden="true" width="19" height="20" viewBox="0 0 19 20"><path fill="currentColor" d="M2 2a1.5 1.5 0 0 1 2.3-1.3l13 8a1.5 1.5 0 0 1 0 2.6l-13 8A1.5 1.5 0 0 1 2 18Z"/></svg>Play the full game</a>
-<a class="bloom-v2" href="{{ '/assets/bloom-vs-gloam-v2.html' | relative_url }}">Play V2</a>
-<a class="bloom-classic" href="{{ '/assets/bloom-vs-gloam-v1.html' | relative_url }}">Play V1</a>
 </div>
 
 <style>
   .bloom-links { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem 1rem; margin: 1rem 0 1.3rem; }
-  a.bloom-v2, a.bloom-classic { display: inline-flex; align-items: center; min-height: 44px; font-size: .94rem; }
   a.bloom-play, a.bloom-play:hover, a.bloom-play:visited {
     display: inline-flex; align-items: center; justify-content: center; gap: .55em;
     min-height: 48px; padding: 0 1.25em; background: #fff273; color: #1d0b38;

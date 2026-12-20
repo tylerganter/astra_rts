@@ -16,7 +16,7 @@ To restore V3.0.2 and its embedded game, check for later edits and restore both 
 
 ## V3 · Four armies and three maps
 
-[Play V3](https://tylerganter.com/blog/assets/bloom-vs-gloam.html) · [Play V2](https://tylerganter.com/blog/assets/bloom-vs-gloam-v2.html) · [Play V1](https://tylerganter.com/blog/assets/bloom-vs-gloam-v1.html) · [Blog post](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/)
+[Play V3](https://tylerganter.com/blog/assets/bloom-vs-gloam.html) · [V2 archive](archives/bloom-vs-gloam-v2.html) · [V1 archive](archives/bloom-vs-gloam-v1.html) · [Blog post](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/)
 
 In V3.0.x, choose **Map & faction** before the first order, or **Settings → New battle** later. Bloom, Gloam, Tide and Cinder each have six units and four signature powers. All six sites open neutral, including the nearest grove. Search the amber mushrooms for two hidden groves. Armor leaves archers at 158 HP. See the [field guide](README.md) and [scouting results](BALANCE.md).
 
@@ -28,49 +28,20 @@ In V3.0.x, choose **Map & faction** before the first order, or **Settings → Ne
 
 V3.0.1 rotates clearings on Prism Crossing and Split Falls, adjusts the four armies, and fits the setup screen into small blog embeds. V3.0.2 adds a first-capture hint for solo players, changes Normal and Hard patrol routes and timing, and gives Cinder hammer strikes their own stun feedback. The published V3.0.2 HTML has SHA-256 `c23bea3943bb4d35d163cf56465e54ae6778847b023bbc3593eec06f5888cdfc`.
 
-The blog serves a single HTML game file. The local `index.html` uses the LAN server. For V3 duels both players should load the same build and make a new invite. The host sets the map and both players can pick their own faction, including a mirror match. V3 uses protocol 8.
+The blog serves a single HTML game file. The local `index.html` uses the LAN server. For V3 duels both players should load the same build and make a new invite. The host sets the map and both players can pick their own faction, including a mirror match. V3.0 and V3.1 use protocol 8.
 
-## V2 rollback point
+## V1 and V2 archives
 
-The local tag `v2` points to `58d0a7b933908812c082baba2df814e40fb2ba0c` (V2.0.1). Blog commit `7dfd38e7ebd3ae8270cee4fc41da5951368a5e22` preserved a byte-for-byte copy of the prior public game at `assets/bloom-vs-gloam-v2.html`. Both archives stay outside the build targets.
+The blog hosts only the latest game. Download the standalone [V2](archives/bloom-vs-gloam-v2.html) or [V1](archives/bloom-vs-gloam-v1.html) file and open it in a browser for solo play. Each file matches the web build in its source tag. Both are outside the blog and build directories.
 
-To restore V2 on the blog, check for edits to the game and post first. If the post has changed since V3, restore just the game file and update the play links separately. For a smaller rollback to either V3 patch, use its blog commit from the table and restore only the game file.
+| Source tag | Source commit | Blog commit on main |
+| --- | --- | --- |
+| v2 / v2.0.1 | `58d0a7b933908812c082baba2df814e40fb2ba0c` | `dcb5f5d5575a896aa12479bc9662f44dc91a88e9` |
+| v1 | `5467e7026c1f6761162b277d8fc2c64961bc1021` | `34edd6b947598085423da655c77945ab35317abb` |
 
-```sh
-cd ~/code/tylerganter/blog
-git status --short
-git restore --source=dcb5f5d5575a896aa12479bc9662f44dc91a88e9 -- assets/bloom-vs-gloam.html _posts/2026-12-19-a-few-prompts-and-an-rts.md
-cmp assets/bloom-vs-gloam.html assets/bloom-vs-gloam-v2.html
-bundle exec jekyll build
-git commit -m "Restore Bloom vs Gloam V2" -- assets/bloom-vs-gloam.html _posts/2026-12-19-a-few-prompts-and-an-rts.md
-git push origin main
-```
+V1 web SHA-256 is `a51af22a75fe5f038bbfd54fc8a569990f6850e2eae6bfbb1a55e17155d72b23`. The local LAN build uses a different transport and has a different hash.
 
-## V1 rollback point
-
-[Play V1](https://tylerganter.com/blog/assets/bloom-vs-gloam-v1.html) · [Play the current game](https://tylerganter.com/blog/assets/bloom-vs-gloam.html)
-
-- The local game repository tag `v1` points to `5467e7026c1f6761162b277d8fc2c64961bc1021`. This is the original source, art, tests and both built editions.
-- Blog commit `34edd6b947598085423da655c77945ab35317abb` is the last published version before this work. Commit `17cb13161594eba11265ebe54cf2e1ca8a49abc5` preserves an identical copy as `assets/bloom-vs-gloam-v1.html`. The build script never writes to the archive.
-- V1 web SHA-256 is `a51af22a75fe5f038bbfd54fc8a569990f6850e2eae6bfbb1a55e17155d72b23`. The offline/LAN build has a different transport and hash.
-
-To compare the original code without disturbing local edits, run this from the game repository.
-
-```sh
-git worktree add --detach ../bfme-game-v1 v1
-```
-
-To put V1 back on the blog, first check the blog tree for changes. These commands restore the game and the short post from the archived version. They leave the rest of the site and its history intact. If the post has been edited since the V2 release, restore only the asset and adjust its version link separately.
-
-```sh
-cd ~/code/tylerganter/blog
-git status --short
-git restore --source=17cb13161594eba11265ebe54cf2e1ca8a49abc5 -- assets/bloom-vs-gloam.html _posts/2026-12-19-a-few-prompts-and-an-rts.md
-cmp assets/bloom-vs-gloam.html assets/bloom-vs-gloam-v1.html
-bundle exec jekyll build
-git commit -m "Restore Bloom vs Gloam V1" -- assets/bloom-vs-gloam.html _posts/2026-12-19-a-few-prompts-and-an-rts.md
-git push origin main
-```
+To inspect a previous release without disturbing working files, run `git worktree add --detach ../astra-rts-v1 v1` in the game repository. To roll the blog back, check for local edits in the blog repository, then restore just the game with the relevant blog commit. For example, `git restore --source=dcb5f5d -- assets/bloom-vs-gloam.html` restores V2.0.1 and keeps the current post with a single play button. Check the file against the archive, build with Jekyll and test before committing.
 
 ## V2.0.0
 
@@ -78,7 +49,7 @@ Local tag `v2.0.0` points to `5f9dfa9ac9b80b1f18fa4cc80a577698cafd7dc1` and corr
 
 Two bridge flags and two gold groves fund the battle. Fighting unlocks four permanent choices per match. Attacking squads gain a siege bonus each tier. The old automatic Eclipse damage rule is retired. Total Eclipse is now a Gloam power that temporarily suppresses defensive fire.
 
-The normal play link, blog embed and QR invitations use the current game. V1 remains separately playable. Both players should load the same version before making a fresh room. V2 uses duel protocol 6. A V1 invite opens the V1 page.
+V2 used duel protocol 6. For friend matches, both players should load the current game and create a fresh room.
 
 ## V2.0.1
 

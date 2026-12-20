@@ -27,22 +27,6 @@ try {
     assert.equal(post.status(),200);
     assert.equal(await p.locator("h1.post-title").innerText(),"A Few Prompts and an RTS");
     const play=p.locator("a.bloom-play");
-    const archive=origin+"/blog/assets/bloom-vs-gloam-v1.html";
-    assert.equal(await p.locator("a.bloom-classic").evaluate(el=>el.href),archive);
-    const v1=await p.context().newPage();
-    assert.equal((await v1.goto(archive)).status(),200);
-    await v1.locator("#sword").waitFor();
-    assert.equal(await v1.locator("#powers").count(),0);
-    assert.equal(await v1.locator("#income").innerText(),"+6/s");
-    await v1.close();
-    const previous=origin+"/blog/assets/bloom-vs-gloam-v2.html";
-    assert.equal(await p.locator("a.bloom-v2").evaluate(el=>el.href),previous);
-    const v2=await p.context().newPage();
-    assert.equal((await v2.goto(previous)).status(),200);
-    await v2.locator("#sword").waitFor();
-    assert.equal(await v2.locator("#powers").count(),1);
-    assert.equal(await v2.locator("#income").innerText(),"+8/s");
-    await v2.close();
     await p.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
     assert.deepEqual(await play.evaluate(el=>[el.href,el.innerText.trim(),getComputedStyle(el).backgroundColor,
       el.getBoundingClientRect().height>=44]),[game,"Play the full game","rgb(255, 242, 115)",true]);
@@ -163,7 +147,7 @@ try {
       await p.locator("#"+ally+".training").waitFor();
     }
     await context.close();
-    console.log(width+"px published preview, both links, archives, original screenshot, castle selection, bilingual settings, Luce, training, refund and all four rosters across three maps passed.");
+    console.log(width+"px published preview, both links, original screenshot, castle selection, bilingual settings, Luce, training, refund and all four rosters across three maps passed.");
   }
   assert.deepEqual(errors,[]);
 } finally {await b.close()}

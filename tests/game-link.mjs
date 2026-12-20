@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 export async function checkPreview(page,game,width,label) {
   const preview=page.locator("a.bloom-preview"),shot=preview.locator("img");
   assert.equal(await page.locator("iframe").count(),0);
+  assert.equal(await page.locator('a[href*="bloom-vs-gloam-v"]').count(),0,"The blog should only offer the current game");
   assert.equal(await preview.evaluate(el=>el.href),game);
   const image=new URL("images/bloom-vs-gloam-battle.webp",game).href;
   await preview.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
