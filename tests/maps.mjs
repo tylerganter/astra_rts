@@ -52,13 +52,15 @@ try {
     const choose=selector=>page.locator(selector)[touch?"tap":"click"]();
     const tested=new Set();
     for(const board of MAPS.flatMap(m=>Array(mapLayouts(m)).fill(m))) {
-      const faction=[0,3,2][board.id];
+      const faction=[0,3,2,1,0,3][board.id];
       if(!tested.has(board.id)) {
         if(tested.size) {
           await choose("#pause");
           await choose("#new");
         }
         await choose('#realms [data-faction="'+faction+'"]');
+        if(!await page.locator('[data-map="'+board.id+'"]').count())
+          await choose('#mapSizes [data-scale="'+board.scale+'"]');
         await choose('#mapChoices [data-map="'+board.id+'"]');
         assert.equal(await page.textContent("#mapInfo"),lang==="it"?board.descriptionIt:board.description,board.slug);
         await choose("#start");
@@ -74,16 +76,22 @@ try {
         const {w,b,overlay:o}=game;
         document.querySelector("#toast").classList.remove("show");
         game.draw(0);
-        const points=anchors.map(xyz=>w.screen(...xyz).map(Math.round));
-        const picks=points.map(pt=>b.towers.indexOf(o.pick(...pt,touch).site));
+        const {cx,cz}=w;
+        const picks=anchors.map((xyz,i)=>{
+          const s=b.towers[i];
+          if(b.map.scale>1) { w.focus(s.x,s.z);game.draw(0); }
+          const pt=w.screen(...xyz).map(Math.round);
+          return b.towers.indexOf(o.pick(...pt,touch).site);
+        });
+        w.focus(cx,cz);game.draw(0);
         return {identity:[b.map.id,w.terrain.id,w.terrain.layout,w.factions[b.player]],picks,
           visible:o.postMarks.length,neutral:b.towers.every(s=>s.side===null),
-          mini:!o.map.offsetWidth || o.backdrop===w.map};
+          mini:o.map.offsetWidth?o.backdrop===w.map:b.map.scale===1};
       },{anchors,touch});
       assert.deepEqual(initial.identity,[map.id,map.id,map.layout,faction],tag);
       assert.ok(initial.neutral && initial.mini,tag);
-      assert.equal(initial.visible,4,tag);
-      assert.deepEqual(initial.picks,[0,1,2,3,-1,-1],tag);
+      assert.equal(initial.visible,map.sites.filter(s=>!s.hidden).length,tag);
+      assert.deepEqual(initial.picks,map.sites.map((s,i)=>s.hidden?-1:i),tag);
       await page.evaluate(async()=>{
         const art=getComputedStyle(document.querySelector("#cards .portrait")).backgroundImage;
         const src=art.match(/^url\("([^"]+)"\)$/)?.[1];
@@ -95,12 +103,14 @@ try {
       });
       await page.screenshot({path:out+"/"+tag+".png"});
       if(map.slug==="isle") await checkDial(page,tag);
-      for(const index of [4,5]) {
+      for(const index of map.sites.keys()) {
+        if(!map.sites[index].hidden) continue;
         const found=await page.evaluate(({anchors,touch,points,index})=>{
           const {w,b,overlay:o}=game;
           const site=b.towers[index];
           b.pvp=true;
-          if(index===4) {
+          if(b.map.scale>1) w.focus(site.x,site.z);
+          if(index===b.towers.findIndex(s=>s.hidden)) {
             b.earn(b.player,points);
             b.learn(b.player,"scout");
             game.all();
@@ -115,11 +125,13 @@ try {
           const pt=w.screen(...anchors[index]).map(Math.round);
           const ready=b.knownSite(site) && b.siteVisible(b.player,site) && w.pickPost(...pt,touch)===index;
           const all=b.towers.map((s,i)=>{
+            if(b.map.scale>1) {w.focus(s.x,s.z);game.draw(0)}
             const [x,y]=w.screen(...anchors[i]);
             const clear=(x,y)=>document.elementFromPoint(x,y)===o.canvas && o.pick(x,y,touch).site===s;
             const pin=o.siteMarks.find(m=>m.site===s);
             return !b.knownSite(s) || clear(x,y) || clear(...w.screen(s.x,s.z,.25)) || !!pin && clear(pin.x,pin.y);
           });
+          if(b.map.scale>1) w.focus(site.x,site.z);
           b.zones.length=0;
           const sample=()=>{
             game.draw(0);
@@ -129,7 +141,9 @@ try {
             // elsewhere can differ slightly between GPU and CPU rasterization.
             const pixels=(el,x,y,r)=>el.getContext("2d").getImageData(x-r,y-r,2*r,2*r).data.join();
             const mask=pixels(o.canvas,mark.x,mark.y,Math.ceil(mark.r+2));
-            const mini=o.map.offsetWidth?pixels(o.map,204+site.x*408/56,135+site.z*270/38,20):null;
+            const a=site.x*408/(56*b.map.scale),d=site.z*270/(38*b.map.scale);
+            const pos=w.portrait && b.map.scale>1?[135+d,204-a]:[204+a,135+d];
+            const mini=o.map.offsetWidth?pixels(o.map,...pos,20):null;
             return {mask,mini};
           };
           game.draw(0);
@@ -142,7 +156,7 @@ try {
             press:mark && [mark.x,mark.y].map(Math.round)};
         },{anchors,touch,points:POWER_TIERS[0],index});
         if(!found.ready || !found.all.every(Boolean) || !found.remembered || !found.private) errors.push([tag,found]);
-        if(index===5) await page.screenshot({path:out+"/"+tag+"-memory.png"});
+        if(index===map.sites.length-1) await page.screenshot({path:out+"/"+tag+"-memory.png"});
         if(found.press) {
           if(touch) await page.touchscreen.tap(...found.press);
           else await page.mouse.click(...found.press);
@@ -169,4 +183,4 @@ try {
   }
 } finally { await browser.close() }
 assert.deepEqual(errors,[]);
-console.log("Map changes, six neutral sites, private scouting, minimap and orders passed on",sizes.length,"layouts.");
+console.log(MAPS.length,"maps, neutral sites, private scouting, minimap and orders passed on",sizes.length,"screen sizes.");

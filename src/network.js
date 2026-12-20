@@ -7,7 +7,7 @@ import {showEvent, showShot, showZone} from "./visibility.js";
 
 // Increment when a snapshot or order becomes incompatible. Public peer IDs
 // and same-tab invite channels also carry this version before a seat is taken.
-export const DUEL_VERSION=8;
+export const DUEL_VERSION=9;
 export const versionError="These games use different versions. Refresh both games and create a new invite.";
 export const versionMessage=()=>t(versionError,"Le versioni del gioco sono diverse. Ricaricate entrambe le pagine e create un nuovo invito.");
 export const validMap=id=>Number.isInteger(id) && id>=0 && id<MAPS.length;
@@ -53,8 +53,9 @@ export async function probeServer() {
   finally { clearTimeout(timeout); }
 }
 
-export const validRally=(x,z)=>Number.isFinite(x) && Number.isFinite(z)
-  && Math.abs(x)<=26 && Math.abs(z)<=15;
+// Validate against the room's map, never a size supplied by a command.
+export const validRally=(x,z,map=0)=>validMap(map) && Number.isFinite(x) && Number.isFinite(z)
+  && Math.abs(x)<=26*MAPS[map].scale && Math.abs(z)<=MAPS[map].maxZ;
 
 const spellNames=Object.keys(MAGIC);
 const spellSchools=REALMS.map((_,faction)=>powerChoices(faction).flat());
@@ -82,7 +83,7 @@ function validPowers(f,side) {
     f.spells.every((cd,i)=>timer(cd) && cd<=MAGIC[spellNames[i]].cd && (cd===0 || f.powers.includes(spellNames[i]))) &&
     Array.isArray(f.zones) && f.zones.length<=POWER_TIERS.length*2 &&
     f.zones.every(row=>Array.isArray(row) && row.length===6 && validZone(row[0],row[1],side,f) &&
-      validRally(row[2],row[3]) && timer(row[4]) && timer(row[5]) && row[5]>row[4]);
+      validRally(row[2],row[3],f.map) && timer(row[4]) && timer(row[5]) && row[5]>row[4]);
 }
 function validEvent(e,side,f) {
   if (typeof e?.kind!=="string" || !Number.isFinite(e.x) || !Number.isFinite(e.z) ||
@@ -94,7 +95,7 @@ function validEvent(e,side,f) {
   if (["capture","lost","build","built","discover"].includes(e.kind))
     return validSeat(e.side) && (e.kind!=="discover" || side===undefined || side===e.side)
       && mapFor(f.map,f.layout).sites.some(s=>s.x===e.x && s.z===e.z);
-  if (e.kind==="power") return validZone(e.name,e.side,side,f) && validRally(e.x,e.z);
+  if (e.kind==="power") return validZone(e.name,e.side,side,f) && validRally(e.x,e.z,f.map);
   if (e.kind!=="unlock" && e.kind!=="learn") return true;
   return (side===undefined || e.side===side) && Number.isInteger(e.tier) && e.tier>=1 &&
     e.tier<=POWER_TIERS.length && (e.kind==="unlock" || f.powers[e.tier-1]===e.name);
@@ -134,7 +135,7 @@ export function validState(f,side,battle,rematch=false) {
     && f.units.every((row,i)=>validUnit(row,f.factions) && (!i || row[0]>f.units[i-1][0]))
     && Array.isArray(f.upgrades) && f.upgrades.length===4 && f.upgrades.every(rank)
     && validProject(f.research)
-    && (f.rally===null || Array.isArray(f.rally) && f.rally.length===2 && validRally(...f.rally))
+    && (f.rally===null || Array.isArray(f.rally) && f.rally.length===2 && validRally(...f.rally,f.map))
     && Array.isArray(f.queue) && f.queue.length<=MAX_SQUADS
     && f.queue.every((row,i)=>Array.isArray(row) && row.length===3 && typeof row[0]==="string"
       && (side===undefined || rosterFor(f.factions[side]).includes(row[0]))
@@ -155,7 +156,7 @@ export function perform(b,side,action,view=null) {
     if (action.side!==undefined && action.side!==side) return false;
     if (kind==="rally") {
       if (point===null) return b.setRally(side,null);
-      if (!validRally(point?.x,point?.z)) return false;
+      if (!validRally(point?.x,point?.z,b.mapId)) return false;
       return b.setRally(side,{x:point.x,z:point.z});
     }
     // An index may point to a different squad by the time a tap arrives.
@@ -169,7 +170,7 @@ export function perform(b,side,action,view=null) {
   if (kind==="learn" || kind==="cast") {
     if (!spellNames.includes(name) || (action.side!==undefined && action.side!==side)) return false;
     if (kind==="learn") return b.learn(side,name);
-    if (!validRally(point?.x,point?.z)) return false;
+    if (!validRally(point?.x,point?.z,b.mapId)) return false;
     return b.cast(name,{x:point.x,z:point.z},side);
   }
   if (kind!=="order" || !Array.isArray(ids) || !ids.length || ids.length>MAX_SQUADS) return;

@@ -544,3 +544,31 @@ html:lang(it) #preferences .action:not(#resume) {padding-inline:3px;gap:.3em}
 @media(max-width:455px) and (min-aspect-ratio:10/11) and (max-height:499px) {
   #toast.opening {left:0;right:0;top:calc(var(--top) + var(--circle) + 54px);max-width:92%}
 }
+
+/* Large maps need an overview even when the phone turns lengthwise.
+   The canvas, camera frame and hit targets all turn with the board. */
+.largeMap #survey {display:flex}
+.largeMap #mini {cursor:grab}
+.largeMap #mini:active {cursor:grabbing}
+.largeMap #homeView::after {
+  content:"";position:absolute;right:-6px;bottom:-4px;width:41%;height:41%;
+  background:var(--accent);border:2px solid var(--ink);border-radius:50%;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%231d0b38' d='M2 4h3v3h2V4h3v7h4V4h3v3h2V4h3v7l-1 1v9h-7v-5a2 2 0 00-4 0v5H3v-9l-1-1z'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:50% 45%;background-size:76%
+}
+@media(max-aspect-ratio:10/11),(max-width:600px) and (min-height:500px) {
+  .largeMap #survey {bottom:calc(var(--bottom) + var(--cardH) + var(--orb) + 20px)}
+  .largeMap #atlas {width:clamp(62px,min(19vw,12vh),128px);aspect-ratio:270/408;padding:3px;border-radius:12px}
+  .largeMap #zoom {display:none}
+  .largeMap.red #toast.opening {bottom:calc(var(--bottom) + var(--cardH) + var(--orb) + 24px);
+    left:auto;right:var(--right);transform:none;max-width:68%}
+}
+@media(max-width:586px) and (min-aspect-ratio:10/11) and (max-height:499px) {
+  .largeMap #survey {bottom:calc(var(--bottom) + var(--cardH) + 49px)}
+  .largeMap #atlas {width:clamp(75px,16vw,90px);padding:2px;border-radius:10px}
+}
+/* The crest is a navigation control on the larger battlefields. */
+@media(max-width:370px) {
+  .largeMap #resources {left:calc(var(--left) + var(--circle)*.47);padding-left:calc(var(--circle)*.79)}
+  .largeMap #homeView {display:block}
+}

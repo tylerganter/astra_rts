@@ -1,6 +1,7 @@
 import {powerKey,openPowers} from "./power-ui.js";
 import {t} from "./i18n.js";
 import {clamp} from "./battle.js";
+import {projection} from "./atlas.js";
 
 export function controls(game) {
   const {w,overlay}=game;
@@ -28,18 +29,35 @@ export function controls(game) {
     w.cx+=before.x-after.x;w.cz+=before.z-after.z;
     w.cameraUpdate();
   }
+  function pan(x,y,dx,dy) {
+    const a=w.at(x-dx,y-dy), b=w.at(x,y);
+    w.focus(w.cx+a.x-b.x,w.cz+a.z-b.z);
+  }
+  function home() {
+    if(blocked()) return;
+    game.lastTap=null;
+    game.cursor=overlay.pointer=null;
+    w.focus(game.b.keeps[game.b.player].x,0,1);
+  }
+  document.querySelector("#homeView").onclick=home;
   document.querySelector("#in").onclick=()=>zoom(1.32);
   document.querySelector("#out").onclick=()=>zoom(1/1.32);
   const mini=overlay.map;
   function focusMap(e) {
+    if(blocked()) return;
     const r=mini.getBoundingClientRect();
-    w.cx=((e.clientX-r.left)/r.width-.5)*56;
-    w.cz=((e.clientY-r.top)/r.height-.5)*38;
-    w.zoom=Math.max(1.62,w.zoom);w.cameraUpdate();
+    const [x,z]=projection(w).ground((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
+    game.lastTap=null;
+    game.cursor=overlay.pointer=null;
+    w.focus(x,z,w.terrain.scale>1?w.zoom:Math.max(1.62,w.zoom));
   }
-  mini.onpointerdown=e=>{mini.setPointerCapture(e.pointerId);focusMap(e)};
+  mini.oncontextmenu=e=>e.preventDefault();
+  mini.onpointerdown=e=>{
+    if(blocked() || pointers.size) return;
+    mini.setPointerCapture(e.pointerId);focusMap(e);
+  };
   mini.onpointermove=e=>{if(mini.hasPointerCapture(e.pointerId)) focusMap(e)};
-  mini.ondblclick=()=>zoom(.2);
+  mini.ondblclick=()=>{if(!blocked() && w.terrain.scale===1) zoom(.2)};
   canvas.oncontextmenu=e=>e.preventDefault();
   canvas.onpointerleave=()=>{overlay.pointer=null};
   canvas.onwheel=e=>{
@@ -98,7 +116,9 @@ export function controls(game) {
     if(pointers.size===2){
       const [a,b]=pointers.values();
       const d=gap();
-      if(pinch>0) zoom(d/pinch,(a.x+b.x)/2,(a.y+b.y)/2);
+      const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+      if(w.terrain.scale>1) pan(mx,my,(x-last.x)/2,(y-last.y)/2);
+      if(pinch>0) zoom(d/pinch,mx,my);
       pinch=d;
       return;
     }
@@ -106,12 +126,11 @@ export function controls(game) {
     if(!drag && Math.hypot(x-start.x,y-start.y)>(start.touch?10:5)) {
       clearTimeout(longPress);
       game.lastTap=null;
-      drag=start.canSend?"send":start.pan?"pan":"box";
+      drag=start.canSend?"send":start.pan || (start.button===2 && w.terrain.scale>1)?"pan":"box";
     }
     if(drag==="send") game.gesture=game.previewOrder(x,y,start);
     else if(drag==="pan") {
-      const p=w.at(x,y),q=w.at(last.x,last.y);
-      w.cx+=q.x-p.x;w.cz+=q.z-p.z;w.cameraUpdate();
+      pan(x,y,x-last.x,y-last.y);
     } else if(drag==="box") game.box=[start.x,start.y,x-start.x,y-start.y];
   };
   canvas.onpointerup=e=>{
@@ -153,6 +172,7 @@ export function controls(game) {
   window.addEventListener("keydown",e=>{
     if(e.ctrlKey||e.metaKey||e.altKey||game.menu.open || e.repeat || game.blocked) return;
     if(e.code==="Space") {e.preventDefault();game.pause();return}
+    if(e.code==="Home") {e.preventDefault();home();return}
     if(e.code==="Escape") {
       if(game.site.index!==null) game.site.close();
       else if(game.aim) game.setAim(null);
@@ -177,7 +197,7 @@ export function controls(game) {
     if(blocked()) {if(start || overlay.pointer) cancelGesture();return}
     const dx=keys.has("ArrowRight")-keys.has("ArrowLeft"),dy=keys.has("ArrowDown")-keys.has("ArrowUp");
     if(dx||dy) {
-      const speed=dt*14/w.zoom;
+      const speed=dt*(w.terrain.scale>1?32:14)/w.zoom;
       w.cx+=(w.portrait?-dy:dx)*speed;w.cz+=(w.portrait?dx:dy)*speed;
       w.cameraUpdate();
     }

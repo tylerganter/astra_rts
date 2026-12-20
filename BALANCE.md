@@ -1,5 +1,24 @@
 # Battle balance and controls
 
+## V3.2
+
+Firefly Fen, Amber Crown and Starfall Rift each have four times the playable area and eight neutral sites. The opening sword squad can claim its nearby grove in 5–6 seconds. A direct march to the undefended enemy walls takes about 28–32 seconds. Normal and Hard recruit local defenders when patrols are too far away to help.
+
+The territory test ran 864 scripted matches at 30 Hz across nine plans and two difficulties. Each plan faced each difficulty 48 times across three maps, both grove layouts, both seats and four player factions with rotating opponents and power choices. The six-minute cutoff applies only to the test.
+
+| Plan against Hard | Wins | Losses | Still playing at 6 min | Mean gold/s after minute one |
+| --- | ---: | ---: | ---: | ---: |
+| Take only the home grove | 0 | 38 | 10 | 7.9 |
+| Raid public sites | 20 | 8 | 20 | 12.7 |
+| Scout and raid | 42 | 0 | 6 | 15.4 |
+
+With the same recruitment cycle, searching amber clearings gave the raiders another 2.7 gold/s after the first minute. The scouts used only their own discoveries. These results describe the scripted strategies.
+
+```sh
+node --test tests/large-battle.test.js tests/maps.test.js tests/tactics-v3.test.js
+MAPS=3,4,5 LEVELS=1,2 npm run balance:territory
+```
+
 ## V3.0.2
 
 Both armies start with a single sword squad, 180 gold, and 6 gold per second. Six neutral objectives each pay 2 gold per second while held uncontested. Two bridge flags accept watchtowers. Two groves are marked on the map and two more can be discovered among the amber mushrooms. A raid cuts the site's income as soon as it is contested. Holding one extra site for a minute funds an archer squad with 20 gold left over.

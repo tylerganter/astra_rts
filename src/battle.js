@@ -127,7 +127,7 @@ export class Battle {
     this.winner=null;
     this.nextId=1;
     this.units=[];
-    this.keeps=[0,1].map(side=>({id:-(side+1),type:"keep",side,x:-direction(side)*KEEP_X,z:0,hp:KEEP_HP,max:KEEP_HP,cooldown:.2,hit:0}));
+    this.keeps=[0,1].map(side=>({id:-(side+1),type:"keep",side,x:-direction(side)*this.map.keepX,z:0,hp:KEEP_HP,max:KEEP_HP,cooldown:.2,hit:0}));
     this.towers=this.shrines=this.map.sites.map(site=>({...site,side:null,progress:0,
       discovered:[!site.hidden,!site.hidden],built:false,remaining:0,contested:false,cooldown:0}));
     this.gold=[180,180];
@@ -145,8 +145,9 @@ export class Battle {
     this.queues=[[],[]];
     this.rallies=[null,null];
     this.nextThink=0;
-    // Stagger the opening raids and how early each commander invests in tech.
-    this.nextWave=[40,33,32][difficulty];
+    // On long routes give the opening patrols time to claim a crossing
+    // before they join the first siege.
+    this.nextWave=(this.map.scale>1 ? [40,35,39] : [40,33,32])[difficulty];
     this.nextBuy=0;
     this.nextSpell=14;
     this.nextBeast=0;
@@ -167,7 +168,7 @@ export class Battle {
     this.wave=0;
     for (const side of [0,1]) {
       const sign=direction(side);
-      this.spawn(side,"sword",-14*sign,-.2*sign);
+      this.spawn(side,"sword",-sign*(14+(this.map.keepX-KEEP_X)),-.2*sign);
     }
   }
   roster(side) { return rosterFor(this.factions[side]); }
@@ -312,12 +313,15 @@ export class Battle {
     const army=this.army(side), sign=direction(side), k=this.recruited[side]++;
     // Unordered reinforcements stay in the courtyard. An explicit rally
     // can still send the next scout straight to a clearing or crossing.
+    // Move the entire courtyard with the gate. Its footprint, initial
+    // sword distance and the spacing of a fresh squad stay the same.
+    const offset=this.map.keepX-KEEP_X;
     const spots=[3.6,-3.6,0,3.6,-3.6,6.9,-6.9].map((z,i)=>this.nav.groundPoint(
-      -sign*(i<2?17.4:i<5?13.8:19.7),z*sign
+      -sign*(offset+(i<2?17.4:i<5?13.8:19.7)),z*sign
     )).filter(p=>!this.towers.some(s=>distance(p,s)<TOWER.radius+.7));
     const spot=this.rallies[side] ? this.nav.rallySpot(this.rallies[side],army,sign)
       : near(spots,null,(_,p)=>-Math.min(6,...army.map(u=>distance(u.order?.rally?u.order:u,p))));
-    const u=this.spawn(side,type,-sign*17.92,sign*(k%3-1)*1.15);
+    const u=this.spawn(side,type,-sign*(offset+17.92),sign*(k%3-1)*1.15);
     u.courtyard=!this.rallies[side];
     u.order={...spot,rally:true};
     this.event("spawn",u,{side});
@@ -333,13 +337,13 @@ export class Battle {
     this.started=true;
     const n=group.length, sign=direction(group[0].side);
     const airborne=group.every(u=>ROSTER[u.type].flying);
-    const center=point && (airborne ? onMap : this.nav.groundPoint)(point.x,point.z);
+    const center=point && (airborne ? this.nav.onMap : this.nav.groundPoint)(point.x,point.z);
     const lane=!airborne && center && this.nav.laneAt(center), onBridge=!!lane;
     const cols=onBridge?Math.min(2,n):Math.ceil(Math.sqrt(n));
     const rows=Math.ceil(n/cols);
     if (center && !onBridge) {
       // Shift the entire formation at the map boundary instead of piling up one rank.
-      const xmax=25.3-(rows-1)*1.575, zmax=15-(cols-1)*1.55;
+      const xmax=this.map.maxX-(rows-1)*1.575, zmax=this.map.maxZ-(cols-1)*1.55;
       center.x=clamp(center.x,-xmax,xmax);
       center.z=clamp(center.z,-zmax,zmax);
     }
@@ -369,7 +373,7 @@ export class Battle {
       const z=onBridge && n>1
         ? lane.z+dz*lane.half*1.7
         : center.z+dz*3.1;
-      u.order=(ROSTER[u.type].flying ? onMap : this.nav.groundPoint)(center.x+dx,z);
+      u.order=(ROSTER[u.type].flying ? this.nav.onMap : this.nav.groundPoint)(center.x+dx,z);
     });
   }
   earn(side,value) {
@@ -392,7 +396,7 @@ export class Battle {
   }
   cast(name,p,side=this.player) {
     if ((side!==0 && side!==1) || !this.powers[side].includes(name) ||
-        !Number.isFinite(p?.x) || !Number.isFinite(p.z) || Math.abs(p.x)>26 || Math.abs(p.z)>15 ||
+        !Number.isFinite(p?.x) || !Number.isFinite(p.z) || Math.abs(p.x)>26*this.map.scale || Math.abs(p.z)>this.map.maxZ ||
         this.cooldownsBySide[side][name]>0 || this.winner!==null) return false;
     const spec=MAGIC[name];
     this.started=true;
@@ -585,7 +589,7 @@ export class Battle {
     const radius=keep ? KEEP_FIRE_RANGE+this.upgrades[s.side].castle*BUFF.reach : ROSTER[source.type].reach;
     if (d>radius) return;
     const bearing=Math.atan2(u.z-source.z,u.x-source.x);
-    const project=ROSTER[u.type].flying ? onMap : this.nav.groundPoint;
+    const project=ROSTER[u.type].flying ? this.nav.onMap : this.nav.groundPoint;
     const exits=[];
     for (let i=0;i<12;i++) {
       const a=bearing+i*Math.PI/6;
@@ -726,7 +730,7 @@ export class Battle {
     if (!t || t.type==="keep") return;
     if (!this.visible(u.side,t)) {
       // Pursue the last sighting, never a live reference to a hidden opponent.
-      const project=ROSTER[u.type].flying ? onMap : this.nav.groundPoint;
+      const project=ROSTER[u.type].flying ? this.nav.onMap : this.nav.groundPoint;
       u.order=Number.isFinite(u.order.x) ? project(u.order.x,u.order.z) : null;
       u.target=null;
     } else if (!t.hp || !this.canHit(u,t)) {
@@ -1004,7 +1008,11 @@ export class Battle {
         else if (!underAttack && total>=(upgrades.castle?3:garrison) && !(fliers && archers<2)) return;
       }
     }
-    const emergency=level===2 && underAttack && units.length<2;
+    // Raiders several bridges away can't reach the gate in time to defend it.
+    const large=this.map.scale>1;
+    const emergency=underAttack && (large
+      ? level>0 && units.filter(u=>distance(u,this.keeps[side])<14).length<2
+      : level===2 && units.length<2);
     // Late in a siege, gold can arrive faster than the normal recruit timer.
     const surplus=level>0 && this.gold[side]>=ROSTER[beast].cost && (this.income(side)>=12 || this.gold[side]>=320);
     if (total>=MAX_SQUADS || queue.length || (this.time<this.nextBuy && !emergency && !surplus)) return;
@@ -1025,7 +1033,7 @@ export class Battle {
       // Give the bot a chance to invest in an army between flying beasts.
       if (pick===beast) this.nextBeast=this.time+(level?80:160);
       const opening=this.recruited[side]<3;
-      this.nextBuy=this.time+(opening ? [17,12,3][level] : [upgrades.castle?21:20,16,6][level]);
+      this.nextBuy=this.time+(opening ? [17,large?10:12,3][level] : [upgrades.castle?21:20,large?13:16,6][level]);
     }
   }
   think() {

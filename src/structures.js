@@ -5,11 +5,11 @@ import {keepPicker} from "./keep-picking.js";
 import {outpost} from "./outposts.js";
 import {grove} from "./groves.js";
 import {Ink, acid, cream, ink, plum} from "./ink.js";
-import {KEEP_X, KEEP_HP, BUFF, direction} from "./battle.js";
+import {KEEP_HP, BUFF, direction} from "./battle.js";
 import {bridgeHeight,contactShadow} from "./land.js";
 const reduce=matchMedia("(prefers-reduced-motion: reduce)");
 function castle(scene,side,faction,map) {
-  const keepGroup=new T.Group(),root=new T.Group(),x=-direction(side)*KEEP_X;
+  const keepGroup=new T.Group(),root=new T.Group(),x=-direction(side)*map.keepX;
   keepGroup.add(root,contactShadow(x,0,5.66,.89,5.28,map));
   keepGroup.visible=false;
   scene.add(keepGroup);
@@ -43,10 +43,14 @@ export function crossings(scene,map,shade) {
   // Keep the same indices as Battle.towers for direct model picking.
   const towers=map.sites.map(p=>p.grove?grove(scene,p,shade):outpost(scene,p));
   const k=new Ink();
+  const sidePanels={
+    isle:["#929bea","#8867d2"],fork:["#f0888e","#b4669e"],
+    fen:["#74ddbb","#4badb2"],crown:["#ed967b","#e3be7f"],rift:["#a991f2","#717edd"]
+  };
   for(const c of map.channels) for(const {z:lane,main} of c.lanes) {
     const width=main?3.9:3.1, n=main?13:Math.round(c.width*1.6), step=c.width/n;
     const colors=main?["#ff889e","#ffa078","#fbd266","#ffe88e","#9bf1ae","#4defd2","#54c8f9"]:
-      map.slug==="isle"?["#929bea","#8867d2"]:map.slug==="fork"?["#f0888e","#b4669e"]:["#c880dd","#9664c9"];
+      sidePanels[map.slug]||["#c880dd","#9664c9"];
     shade(c.x,lane,c.edge+1.55,.77,width*.86);
     k.pen=.056;
     for (let i=0;i<n;i++) {
@@ -72,8 +76,10 @@ export function crossings(scene,map,shade) {
         k.orb(acid,x,.94,z,.229);
       }
     }
+    // On the wide maps the majority of bridges can be outside the view.
+    if(map.scale>1) k.finish(scene);
   }
-  k.finish(scene);
+  if(map.scale===1) k.finish(scene);
   return {
     animate(time,battle,portrait){
       towers.forEach((tower,i)=>{

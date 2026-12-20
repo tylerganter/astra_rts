@@ -13,9 +13,11 @@ export class Walk {
     this.random=rng;
     this.home=-direction(side);
     this.channels=map.channels;
+    this.scale=map.scale;
+    this.limit=map.keepX-5.1;
     const outer=this.channels.at(-1);
     this.bank=Math.max(7.2,outer.x+outer.edge+1.05);
-    this.x=this.home*Math.max(12.8,this.bank+.85);
+    this.x=this.home*Math.max(map.keepX-8.8,this.bank+.85);
     this.z=4.3;
     this.angle=-this.home*1.12;
     this.phase=this.speed=this.rest=this.sniff=0;
@@ -36,8 +38,8 @@ export class Walk {
       this.path.push({x:c.x+side*approach,z},{x:c.x-side*approach,z});
     }
     const bank=cross?-side:side;
-    const x=bank*(this.bank+rng()*Math.min(16.5-this.bank,bank===this.home?9.3:3.3));
-    this.path.push({x,z:(rng()-.5)*21});
+    const x=bank*(this.bank+rng()*Math.min(this.limit-this.bank,(bank===this.home?9.3:3.3)*this.scale));
+    this.path.push({x,z:(rng()-.5)*21*this.scale});
     this.pace=1.65+rng()*.9;
   }
   advance(dt) {

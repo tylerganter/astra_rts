@@ -5,7 +5,7 @@ import {Groove} from "./groove.js";
 import {setupPowers,refreshPowers} from "./power-ui.js";
 import {forge,forgeUI,researchHUD,upgradeComplete} from "./upgrade.js";
 import {hasInvite} from "./lobby.js";
-import {Battle, DRAW, SITE_INCOME, ROSTER, REALMS, TOWER, clamp, distance, onMap} from "./battle.js";
+import {Battle, DRAW, KEEP_X, SITE_INCOME, ROSTER, REALMS, TOWER, clamp, distance} from "./battle.js";
 import {World} from "./world.js";
 import {troops} from "./troops.js";
 import {Overlay} from "./overlay.js";
@@ -135,6 +135,7 @@ class Game {
     this.w.actors.visible=!opening;
     this.b=battle;this.session=session;
     document.body.dataset.faction=String(battle.factions[battle.player]);
+    document.body.classList.toggle("largeMap",battle.map.scale>1);
     this.w.setMap(battle.map,battle.factions);
     delete this.menu.dataset.forge;
     this.setupCards();
@@ -143,7 +144,7 @@ class Game {
     this.networkState="ready";$("duel").hidden=true;
     this.acc=0;this.endTime=null;this.shown=false;this.blocked=false;
     this.introAt=this.now+5;
-    this.w.zoom=1;this.w.cameraUpdate();
+    this.w.focus(battle.map.scale>1?battle.keeps[battle.player].x:0,0,1);
     this.overlay.fx=[];this.overlay.groveHint=null;this.lastTap=null;this.lowKeep=false;this.damaged=false;this.box=this.gesture=null;
     this.select([]);
     this.menu.close();
@@ -255,11 +256,15 @@ class Game {
   // opens its controls, even when an army is already on the march.
   orderAt(x,y,{hit,site}) {
     if(hit && hit.side!==this.b.player) return {kind:"attack",target:hit,point:{x:hit.x,z:hit.z}};
-    if(hit?.type==="keep") return {kind:"regroup",point:{x:hit.x*.74,z:0}};
+    if(hit?.type==="keep") {
+      // Keep the regroup point the same distance from the gate on every map.
+      const courtyard=KEEP_X-KEEP_X*.74;
+      return {kind:"regroup",point:{x:hit.x-Math.sign(hit.x)*courtyard,z:0}};
+    }
     if(site) return {kind:site.side===this.b.player?"move":site.built?"dismantle":"capture",
       point:{x:site.x,z:site.z}};
     const p=this.w.at(x,y);
-    const project=[...this.selected].every(u=>ROSTER[u.type].flying)?onMap:this.b.nav.groundPoint;
+    const project=[...this.selected].every(u=>ROSTER[u.type].flying)?this.b.nav.onMap:this.b.nav.groundPoint;
     return {kind:"move",point:project(p.x,p.z)};
   }
   previewOrder(x,y,start) {

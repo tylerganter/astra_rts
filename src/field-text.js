@@ -42,6 +42,8 @@ export function fieldText(game) {
   document.title=document.querySelector("h1").textContent=t("AI is getting ridiculous!","L’IA sta esagerando!");
   label("world",t("Battlefield","Campo di battaglia"));
   label("field",t("Select squads and issue orders here","Seleziona le squadre e impartisci ordini"));
+  const home=t("Center on your castle","Centra sul tuo castello");
+  label("homeView",home,home+" • Home");
   $("treasure").dataset.tip=t("Gold • ","Oro • ")+economyTip();
   const timer=$("clock").parentElement;
   timer.dataset.tip=economyTip();
@@ -49,7 +51,7 @@ export function fieldText(game) {
   timer.setAttribute("aria-description",timer.dataset.tip);
   label("pause",t("Settings","Impostazioni"),game.session?t("Settings • Space","Impostazioni • Spazio"):
     t("Settings & pause • Space","Impostazioni e pausa • Spazio"));
-  label("mini",t("Minimap, tap to focus","Minimappa, tocca per centrare la visuale"));
+  label("mini",t("Minimap, tap or drag to move the camera","Minimappa, tocca o trascina per spostare la visuale"));
   for(const [id,text] of [["in",t("Zoom in","Ingrandisci")],["out",t("Zoom out","Riduci")]]) label(id,text,text);
   const recruit=t("Recruit troops","Recluta truppe");
   label("barracks",recruit);

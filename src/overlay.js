@@ -1,4 +1,5 @@
 import {pickMarker} from "./targeting.js";
+import {atlasX,atlasZ,projection,viewWindow} from "./atlas.js";
 import {siteAnchor,FRUIT_HEIGHT,groveName} from "./sites.js";
 import {showKeep,showEvent,showShot} from "./visibility.js";
 import {t} from "./i18n.js";
@@ -146,8 +147,9 @@ export class Overlay {
   paintMap() {
     const c=this.miniGround.getContext("2d");
     this.backdrop=this.w.map;
-    const m=this.w.map.width/100;
-    c.drawImage(this.w.map,22*m,31*m,56*m,38*m,0,0,408,270);
+    const map=this.w.map,scale=this.w.terrain.scale;
+    const m=map.width/(map.worldSize||100),dx=atlasX*scale*m,dy=atlasZ*scale*m;
+    c.drawImage(map,map.width/2-dx,map.height/2-dy,2*dx,2*dy,0,0,408,270);
     c.fillStyle="#22134744";c.fillRect(0,0,408,270);
     const rand=k=>Math.sin(k*457)*.5+.5;
     for(let i=0;i<800;i++) {
@@ -155,16 +157,17 @@ export class Overlay {
       if(x>19 && x<389 && y>26 && y<241) continue;
       circle(c,x,y,rand(i*16)*10+2,i%4?"#261640":"#503073");
     }
-    const sx=408/56,sy=270/38;
+    const {sx,sy}=projection(this.w);
     for(const channel of this.w.terrain.channels) {
       for(let i=0;i<270;i++) {
-        const z=i/sy-19,x=204+riverX(z,channel)*sx,r=riverRadius(z,channel)*sx;
+        const z=(i-135)/sy,x=204+riverX(z,channel)*sx,r=riverRadius(z,channel)*sx;
         c.fillStyle="#38dde3";c.fillRect(x-r,i,r*2,1);
         c.fillStyle="#5530af";c.fillRect(x-r*.66,i,r*1.32,1);
       }
       for(const lane of channel.lanes) {
         c.fillStyle=lane.main?"#ffdd9a":"#f38bc5";
-        c.fillRect(204+(channel.x-channel.edge)*sx,135+lane.z*sy-7,channel.width*sx,14);
+        const h=scale>1?4:7;
+        c.fillRect(204+(channel.x-channel.edge)*sx,135+lane.z*sy-h,channel.width*sx,h*2);
       }
     }
     const fade=c.createRadialGradient(204,135,60,204,135,226);
@@ -174,30 +177,47 @@ export class Overlay {
   minimap(b,selected,time) {
     if (!this.map.offsetWidth) return;
     if(this.backdrop!==this.w.map) this.paintMap();
-    const c=this.map.getContext("2d"), sx=408/56,sy=270/38;
+    const w=this.w,large=b.map.scale>1;
+    const mini=projection(w),{sx,sy,point,rotated,width,height}=mini;
+    if(this.map.width!==width) {
+      this.map.width=width;
+      this.map.height=height;
+    }
+    const c=this.map.getContext("2d");
     c.save();
+    if(rotated) { c.translate(0,height);c.rotate(-Math.PI/2); }
     c.drawImage(this.miniGround,0,0);
+    c.restore();
+    c.save();
+    const ping=(x,y,color="#ff9671")=>{
+      const t=w.reduceMotion.matches?.45:(time*1.35)%1;
+      c.globalAlpha=1-t*.73;
+      circle(c,x,y,13+14*t,null,color,4);
+      c.globalAlpha=1;
+    };
     // The fog itself uses Battle.vision below, including Lantern Sight.
     // Give its caster a matching footprint and countdown on the small map.
     for(const z of b.zones) {
       if(z.name!=="scout" || z.side!==b.player || z.end<=b.time) continue;
-      const x=204+z.x*sx,y=135+z.z*sy,{radius,duration}=MAGIC.scout;
+      const [x,y]=point(z.x,z.z),{radius,duration}=MAGIC.scout;
+      const rx=radius*(rotated?sy:sx),ry=radius*(rotated?sx:sy);
       const fraction=clamp((z.end-b.time)/duration,0,1);
-      c.beginPath();c.ellipse(x,y,radius*sx,radius*sy,0,0,TAU);
+      c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);
       c.fillStyle="#ffdc6d30";c.fill();
       c.strokeStyle="#fff5b771";c.lineWidth=3;c.stroke();
-      c.beginPath();c.ellipse(x,y,radius*sx,radius*sy,0,-Math.PI/2,TAU*fraction-Math.PI/2);
+      c.beginPath();c.ellipse(x,y,rx,ry,0,-Math.PI/2,TAU*fraction-Math.PI/2);
       c.strokeStyle="#ffed95";c.lineWidth=4;c.stroke();
     }
     for(const k of b.keeps) {
       if(!showKeep(b,k)) continue;
-      const x=204+k.x*sx;
-      circle(c,x,135,23,deep[k.side],"#ffe1a8",2.5);
-      sprite(c,"keep",x,134,30,"#fff0bf");
+      const [x,y]=point(k.x,k.z);
+      circle(c,x,y,large?18:23,deep[k.side],"#ffe1a8",2.5);
+      sprite(c,"keep",x,y-1,large?25:30,"#fff0bf");
+      if(large && k.side===b.player && k.hit>0) ping(x,y);
     }
     for(const s of b.towers) {
       if(!b.knownSite(s)) continue;
-      const x=204+s.x*sx,y=135+s.z*sy;
+      const [x,y]=point(s.x,s.z);
       if(s.hidden && !this.w.reduceMotion.matches) {
         const flash=this.fx.find(e=>e.kind==="discover" && e.side===b.player && e.x===s.x && e.z===s.z);
         if(flash) {
@@ -210,8 +230,10 @@ export class Overlay {
         text(c,"?",x,y+8,"#f2defd",23);
         continue;
       }
+      if(large && s.side===b.player && s.contested) ping(x,y);
+      else if(large && s===this.groveHint) ping(x,y,"#fff69d");
       if(s.grove) {
-        groveCoin(c,s,x,y,15);
+        groveCoin(c,s,x,y,large?11:15);
         continue;
       }
       if(s.built) {
@@ -223,13 +245,29 @@ export class Overlay {
       c.fillStyle=s.side===null?gold:team[s.side];c.fillRect(-7,-7,14,14);
       c.strokeStyle="#352516";c.lineWidth=2;c.strokeRect(-7,-7,14,14);c.restore();
     }
+    if(large) {
+      // Plot only issued orders. Never expose a moving enemy through fog.
+      c.save();
+      c.setLineDash([4,5]);c.lineWidth=2.5;c.strokeStyle="#fff3a5bf";
+      for(const u of selected) {
+        if(!u.order || u.order.target) continue;
+        c.beginPath();c.moveTo(...point(u.x,u.z));c.lineTo(...point(u.order.x,u.order.z));c.stroke();
+      }
+      c.restore();
+      const rally=b.rallies[b.player];
+      if(rally) sprite(c,"flag",...point(rally.x,rally.z),21,hi[b.player]);
+    }
     for(const u of b.units) {
       if(!b.visible(b.player,u)) continue;
-      const x=204+u.x*sx,y=135+u.z*sy;
-      circle(c,x,y,7.6,team[u.side],selected.has(u)?"#fff5a1":"#101729",selected.has(u)?3:2);
+      const [x,y]=point(u.x,u.z);
+      if(large && u.side===b.player && u.hit>0) ping(x,y);
+      circle(c,x,y,large?6.6:7.6,team[u.side],selected.has(u)?"#fff5a1":"#101729",selected.has(u)?3:2);
     }
-    const w=this.w;
-    if(w.zoom>1.01) {
+    if(large) {
+      const rect=viewWindow(w,mini);
+      c.strokeStyle="#210c3a";c.lineWidth=6;c.strokeRect(...rect);
+      c.strokeStyle="#fff7b1";c.lineWidth=3.2;c.strokeRect(...rect);
+    } else if(w.zoom>1.01) {
       const tl=w.at(0,0),br=w.at(w.width,w.height);
       c.strokeStyle="#fff2ce";c.lineWidth=2;
       c.strokeRect(204+tl.x*sx,135+tl.z*sy,(br.x-tl.x)*sx,(br.z-tl.z)*sy);
@@ -240,11 +278,13 @@ export class Overlay {
     this.battle=b;
     const w=this.w,c=this.c, list=[];
     const s=clamp(w.ppu/22,this.compact?.64:.8,1.3);
-    const keeps=b.keeps.filter(k=>showKeep(b,k)).map(k=>keepMarker(k,w,s));
+    const keeps=b.keeps.filter(k=>showKeep(b,k)).map(k=>keepMarker(k,w,s))
+      .filter(k=>Math.abs(k.x-w.width/2)<w.width/2+6*w.ppu);
     for(const u of b.units) {
       if(!b.visible(b.player,u)) continue;
       const y0=ROSTER[u.type].flying?1.89:tall.has(u.type)?.73:floorAt(u.x,u.z,b.map);
       const [x,y]=w.screen(u.x,u.z,y0+.79);
+      if(Math.abs(x-w.width/2)>w.width/2+4*w.ppu || Math.abs(y-w.height/2)>w.height/2+4*w.ppu) continue;
       ailments(c,w,u,x,y,time);
       const r=Math.max(this.compact?9.25:0,12.8*s);
       const zLift=w.portrait && u.side===1?1:-1;
@@ -392,7 +432,8 @@ export class Overlay {
       target=site || (hit?.type==="keep" && hit);
     }
     const p=target||this.w.at(x,y);
-    return {x:clamp(p.x,-26,26),z:clamp(p.z,-15,15)};
+    const limit=26*this.battle.map.scale,edge=this.battle.map.maxZ;
+    return {x:clamp(p.x,-limit,limit),z:clamp(p.z,-edge,edge)};
   }
   updateHover(selected,time) {
     const {x,y}=this.pointer;

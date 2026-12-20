@@ -6,6 +6,53 @@ const ease=u=>u<0?0:u>1?1:u*u*(3-2*u);
 const blend=(a,b,w)=>a+(b-a)*w;
 const join=(a,b)=>min(a,b)-max(0,.67-abs(a-b))**2/.67*.25;
 
+// Connect the ends of the planks on each bank. A five-way fork in the
+// fen, a diagonal across the crown and two successive Y junctions in the
+// rift. Keep their plan independent of the hidden groves drawn each round.
+const plans=new WeakMap();
+export function routes(map) {
+  if(plans.has(map.channels)) return plans.get(map.channels);
+  const home=map.keepX-1;
+  const routes=[];
+  for(let i=0;i<=map.channels.length;i++) {
+    const a=map.channels[i-1],b=map.channels[i];
+    const start=a?a.x+a.edge-.45:-home;
+    const end=b?b.x-b.edge+.45:home;
+    const from=a?a.lanes.map(l=>l.z):[0],to=b?b.lanes.map(l=>l.z):[0];
+    const paths=[];
+    const link=(u,v)=>paths.push({z:u,rise:v-u});
+    if(!a || !b) {
+      for(const u of from) for(const v of to) link(u,v);
+    } else {
+      link(from[0],to[0]);link(from.at(-1),to.at(-1));
+      if(from.length===3) {link(0,to[0]);link(0,to[1]);}
+      else if(to.length===3) {link(from[0],0);link(from[1],0);}
+      else link(from[0],to[1]);
+    }
+    routes.push({start,end,paths});
+  }
+  plans.set(map.channels,routes);
+  return routes;
+}
+function frontierDistance(x,z,map) {
+  const plan=plans.get(map.channels) || routes(map);
+  let d=Infinity;
+  for(const {start,end,paths} of plan) {
+    const edge=max(start-x,x-end);
+    if(edge>3.3) continue;
+    const length=end-start,t=max(0,min(1,(x-start)/length));
+    const bend=.68*sin(TAU*t),slope=.68*TAU*cos(TAU*t);
+    let track=Infinity;
+    for(const path of paths) {
+      const k=(6*path.rise*t*(1-t)+slope)/length;
+      const gap=abs(z-path.z-ease(t)*path.rise-bend)/sqrt(1+k*k);
+      track=join(track,gap);
+    }
+    d=min(d,max(edge,track+.18));
+  }
+  return d;
+}
+
 // Walkable land between the two rivers is wide enough for two outer
 // tracks and a diagonal shortcut. Each track flattens at the planks.
 function islandPaths(x,z,left,right) {
@@ -21,6 +68,7 @@ function islandPaths(x,z,left,right) {
 
 // Distance along the normal, including at the sloping forks.
 export function trailDistance(x,z,map=DEFAULT_MAP) {
+  if(map.scale>1) return frontierDistance(x,z,map);
   if(map.id!==DEFAULT_MAP.id) {
     const first=map.channels[0],last=map.channels.at(-1);
     if(first!==last && abs(x)<last.x) return islandPaths(x,z,first,last);
@@ -94,8 +142,9 @@ export function forestLitter(c,shore,map) {
     }
     c.restore();
   }
-  for(let i=0;i<6000;i++) {
-    const x=44*random()-22,z=29*random()-14.5;
+  const span=map.scale;
+  for(let i=0;i<6000*span*span;i++) {
+    const x=(44*random()-22)*span,z=(29*random()-14.5)*span;
     if(shore(x,z)<.28) continue;
     const d=trailDistance(x,z,map);
     if(d>2.43) continue;

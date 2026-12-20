@@ -111,7 +111,7 @@ class Grove {
   }
 }
 
-function tree(g,base,h,sway,out,rng) {
+function tree(g,base,h,sway,out,rng,wireColor) {
   const {x,y,z}=base;
   const accent=color(lichen[Math.floor(rng()*lichen.length)]);
   const wide=.91+rng()*.33;
@@ -167,7 +167,7 @@ function tree(g,base,h,sway,out,rng) {
     wire.push(p);
     if(k%2===0) g.halo(p,color("#375dfc"),.51);
   }
-  g.stem(new T.CatmullRomCurve3(wire),()=>.059,color("#70e5ff"),5,39);
+  g.stem(new T.CatmullRomCurve3(wire),()=>.059,color(wireColor),5,39);
   g.halo(wire[wire.length-1],wash,1.67);
   return trunk.getPointAt(.639);
 }
@@ -204,17 +204,21 @@ function garland(g,a,b,out,rng) {
 // Scalloped shadows and pointed leaves between the trunks. Keep the margins
 // dark so the bright figures and the crossings have room to stand out.
 function undergrowth(scene,shade,rng,map) {
-  const g=new Grove();
+  const groups=new Map();
+  const dx=map.maxX-25.3,dz=map.maxZ-15;
   for(const s of [-1,1]) {
-    shade(36*s,0,11,.85,39);
-    shade(0,31*s,38,.85,10);
+    shade((36+dx)*s,0,11,.85,39+dz);
+    shade(0,(31+dz)*s,38+dx,.85,10);
   }
-  for(let i=0;i<530;i++) {
-    let x=rng()*78-39;
-    const z=rng()*54-27;
-    if(Math.abs(x)<27.19 && Math.abs(z)<16.6 || shore(x,z,map)<.89) continue;
+  for(let i=0;i<530*(map.scale>1?2.65:1);i++) {
+    let x=rng()*(78+2*dx)-39-dx;
+    const z=rng()*(54+2*dz)-27-dz;
+    if(Math.abs(x)<27.19+dx && Math.abs(z)<16.6+dz || shore(x,z,map)<.89) continue;
     // Leave the approach to the keep clear when viewed from the west.
-    if(x<-27 && Math.abs(z)<7) x-=4*(1-Math.abs(z)/8);
+    if(x<-27-dx && Math.abs(z)<7) x-=4*(1-Math.abs(z)/8);
+    const key=map.scale>1?Math.floor(x/30)+Math.floor(z/28)*10:0;
+    if(!groups.has(key)) groups.set(key,new Grove());
+    const g=groups.get(key);
     const h=height(x,z,map), r=1.28+rng()*2.13;
     const hue=color(["#2a1647","#351958","#2d2862","#20153e","#422068"][i%5]);
     const p=point(x,h-.28,z),a=rng()*PI;
@@ -225,31 +229,48 @@ function undergrowth(scene,shade,rng,map) {
       g.leaf(p,dir,.32*r,hue);
     }
   }
-  g.finish(scene);
+  for(const g of groups.values()) g.finish(scene);
 }
 
 export function forest(scene,shade,map) {
   const rng=randomStream(82366);
+  const wireColor={fen:"#62ffd6",crown:"#ffb184",rift:"#daa8ff"}[map.slug] || "#70e5ff";
   undergrowth(scene,shade,rng,map);
   function row(out,places,radius) {
-    const g=new Grove();
+    let g=new Grove();
+    const group=new T.Group();
+    scene.add(group);
     let previous;
-    for(const along of places) {
+    for(const [i,along] of places.entries()) {
+      if(map.scale>1 && i>0 && i%4===0) {
+        g.finish(group);
+        g=new Grove();
+      }
       const d=radius+rng()*.47;
       const x=out.x?out.x*d:along,z=out.z?out.z*d:along;
       shade(x,z,2.63,.76);
-      const hook=tree(g,point(x,height(x,z,map),z),5.72+rng()*1.37,rng()>.5?.89:-.88,out,rng);
+      const hook=tree(g,point(x,height(x,z,map),z),5.72+rng()*1.37,rng()>.5?.89:-.88,out,rng,wireColor);
       if(previous && previous.distanceTo(hook)<9.84) garland(g,previous,hook,out,rng);
       previous=hook;
     }
-    return g.finish(scene);
+    g.finish(group);
+    return group;
   }
-  const end=[-14.1,-7.3,-.67,6.42,13.8];
+  const end=map.scale>1?Array.from({length:9},(_,i)=>(i-4)*7.14):[-14.1,-7.3,-.67,6.42,13.8];
   const side=map.channels.length>1?[-21.4,-14.3,-2.7,2.7,14.3,21.4]:[-21.4,-13.36,-5.89,6.42,14.72,22.24];
-  const west=row(point(-1,0,0),end,27.49);
-  row(point(1,0,0),end,27.49);
-  const north=row(point(0,0,-1),side,15.74);
-  const south=row(point(0,0,1),side,15.74);
+  function positions(z) {
+    if(map.scale===1) return side;
+    const xs=[];
+    for(let i=-7;i<=7;i++) {
+      const x=i*6.71+rng()*.87-.435;
+      if(shore(x,z,map)>1.22) xs.push(x);
+    }
+    return xs;
+  }
+  const west=row(point(-1,0,0),end,map.maxX+2.19);
+  row(point(1,0,0),end,map.maxX+2.19);
+  const north=row(point(0,0,-1),positions(-map.maxZ-.74),map.maxZ+.74);
+  const south=row(point(0,0,1),positions(map.maxZ+.74),map.maxZ+.74);
   // Set the foreground row back when the board rotates. A tree at the
   // nearest bank otherwise hides the lower crossing behind its canopy.
   return portrait=>{

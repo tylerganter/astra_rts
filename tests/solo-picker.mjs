@@ -5,10 +5,11 @@ import {mkdir} from "node:fs/promises";
 import {gameFixture} from "./game-fixture.mjs";
 import {launchChrome} from "./peer-browser.mjs";
 import {REALMS} from "../src/battle.js";
+import {MAPS} from "../src/maps.js";
 
 const html=await gameFixture({duels:true}),out="test-output/first-order";
 const sizes=[[290,454],[523,296],[320,568],[568,320],[390,844],[844,390],[360,640],[667,375],[675,450]];
-const viewports=[[290,454],[523,296],[360,675],[672,366],[345,534],[622,351],[675,450],[672,448],[330,512],[595,336],[1280,720],[1440,900],[1024,768],[430,932],[375,667],[320,568],[360,740],[640,335]];
+const viewports=[[290,454],[523,296],[360,675],[672,366],[345,534],[622,351],[675,450],[672,448],[330,512],[595,336],[1280,720],[1440,900],[1024,768],[430,932],[375,667],[320,568],[360,740],[640,335],[568,320],[360,711],[768,1024],[1024,690]];
 const browser=await launchChrome(["--enable-unsafe-swiftshader"]);
 const errors=[];
 await mkdir(out,{recursive:true});
@@ -100,18 +101,22 @@ try {
       await page.setViewportSize({width,height});
       const report=await page.evaluate(()=>{
         const menu=document.querySelector("#menu"),scroll=menu.querySelector(".setupScroll");
-        const clips=new Set(),buttons=menu.querySelectorAll("button,select");
+        const clips=new Set();
         for(const faction of menu.querySelectorAll("#realms button")) {
           faction.click();
-          for(const map of menu.querySelectorAll("#mapChoices button")) {
-            map.click();
-            for(const level of menu.querySelectorAll("#level button")) {
-              level.click();
-              if(scroll.scrollHeight>scroll.clientHeight+1) clips.add("vertical overflow");
-              for(const el of buttons) {
-                const r=el.getBoundingClientRect();
-                if(!el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)) || el.scrollWidth>el.clientWidth+1)
-                  clips.add(el.id||el.innerText);
+          for(const size of menu.querySelectorAll("#mapSizes button")) {
+            size.click();
+            const buttons=menu.querySelectorAll("button,select");
+            for(const map of menu.querySelectorAll("#mapChoices button")) {
+              map.click();
+              for(const level of menu.querySelectorAll("#level button")) {
+                level.click();
+                if(scroll.scrollHeight>scroll.clientHeight+1) clips.add("map "+map.dataset.map+" vertical overflow "+(scroll.scrollHeight-scroll.clientHeight));
+                for(const el of buttons) {
+                  const r=el.getBoundingClientRect();
+                  if(!el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)) || el.scrollWidth>el.clientWidth+1)
+                    clips.add(el.id||el.innerText);
+                }
               }
             }
           }
@@ -123,5 +128,5 @@ try {
     await page.close();
   }
   assert.deepEqual(errors,[]);
-  console.log("All",viewports.length*2*4*3*3,"start screen combinations fit without scrolling.");
+  console.log("All",viewports.length*2*REALMS.length*MAPS.length*3,"start screen combinations fit without scrolling.");
 } finally {await browser.close()}

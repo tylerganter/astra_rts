@@ -19,6 +19,8 @@ function troopRow(type,faction) {
 function introduction({b,session}) {
   const {started,winner}=b,player=b.factions[b.player],enemy=b.factions[b.enemy];
   const realm=strong(REALMS[player]);
+  const count=b.map.sites.length;
+  const sites=count===6?t("six","sei"):count===8?t("eight","otto"):count;
   const castle=faction=>strong(stageName(faction));
   const color=side=>strong(side?t("pink","rosa"):t("mint","verde acqua"));
   const yours=color(b.player),theirs=color(b.enemy);
@@ -35,11 +37,14 @@ function introduction({b,session}) {
     paragraph(trait(player))+
     heading(mapName(b.mapId))+
     paragraph(b.map.description,b.map.descriptionIt)+
-    paragraph(`Each castle earns ${BASE_INCOME} gold per second. All six sites start neutral. Two gold groves are hidden. Look for rings of amber mushrooms. Send a squad or cast Lantern Sight to see which clearings hold gold. Discovered groves stay on your map. Scout them again to check who holds them.`,
-      `Ogni castello rende ${BASE_INCOME} monete d’oro al secondo. I sei siti sono neutrali e due boschi d’oro sono nascosti. Cerca i cerchi di funghi color ambra. Manda una squadra o usa la Lanterna magica per scoprire quali radure nascondono oro. I boschi scoperti restano sulla mappa. Esplorali di nuovo per sapere chi li controlla.`);
+    (b.map.scale>1?paragraph(
+      "Drag the minimap to look around without changing your orders. The yellow frame shows your view. Tap your faction crest to return home.",
+      "Trascina sulla minimappa per esplorare senza cambiare gli ordini. Il riquadro giallo indica la tua visuale. Tocca lo stemma della tua fazione per tornare alla base."):"")+
+    paragraph(`Each castle earns ${BASE_INCOME} gold per second. All ${sites} sites start neutral. Two gold groves are hidden. Look for rings of amber mushrooms. Send a squad or cast Lantern Sight to see which clearings hold gold. Discovered groves stay on your map. Scout them again to check who holds them.`,
+      `Ogni castello rende ${BASE_INCOME} monete d’oro al secondo. ${count===8?"Gli":"I"} ${sites} siti sono neutrali e due boschi d’oro sono nascosti. Cerca i cerchi di funghi color ambra. Manda una squadra o usa la Lanterna magica per scoprire quali radure nascondono oro. I boschi scoperti restano sulla mappa. Esplorali di nuovo per sapere chi li controlla.`);
 }
 
-function orders(touch) {
+function orders(touch,large) {
   const select=touch?t("tap","tocca"):t("click","fai clic su");
   return heading("Give an order","Dai un ordine")+
     paragraph(`Select a squad, then ${select} the ground to move or an enemy to attack. Use the shield to hold your position.`,
@@ -50,6 +55,10 @@ function orders(touch) {
       "Le squadre inattive reagiscono al fuoco. Inseguono i tiratori vicini, avanzano verso le torri nemiche o sfuggono alle creature volanti che non possono colpire. Con Difendi restano ferme fino al prossimo ordine.")+
     paragraph("Enemy squads and their castle disappear in the fog. Send swordsmen to scout. <strong>Attack keep</strong> sends your selected squads to the castle even when it’s hidden.",
       "La nebbia nasconde le squadre e il castello del nemico. Manda gli spadaccini in avanscoperta. Con <strong>Attacca il castello</strong> le squadre selezionate marciano verso il castello anche se è nascosto.")+
+    (large?(touch?paragraph("Drag open ground or use two fingers to move the camera, even at the widest zoom.",
+      "Trascina il terreno libero o usa due dita per spostare la visuale anche con lo zoom al minimo."):
+      paragraph("Hold the right mouse button and drag to pan, even at the widest zoom.",
+      "Trascina con il tasto destro del mouse per spostare la visuale anche con lo zoom al minimo.")):"")+
     (touch?paragraph("Double-tap a squad to select all of its kind. Press and hold to add or remove one squad. Drag a selected squad to give an order, or drag it onto your castle to regroup. Slide back to cancel. Pinch to zoom, then drag empty ground to pan.",
       "Tocca due volte una squadra per selezionare tutte quelle dello stesso tipo. Tieni premuto per aggiungerne o rimuoverne una. Trascina una squadra selezionata per dare un ordine o trascinala sul tuo castello per farla rientrare. Torna al punto di partenza per annullare. Allarga due dita per ingrandire e trascina il terreno libero per spostare la visuale."):
     paragraph("Double-click a squad to select all of its kind. Drag a box or Shift-click to select several squads. Right-click your castle to regroup or a friendly flag to guard it. Scroll to zoom, then use the arrow keys or Alt-drag to pan.",
@@ -126,7 +135,7 @@ function shortcuts() {
     <strong>1–6</strong> ${t("Recruit","Recluta")} · <strong>U</strong> ${t("Upgrades","Potenziamenti")} · <strong>A</strong> ${t("Select all","Seleziona tutto")}<br>
     <strong>F</strong> ${t("Attack keep","Attacca il castello")} · <strong>H</strong> ${t("Hold","Difendi")}<br>
     <strong>P</strong> ${t("Powers","Poteri")} · <strong>Q E D C</strong> ${t("Cast","Lancia")} · <strong>R</strong> ${t("Rally point","Punto di raduno")}<br>
-    <strong>Esc</strong> ${t("Cancel","Annulla")} · <strong>${t("Space","Spazio")}</strong> ${t("Settings","Impostazioni")}</p>`;
+    <strong>Home</strong> ${t("Return to your castle","Torna al castello")} · <strong>Esc</strong> ${t("Cancel","Annulla")} · <strong>${t("Space","Spazio")}</strong> ${t("Settings","Impostazioni")}</p>`;
 }
 
 export function guideBody(game) {
@@ -137,6 +146,6 @@ export function guideBody(game) {
   const troops=heading("All factions","Tutte le fazioni")+TYPES.map(type=>troopRow(type,player)).join("")+
     heading(REALMS[player]+" · "+label)+specialists(player)+
     (player===enemy?"":heading(REALMS[enemy]+t(" · Opponent"," · Avversario"))+paragraph(trait(enemy))+specialists(enemy));
-  return introduction(game)+orders(touch)+training(touch)+troops+upgrades(player)+towersAndSpells(touch)+
+  return introduction(game)+orders(touch,b.map.scale>1)+training(touch)+troops+upgrades(player)+towersAndSpells(touch)+
     settings(game.session)+(touch?"":shortcuts());
 }

@@ -14,7 +14,8 @@ import QRCode from "qrcode";
 
 const live=process.env.LIVE==="1",tabs=process.env.TABS==="1";
 const alternate=process.env.MATCHUP;
-const setup=alternate==="mirror"?{map:2,side:1,factions:[3,3]}:
+const setup=alternate==="rift"?{map:5,side:1,factions:[2,3]}:
+  alternate==="mirror"?{map:2,side:1,factions:[3,3]}:
   alternate==="flanks"?{map:1,side:1,factions:[3,2]}:{map:0,side:0,factions:[0,1]};
 const guestSeat=1-setup.side;
 const localICE=!tabs && (!live || process.env.LOCAL_ICE==="1");
@@ -159,11 +160,14 @@ async function invite(p) {
   await p.tap("#resume");
   await expectWelcome(p);
   if (alternate) {
+    if(MAPS[setup.map].scale===2) await p.tap('#soloSetup [data-scale="2"]');
     await p.tap(`#soloSetup button[data-map="${setup.map}"]`);
     await p.tap(`#soloSetup button[data-faction="${setup.factions[setup.side]}"]`);
   }
   await p.tap("#setupFriend");
-  await p.tap('#lobby button[data-map="'+((setup.map+1)%MAPS.length)+'"]');
+  const other=(setup.map+1)%MAPS.length;
+  if(MAPS[other].scale!==MAPS[setup.map].scale) await p.tap('#lobby [data-scale="'+MAPS[other].scale+'"]');
+  await p.tap('#lobby button[data-map="'+other+'"]');
   await p.keyboard.press("Escape");
   await expectWelcome(p);
   assert.equal(await p.getAttribute(`#soloSetup button[data-map="${setup.map}"]`,"aria-pressed"),"true");
@@ -287,8 +291,9 @@ async function runMatch() {
   assert.equal(start.map,setup.map);
   assert.ok(Number.isInteger(start.layout) && start.layout>=0 && start.layout<mapLayouts(start.map));
   assert.deepEqual(start.factions,setup.factions);
-  assert.deepEqual(start.shrines.slice(0,4).map(s=>s[0]),[null,null,null,null]);
-  assert.deepEqual(start.shrines.slice(4),[null,null]);
+  assert.equal(start.shrines.length,MAPS[setup.map].sites.length);
+  assert.ok(start.shrines.slice(0,-2).every(s=>s[0]===null));
+  assert.deepEqual(start.shrines.slice(-2),[null,null]);
   assert.deepEqual(start.powers,[]);
   assert.equal(start.keeps[setup.side],null);
   assert.equal(start.units.length,1);

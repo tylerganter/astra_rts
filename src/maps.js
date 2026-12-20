@@ -4,9 +4,19 @@ export const KEEP_X=21.6, KEEP_RADIUS=3.65;
 const channel=(x,edge,...crossings)=>({
   x,edge,width:edge*2,lanes:crossings.map(z=>({z,half:z===0?1.28:.93,main:z===0}))
 });
+// Beyond z ±15 the bends reach farther out. Keep both banks dry without
+// altering the length of a bridge or the walkable width of its deck.
+const frontierChannel=(...args)=>({...channel(...args),waterScale:.82});
 const pair=(x,z,extra)=>[{x,z,...extra},{x:-x||0,z:-z,...extra}];
 const sites=(flag,home,flank)=>[
   ...pair(...flag),...pair(...home,{grove:true}),...pair(...flank,{grove:true,hidden:true})
+];
+// Coordinates are always in squad-sized world units. Only the extent of
+// the playable ground grows, keeping vision, reach and bridges readable.
+const dimensions=scale=>({scale,keepX:KEEP_X*scale,maxX:25.3*scale,maxZ:15*scale});
+const frontier=(flag,home,front,flank)=>[
+  ...pair(...flag),...pair(...home,{grove:true}),...pair(...front,{grove:true}),
+  ...pair(...flank,{grove:true,hidden:true})
 ];
 export const MAPS=[
   {
@@ -29,8 +39,29 @@ export const MAPS=[
     descriptionIt:"Attraversa due fiumi e usa l’isola come base per un assedio.",
     channels:[channel(-8,3.85,-10.2,4.3),channel(8,3.85,-4.3,10.2)],
     sites:sites([-8,-10.2],[-14.5,10.4],[0,-11.8])
+  },
+  {
+    id:3,layout:0,slug:"fen",name:"Firefly Fen",it:"Valle delle lucciole",
+    description:"Five bridges. Race down the middle or raid the groves by the outer crossings.",
+    descriptionIt:"Cinque ponti. Corri al centro o razzia i boschi lungo i guadi esterni.",
+    channels:[frontierChannel(0,5.2,-25,-12,0,12,25)],
+    sites:frontier([0,-12],[-32,-8],[-10,22],[-28,24])
+  },
+  {
+    id:4,layout:0,slug:"crown",name:"Amber Crown",it:"Corona d’ambra",
+    description:"The island holds two gold groves. Take its gates or cut off reinforcements.",
+    descriptionIt:"Due boschi d’oro sull’isola. Prendi gli accessi o taglia la strada ai rinforzi.",
+    channels:[frontierChannel(-15,4.65,-8,21),frontierChannel(15,4.65,-21,8)],
+    sites:frontier([-15,-8],[-31,7],[-4,11],[-33,-24])
+  },
+  {
+    id:5,layout:0,slug:"rift",name:"Starfall Rift",it:"Faglia astrale",
+    description:"Three rivers split the field. Fortify one pass and flank through the other.",
+    descriptionIt:"Tre fiumi dividono il campo. Fortifica un passo e aggira il nemico dall’altro.",
+    channels:[frontierChannel(-24,4,-23,0,19),frontierChannel(0,4.6,-15,15),frontierChannel(24,4,-19,0,23)],
+    sites:frontier([0,-15],[-35,-10],[-11,5],[-13,-26])
   }
-];
+].map(m=>({...dimensions(m.id<3?1:2),...m}));
 export const DEFAULT_MAP=MAPS[0];
 // Rotate a whole pair together. The alternate clearings need a deliberate
 // excursion but cost the starting swords the same travel time on either bank.
@@ -41,7 +72,10 @@ function alternate(map,x,z) {
 const layouts=[
   [MAPS[0],alternate(MAPS[0],-17.5,-12.9)],
   [MAPS[1],alternate(MAPS[1],-17.8,13)],
-  [MAPS[2]]
+  [MAPS[2]],
+  [MAPS[3],alternate(MAPS[3],-18,-23)],
+  [MAPS[4],alternate(MAPS[4],-6,-25)],
+  [MAPS[5],alternate(MAPS[5],-36,23)]
 ];
 function variants(map) {
   const id=typeof map==="object"?map?.id:map;
@@ -67,18 +101,21 @@ export function clearings(map) {
 
 const clamp=(a,l,h)=>Math.min(h,Math.max(l,a));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-function outsideKeep(p) {
-  if(Math.abs(p.x)<KEEP_X-KEEP_RADIUS) return p;
-  const side=Math.sign(p.x),dx=p.x-side*KEEP_X,d=Math.hypot(dx,p.z);
+function outsideKeep(p,keepX) {
+  if(Math.abs(p.x)<keepX-KEEP_RADIUS) return p;
+  const side=Math.sign(p.x),dx=p.x-side*keepX,d=Math.hypot(dx,p.z);
   if(d>=KEEP_RADIUS) return p;
-  p.x=side*KEEP_X+KEEP_RADIUS*(d?dx/d:-side);
+  p.x=side*keepX+KEEP_RADIUS*(d?dx/d:-side);
   p.z=d?KEEP_RADIUS*p.z/d:0;
   return p;
 }
-export const onMap=(x,z)=>outsideKeep({x:clamp(x,-25.3,25.3),z:clamp(z,-15,15)});
+export function onMap(x,z,map=DEFAULT_MAP) {
+  const {maxX,maxZ,keepX}=mapFor(map);
+  return outsideKeep({x:clamp(x,-maxX,maxX),z:clamp(z,-maxZ,maxZ)},keepX);
+}
 
 // Go around a keep on the shortest side, taking a small arc after the tangent.
-function skirtKeep(a,b,cx=Math.sign(a.x)*KEEP_X) {
+function skirtKeep(a,b,cx) {
   const dx=a.x-cx,dz=a.z,tx=b.x-cx,tz=b.z;
   const d=Math.hypot(dx,dz),t=Math.hypot(tx,tz);
   if(t<KEEP_RADIUS-.01 || Math.min(dx,tx)>KEEP_RADIUS || Math.max(dx,tx)<-KEEP_RADIUS) return b;
@@ -99,11 +136,20 @@ function closest(items,score) {
 const nearestLane=(channel,z)=>closest(channel.lanes,l=>Math.abs(l.z-z));
 
 export function navigation(map,roster) {
-  const {channels}=mapFor(map);
+  const terrain=mapFor(map);
+  const {channels,maxX,maxZ,keepX}=terrain;
+  const bound=(x,z)=>onMap(x,z,terrain);
+  const nearKeep=p=>p.x<0?-keepX:keepX;
   const bankDistance=(x,c)=>Math.abs(x-c.x)-c.edge;
   const nearest=x=>channels.length===1?channels[0]:closest(channels,c=>bankDistance(x,c));
   const margin=p=>bankDistance(p.x,nearest(p.x));
-  const fileSize=p=>nearestLane(nearest(p.x),p.z).main?1.98:1.58;
+  // Five two-abreast ranks fit on the short Rift decks only when the
+  // marching gap contracts with the bridge. Leave room for both end ranks.
+  const spacing=(c,lane)=>lane.main?Math.min(2,c.edge*.44):1.7;
+  function fileSize(p) {
+    const c=nearest(p.x), lane=nearestLane(c,p.z);
+    return lane.main?spacing(c,lane)-.02:1.58;
+  }
   function channelAt(x) {
     const c=nearest(x);
     return bankDistance(x,c)<-1e-8?c:null;
@@ -113,7 +159,7 @@ export function navigation(map,roster) {
     return c?nearestLane(c,p.z):null;
   }
   function groundPoint(x,z) {
-    const p=onMap(x,z), c=channelAt(p.x);
+    const p=bound(x,z), c=channelAt(p.x);
     if(!c) return p;
     const l=nearestLane(c,p.z);
     if(Math.abs(p.z-l.z)-l.half > -bankDistance(p.x,c)) p.x=c.x+Math.sign(p.x-c.x||1)*c.edge;
@@ -121,15 +167,15 @@ export function navigation(map,roster) {
     return p;
   }
   function constrain(u,oldZ) {
-    u.x=clamp(u.x,-25.3,25.3);
-    u.z=clamp(u.z,-15,15);
+    u.x=clamp(u.x,-maxX,maxX);
+    u.z=clamp(u.z,-maxZ,maxZ);
     const c=channelAt(u.x);
     if(c && !roster[u.type].flying) {
       const l=nearestLane(c,oldZ);
       if(Math.abs(oldZ-l.z)>l.half+.01) u.x=c.x+Math.sign(u.x-c.x||1)*c.edge;
       else u.z=clamp(u.z,l.z-l.half,l.z+l.half);
     }
-    outsideKeep(u);
+    outsideKeep(u,keepX);
   }
 
   // Only the first crossing is actionable. Compare the complete trip,
@@ -158,9 +204,9 @@ export function navigation(map,roster) {
   }
   function waypoint(a,b,type=a.type) {
     if(roster[type]?.flying) {
-      const sign=Math.sign(a.x)||1;
-      const exit=skirtKeep(a,b,sign*KEEP_X);
-      return exit===b?skirtKeep(a,b,-sign*KEEP_X):exit;
+      const cx=nearKeep(a);
+      const exit=skirtKeep(a,b,cx);
+      return exit===b?skirtKeep(a,b,-cx):exit;
     }
     const water=channelAt(b.x);
     if(water && roster[b.type]?.flying) {
@@ -169,7 +215,7 @@ export function navigation(map,roster) {
     }
     const inside=channelAt(a.x);
     const route=inside?null:crossing(a,b);
-    if(!inside && !route) return skirtKeep(a,b);
+    if(!inside && !route) return skirtKeep(a,b,nearKeep(a));
     const c=inside||route.c;
     const lane=inside?nearestLane(c,a.z):route.lane;
     // Line up with the assigned slot before reaching a narrow bridge, instead
@@ -178,7 +224,7 @@ export function navigation(map,roster) {
     const file=water===c && !lane.main?b.z:a.z;
     const z=lane.z+clamp(file-lane.z,-lane.half*.76,lane.half*.76);
     if(!inside && (Math.abs(a.z-lane.z)>lane.half+.001 || bankDistance(a.x,c)>.48)) {
-      return skirtKeep(a,{x:c.x-route.sign*(c.edge+.08),z});
+      return skirtKeep(a,{x:c.x-route.sign*(c.edge+.08),z},nearKeep(a));
     }
     const sameChannel=channelAt(b.x)===c;
     if(sameChannel && nearestLane(c,b.z)===lane) return b;
@@ -189,7 +235,7 @@ export function navigation(map,roster) {
 
   function rallySpot(point,army,sign) {
     const c=channelAt(point.x),lane=laneAt(point);
-    const gap=c?(lane.main?2:1.7):3.15;
+    const gap=c?spacing(c,lane):3.15;
     const occupied=army.map(u=>u.order?.rally?u.order:u);
     const crowding=p=>{
       const spacing=channelAt(p.x)?gap:3.15;
@@ -213,5 +259,5 @@ export function navigation(map,roster) {
     }
     return closest(spots,p=>distance(point,p)+8*crowding(p));
   }
-  return {groundPoint,waypoint,rallySpot,constrain,laneAt,margin,fileSize};
+  return {onMap:bound,groundPoint,waypoint,rallySpot,constrain,laneAt,margin,fileSize};
 }

@@ -16,7 +16,7 @@ test("every battlefield keeps both sides even until the first order",()=>{
       assert.equal(b.units[0].x,-b.units[1].x);
       for (const seat of [0,1]) {
         assert.equal(b.income(seat),BASE_INCOME);
-        assert.equal(b.towers.filter(s=>b.knownSite(s,seat)).length,4);
+        assert.equal(b.towers.filter(s=>b.knownSite(s,seat)).length,map.scale===1?4:6);
       }
       assert.ok(b.towers.every(s=>s.side===null && s.progress===0));
     }
@@ -28,12 +28,12 @@ test("every battlefield keeps both sides even until the first order",()=>{
 });
 
 test("Hard scouts public landmarks identically until a squad sees a clearing",()=>{
-  for(const map of [0,1]) for(const seat of [0,1]) {
+  for(const map of MAPS.filter(m=>mapLayouts(m)>1)) for(const seat of [0,1]) {
     const games=[0,1].map(layout=>new Battle(seat,2,false,{map,layout}));
     const snapshot=b=>b.army(b.enemy).map(u=>[u.type,u.x,u.z,u.order?.x,u.order?.z]);
     for(const b of games) b.started=true;
     let found=false;
-    for(let i=0;i<30*35;i++) {
+    for(let i=0;i<30*35*map.scale;i++) {
       for(const b of games) b.step(dt);
       if(games.some(b=>b.towers.some(s=>s.hidden && b.knownSite(s,b.enemy)))) {
         found=true;

@@ -87,7 +87,7 @@ for (const {id:map,name:title,sites,layout} of variants) {
     for (const side of [0,1]) {
       const b=new Battle(side,1,true,{map,layout});
       b.started=true;
-      const foe=1-side,site=b.towers[4+foe],index=b.towers.indexOf(site);
+      const foe=1-side,site=b.towers.filter(s=>s.hidden)[foe],index=b.towers.indexOf(site);
       const initial=wire(b,side),local=startView(side,initial);
       assert.equal(initial.shrines[index],null);
       assert.equal(local.towers[index].snapshotVisible,false);
@@ -146,7 +146,8 @@ test("V3 validates map, faction, site and faction-specific units before applying
     assert.ok(!validState({...state,factions:[3,id]},0));
   }
   for(const factions of [0,[1],[0,1,2],[0,4],null]) assert.ok(!validState({...state,factions},0));
-  assert.ok(!validState({...state,map:3},0));
+  assert.ok(!validState({...state,map:MAPS.length},0));
+  assert.ok(!validState({...state,map:3},0),"Classic sites cannot describe a large map");
   assert.ok(!validState({...state,layout:1},0),"Moonlit Isle has one layout");
   assert.ok(!validState({...state,map:0,layout:2},0));
   assert.ok(!validState({...state,queue:[["jelly",3,1]]},0));
@@ -212,6 +213,43 @@ test("burn and acid timers are independent, bounded, and visible only with the s
     for (const invalid of [3.01,-1,null,"1"]) {
       packet.units[0][21]=invalid;
       assert.ok(!validState(packet,1));
+    }
+  }
+});
+
+test("rally points, spells and transmitted sight stay inside the room's own boundaries",()=>{
+  for(const map of MAPS) for(const side of [0,1]) {
+    const b=new Battle(side,1,true,{map});
+    b.started=true;
+    b.earn(side,POWER_TIERS[0]);
+    assert.ok(perform(b,side,{kind:"learn",name:"scout"}));
+    const act=(kind,point)=>perform(b,side,{kind,point,name:"scout",map:5});
+    const far={x:side?-39:39,z:side?-21:21};
+    const outside=[{x:0,z:map.maxZ+.1},{x:26*map.scale+.1,z:5}];
+    if(map.scale===1) outside.push(far);
+    for(const point of outside) {
+      assert.equal(act("rally",point),false);
+      assert.equal(act("cast",point),false);
+    }
+    assert.equal(b.rallies[side],null);
+    assert.equal(b.zones.length,0);
+    const target=map.scale===1?{x:20,z:11}:far;
+    assert.ok(act("rally",target));
+    assert.ok(act("cast",target));
+    const sent=wire(b,side);
+    assert.ok(validState(sent,side));
+    assert.deepEqual(sent.rally,[target.x,target.z]);
+    const local=startView(side,sent);
+    assert.deepEqual(local.rallies[side],target);
+    assert.equal(local.zones[0].x,target.x);
+    assert.equal(local.zones[0].z,target.z);
+    assert.equal(wire(b,1-side).zones.length,0);
+    for(const {x,z} of outside) {
+      assert.ok(!validState({...sent,rally:[x,z]},side));
+      const zone=sent.zones[0].slice();
+      zone[2]=x;zone[3]=z;
+      assert.ok(!validState({...sent,zones:[zone]},side));
+      assert.ok(!validState({...sent,events:[{kind:"power",name:"scout",side,x,z}]},side));
     }
   }
 });

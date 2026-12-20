@@ -4,7 +4,7 @@ import {lanterns} from "./lanterns.js";
 import {wilds} from "./wilds.js";
 import {strongholds,crossings} from "./structures.js";
 import {clamp} from "./battle.js";
-import {mapFor} from "./maps.js";
+import {mapFor,DEFAULT_MAP} from "./maps.js";
 
 // Scene lighting, troops, and Luce survive a board change. Dispose only
 // geometry and textures owned by the departing map or castle pair. Ink
@@ -40,13 +40,13 @@ export class World {
     const scene=this.scene=new T.Scene();
     this.actors=new T.Group();
     scene.add(this.actors);
-    scene.background=new T.Color(0x99b097);
+    scene.background=new T.Color(0x18092d);
     this.camera=new T.OrthographicCamera(-35,35,25,-25,.5,230);
     const sky=new T.HemisphereLight(0xe1efff,0xffdfa6,1.92);
     const sun=new T.DirectionalLight(0xffebce,2.26);
     sun.position.set(-30,46,21);
     sun.castShadow=true;
-    const shadow=sun.shadow;
+    const shadow=this.shadow=sun.shadow;
     shadow.mapSize.set(2048,2048);
     Object.assign(shadow.camera,{left:-41,right:41,top:35,bottom:-35,near:.5,far:130});
     shadow.camera.updateProjectionMatrix();
@@ -63,6 +63,10 @@ export class World {
     // Grove layouts share immutable scenery. Rebuilding it on a reroll
     // would stall the rematch and give away whether a grove had moved.
     if(changed) {
+      const reach=terrain.scale===1?41:68;
+      const depth=terrain.scale===1?35:58;
+      Object.assign(this.shadow.camera,{left:-reach,right:reach,top:depth,bottom:-depth});
+      this.shadow.camera.updateProjectionMatrix();
       const layer=this.land=replaceLayer(this.scene,this.land);
       const ground=meadows(terrain);
       this.forest=wilds(layer,ground.shade,terrain);
@@ -99,15 +103,37 @@ export class World {
       }
     }
     this.scale=Math.max(5,this.scale);
+    // The strip reserved for commands shouldn't count as navigable map
+    // space. On wide, short screens leave room to pull edge sites clear.
+    this.playTop=top;
+    this.playBottom=foot-(this.portrait?document.getElementById("commandDeck").offsetHeight+9:49);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio,2,Math.sqrt(3500000/w/h)));
     this.renderer.setSize(w,h,false);
+    this.cameraUpdate();
+  }
+  focus(x,z,zoom=this.zoom) {
+    this.zoom=zoom;
+    this.cx=x;this.cz=z;
     this.cameraUpdate();
   }
   cameraUpdate() {
     const cam=this.camera, s=this.ppu=this.scale*this.zoom;
     const {width:w,height:h,centerY:y,portrait}=this;
-    this.cx=clamp(this.cx,-23*(1-1/this.zoom),23*(1-1/this.zoom));
-    this.cz=clamp(this.cz,-15*(1-1/this.zoom),15*(1-1/this.zoom));
+    const map=this.terrain||DEFAULT_MAP;
+    if(map.scale===1) {
+      this.cx=clamp(this.cx,-23*(1-1/this.zoom),23*(1-1/this.zoom));
+      this.cz=clamp(this.cz,-15*(1-1/this.zoom),15*(1-1/this.zoom));
+    } else {
+      // Keep the classic unit scale, even when zoomed all the way out.
+      // Stop short of the treeline while letting the outer lanes move
+      // past the HUD. The world rotates 90 degrees in portrait.
+      const halfW=w/(2*s);
+      const halfH=Math.max(0,Math.min(y-this.playTop,this.playBottom-y))/(s*this.sine);
+      const x=map.maxX-clamp((portrait?halfH:halfW)-4,0,23/this.zoom);
+      const z=map.maxZ-clamp((portrait?halfW:halfH)-4,0,14/this.zoom);
+      this.cx=clamp(this.cx,-x,x);
+      this.cz=clamp(this.cz,-z,z);
+    }
     cam.position.set(this.cx-(portrait?this.cosine*91:0),91*this.sine,this.cz+(portrait?0:this.cosine*91));
     cam.lookAt(this.cx,0,this.cz);
     Object.assign(cam,{left:-w/(2*s),right:w/(2*s),top:y/s,bottom:(y-h)/s});

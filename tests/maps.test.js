@@ -15,12 +15,12 @@ function dry(nav,p) {
   return !lane || Math.abs(p.z-lane.z)<=lane.half+1e-7;
 }
 
-test("three distinct crossing plans, stable ids and safe fallback",()=>{
+test("six distinct crossing plans, stable ids and safe fallback",()=>{
   assert.equal(mapFor(99),DEFAULT_MAP);
   assert.equal(mapFor(null),DEFAULT_MAP);
-  assert.deepEqual(MAPS.map(mapLayouts),[2,2,1]);
+  assert.deepEqual(MAPS.map(mapLayouts),[2,2,1,2,2,2]);
   assert.equal(mapLayouts(-1),0);
-  assert.deepEqual(MAPS.map(m=>m.channels.map(c=>c.lanes.length)),[[3],[2],[2,2]]);
+  assert.deepEqual(MAPS.map(m=>m.channels.map(c=>c.lanes.length)),[[3],[2],[2,2],[5],[2,2],[3,2,3]]);
   for(const [id,map] of MAPS.entries()) {
     assert.equal(mapFor(id),map);
     assert.equal(mapFor(map),map);
@@ -39,14 +39,16 @@ for(const original of MAPS) {
       assert.equal(map.layout,i);
       assert.equal(map.channels,original.channels);
       assert.deepEqual(clearings(map),clear);
-      assert.deepEqual(map.sites.slice(0,4),original.sites.slice(0,4));
-      for(let x=-20;x<=20;x+=2) for(let z=-13;z<=13;z+=2)
+      assert.deepEqual(map.sites.filter(s=>!s.hidden),original.sites.filter(s=>!s.hidden));
+      for(let x=-20*map.scale;x<=20*map.scale;x+=2) for(let z=-13*map.scale;z<=13*map.scale;z+=2)
         assert.equal(roadDistance(x,z,map),roadDistance(x,z,original));
+      const starts=new Battle(0,1,true,{map}).units;
       for(const side of [0,1]) {
-        const s=map.sites[4+side],u={x:side?14:-14,z:side?.2:-.2};
+        const s=map.sites.filter(t=>t.hidden)[side],u=starts[side];
         assert.equal(clear[2*i+side],s);
         assert.ok(shore(s.x,s.z,map)>1.5);
-        assert.ok(Math.abs(distance(u,s)-distance(u,original.sites[4+side]))<.2);
+        assert.equal(distance(u,s),distance(starts[1-side],clear[2*i+1-side]));
+        if(map.scale===1) assert.ok(Math.abs(distance(u,s)-distance(u,original.sites[4+side]))<.2);
         assert.ok(clear.every(t=>t===s || distance(s,t)>2*TOWER.radius));
       }
     }
@@ -60,7 +62,7 @@ for(const map of boards) {
     const b=match([1,1]); // Test even with both players' extended scouting.
     assert.equal(b.map,map);
     assert.deepEqual([b.income(0),b.income(1)],[BASE_INCOME,BASE_INCOME]);
-    assert.equal(b.towers.length,6);
+    assert.equal(b.towers.length,map.scale===1?6:8);
     assert.equal(b.towers.filter(s=>s.hidden).length,2);
     for(const s of b.towers) {
       assert.equal(s.side,null);
@@ -86,10 +88,10 @@ for(const map of boards) {
   test(label+" both armies can scout, take and lose a hidden clearing",()=>{
     for(const side of [0,1]) {
       const b=match();
-      const grove=b.towers[4+side],rival=1-side;
+      const grove=b.towers.filter(s=>s.hidden)[side],rival=1-side;
       const [scout]=b.army(side),[raider]=b.army(rival);
       b.command([scout],grove);
-      advance(b,18);
+      advance(b,18*map.scale);
       assert.ok(b.knownSite(grove,side));
       assert.ok(!b.knownSite(grove,rival));
       assert.equal(b.siteOwner(grove,side),side);
@@ -111,8 +113,10 @@ for(const map of boards) {
   });
 
   test(label+" every site, crossing, flank and bank connects without walking through water",()=>{
-    const {nav}=match();
-    const points=map.sites.concat([{x:-14,z:0},{x:14,z:0},{x:-25,z:14},{x:25,z:-14}]);
+    const {nav,units}=match();
+    const points=map.sites.concat(units,[
+      {x:-25*map.scale,z:14*map.scale},{x:25*map.scale,z:-14*map.scale}
+    ]);
     for(const c of map.channels) {
       for(const l of c.lanes) {
         points.push({x:c.x,z:l.z});
@@ -122,7 +126,7 @@ for(const map of boards) {
     }
     for(const from of points) for(const to of points) {
       const u={x:from.x,z:from.z,type:"horse"};
-      for(let i=0;i<24/dt && distance(u,to)>.36;i++) {
+      for(let i=0;i<24*map.scale/dt && distance(u,to)>.36;i++) {
         const next=nav.waypoint(u,to),d=distance(u,next),z=u.z;
         const f=Math.min(1,ROSTER.horse.speed*dt/d);
         u.x+=(next.x-u.x)*f;
@@ -141,18 +145,18 @@ for(const map of boards) {
       // Isolate the route from the siege. This keeps both gates in place
       // while a group marches out, reforms and receives a second order.
       b.units=[];
-      b.keeps[1-side].cooldown=180;
+      b.keeps[1-side].cooldown=180*map.scale;
       b.keeps[1-side].hp=b.keeps[1-side].max=1e6;
       const sign=side?-1:1;
       b.gold[side]=2000;
       b.setRally(side,{x:c.x,z:lane.z});
       for(let i=0;i<MAX_SQUADS;i++) assert.ok(b.recruit(side,b.roster(side)[i%4]));
-      advance(b,73);
+      advance(b,73+32*(map.scale-1));
       assert.equal(b.units.length,MAX_SQUADS);
       assert.ok(b.units.every(u=>!u.order && Math.abs(u.z-lane.z)<1.5 && Math.abs(u.x-c.x)<c.edge+2));
       for(const d of [sign,-sign]) {
-        b.command(b.units,{x:d*15,z:0});
-        advance(b,32);
+        b.command(b.units,{x:d*(map.keepX-6.6),z:0});
+        advance(b,32*map.scale);
         assert.ok(b.units.every(u=>!u.order && d*(u.x-c.x)>=c.edge-1e-7 && dry(b.nav,u)));
       }
     }
@@ -163,7 +167,7 @@ for(const map of boards) {
     for(const side of [0,1]) {
       const walk=new Walk(side,randomStream(45),map);
       const channels=new Set();
-      for(let i=0;i<90/dt;i++) {
+      for(let i=0;i<90*map.scale/dt;i++) {
         walk.advance(dt);
         assert.ok(dry(nav,walk));
         for(const c of map.channels) if(Math.abs(walk.x-c.x)<c.edge) channels.add(c);

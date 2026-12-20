@@ -11,7 +11,9 @@ const browser=await launchChrome(["--enable-unsafe-swiftshader"]),errors=[];
 try {
   for(const [width,height,f,map,lang] of [
     [1366,768,0,0,"en"],[390,844,2,2,"it"],[290,454,3,1,"it"],
-    [523,296,1,0,"en"],[568,320,2,2,"it"],[480,320,0,0,"it"]
+    [523,296,1,0,"en"],[568,320,2,2,"it"],[480,320,0,0,"it"],
+    [1280,720,1,3,"it"],[1024,768,2,4,"en"],[768,1024,3,5,"it"],
+    [390,844,1,4,"en"],[320,568,0,3,"it"],[568,320,3,5,"it"]
   ]) {
     const mobile=width<1000, act=mobile?"tap":"click";
     const p=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,reducedMotion:mobile?"reduce":"no-preference"});
@@ -34,9 +36,10 @@ try {
       return game.overlay.groveHint;
     },seconds);
     await tap('realms [data-faction="'+f+'"]');
+    if(map>=3) await tap('mapSizes [data-scale="2"]');
     await tap('mapChoices [data-map="'+map+'"]');
     await tap("start");
-    assert.match(await p.innerText("#toast.show"),lang==="en"?/amber rings/:/funghi ambrati/);
+    assert.match(await p.innerText("#toast.show"),map>=3?/minimap/:lang==="en"?/amber rings/:/funghi ambrati/);
     assert.equal(await p.innerText("#clock"),"00:00");
     // The toast passes pointer events through, so hit testing alone misses
     // text drawn over the squad count on narrow landscape screens.
@@ -61,7 +64,7 @@ try {
       const rect=document.getElementById("toast").getBoundingClientRect();
       return {x,y,element:document.elementFromPoint(x,y).id,covered:x>=rect.left && x<=rect.right && y>=rect.top && y<=rect.bottom};
     },[...siteAnchor(site,await p.evaluate(()=>game.w.portrait)),FRUIT_HEIGHT]);
-    await p.screenshot({path:out+"/hint-"+width+".png"});
+    await p.screenshot({path:out+"/hint-"+map+"-"+width+".png"});
     assert.equal(pos.element,"field");
     assert.equal(pos.covered,false,"hint covers the grove at "+width);
     await tap("all");

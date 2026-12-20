@@ -3,6 +3,7 @@ import {trailDistance,soil,forestLitter} from "./trails.js";
 import {clamp} from "./battle.js";
 import {DEFAULT_MAP} from "./maps.js";
 import {TAU,randomStream} from "./geometry.js";
+import {murals,islands,fireflies} from "./frontier-art.js";
 
 const rng=randomStream(7172), noiseTable=Float32Array.from({length:65536},()=>rng()*2-1);
 export function noise(x,z) {
@@ -14,10 +15,19 @@ export function noise(x,z) {
   return (noiseTable[a]*(1-u)+noiseTable[b]*u)*(1-v)
     +(noiseTable[(a+256)&65535]*(1-u)+noiseTable[(b+256)&65535]*u)*v;
 }
-const size=100, N=1536, density=N/size;
+// The same indigo ink runs through all three frontiers. Shift the wash
+// under it from marsh greens to warm amber and deep ultramarine.
+const palettes={
+  fen:{base:[32,83,115],sun:[18,32,-3],edge:[78,203,186],glow:[171,255,150]},
+  crown:{base:[106,55,119],sun:[47,22,-24],edge:[235,87,122],glow:[255,194,100]},
+  rift:{base:[50,54,137],sun:[40,6,29],edge:[148,86,224],glow:[175,210,253]}
+};
+const original={base:[86,62,157],sun:[39,-8,16],edge:[220,69,145],glow:[251,172,112]};
 const smooth=x=> (x=clamp(x,0,1),x*x*(3-2*x));
 const base=DEFAULT_MAP.channels[0];
-const widthScale=c=>c.edge/base.edge;
+// A wider range of z includes a sharp bend just beyond the classic field.
+// Keep the water inside the channel there, even for a unit hugging the bank.
+const widthScale=c=>(c.waterScale??1)*c.edge/base.edge;
 export const riverX=(z,c=base)=>c.x+widthScale(c)*(1.32*Math.sin(z*.53)+.44*Math.sin(z*.94)+.27*Math.sin(z*1.66));
 export const riverRadius=(z,c=base)=>widthScale(c)*(2.52+.38*Math.cos(z*.8)+.22*Math.sin(z*1.72)+.12*Math.sin(z*3.3));
 export function shore(x,z,map=DEFAULT_MAP) {
@@ -26,10 +36,11 @@ export function shore(x,z,map=DEFAULT_MAP) {
   return d+.21*noise(x*1.6,z*1.6);
 }
 export function height(x,z,map=DEFAULT_MAP) {
-  const margin=smooth(Math.max((Math.abs(x)-24)/9,(Math.abs(z)-14.8)/7));
+  const margin=smooth(Math.max((Math.abs(x)-24*map.scale)/9,(Math.abs(z)-14.8*map.scale)/7));
   const valley=.102*noise(x*.32,z*.32)+.063*noise(x*.69,z*.69);
   const bank=smooth((shore(x,z,map)+.86)/1.55);
-  return -.91+bank*(.91+valley+margin*(1.36+1.33*noise(x*.26,z*.22)+1.12*noise(x*.13,z*.12)));
+  const rise=1.36+1.33*noise(x*.26,z*.22)+1.12*noise(x*.13,z*.12);
+  return -.91+bank*(.91+valley+margin*(map.scale>1?Math.max(.28,rise):rise));
 }
 export const bridgeHeight=(x,z,c=base)=>z===0?.19+.7*Math.cos(clamp((x-c.x)/c.edge,-1,1)*Math.PI/2):.16;
 export function floorAt(x,z,map=DEFAULT_MAP) {
@@ -102,44 +113,75 @@ export function contactShadow(x,z,r,opacity,rz=r,terrain=DEFAULT_MAP) {
   return mesh;
 }
 
+// Concentrate vertices near the sharp contours of all three rivers.
+// The dry banks only need to follow a low, rolling wave of earth.
+function groundMesh(size,depth,terrain) {
+  const samples=(extent,step)=>{
+    const values=[];
+    for(let x=-extent/2;x<extent/2;x+=step(x)) values.push(x);
+    values.push(extent/2);
+    return values;
+  };
+  const xs=samples(size,x=>terrain.channels.some(c=>Math.abs(x-c.x)<c.edge+1)?.25:
+    Math.abs(x)<terrain.maxX+4?.65:1.78);
+  const zs=samples(depth,z=>Math.abs(z)<terrain.maxZ+4?.375:1.16);
+  const geo=new T.PlaneGeometry(size,depth,xs.length-1,zs.length-1);
+  // X goes east and Z south, so the triangle winding faces the camera.
+  let i=0;
+  for(const z of zs) for(const x of xs) {
+    geo.attributes.position.setXYZ(i,x,height(x,z,terrain),z);
+    geo.attributes.uv.setXY(i,.5+x/size,.5-z/depth);
+    i++;
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
 export function meadows(terrain=DEFAULT_MAP) {
+  const {scale}=terrain, large=scale>1;
+  const {base,sun,edge:rim,glow}=palettes[terrain.slug]||original;
+  // Include a falloff beyond the woods for wide monitors. A rectangular
+  // texture caps both dimensions at 2048 pixels even on the largest maps.
+  const size=large?160:100,depth=large?110:100;
+  const width=large?2048:1536,density=width/size,rows=Math.round(depth*density);
   const canvas=document.createElement("canvas");
-  canvas.width=canvas.height=N;
+  canvas.width=width;canvas.height=rows;canvas.worldSize=size;
   const ctx=canvas.getContext("2d");
-  const tex=ctx.createImageData(N,N), data=tex.data;
+  const tex=ctx.createImageData(width,rows), data=tex.data;
   const rand=randomStream(87259);
   // A field of marbled violet ink. Keep the middle quiet so the tiny moving
   // silhouettes still read on a phone, even when fog covers the far bank.
-  for (let j=0,i=0;j<N;j++) {
-    const z=j/density-size/2;
+  for (let j=0,i=0;j<rows;j++) {
+    const z=j/density-depth/2;
     const banks=terrain.channels.map(c=>({x:riverX(z,c),r:riverRadius(z,c)}));
-    for (let k=0;k<N;k++,i+=4) {
+    for (let k=0;k<width;k++,i+=4) {
       const x=k/density-size/2;
       const cloud=noise(x*.13,z*.16), n=noise(x*.31+cloud,z*.32);
       const grain=rand()-.5;
-      const falloff=smooth((Math.max(Math.abs(x)-17,Math.abs(z)-8)+n*2)/13);
+      const falloff=smooth((Math.max(Math.abs(x)-terrain.maxX+8.3,Math.abs(z)-terrain.maxZ+7)+n*2)/13);
       const ripple=Math.sin(z*1.74+Math.sin(x*.48)*1.5+cloud*2.79);
       const contour=Math.max(0,ripple-.78)*48;
       const warm=.5+.5*Math.sin(x*.134+z*.19+n*.48);
       const paint=cloud*19+n*8+grain*13+contour-falloff*39;
       let bank=Math.abs(x-banks[0].x)-banks[0].r;
-      if(banks.length>1) bank=Math.min(bank,Math.abs(x-banks[1].x)-banks[1].r);
+      for(let b=1;b<banks.length;b++) bank=Math.min(bank,Math.abs(x-banks[b].x)-banks[b].r);
       const edge=bank+n*.25;
-      let r=86+paint+warm*39,g=62+paint*.68-warm*8,b=157+paint*1.22+warm*16;
+      let r=base[0]+paint+warm*sun[0],g=base[1]+paint*.68+warm*sun[1],b=base[2]+paint*1.22+warm*sun[2];
       if (edge<.79) {
-        const c=edge<.24?[35,14,77]:edge<.35?[251,172,112]:edge<.55?[220,69,145]:[64,25,99];
+        const c=edge<.24?[35,14,77]:edge<.35?glow:edge<.55?rim:[64,25,99];
         r=c[0];g=c[1];b=c[2];
       }
       data[i]=r;data[i+1]=g;data[i+2]=b;data[i+3]=255;
-      if(edge>.53 && Math.abs(x)<24 && Math.abs(z)<15) soil(data,i,x,z,grain,noise,terrain);
+      if(edge>.53 && Math.abs(x)<24*scale && Math.abs(z)<terrain.maxZ) soil(data,i,x,z,grain,noise,terrain);
     }
   }
   ctx.putImageData(tex,0,0);
-  ctx.translate(N/2,N/2);
+  ctx.translate(width/2,rows/2);
   ctx.scale(density,density);
   ctx.lineCap="round";
   forestLitter(ctx,(x,z)=>shore(x,z,terrain),terrain);
   if(terrain.slug==="isle") moonDial(ctx);
+  if(large) murals(ctx,terrain);
   function star(x,z,r,color) {
     ctx.fillStyle=color;ctx.beginPath();
     for(let i=0;i<8;i++) {
@@ -148,8 +190,8 @@ export function meadows(terrain=DEFAULT_MAP) {
     }
     ctx.fill();
   }
-  for(let j=0;j<3950;j++) {
-    const x=rand()*68-34,z=rand()*44-22;
+  for(let j=0;j<3950*scale*scale;j++) {
+    const x=(rand()*68-34)*scale,z=(rand()*44-22)*scale;
     if(j%16===0 && roadDistance(x,z,terrain)>2.4) {
       const r=.14+rand()*.23;
       star(x,z,r,["#ef8cce","#ffd395","#9feede","#a48ce4"][j%7%4]);
@@ -158,8 +200,8 @@ export function meadows(terrain=DEFAULT_MAP) {
       ctx.beginPath(); ctx.ellipse(x,z,.034+rand()*.064,.028+rand()*.036,.65,0,TAU);ctx.fill();
     }
   }
-  for(let j=0;j<14;j++) {
-    const x=rand()*53-26,z=rand()*33-16;
+  for(let j=0;j<14*scale*scale;j++) {
+    const x=(rand()*53-26)*scale,z=(rand()*33-16)*scale;
     if(shore(x,z,terrain)<.8 || roadDistance(x,z,terrain)<2.6) continue;
     ctx.beginPath();ctx.lineWidth=.073;ctx.strokeStyle="#fac2da55";
     for(let i=0;i<90;i++) {
@@ -173,16 +215,18 @@ export function meadows(terrain=DEFAULT_MAP) {
     const map=new T.CanvasTexture(canvas);
     map.colorSpace=T.SRGBColorSpace;
     map.anisotropy=4;
-    const geo=new T.PlaneGeometry(size,size,180,240);
-    geo.rotateX(-Math.PI/2);
-    const p=geo.attributes.position;
-    for(let i=0;i<p.count;i++) {
-      const u=p.getX(i)/50;
-      const x=50*(.34*u+.66*u*u*u);
-      p.setXYZ(i,x,height(x,p.getZ(i),terrain),p.getZ(i));
-      geo.attributes.uv.setX(i,.5+x/size);
+    const geo=large?groundMesh(size,depth,terrain):new T.PlaneGeometry(size,depth,180,240);
+    if(!large) {
+      geo.rotateX(-Math.PI/2);
+      const p=geo.attributes.position;
+      for(let i=0;i<p.count;i++) {
+        const u=p.getX(i)/50;
+        const x=50*(.34*u+.66*u*u*u);
+        p.setXYZ(i,x,height(x,p.getZ(i),terrain),p.getZ(i));
+        geo.attributes.uv.setX(i,.5+x/size);
+      }
+      geo.computeVertexNormals();
     }
-    geo.computeVertexNormals();
     const grass=new T.Mesh(geo,new T.MeshBasicMaterial({map}));
     grass.receiveShadow=true;
     scene.add(grass);
@@ -191,9 +235,16 @@ export function meadows(terrain=DEFAULT_MAP) {
 }
 
 export function water(scene,terrain=DEFAULT_MAP) {
-  const geo=new T.PlaneGeometry(12,100,1,1);
+  const geo=new T.PlaneGeometry(12,terrain.scale>1?110:100,1,1);
   geo.rotateX(-Math.PI/2);
   const time={value:0};
+  if(terrain.scale>1) islands(scene,terrain,riverX);
+  if(terrain.slug==="fen") fireflies(scene,time);
+  const wash={
+    fen:[[.006,.059,.174],[.017,.85,.64],[.64,1.,.54]],
+    crown:[[.077,.031,.23],[.43,.46,.99],[1.,.73,.52]],
+    rift:[[.028,.021,.24],[.218,.54,.99],[.83,.67,.99]]
+  }[terrain.slug];
   const shader={
     vertexShader:`
       varying vec2 world;
@@ -205,6 +256,12 @@ export function water(scene,terrain=DEFAULT_MAP) {
       varying vec2 world;
       uniform float time;
       uniform vec2 crossings;
+      #ifdef FRONTIER
+        uniform float decks[5];
+        uniform vec3 cool;
+        uniform vec3 heart;
+        uniform vec3 foam;
+      #endif
       // A soft crest with a narrow lip. Filter the lip before it falls
       // below a pixel on the phone's overview camera.
       float crest(float p, float width) {
@@ -248,16 +305,30 @@ export function water(scene,terrain=DEFAULT_MAP) {
         float echo=crest(2.*field+.086*petal,.085);
         float rim=.16+.075*sin(4.18*z+.96*lagged)+.22*(inhale+1.);
         float edge=bank-.12*sin(3.2*z+.78*inhale+sin(x*3.))-.12*lagged;
-        vec3 deep=vec3(.013,.033,.23), cyan=vec3(.024,.77,.83);
+        #ifdef FRONTIER
+          vec3 deep=heart, cyan=cool;
+        #else
+          vec3 deep=vec3(.013,.033,.23), cyan=vec3(.024,.77,.83);
+        #endif
         vec3 color=mix(cyan,deep,smoothstep(-.14,1.34+rim,edge));
         vec3 pool=deep+vec3(.012,.115,.20)*wave+vec3(.043,.29,.29)*vein;
         pool+=vec3(.024,.099,.15)*echo+vec3(.022,.052,.067)*(.5+.5*petal);
         color=mix(color,pool,fade*smoothstep(.21,1.36,bank)*.94);
         color+=vec3(.035,.145,.145)*crest((edge-rim)*2.41+.15*sin(z*3.6+lagged),.081)
              *(1.-smoothstep(.43,1.55,bank));
-        color=mix(color,vec3(.48,.98,.79),1.-smoothstep(.10,.31,edge));
-        float bridge=min(abs(local-5.8),abs(local+5.8))*spacing/11.6-1.56;
-        if(spacing<12.) bridge=min(bridge,abs(z)-2.);
+        #ifdef FRONTIER
+          color=mix(color,foam,1.-smoothstep(.10,.31,edge));
+          // These bridges can be staggered or separated by two eddies.
+          // Draw a shadow only under an actual span.
+          float bridge=100.;
+          for(int i=0;i<5;i++) {
+            bridge=min(bridge,abs(z-decks[i])-(decks[i]==0.?2.:1.56));
+          }
+        #else
+          color=mix(color,vec3(.48,.98,.79),1.-smoothstep(.10,.31,edge));
+          float bridge=min(abs(local-5.8),abs(local+5.8))*spacing/11.6-1.56;
+          if(spacing<12.) bridge=min(bridge,abs(z)-2.);
+        #endif
         color*=.61+.39*smoothstep(-.32,.65,bridge);
         gl_FragColor=vec4(color,1.);
         #include <colorspace_fragment>
@@ -265,8 +336,15 @@ export function water(scene,terrain=DEFAULT_MAP) {
   };
   for(const c of terrain.channels) {
     const [a,b]=c.lanes;
-    const crossings={value:new T.Vector2(a.z,b.z)};
-    const mesh=new T.Mesh(geo,new T.ShaderMaterial({...shader,uniforms:{time,crossings}}));
+    const uniforms={time,crossings:{value:new T.Vector2(a.z,b.z)}};
+    if(wash) {
+      uniforms.crossings.value.y=a.z+12;
+      uniforms.decks={value:Array.from({length:5},(_,i)=>c.lanes[i]?.z??100)};
+      uniforms.heart={value:new T.Vector3(...wash[0])};
+      uniforms.cool={value:new T.Vector3(...wash[1])};
+      uniforms.foam={value:new T.Vector3(...wash[2])};
+    }
+    const mesh=new T.Mesh(geo,new T.ShaderMaterial({...shader,uniforms,defines:wash?{FRONTIER:1}:{}}));
     mesh.position.set(c.x,-.34,0);
     mesh.scale.x=widthScale(c);
     scene.add(mesh);

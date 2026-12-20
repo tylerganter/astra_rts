@@ -122,11 +122,16 @@ try {
     for(const [f,m,rival,ally,beast,power] of [
       [2,1,3,"jelly","leviathan","current"],
       [3,2,3,"smith","phoenix","kindle"],
-      [1,0,2,"spore","moth","mirage"]
+      [1,0,2,"spore","moth","mirage"],
+      [0,3,1,"sage","dragon","heal"],
+      [2,4,3,"jelly","leviathan","current"],
+      [3,5,2,"smith","phoenix","kindle"]
     ]) {
       await p.locator("#pause")[act]();
       await p.locator("#new")[act]();
       await p.locator('#realms [data-faction="'+f+'"]')[act]();
+      if(!await p.locator('#mapChoices [data-map="'+m+'"]').count())
+        await p.locator('#mapSizes [data-scale="2"]')[act]();
       await p.locator('#mapChoices [data-map="'+m+'"]')[act]();
       await p.selectOption("#rival",String(rival));
       await p.locator("#start")[act]();
@@ -135,6 +140,12 @@ try {
         ["sword","pike","horse","bow",ally,beast]);
       assert.equal(await p.getAttribute("body","data-faction"),String(f));
       assert.equal(await p.innerText("#income"),"+6/s");
+      if(m>=3) {
+        assert.ok(await p.locator("body.largeMap #mini").isVisible());
+        await p.locator("#mini")[act]();
+        await p.locator("#homeView")[act]();
+        assert.equal(await p.innerText("#clock"),"00:00");
+      }
       assert.equal(await p.innerText("#goldCount"),"180");
       assert.equal(await p.innerText("#squadCount"),"1");
       assert.ok(await p.locator("#"+beast+".locked > i.lock").isVisible());
@@ -147,7 +158,7 @@ try {
       await p.locator("#"+ally+".training").waitFor();
     }
     await context.close();
-    console.log(width+"px published preview, both links, original screenshot, castle selection, bilingual settings, Luce, training, refund and all four rosters across three maps passed.");
+    console.log(width+"px published preview, both links, original screenshot, castle selection, bilingual settings, Luce, training, refund and all four rosters across six maps passed.");
   }
   assert.deepEqual(errors,[]);
 } finally {await b.close()}

@@ -107,7 +107,9 @@ export function battleSetup(game) {
   $("setupTitle").focus({preventScroll:true});
   $("start").onclick=()=>{
     game.reset(soloBattle(draft,b));
-    const hint=t("Scout the amber rings for hidden gold","Cerca l’oro nei cerchi di funghi ambrati");
+    const hint=game.b.map.scale>1
+      ? t("Drag the minimap to explore","Trascina sulla minimappa per esplorare")
+      : t("Scout the amber rings for hidden gold","Cerca l’oro nei cerchi di funghi ambrati");
     game.notify((innerWidth>=750?mapName(draft.map)+" · ":"")+hint,3500);
   };
 }

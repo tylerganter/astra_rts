@@ -21,13 +21,20 @@ Every army fields swordsmen, pikemen, cavalry and archers. Each also has two exc
 
 **Prism Crossing** offers a direct rainbow bridge and two outer crossings. **Split Falls** forces a choice between the two flanks. **Moonlit Isle** has two staggered rivers and four bridges. Its moon dial records each discovery.
 
-All six sites start neutral. Two bridge flags and two groves are visible. Search rings of amber mushrooms for two more groves. A scout or Lantern Sight reveals a clearing. After the scout leaves, the map remembers the location and hides changes in ownership until you return. The two single-river maps rotate the mirrored pair on rematches. The island's groves stay at opposite ends of the island.
+Choose **Battlefield → Large · 4×** for four times the playable area at the same unit size and zoom range. Start at your castle and use the minimap to explore. A tablet or desktop gives you more room for controls. Phones can play all six maps.
+
+- **Firefly Fen** has five bridges. Slip cavalry past a central defense to raid the outer groves.
+- **Amber Crown** has an island with two gold groves and staggered crossings. Reinforcements can approach from either end.
+- **Starfall Rift** has three rivers. Hold a central pass or loop around the other one.
+
+All sites start neutral. Classic maps have two bridge flags, two public groves and two hidden groves. Large maps add two public groves. Search rings of amber mushrooms with a scout or Lantern Sight. After the scout leaves, the map remembers the location and hides changes in ownership until you return. Rematches rotate the hidden pair except on Moonlit Isle, where the groves stay at opposite ends of the island.
 
 ## Play
 
 - Tap a squad and then tap the ground or a visible enemy. Double-tap for squads of the same type. Hold a squad to add or remove it on touch screens. On desktop, drag a selection box or Shift-click.
 - Switch directly to another squad. Tap your castle, flag or watchtower to open its controls without changing the selected squads or their orders. To regroup, right-click your castle or drag a selected squad onto it. Do the same on a friendly post to send reinforcements there.
-- On a phone, drag a selected soldier or badge to preview a move, attack or capture. Release to give the order, or slide back to cancel. Drag open ground to pan when zoomed in.
+- On a phone, drag a selected soldier or badge to preview a move, attack or capture. Release to give the order, or slide back to cancel. Drag open ground to pan. On large maps you can pan even at minimum zoom, or use two fingers to move the view without moving a selected squad.
+- Tap or drag the minimap to look around. The yellow frame on a large map shows your current view. Tap your faction crest or press **Home** to return to your castle. These controls preserve your selection and orders.
 - Use the portraits to train squads. Hover or press and hold to inspect a unit. Tap the squad count to set a rally point or refund a recruit before it deploys.
 - Swords counter pikes, pikes stop cavalry and cavalry trample swords. Protect archers behind the line. They always have 158 HP, even at maximum armor. Arrow research still improves their attacks.
 - Your castle makes 6 gold per second. Each side starts with 180 gold and one sword squad. Every uncontested grove or bridge flag adds 2 gold per second. Send a squad to hold a site alone for three seconds to claim it. Raids interrupt income immediately.
@@ -47,7 +54,9 @@ All six sites start neutral. Two bridge flags and two groves are visible. Search
 | U / R | Upgrades, place a rally point |
 | P | Open the power book |
 | Q / E / D / C | Aim your first, second, third or fourth power |
-| Arrow keys / Alt-drag | Pan while zoomed |
+| Arrow keys / Alt-drag | Pan the camera |
+| Right-drag | Pan on large maps |
+| Home | Return to the castle at the starting zoom |
 | Mouse wheel / pinch | Zoom |
 | Escape / Space | Cancel, open Settings |
 
@@ -77,6 +86,8 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | --- | --- |
 | `npm run fulltest` | Solo controls, touch play, win and restart |
 | `npm run test:picker` | Required start screen, draft choices, mirror matches and bilingual layouts |
+| `npm run test:large-picker` | Classic and large choices on solo, host and guest screens |
+| `npm run test:camera` | Pan, zoom, minimap, return home, remote rallies and captures |
 | `npm run test:maps` | Crossings, discovery, hidden groves, rematches and island dial |
 | `npm run test:tip` | One-time grove hint, tapping a marked site and earning income |
 | `npm run balance:v3` | Compare faction pairs across all maps and layouts |
@@ -98,7 +109,7 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:blog -- /path/to/blog/_site` | Both screenshots, deferred game loading and both play links on the built Jekyll post |
 | `npm run test:published` | Both links on the live site, favicon, localization, Luce, queue and refund |
 | `npm run test:lan` and `npm run test:duel` | Local server and two-player browser flow |
-| `npm run test:peer` | Real local WebRTC with isolated signaling. Set FULL=1 to play a siege and rematch. |
+| `npm run test:peer` | Real local WebRTC with isolated signaling. Set MATCHUP=rift to test Starfall Rift or FULL=1 for a siege and rematch on Prism Crossing. |
 | `npm run test:firefox` | Firefox pairing guidance in a temporary profile with WebRTC disabled |
 | `npm run test:music` and `npm run test:river` | Audio and river motion checks |
 | `npm run preview` and `npm run look` | Screenshots and late-game layouts under test-output |
