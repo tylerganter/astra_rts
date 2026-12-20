@@ -4,7 +4,11 @@
 
 Cinder became Dune. The new castle takes its shape from an overhanging sandstone formation. Wind-cut walls, turquoise seams and a sun mirror carry over to the field units and spells. All four castles deploy working catapults and raise a lookout. Tide commanders can unlock a Watch Jelly that enemies can hunt down.
 
-This version uses duel protocol 11. To return to V3.3.0, restore the single game HTML file from the blog commit below.
+| Source tag | Game commit | Blog commit on main |
+| --- | --- | --- |
+| v3.4.0 | `7b368fcd58338ee2907486ef5c1323ccc453e6b8` | `44850fcb242d920d605b20fa2f4f0b0cb75bbf07` |
+
+The web build has SHA-256 `845e781b183723eddaeaa8c8b04df68e8ee8cf0c66ca4f99563f368ed65a9b70`. This version uses duel protocol 11. To return to V3.3.0, restore the single game HTML file from the blog commit below.
 
 ## V3.3.0 · Four champions and keyboard panning
 

@@ -320,7 +320,7 @@ async function orders(p,faction) {
   assert.equal(await p.locator("#hold.active").count(),0);
   // Use the regular economy and the advancing army to earn the first
   // two tiers. Q/E open the unlearned tier, then aim its chosen spell.
-  for (const [i,id] of ["scout","meteor"].entries()) {
+  for (const [i,id] of [faction===2?"watch":"scout","meteor"].entries()) {
     for(let wave=0;wave<12 && !await p.isVisible("#powers.ready");wave++) {
       if (await amount(p)>=ROSTER.bow.cost) await key(p,"4");
       if (!await p.isVisible("#all.selected")) await key(p,"x");
@@ -334,7 +334,7 @@ async function orders(p,faction) {
     assert.ok(await p.isVisible("#"+id));
   }
   await key(p,"q");
-  assert.match(await text(p,"aim"),/Lantern Sight/i);
+  assert.match(await text(p,"aim"),faction===2?/Watch Jelly/i:/Lantern Sight/i);
   await key(p,"Escape");
   assert.ok(await p.locator("#aim").isHidden());
   await key(p,"e");

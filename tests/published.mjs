@@ -101,7 +101,8 @@ try {
     // Check the exact deployed build with the initial sword selected. The
     // roof is well above the ground footprint, the left wall inside it.
     await p.locator("#all")[act]();
-    for(const [x,y] of mobile?[[161,611],[201,551],[67,587]]:[[150,350],[211,226],[161,438]]) {
+    for(const [x,y] of mobile?[[161,611],[195,573],[67,587]]:[[150,350],[207,275],[161,438]]) {
+      console.log("Checking castle inspection",width,x,y);
       if(mobile) await p.touchscreen.tap(x,y);
       else await p.mouse.click(x,y);
       await p.locator('#menu[open] [data-row="castle"].attention').waitFor({timeout:3000});
