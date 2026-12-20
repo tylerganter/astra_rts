@@ -9,7 +9,13 @@
 #lobby code {display:inline-block;background:var(--ink);padding:0 .5em;border-radius:4px}
 #lobby button {min-height:44px}
 #lobby .seatChoice {display:flex;justify-content:center;align-items:center;gap:6px;margin:8px 0;font-size:15px}
-#lobby .seatChoice span {margin-right:6px}
+#lobby .seatChoice > span {margin-right:6px}
+#lobby [data-seat] span:last-child {display:none}
+/* The camera looks east in portrait, so the first keep is at the bottom. */
+@media (max-aspect-ratio:10/11),(max-width:600px) and (min-height:500px) {
+  #lobby [data-seat] span:first-child {display:none}
+  #lobby [data-seat] span:last-child {display:inline}
+}
 #lobby [data-seat] {min-width:76px;border:2px solid #a876d5;border-radius:20px;padding:0 12px;
   color:var(--ivory);background:#3b1955;font:inherit}
 #lobby [data-seat][aria-pressed="true"] {color:#210e35;background:var(--gold);border-color:var(--gold)}

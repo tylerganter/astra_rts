@@ -25,7 +25,7 @@ const built=await build({
       openLobby({onExit(){m.close()}});
       for (const [name,value] of [["map",1],["faction",3],["seat",1]])
         m.querySelector("button[data-"+name+"='"+value+"']").click();
-      chosen=["map","faction","seat"].map(name=>m.querySelector("button[data-"+name+"][aria-pressed=true]").textContent);
+      chosen=["map","faction","seat"].map(name=>m.querySelector("button[data-"+name+"][aria-pressed=true]").innerText);
       m.querySelector("#lobbyGo").click();
     }
     new MutationObserver(()=>{

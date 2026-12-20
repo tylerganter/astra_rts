@@ -13,7 +13,7 @@
     "playwright-core": "^1.56.1"
   },
   "name": "wildwave-rts",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
@@ -57,7 +57,9 @@
     "balance:units": "node tests/balance-units.mjs",
     "balance:sieges": "node tests/balance-sieges.mjs",
     "test:published": "node tests/published.mjs",
-    "balance:v3": "node tests/balance-v3.mjs"
+    "balance:v3": "node tests/balance-v3.mjs",
+    "test:picker": "node tests/solo-picker.mjs",
+    "test:maps": "node tests/maps.mjs"
   },
   "private": true
 }

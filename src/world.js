@@ -56,13 +56,16 @@ export class World {
   }
   setMap(map,factions=[0,1]) {
     const terrain=mapFor(map);
-    if(this.terrain!==terrain) {
-      this.terrain=terrain;
+    const changed=this.terrain?.id!==terrain.id;
+    this.terrain=terrain;
+    // Grove layouts share immutable scenery. Rebuilding it on a reroll
+    // would stall the rematch and give away whether a grove had moved.
+    if(changed) {
       const layer=this.land=replaceLayer(this.scene,this.land);
       const ground=meadows(terrain);
       this.forest=wilds(layer,ground.shade,terrain);
       this.forest(this.portrait);
-      this.lanterns=lanterns(layer);
+      this.lanterns=lanterns(layer,terrain);
       this.crossings=crossings(layer,terrain,ground.shade);
       ground.create(layer);
       this.map=ground.canvas;

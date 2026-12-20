@@ -100,6 +100,9 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
     assert.deepEqual(b.powers,[[],[]]);
     assert.deepEqual(b.points,[0,0]);
   }
+  const initialLayout=host.b.layout;
+  assert.ok([0,1].includes(initialLayout));
+  assert.equal(guest.b.layout,initialLayout);
   const selected=guest.b.army(0)[0];
   const flag={x:-10.25,z:4.5};
   guest.session.send({kind:"rally",point:flag});
@@ -171,6 +174,7 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   assert.equal(host.b.queues[1][0].remaining,remaining);
   assert.equal(host.b.research[1].remaining,project);
   await until(()=>host.status.includes("ready") && guest.status.includes("ready"),"reconnect");
+  assert.equal(guest.b.layout,initialLayout);
   assert.equal(guest.b,oldGuest);
   assert.deepEqual(guest.b.rallies,[flag,null]);
   assert.deepEqual(host.b.rallies,[null,null]);
@@ -238,6 +242,8 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   assert.deepEqual(guest.vote,[false,true]);
   assert.equal(guest.session.rematch(),true);
   await until(()=>host.starts===2 && guest.starts===2,"new round");
+  assert.equal(host.b.layout,1-initialLayout);
+  assert.equal(guest.b.layout,host.b.layout);
   assert.notEqual(guest.b,oldGuest);
   assert.equal(host.b.winner,null);
   await until(()=>host.b.started && guest.b.started,"rematch countdown");
@@ -320,25 +326,27 @@ test("map and faction choices cannot be forged or switched on resume, and abando
   const params=new URL(host.inbox[0].links[0].url).searchParams;
   assert.equal(params.get("map"),"2");
   assert.equal(params.has("faction"),false);
+  assert.equal(params.has("layout"),false);
   const old=await enter({kind:"join",code,version:DUEL_VERSION-1});
   assert.match(old.inbox[0].message,/different versions/);
   for (const invalid of [{map:0},{map:null},{faction:-1},{faction:[1]},{faction:"3"},{faction:undefined}]) {
     const rejected=await enter({kind:"join",code,map:2,faction:3,...invalid});
     assert.equal(rejected.inbox[0].kind,"error");
   }
-  const guest=await enter({kind:"join",code,map:2,faction:3,side:1,factions:[2,1]});
+  const guest=await enter({kind:"join",code,map:2,layout:1,faction:3,side:1,factions:[2,1]});
   assert.equal(guest.inbox[0].side,0);
   const verify=async client=>{
     const first=()=>client.inbox.find(m=>m.kind==="start");
     await until(first,"mirror match started");
     assert.deepEqual(first().state.factions,[3,3]);
     assert.equal(first().state.map,2);
+    assert.equal(first().state.layout,0);
   };
   await verify(host);
   await verify(guest);
   const token=guest.inbox[0].token;
   guest.socket.terminate();
-  const revived=await enter({kind:"resume",code,token,map:1,faction:0,side:1});
+  const revived=await enter({kind:"resume",code,token,map:1,layout:1,faction:0,side:1});
   await verify(revived);
   revived.socket.terminate();
   await until(()=>host.inbox.some(m=>m.kind==="leave"),"expired player");

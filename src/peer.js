@@ -4,7 +4,7 @@ import Peer from "peerjs";
 import QRCode from "qrcode/lib/browser.js";
 import {Battle} from "./battle.js";
 import {CommanderView, DUEL_VERSION, frame, perform, applyFrame, startView, validState, versionMessage,
-  validSeat, validMap, validFaction, invitationParams} from "./network.js";
+  validSeat, validMap, validFaction, invitationParams, nextLayout} from "./network.js";
 import {t} from "./i18n.js";
 
 const options={secure:true,debug:0,config:{iceServers:[
@@ -33,11 +33,11 @@ async function makeInvite(code,side,map) {
 // The host runs one authoritative simulation. The host's own renderer also
 // receives a projected view, so both players play by the same visibility rules.
 export function createPeerRound(side,round=1,setup={}) {
-  const game=new Battle(0,1,true,setup);
+  const game=new Battle(0,1,true,{...setup,layout:setup.layout??nextLayout(setup.map??0)});
   const views=[new CommanderView(0),new CommanderView(1)];
   let steps=90, votes=[false,false];
   return {
-    round,
+    round,layout:game.layout,
     get complete() {return game.winner!==null},
     get countdown() {return Math.ceil(steps/30)},
     advance() {
@@ -134,7 +134,7 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onS
   function vote(player) {
     const ready=match.vote(player);
     if (ready.every(Boolean)) {
-      match=createPeerRound(side,match.round+1,setup);
+      match=createPeerRound(side,match.round+1,{...setup,layout:nextLayout(map,match.layout)});
       lastSim=performance.now();budget=0;
       sync(true);
     } else {
@@ -223,7 +223,7 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onS
     }
     const state=m.kind==="frame"?m:m.kind==="start"?m.state:null;
     if (state) {
-      if (!validState(state,side,battle) || state.map!==map || state.factions[side]!==faction ||
+      if (!validState(state,side,battle,m.kind==="start" && m.round!==round) || state.map!==map || state.factions[side]!==faction ||
           (m.kind==="start" && (m.side!==side || !Number.isSafeInteger(m.round) ||
             m.round<Math.max(1,round) || m.round>round+1))) return fail(versionMessage());
       try {consume(state,m.kind==="start"?m.round:round);}

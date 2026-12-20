@@ -116,7 +116,7 @@ async function check(mobile) {
   assert.deepEqual(await rows.locator("strong").allTextContents(),[ROSTER.sword.name,ROSTER.bow.name]);
   await shot("reinforcements");
   const balance=await gold("#armyGold");
-  assert.equal(balance,remaining+Math.floor(1.2*(BASE_INCOME+SITE_INCOME)));
+  assert.equal(balance,remaining+Math.floor(1.2*BASE_INCOME));
   await advance(3);
   assert.equal(await gold("#armyGold"),balance);
   await refund(1);
@@ -146,7 +146,7 @@ async function check(mobile) {
   assert.equal(await text("#squadCount"),"2");
   assert.equal(await text("#reserved"),"");
   await advance(13);
-  assert.equal(await text("#income"),"+"+(BASE_INCOME+2*SITE_INCOME)+"/s");
+  assert.equal(await text("#income"),"+"+(BASE_INCOME+SITE_INCOME)+"/s");
   assert.match(await text("#siteName"),/flag claimed/i);
   await shot("rally-capture");
 
@@ -170,7 +170,7 @@ async function check(mobile) {
   assert.equal(await text("#toast"),"Need 30 more gold");
   await advance(3.6);
   assert.equal(await text("#toast"),"Need "+(ROSTER.sword.cost-await gold())+" more gold");
-  await advance(.6);
+  await advance(30/BASE_INCOME-3.6+.2);
   assert.ok(await gold()>=ROSTER.sword.cost);
   assert.equal(await page.locator("#toast.show").count(),0);
   await page.close();

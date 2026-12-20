@@ -65,12 +65,13 @@ export function grove(scene,point,shade) {
   const animate=(time,site,portrait,known)=>{
     root.visible=known;
     if(!known) return;
-    const [x,z]=groveAnchor(point,portrait);
+    // A rematch can use the other clearing without rebuilding the woods.
+    const [x,z]=groveAnchor(site,portrait);
     root.position.set(x,0,z);
     root.rotation.y=portrait?-Math.PI/2:0;
     const owner=site.side===null?0:site.side+1;
     crowns.forEach((c,i)=>c.visible=i===owner);
-    const beat=owner && !site.contested && !still.matches?Math.sin(2*time+point.z):0;
+    const beat=owner && !site.contested && !still.matches?Math.sin(2*time+site.z):0;
     // Lift the coin clear of the curved leaves along the view axis.
     fruit.position.set(0,FRUIT_HEIGHT+.57+.1*beat,.49);
     fruit.rotation.y=.15*beat;

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {gameFixture} from "./game-fixture.mjs";
 import {launchChrome} from "./peer-browser.mjs";
-import {MAPS} from "../src/maps.js";
+import {MAPS,mapFor,mapLayouts} from "../src/maps.js";
 import {siteAnchor,FRUIT_HEIGHT} from "../src/sites.js";
 import {POWER_TIERS} from "../src/battle.js";
 
@@ -12,10 +12,33 @@ const html=await gameFixture(),out="test-output/maps";
 await mkdir(out,{recursive:true});
 const browser=await launchChrome(["--enable-unsafe-swiftshader"]),errors=[];
 const sizes=[[1439,832],[390,844],[844,390],[290,454],[523,296],[320,568],[568,320],[768,1024],[1024,768]];
+async function checkDial(page,tag) {
+  const result=await page.evaluate(()=>{
+    const {w,b,overlay:o}=game,site=b.towers[4];
+    const sample=()=>{
+      game.draw(0);
+      const [x,y]=w.screen(0,-2.85,.08).map(Math.round);
+      return o.c.getImageData(x-2,y-2,4,4).data.join();
+    };
+    const mark=side=>{
+      site.discovered[side]=true;
+      o.push({kind:"discover",x:site.x,z:site.z,side},game.now-.4);
+      return sample();
+    };
+    const dark=sample(),remote=mark(b.enemy),lit=mark(b.player);
+    const motion=o.c.getImageData(0,0,w.width,w.height).data;
+    o.fx=[];
+    const steady=sample(),still=o.c.getImageData(0,0,w.width,w.height).data;
+    site.discovered=[false,false];
+    return {local:dark===remote && remote!==lit && lit===steady,
+      honorsMotion:w.reduceMotion.matches===motion.every((v,i)=>still[i]===v)};
+  });
+  assert.deepEqual(result,{local:true,honorsMotion:true},tag);
+}
 try {
   for(const [width,height] of sizes) {
     const touch=width<1000, lang=touch?"it":"en";
-    const page=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch,reducedMotion:"reduce"});
+    const page=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch,reducedMotion:touch?"reduce":"no-preference"});
     page.on("pageerror",e=>errors.push(e.stack));
     page.on("console",m=>{if(m.type()==="error") errors.push(m.text())});
     page.setDefaultTimeout(7000);
@@ -27,14 +50,21 @@ try {
     await page.goto("https://crossings.invalid/");
     await page.evaluate(()=>document.fonts.ready);
     const choose=selector=>page.locator(selector)[touch?"tap":"click"]();
-    for(const map of MAPS) {
-      const tag=map.slug+"-"+width;
-      const faction=[0,3,2][map.id];
-      await choose("#setupBattle");
-      await choose('#realms [data-faction="'+faction+'"]');
-      await choose('#mapChoices [data-map="'+map.id+'"]');
-      assert.equal(await page.textContent("#mapInfo"),lang==="it"?map.descriptionIt:map.description,tag);
-      await choose("#start");
+    const tested=new Set();
+    for(const board of MAPS.flatMap(m=>Array(mapLayouts(m)).fill(m))) {
+      const faction=[0,3,2][board.id];
+      if(!tested.has(board.id)) {
+        await choose("#setupBattle");
+        await choose('#realms [data-faction="'+faction+'"]');
+        await choose('#mapChoices [data-map="'+board.id+'"]');
+        assert.equal(await page.textContent("#mapInfo"),lang==="it"?board.descriptionIt:board.description,board.slug);
+        await choose("#start");
+        tested.add(board.id);
+      }
+      const map=mapFor(board.id,await page.evaluate(()=>game.b.layout));
+      const tag=map.slug+(map.layout?"-alt":"")+"-"+width;
+      assert.ok(!tested.has(tag),"rematch should switch clearings on "+tag);
+      tested.add(tag);
       const portrait=await page.evaluate(()=>game.w.portrait);
       const anchors=map.sites.map(s=>[...siteAnchor(s,portrait),s.grove?FRUIT_HEIGHT:2.5]);
       const initial=await page.evaluate(({anchors,touch})=>{
@@ -43,11 +73,11 @@ try {
         game.draw(0);
         const points=anchors.map(xyz=>w.screen(...xyz).map(Math.round));
         const picks=points.map(pt=>b.towers.indexOf(o.pick(...pt,touch).site));
-        return {identity:[b.map.id,w.terrain.id,w.factions[b.player]],picks,
+        return {identity:[b.map.id,w.terrain.id,w.terrain.layout,w.factions[b.player]],picks,
           visible:o.postMarks.length,neutral:b.towers.every(s=>s.side===null),
           mini:!o.map.offsetWidth || o.backdrop===w.map};
       },{anchors,touch});
-      assert.deepEqual(initial.identity,[map.id,map.id,faction],tag);
+      assert.deepEqual(initial.identity,[map.id,map.id,map.layout,faction],tag);
       assert.ok(initial.neutral && initial.mini,tag);
       assert.equal(initial.visible,4,tag);
       assert.deepEqual(initial.picks,[0,1,2,3,-1,-1],tag);
@@ -61,6 +91,7 @@ try {
         }
       });
       await page.screenshot({path:out+"/"+tag+".png"});
+      if(map.slug==="isle") await checkDial(page,tag);
       for(const index of [4,5]) {
         const found=await page.evaluate(({anchors,touch,points,index})=>{
           const {w,b,overlay:o}=game;
@@ -76,13 +107,15 @@ try {
           }
           b.cast("scout",site,b.player);
           b.capture(.1);
+          o.measureControls();
           game.draw(0);
           const pt=w.screen(...anchors[index]).map(Math.round);
           const ready=b.knownSite(site) && b.siteVisible(b.player,site) && w.pickPost(...pt,touch)===index;
           const all=b.towers.map((s,i)=>{
             const [x,y]=w.screen(...anchors[i]);
             const clear=(x,y)=>document.elementFromPoint(x,y)===o.canvas && o.pick(x,y,touch).site===s;
-            return !b.knownSite(s) || clear(x,y) || clear(...w.screen(s.x,s.z,.25));
+            const pin=o.siteMarks.find(m=>m.site===s);
+            return !b.knownSite(s) || clear(x,y) || clear(...w.screen(s.x,s.z,.25)) || !!pin && clear(pin.x,pin.y);
           });
           b.zones.length=0;
           const sample=()=>{
@@ -106,6 +139,7 @@ try {
             press:mark && [mark.x,mark.y].map(Math.round)};
         },{anchors,touch,points:POWER_TIERS[0],index});
         if(!found.ready || !found.all.every(Boolean) || !found.remembered || !found.private) errors.push([tag,found]);
+        if(index===5) await page.screenshot({path:out+"/"+tag+"-memory.png"});
         if(found.press) {
           if(touch) await page.touchscreen.tap(...found.press);
           else await page.mouse.click(...found.press);
@@ -113,15 +147,20 @@ try {
             const {b}=game,target=b.towers[index],order=b.army(b.player)[0].order;
             return target.x===order?.x && target.z===order?.z;
           },index);
-          if(!sent) errors.push([tag,"unable to send to a remembered clearing",found.press]);
+          assert.ok(sent,JSON.stringify([tag,"unable to send to a remembered clearing",found.press]));
         }
       }
-      // Rematch on this board so the next map switch exercises replacement,
-      // including any old terrain texture and a previously discovered site.
+      // Exercise the real rematch handler and verify a new placement needs
+      // neither a terrain rebuild nor a new minimap background.
       await page.evaluate(()=>{
-        const {b}=game;
-        game.reset(new b.constructor(b.player,1,false,{map:b.mapId,factions:b.factions}));
+        window.oldGround=game.w.map;
+        game.b.started=true;
+        game.b.winner=game.b.player;
+        game.endTime=-1;
+        game.frame(performance.now());
       });
+      await choose("#again");
+      assert.ok(await page.evaluate(()=>window.oldGround===game.w.map),tag);
     }
     await page.close();
   }

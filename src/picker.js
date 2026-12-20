@@ -6,10 +6,10 @@ import {t} from "./i18n.js";
 export const mapName=id=>{const map=mapFor(id);return t(map.name,map.it)};
 export const factionName=id=>REALMS[id];
 export const trait=id=>[
-  t("Recover 4 HP/s away from home after 5s without taking damage.","Recuperi 4 PV/s lontano dal castello dopo 5 s senza subire danni."),
-  t("See 2 tiles farther and uncover hidden groves from farther away.","Vedi 2 caselle più lontano e scopri i boschi nascosti da più lontano."),
-  t("Ground squads move 12% faster. Strike first or slip away.","Le truppe di terra si muovono il 12% più in fretta. Colpisci per primo o fuggi."),
-  t("Melee squads hit 20% harder below half health and deal 10% more to castles.","Sotto metà vita infliggi il 20% di danni in più in mischia. +10% ai castelli in mischia.")
+  t("Away from home, squads regain 4 HP/s after 5s without damage.","Lontano dal castello le squadre recuperano 4 PV/s dopo 5 s senza danni."),
+  t("Squads spot enemies and hidden groves from 2 tiles farther away.","Le squadre avvistano nemici e boschi nascosti da 2 caselle più lontano."),
+  t("Ground squads move 12% faster.","Le truppe di terra si muovono il 12% più in fretta."),
+  t("Melee squads hit 20% harder below half health and deal 10% more to castles.","In mischia le truppe infliggono il 20% di danni in più sotto metà vita e il 10% in più ai castelli.")
 ][id];
 export const crestClass=id=>"magic faction"+id+(id===0?" lion":id===1?" wolf":"");
 const portrait=(id,type)=>'<i class="portrait '+type+'Art" data-faction="'+id+'" aria-hidden="true"></i>';

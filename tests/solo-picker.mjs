@@ -1,0 +1,120 @@
+// After npm run build, run node tests/solo-picker.mjs. The fixture only
+// exposes state to inspect the results of actual touch and pointer actions.
+import assert from "node:assert/strict";
+import {mkdir} from "node:fs/promises";
+import {gameFixture} from "./game-fixture.mjs";
+import {launchChrome} from "./peer-browser.mjs";
+import {REALMS} from "../src/battle.js";
+
+const html=await gameFixture({duels:true}),out="test-output/first-order";
+const sizes=[[290,454],[523,296],[320,568],[568,320],[390,844],[844,390],[360,640],[667,375],[675,450]];
+const embeds=[[290,454],[523,296],[360,675],[672,366],[345,534],[622,351],[675,450],[672,448],[330,512],[595,336]];
+const browser=await launchChrome(["--enable-unsafe-swiftshader"]);
+const errors=[];
+await mkdir(out,{recursive:true});
+try {
+  for(const lang of ["en","it"]) {
+    const page=await browser.newPage({hasTouch:true,isMobile:true,reducedMotion:"reduce"});
+    page.setDefaultTimeout(5000);
+    page.on("pageerror",e=>errors.push(e.message));
+    await page.addInitScript(lang=>localStorage.setItem("bloom-language",lang),lang);
+    await page.route("**/*",r=>r.fulfill({contentType:"text/html",body:html}));
+    for(const [i,[width,height]] of sizes.entries()) {
+      const tag=lang+"-"+width+"x"+height;
+      const shot=label=>page.screenshot({path:out+"/"+tag+"-"+label+".png"});
+      try {
+        await page.setViewportSize({width,height});
+        await page.goto("https://first-order.invalid/");
+        await page.evaluate(()=>document.fonts.ready);
+        await page.tap("#setupBattle");
+        await page.tap('#realms [data-faction="2"]');
+        await page.tap("#back");
+        assert.ok(!await page.isVisible("#menu"));
+        assert.equal(await page.evaluate(()=>game.b.started),false);
+        await page.tap("#setupBattle");
+        assert.equal(await page.getAttribute('#realms [data-faction="0"]',"aria-pressed"),"true");
+        const court=[3,2,1,0,2,3,0,1,3][i],map=[1,2,0][i%3];
+        await page.tap('#realms [data-faction="'+court+'"]');
+        const choices=await page.evaluate(()=>{
+          const menu=document.querySelector("#menu"),scroller=document.querySelector(".setupScroll");
+          const read=el=>{
+            const r=el.getBoundingClientRect(),d=menu.getBoundingClientRect();
+            return r.top>=d.top && r.bottom<=d.bottom && el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+          };
+          const names=[...document.querySelectorAll("#realms strong")].map(el=>{
+            const b=el.parentElement.getBoundingClientRect(),r=el.getBoundingClientRect();
+            return read(el) && r.left>=b.left-.5 && r.right<=b.right+.5 ? el.innerText : null;
+          });
+          return {names,back:read(document.querySelector("#back")),start:read(document.querySelector("#start")),scroll:scroller.scrollHeight-scroller.clientHeight};
+        });
+        await shot("picker");
+        assert.deepEqual(choices.names,REALMS);
+        assert.ok(choices.back,"back inaccessible on picker open");
+        assert.ok(choices.start,"start inaccessible on picker open");
+        await page.tap('#mapChoices [data-map="'+map+'"]');
+        await page.selectOption("#rival",String(court));
+        await page.tap("#level button:nth-child(3)");
+        await shot("opponent");
+        await page.tap("#start");
+        await page.waitForFunction(()=>!game.menu.open);
+        const spawn=await page.evaluate(()=>{
+          const b=game.b,u=b.army(b.player)[0],mark=game.overlay.markers.find(m=>m.u===u);
+          return {factions:b.factions,map:b.mapId,difficulty:b.difficulty,started:b.started,
+            badge:[mark.x,mark.by].map(Math.round),target:game.w.screen(0,0).map(Math.round)};
+        });
+        assert.deepEqual(spawn.factions,[court,court]);
+        assert.deepEqual([spawn.map,spawn.difficulty,spawn.started],[map,2,false]);
+        await shot("spawn");
+        await page.touchscreen.tap(...spawn.badge);
+        assert.deepEqual(await page.evaluate(()=>[game.selected.size,game.b.started]),[1,false],"first tap should select only");
+        assert.ok(await page.isVisible("#powers"));
+        assert.ok(!await page.isVisible("#setupBattle"));
+        await shot("selected");
+        await page.touchscreen.tap(...spawn.target);
+        await page.waitForFunction(()=>game.b.started && game.b.army(game.b.player)[0].moving,null,{timeout:1800});
+        await page.tap("#pause");
+        await page.tap("#new");
+        await page.tap("#back");
+        assert.ok(await page.isVisible("#resume"),"back from settings should return to settings");
+        await page.tap("#resume");
+        assert.ok(await page.evaluate(()=>game.b.started && game.selected.size===1));
+        console.log(tag,"pass",choices.scroll?"scroll +"+choices.scroll:"no scroll");
+      } catch(err) {
+        errors.push([tag,err.message.slice(0,250)]);
+        await shot("failure");
+      }
+    }
+    // Frame sizes measured in the blog post. Cover long translations for
+    // all combinations even where a real tap sequence above chose just one.
+    await page.goto("https://first-order.invalid/");
+    await page.tap("#setupBattle");
+    await page.evaluate(()=>document.fonts.ready);
+    for(const [width,height] of embeds) {
+      await page.setViewportSize({width,height});
+      const report=await page.evaluate(()=>{
+        const menu=document.querySelector("#menu"),scroll=menu.querySelector(".setupScroll");
+        const clips=new Set(),buttons=menu.querySelectorAll("button,select");
+        for(const faction of menu.querySelectorAll("#realms button")) {
+          faction.click();
+          for(const map of menu.querySelectorAll("#mapChoices button")) {
+            map.click();
+            for(const level of menu.querySelectorAll("#level button")) {
+              level.click();
+              if(scroll.scrollHeight>scroll.clientHeight+1) clips.add("vertical overflow");
+              for(const el of buttons) {
+                const r=el.getBoundingClientRect();
+                if(!el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)) || el.scrollWidth>el.clientWidth+1)
+                  clips.add(el.id||el.innerText);
+              }
+            }
+          }
+        }
+        return [...clips];
+      });
+      if(report.length) errors.push([lang,width,height,report]);
+    }
+    await page.close();
+  }
+  assert.deepEqual(errors,[]);
+  console.log("All 720 blog picker combinations fit without scrolling.");
+} finally {await browser.close()}

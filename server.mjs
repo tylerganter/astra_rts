@@ -8,7 +8,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import QRCode from "qrcode";
 import { Battle } from "./src/battle.js";
-import { CommanderView, DUEL_VERSION, frame, perform, versionError, invitationParams, validMap, validFaction, validSeat } from "./src/network.js";
+import { CommanderView, DUEL_VERSION, frame, perform, versionError, invitationParams, validMap, validFaction, validSeat, nextLayout } from "./src/network.js";
 export {perform};
 
 const letters="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -111,7 +111,8 @@ export function createGameServer({tickMs=1000*dt,countdown=3,reconnectMs=20000}=
   }
   function newRound(room) {
     room.round++;
-    room.game=new Battle(0,1,true,{map:room.map,factions:room.players.map(p=>p.faction)});
+    const layout=nextLayout(room.map,room.game?.layout);
+    room.game=new Battle(0,1,true,{map:room.map,layout,factions:room.players.map(p=>p.faction)});
     room.ticks=Math.round(countdown/dt);
     room.ready=[false,false];
     room.game.started=room.ticks===0;

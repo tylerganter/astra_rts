@@ -83,7 +83,7 @@ async function solo() {
   await shot(p,"guide");
   await click("back");
   await click("new");
-  await p.locator("#realms button").last().click();
+  await p.locator('#realms [data-faction="1"]').click();
   await p.locator("#level button").first().click();
   await shot(p,"new");
   await click("start");

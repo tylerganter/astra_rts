@@ -4,41 +4,46 @@ import {unitName,unitHint,stageName,magicName,upgradeName} from "./terms.js";
 import {mapName,trait} from "./picker.js";
 import {techName} from "./upgrade.js";
 
-const signature=side=>rosterFor(side).slice(TYPES.length);
+const signature=faction=>rosterFor(faction).slice(TYPES.length);
 const strong=text=>`<strong>${text}</strong>`;
-const heading=(en,it)=>`<h3>${t(en,it)}</h3>`;
-const paragraph=(en,it)=>`<p>${t(en,it)}</p>`;
+const heading=(en,it=en)=>`<h3>${t(en,it)}</h3>`;
+const paragraph=(en,it=en)=>`<p>${t(en,it)}</p>`;
+const seconds=value=>t(value+"s",String(value).replace(".",",")+" s");
 
 function troopRow(type,faction) {
   const {cost,build}=ROSTER[type];
   return `<div class="row"><div class="portrait ${type}Art" data-faction="${faction}" aria-hidden="true"></div>
-    <span>${strong(unitName(type))} · ${cost} ${t("gold","oro")} · ${build}s<br>${unitHint(type)}</span></div>`;
+    <span>${strong(unitName(type))} · ${cost} ${t("gold","oro")} · ${seconds(build)}<br>${unitHint(type)}</span></div>`;
 }
 
 function introduction({b,session}) {
   const {started,winner}=b,player=b.factions[b.player],enemy=b.factions[b.enemy];
   const realm=strong(REALMS[player]);
-  const castle=side=>strong(stageName(side));
+  const castle=faction=>strong(stageName(faction));
+  const color=side=>strong(side?t("pink","rosa"):t("mint","verde acqua"));
+  const yours=color(b.player),theirs=color(b.enemy);
   const status=winner!=null?t("Battle over.","Battaglia conclusa."):
     session?t("Your duel continues while you read.","Il duello continua mentre leggi."):
     started?t("Your solo battle is paused.","La partita in solitaria è in pausa."):
-    t("Your first order, recruit or spell starts the battle.","La battaglia inizia al primo ordine, reclutamento o incantesimo.");
+    t("Your first order or recruit starts the battle.","La battaglia inizia al primo ordine o reclutamento.");
   return `<h2>${t("Field guide","Guida")}</h2>
     <p class="dim">${status}</p>`+
-    paragraph(`You command ${realm}. Defend ${castle(player)} and destroy ${castle(enemy)} to win.`,
-      `Comandi la fazione ${realm}. Difendi ${castle(player)} e distruggi ${castle(enemy)} per vincere.`)+
-    paragraph(trait(player),trait(player))+
-    heading(mapName(b.mapId),mapName(b.mapId))+
+    (player===enemy?paragraph(`Both armies belong to ${realm}. Defend your ${yours} castle (${castle(player)}) and destroy the ${theirs} one to win.`,
+      `Entrambi comandate la fazione ${realm}. Difendi il tuo castello ${yours} (${castle(player)}) e distruggi quello ${theirs} per vincere.`):
+    paragraph(`You command ${realm} in ${yours}. Defend your castle (${castle(player)}) and destroy the enemy castle (${castle(enemy)}) to win.`,
+      `Comandi la fazione ${realm}, in ${yours}. Difendi il tuo castello (${castle(player)}) e distruggi quello avversario (${castle(enemy)}) per vincere.`))+
+    paragraph(trait(player))+
+    heading(mapName(b.mapId))+
     paragraph(b.map.description,b.map.descriptionIt)+
-    paragraph(`Both sides start with ${BASE_INCOME} gold per second. All six sites start neutral. Two gold groves are hidden. Explore the flanks or cast Lantern Sight to find them. Your map remembers their positions, but you need scouts nearby to see who holds them.`,
-      `Entrambi iniziate con ${BASE_INCOME} monete d’oro al secondo. I sei siti sono neutrali e due boschi d’oro sono nascosti. Esplora i fianchi o usa la Lanterna magica per scoprirli. Restano sulla mappa, ma serve un esploratore per sapere chi li controlla.`);
+    paragraph(`Each castle earns ${BASE_INCOME} gold per second. All six sites start neutral. Two gold groves are hidden. Look for rings of amber mushrooms. Send a squad or cast Lantern Sight to see which clearings hold gold. Discovered groves stay on your map. Scout them again to check who holds them.`,
+      `Ogni castello rende ${BASE_INCOME} monete d’oro al secondo. I sei siti sono neutrali e due boschi d’oro sono nascosti. Cerca i cerchi di funghi color ambra. Manda una squadra o usa la Lanterna magica per scoprire quali radure nascondono oro. I boschi scoperti restano sulla mappa. Esplorali di nuovo per sapere chi li controlla.`);
 }
 
 function orders(touch) {
   const select=touch?t("tap","tocca"):t("click","fai clic su");
   return heading("Give an order","Dai un ordine")+
     paragraph(`Select a squad, then ${select} the ground to move or an enemy to attack. Use the shield to hold your position.`,
-      `Seleziona una squadra, poi ${select} un punto per muoverti o un nemico per attaccare. Usa lo scudo per difendere la posizione.`)+
+      `Seleziona una squadra. Poi ${select} un punto per spostarla o ${select} un nemico per attaccarlo. Usa lo scudo per difendere la posizione.`)+
     paragraph("Select another squad to switch directly. Open your castle, flag or watchtower at any time. Your squads keep their orders.",
       "Seleziona un’altra squadra per passare subito al suo comando. Puoi aprire il tuo castello, una tua bandiera o una tua torre senza cambiare gli ordini delle squadre.")+
     paragraph("Idle squads fight back when shot. They pursue nearby shooters, move onto hostile tower sites or evade fliers they can’t hit. Hold keeps them in place until you issue another order.",
@@ -75,43 +80,45 @@ function upgrades(player) {
     paragraph("Research one upgrade at a time while your troops train. New equipment applies to current and future squads.",
       "Puoi sviluppare un potenziamento alla volta mentre addestri le truppe. Il nuovo equipaggiamento vale per le squadre attuali e future.")+
     paragraph(`${weapon} adds ${BUFF.weapon}% damage per level to all melee squads. ${armor} adds ${BUFF.armor}% health per level to all squads except archers.`,
-      `${weapon} aumenta del ${BUFF.weapon}% per livello i danni di tutte le truppe da mischia. ${armor} aumenta del ${BUFF.armor}% per livello i punti vita di tutte le squadre tranne gli arcieri.`)+
+      `Ogni livello di ${weapon} aumenta del ${BUFF.weapon}% i danni in mischia. Ogni livello di ${armor} aumenta del ${BUFF.armor}% i punti vita di tutte le squadre tranne gli arcieri.`)+
     paragraph(`${spark} boost archer damage by ${BUFF.arrow}%. ${acid} raise the bonus to ${2*BUFF.arrow}% and deal ${BUFF.acid} extra damage per second for ${BUFF.acidDuration} seconds to troops. Each hit restarts the timer.`,
       `Le ${spark} aumentano del ${BUFF.arrow}% i danni degli arcieri. Le ${acid} portano il bonus al ${2*BUFF.arrow}% e infliggono alle truppe ${BUFF.acid} danni extra al secondo per ${BUFF.acidDuration} secondi. Ogni colpo rinnova l’effetto.`)+
     paragraph(`${castle} adds ${BUFF.castle} health, ${BUFF.bolt} bolt damage and ${BUFF.reach} range per level. Sight grows with each level (${sight}).`,
       `Ogni livello di ${castle} aggiunge ${BUFF.castle} punti vita, ${BUFF.bolt} danni per dardo e ${BUFF.reach} di gittata. La visuale aumenta a ogni livello (${sight}).`)+
     paragraph(`Spend ${cost} gold on ${first}. Once it’s ready, recruit a ${beast} for ${price} gold. You can field one at a time.`,
-      `Investi ${cost} monete d’oro in ${first}. A lavori finiti puoi reclutare ${player%2?"la":"il"} ${beast} per ${price} monete. Puoi schierare una sola creatura volante alla volta.`);
+      `Investi ${cost} monete d’oro in ${first}. A lavori finiti puoi reclutare ${flying==="moth" || flying==="phoenix"?"la":"il"} ${beast} per ${price} monete. Puoi schierare una sola creatura volante alla volta.`);
 }
 
-function towersAndSpells() {
+function towersAndSpells(touch) {
   return heading("Groves, flags &amp; watchtowers","Boschi, bandiere e torri")+
-    paragraph(`Hold a gold grove or outer bridge flag alone for ${TOWER.capture} seconds to claim it. Each site reveals nearby ground and earns ${SITE_INCOME} extra gold per second. An enemy in the ring stops the income immediately. Take a defended site by clearing the ring and staying to neutralize it, then claim it.`,
-      `Presidia un bosco d’oro o la bandiera di un ponte laterale per ${TOWER.capture} secondi senza nemici. Ogni sito rivela la zona e rende ${SITE_INCOME} monete d’oro in più al secondo. Un nemico nel cerchio blocca le entrate. Scaccia i difensori e resta nel cerchio per neutralizzare il sito e poi conquistarlo.`)+
-    paragraph("Tap your gold total to check income. To stop a raid, select squads, tap your grove, flag or tower and choose <strong>Defend here</strong>.",
-      "Tocca il totale dell’oro per controllare le entrate. Per respingere un’incursione, seleziona le squadre, tocca il tuo bosco, la bandiera o la torre e scegli <strong>Difendi qui</strong>.")+
+    paragraph(`Hold a gold grove or bridge flag alone for ${TOWER.capture} seconds to claim it. Each site reveals nearby ground and earns ${SITE_INCOME} extra gold per second. An enemy in the ring stops the income immediately. Drive out the defenders and stay in the ring to neutralize the site, then claim it.`,
+      `Presidia un bosco d’oro o la bandiera di un ponte per ${TOWER.capture} secondi senza nemici. Ogni sito rivela la zona e rende ${SITE_INCOME} monete d’oro in più al secondo. Un nemico nel cerchio blocca le entrate. Scaccia i difensori e resta nel cerchio per neutralizzare il sito e poi conquistarlo.`)+
+    paragraph(`${touch?"Tap":"Click"} your gold total to check income. To stop a raid, select squads, open your grove, flag or tower and choose <strong>Defend here</strong>.`,
+      `${touch?"Tocca il":"Fai clic sul"} totale dell’oro per controllare le entrate. Per respingere un’incursione, seleziona le squadre, apri il tuo bosco, la bandiera o la torre e scegli <strong>Difendi qui</strong>.`)+
     paragraph(`Select your flag to build a <strong>watchtower</strong> for ${TOWER.cost} gold. Construction takes ${TOWER.build} seconds and pauses while enemies contest the flag. Towers see farther and shoot nearby enemies. An unopposed squad can tear one down in ${TOWER.dismantle} seconds, then claim the flag.`,
       `Seleziona la tua bandiera e spendi ${TOWER.cost} monete d’oro per costruire una <strong>torre di guardia</strong>. I lavori durano ${TOWER.build} secondi e si fermano se arrivano nemici. Le torri estendono la visuale e colpiscono i nemici vicini. Una squadra incontrastata può demolire una torre in ${TOWER.dismantle} secondi, poi conquistare la bandiera.`)+
     heading("Powers &amp; recovery","Poteri e recupero")+
-    paragraph("Your troops earn points for direct hits and kills. The other side gets a quarter of those points. Spells, defensive fire and lingering burns or acid earn none.",
-      "Le truppe guadagnano punti con colpi diretti e uccisioni. L’avversario ne riceve un quarto. Gli incantesimi, il fuoco difensivo e i danni prolungati di acido o fuoco non danno punti.")+
+    paragraph("Squads earn points for damaging and defeating enemy troops. Healing never increases a squad’s point value. The other side gets a quarter of those points. Spells, defensive fire and lingering burns or acid earn none.",
+      "Le squadre guadagnano punti quando feriscono o eliminano truppe nemiche. Le cure non aumentano il valore di una squadra. L’avversario riceve un quarto dei punti. Gli incantesimi, il fuoco difensivo e i danni prolungati di acido o fuoco non danno punti.")+
     paragraph(`At ${POWER_TIERS.join(" / ")} points, open <strong>Powers</strong> and pick one of two spells. Your choice lasts for the battle. You can cast again after a cooldown. Each tier adds ${SIEGE_BONUS}% damage against castles.`,
       `A ${POWER_TIERS.join(" / ")} punti, apri <strong>Poteri</strong> e scegli uno dei due incantesimi. La scelta dura tutta la battaglia. Puoi riutilizzarlo dopo la ricarica. Ogni livello aggiunge il ${SIEGE_BONUS}% di danni ai castelli.`)+
-    paragraph(`Choose a spell, then its target area. Move out of the orange ring before ${strong(magicName("meteor"))} lands in ${MAGIC.meteor.duration}s. Powers can turn a siege, but it takes troops to destroy a castle.`,
-      `Scegli un incantesimo e indica il bersaglio. Esci dal cerchio arancione prima che cada ${strong(magicName("meteor"))} dopo ${String(MAGIC.meteor.duration).replace(".",",")}s. I poteri aiutano durante un assedio, ma servono truppe per distruggere un castello.`)+
+    paragraph(`Choose a spell, then its target area. When the orange ring appears, you have ${seconds(MAGIC.meteor.duration)} to escape ${strong(magicName("meteor"))}. It takes troops to destroy a castle.`,
+      `Scegli un incantesimo e indica il bersaglio. Quando appare il cerchio arancione, hai ${seconds(MAGIC.meteor.duration)} per sfuggire alla ${strong(magicName("meteor"))}. Per distruggere un castello servono le truppe.`)+
     paragraph("Wounded squads recover near your castle after four seconds without taking damage.",
       "Vicino al tuo castello le squadre ferite recuperano punti vita dopo quattro secondi senza subire danni.");
 }
 
 function settings(session) {
   const invite=!session && (typeof __DUELS__==="undefined" || __DUELS__);
-  const create=typeof __STATIC__!=="undefined" && __STATIC__;
+  const lan=typeof __STATIC__!=="undefined" && !__STATIC__;
   return heading("Settings","Impostazioni")+
     paragraph("Use the gear in the top right to change language, sound or music. Menus pause solo battles. Live duels keep going.",
       "Usa l’ingranaggio in alto a destra per cambiare lingua, audio o musica. I menu mettono in pausa la partita in solitaria. I duelli continuano.")+
+    (invite && lan?paragraph("For a local duel, use the game server on the same Wi-Fi network.",
+      "Per un duello in rete locale, usate il server di gioco sulla stessa rete Wi-Fi."):"")+
     (invite?paragraph(
-      `In Settings, choose <strong>Play a friend</strong>${create?" and then <strong>Create room</strong>":""}. Keep the tab open. Have your friend scan the QR code or open the invite link, then choose <strong>Join battle</strong>.`,
-      `In Impostazioni scegli <strong>Sfida un amico</strong>${create?" e poi <strong>Crea stanza</strong>":""}. Tieni aperta la scheda. Chiedi al tuo amico di inquadrare il codice QR o aprire il link di invito e scegliere <strong>Entra in battaglia</strong>.`):"");
+      "In Settings, choose <strong>Play a friend</strong>. Pick your faction, map and starting side, then <strong>Create room</strong>. Keep this tab open. Your friend can scan the QR code or open the link, pick a faction and select <strong>Join battle</strong>.",
+      "In Impostazioni scegli <strong>Sfida un amico</strong>. Scegli fazione, mappa e lato di partenza, poi premi <strong>Crea stanza</strong>. Tieni aperta la scheda. Il tuo amico può inquadrare il codice QR o aprire il link, scegliere una fazione e premere <strong>Entra in battaglia</strong>."):"");
 }
 
 function shortcuts() {
@@ -125,10 +132,11 @@ function shortcuts() {
 export function guideBody(game) {
   const b=game.b,player=b.factions[b.player],enemy=b.factions[b.enemy];
   const touch=matchMedia("(pointer:coarse)").matches;
+  const specialists=id=>signature(id).map(type=>troopRow(type,id)).join("");
+  const label=player===enemy?t("Both armies","Entrambi gli eserciti"):t("Your army","Il tuo esercito");
   const troops=heading("All factions","Tutte le fazioni")+TYPES.map(type=>troopRow(type,player)).join("")+
-    [...new Set([player,enemy])].map(id=>heading(REALMS[id]+" only","Solo "+REALMS[id])+
-      (id===enemy && id!==player?paragraph(trait(id),trait(id)):"")+
-      signature(id).map(type=>troopRow(type,id)).join("")).join("");
-  return introduction(game)+orders(touch)+training(touch)+troops+upgrades(player)+towersAndSpells()+
+    heading(REALMS[player]+" · "+label)+specialists(player)+
+    (player===enemy?"":heading(REALMS[enemy]+t(" · Opponent"," · Avversario"))+paragraph(trait(enemy))+specialists(enemy));
+  return introduction(game)+orders(touch)+training(touch)+troops+upgrades(player)+towersAndSpells(touch)+
     settings(game.session)+(touch?"":shortcuts());
 }

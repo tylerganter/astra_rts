@@ -8,7 +8,7 @@ const pearl="#cdffff",aqua="#4eeeff",rose="#ff8cf4",indigo="#6951df",lilac="#c29
 
 // Suspended jellyfish. A glass bell and wire ribs sit over the neon core.
 // The longer droplights sway a little later than the bell at the top.
-function lantern(scene,sign) {
+function lantern(scene,sign,reach) {
   const mount=new T.Group(),jelly=new T.Group();
   scene.add(mount); mount.add(jelly);
   const lamps=new Ink(), fabric=new Ink();
@@ -74,7 +74,7 @@ function lantern(scene,sign) {
     const t=reduced.matches?sign:time+sign*3;
     // The two corners form a diagonal so neither gate competes with a lantern.
     mount.rotation.y=portrait?-Math.PI/2:0;
-    if(portrait) mount.position.set(sign*14.46,4.61,sign*12.484);
+    if(portrait) mount.position.set(sign*reach,4.61,sign*12.484);
     else mount.position.set(sign*25.22,4.35,sign===1?-10.14:13.48);
     jelly.scale.setScalar(portrait?.94:.918);
     jelly.rotation.x=portrait?-.432:-.382;
@@ -88,7 +88,9 @@ function lantern(scene,sign) {
     spill.material.opacity=.47+.12*Math.cos(t*1.21);
   };
 }
-export function lanterns(scene) {
-  const lamps=[lantern(scene,-1),lantern(scene,1)];
+export function lanterns(scene,map) {
+  // Leave space around both potential pairs of woodland clearings.
+  const reach=map?.slug==="prism"?10.7:14.46;
+  const lamps=[lantern(scene,-1,reach),lantern(scene,1,reach)];
   return (time,portrait)=>{for(const lamp of lamps) lamp(time,portrait)};
 }

@@ -2,6 +2,7 @@ import {TAU,randomStream} from "./geometry.js";
 import {Ink,acid,pop,cream,mint,arc} from "./ink.js";
 import {height as terrainHeight,shore as bank,roadDistance,riverX,riverRadius} from "./land.js";
 import {forest} from "./forest.js";
+import {clearings} from "./maps.js";
 
 // Paired springs break the surface of the widest river. Two curling
 // sheets feed the central eddy, leaving the space above clear for fliers.
@@ -35,8 +36,10 @@ export function wilds(scene,shade,map) {
   const b=new Ink(), rng=randomStream(91247);
   const forestView=forest(scene,shade,map);
   const height=(x,z)=>terrainHeight(x,z,map),shore=(x,z)=>bank(x,z,map);
-  // Clear the canopy silhouette behind a grove in both camera rotations.
-  const clearing=(x,z)=>map.sites.some(s=>Math.hypot(x-s.x,z-s.z)<3.15 ||
+  const pockets=clearings(map),sites=map.sites.filter(s=>!s.hidden).concat(pockets);
+  // Clear the canopy silhouette behind *every* possible grove in both
+  // camera rotations. Scenery is identical across rematches.
+  const clearing=(x,z)=>sites.some(s=>Math.hypot(x-s.x,z-s.z)<3.15 ||
     s.grove && (Math.hypot(x-s.x+.86,z-s.z+2.5)<3 || Math.hypot(x-s.x-2.9,z-s.z)<2.3));
   const pick=a=>a[Math.floor(rng()*a.length)];
   const pinks=["#e952a1","#ff846b","#ff7985","#c63db8"];
@@ -121,6 +124,7 @@ export function wilds(scene,shade,map) {
     }
     for (const zz of [-1,1]) {
       const x=sign*18.83,z=zz*11.08;
+      if(clearing(x,z)) continue;
       cap(x,z,1.32,["#f8d79a",pick(pinks),acid]);
       cap(x+.83,z+.67,.79,[cream,"#e9569c",acid]);
       fan(x-.8,z-.47,.78,greens);
@@ -136,7 +140,8 @@ export function wilds(scene,shade,map) {
   }
   // Scattered amber buds suggest good places to scout. Some of these
   // clearings are empty, and none display a coin or a faction colour.
-  for(const site of map.sites.filter(s=>s.hidden).concat([{x:-21,z:-11},{x:21,z:11}])) {
+  if(map.slug==="isle") pockets.push({x:-21,z:-11},{x:21,z:11});
+  for(const site of pockets) {
     for(let i=0;i<8;i++) {
       const a=i*TAU/8+.35,r=2.38+.71*rng();
       const x=site.x+Math.cos(a)*r,z=site.z+Math.sin(a)*r;

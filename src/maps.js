@@ -10,21 +10,21 @@ const sites=(flag,home,flank)=>[
 ];
 export const MAPS=[
   {
-    id:0,slug:"prism",name:"Prism Crossing",it:"Guado del prisma",
+    id:0,layout:0,slug:"prism",name:"Prism Crossing",it:"Guado del prisma",
     description:"Rush the rainbow bridge or scout the forest behind the outer crossings.",
     descriptionIt:"Attraversa il ponte arcobaleno o esplora il bosco oltre i ponti laterali.",
     channels:[channel(0,4.55,-11.6,0,11.6)],
     sites:sites([0,-11.6],[-9,-8],[-10.6,12.5])
   },
   {
-    id:1,slug:"fork",name:"Split Falls",it:"Cascate gemelle",
+    id:1,layout:0,slug:"fork",name:"Split Falls",it:"Cascate gemelle",
     description:"No middle bridge. Commit to a bank or slip past the far crossing.",
     descriptionIt:"Nessun ponte centrale. Scegli un lato o aggira il nemico dal ponte opposto.",
     channels:[channel(0,5.7,-7.7,7.7)],
     sites:sites([0,-7.7],[-11.5,5.6],[-8.7,-12.8])
   },
   {
-    id:2,slug:"isle",name:"Moonlit Isle",it:"Isola lunare",
+    id:2,layout:0,slug:"isle",name:"Moonlit Isle",it:"Isola lunare",
     description:"Cross two rivers and turn the island into a foothold for a siege.",
     descriptionIt:"Attraversa due fiumi e usa l’isola come base per un assedio.",
     channels:[channel(-8,3.85,-10.2,4.3),channel(8,3.85,-4.3,10.2)],
@@ -32,9 +32,37 @@ export const MAPS=[
   }
 ];
 export const DEFAULT_MAP=MAPS[0];
-export function mapFor(id) {
-  const value=typeof id==="object"?id?.id:id;
-  return MAPS.find(m=>m.id===value)||DEFAULT_MAP;
+// Rotate a whole pair together. The alternate clearings need a deliberate
+// excursion but cost the starting swords the same travel time on either bank.
+function alternate(map,x,z) {
+  const flank=pair(x,z,{grove:true,hidden:true});
+  return {...map,layout:1,sites:[...map.sites.filter(s=>!s.hidden),...flank]};
+}
+const layouts=[
+  [MAPS[0],alternate(MAPS[0],-17.5,-12.9)],
+  [MAPS[1],alternate(MAPS[1],-17.8,13)],
+  [MAPS[2]]
+];
+function variants(map) {
+  const id=typeof map==="object"?map?.id:map;
+  return Number.isInteger(id)?layouts[id]:undefined;
+}
+export const mapLayouts=map=>variants(map)?.length??0;
+// Only the authority draws a layout. Reconnects resume the same clearings,
+// while rematches rotate both sides' hidden groves together.
+export function drawLayout(map,previous) {
+  const count=mapLayouts(map);
+  if (count<2) return 0;
+  return previous===undefined?Math.floor(Math.random()*count):(previous+1)%count;
+}
+export function mapFor(map,layout=map?.layout??0) {
+  const options=variants(map);
+  return (Number.isInteger(layout) && options?.[layout]) || options?.[0] || DEFAULT_MAP;
+}
+// Every potential grove gets the same quiet ring of amber mushrooms, even
+// when empty. A glance at the forest or minimap must not disclose the draw.
+export function clearings(map) {
+  return variants(map).flatMap(m=>m.sites.filter(s=>s.hidden));
 }
 
 const clamp=(a,l,h)=>Math.min(h,Math.max(l,a));

@@ -3,6 +3,7 @@ import {icon} from "./icons.js";
 import {openLobby} from "./lobby.js";
 import {getLanguage,setLanguage,t} from "./i18n.js";
 import {choicePanel,crestClass,mapName} from "./picker.js";
+import {drawLayout} from "./maps.js";
 import {guideBody} from "./guide.js";
 
 const $=id=>document.getElementById(id);
@@ -29,19 +30,27 @@ function guide(game) {
   $("guideReturn").onclick=back;
 }
 
+// Randomize just the mirror pair, never the starting income or travel budget.
+// A rematch swaps clearings even if the opponent and difficulty stay the same.
+export function nextLayout(map,b) {
+  if (b?.mapId!==map) return drawLayout(map);
+  return b.started ? drawLayout(map,b.layout) : b.layout;
+}
 export function battleSetup(game,direct=false) {
   if(game.session) return;
   const {b}=game;
   let difficulty=b.difficulty, faction=b.factions[b.player], opponent=b.factions[b.enemy], map=b.mapId;
   show(game,`<section id="soloSetup"><h2>${t("New battle","Nuova battaglia")}</h2>
-    <div id="setupChoices"></div>
-    <div class="enemySetup">
-      <label for="rival">${t("Opponent","Avversario")}</label>
-      <select id="rival">${REALMS.map((name,i)=>`<option value="${i}">${name}</option>`).join("")}</select>
-      <div class="choices" id="level" aria-label="${t("Difficulty","Difficoltà")}">${difficulties().map(name=>`<button>${name}</button>`).join("")}</div>
+    <div class="setupScroll">
+      <div id="setupChoices"></div>
+      <div class="enemySetup">
+        <label for="rival">${t("Opponent","Avversario")}</label>
+        <select id="rival">${REALMS.map((name,i)=>`<option value="${i}">${name}</option>`).join("")}</select>
+        <div class="choices" id="level" aria-label="${t("Difficulty","Difficoltà")}">${difficulties().map(name=>`<button>${name}</button>`).join("")}</div>
+      </div>
+      <p class="dim" id="description"></p>
+      ${b.started&&b.winner===null?"<p>"+t("This will replace the current battle.","La battaglia in corso verrà sostituita.")+"</p>":""}
     </div>
-    <p class="dim" id="description"></p>
-    ${b.started&&b.winner===null?"<p>"+t("This will replace the current battle.","La battaglia in corso verrà sostituita.")+"</p>":""}
     ${standard("start",icon("sword")+t("Start battle","Inizia la battaglia"),true)}</section>`,
     ()=>direct?game.menu.close():paused(game),"back");
   const rival=$("rival");
@@ -71,8 +80,9 @@ export function battleSetup(game,direct=false) {
   $("start").onclick=()=>{
     const player=faction%2;
     const factions=player?[opponent,faction]:[faction,opponent];
-    game.reset(new Battle(player,difficulty,false,{map,factions}));
-    game.notify(mapName(map)+t(" · Scout for two hidden groves"," · Esplora per trovare due boschi nascosti"),3500);
+    game.reset(new Battle(player,difficulty,false,{map,layout:nextLayout(map,b),factions}));
+    const hint=t("Scout the amber rings for hidden gold","Cerca l’oro nei cerchi di funghi ambrati");
+    game.notify((innerWidth>=750?mapName(map)+" · ":"")+hint,3500);
   };
 }
 
@@ -174,7 +184,7 @@ export function finished(game,time) {
     <p class="dim">${time} &nbsp; · &nbsp; ${tally}</p>
     ${standard("again",session?t("Rematch","Rivincita"):t("Play again","Gioca ancora"),true)}
     ${session?standard("leave",t("Back to solo","Torna alla partita in solitaria")):standard("settings",icon("gear")+t("Settings","Impostazioni"))}`);
-  $("again").onclick=()=>session?game.lobby.rematch():game.reset(new Battle(b.player,b.difficulty,false,{map:b.mapId,factions:b.factions}));
+  $("again").onclick=()=>session?game.lobby.rematch():game.reset(new Battle(b.player,b.difficulty,false,{map:b.mapId,layout:nextLayout(b.mapId,b),factions:b.factions}));
   if(session) $("leave").onclick=()=>game.lobby.leave();
   else $("settings").onclick=()=>paused(game);
 }

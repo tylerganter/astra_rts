@@ -1,16 +1,18 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {Battle,REALMS,ROSTER,POWER_TIERS,powerChoices,rosterFor,TOWER} from "../src/battle.js";
-import {MAPS} from "../src/maps.js";
-import {CommanderView,frame,startView,applyFrame,perform,validState,validMap,validFaction} from "../src/network.js";
+import {MAPS,mapFor,mapLayouts} from "../src/maps.js";
+import {CommanderView,frame,startView,applyFrame,perform,validState,validMap,validFaction,nextLayout} from "../src/network.js";
 import {createPeerRound} from "../src/peer.js";
 
 const wire=(b,side)=>JSON.parse(JSON.stringify(frame(b,0,new CommanderView(side))));
 
-for (const {id:map,name,sites} of MAPS) {
+const variants=MAPS.flatMap(({id})=>Array.from({length:mapLayouts(id)},(_,i)=>mapFor(id,i)));
+for (const {id:map,name:title,sites,layout} of variants) {
+  const name=title+" layout "+layout;
   test(name+" supports each ordered faction pair, including mirrors and reversed seats",()=>{
     for (const a of REALMS.keys()) for (const c of REALMS.keys()) {
-      const factions=[a,c],setup={map,factions};
+      const factions=[a,c],setup={map,layout,factions};
       const b=new Battle(0,1,true,setup);
       b.started=true;
       for (const side of [0,1]) {
@@ -35,6 +37,7 @@ for (const {id:map,name,sites} of MAPS) {
         assert.deepEqual(wire(b,1-side),before,"orders, treasury and remote power choices stay private");
         const local=startView(side,sent);
         assert.equal(local.mapId,map);
+        assert.equal(local.layout,layout);
         assert.deepEqual(local.factions,factions);
         assert.deepEqual(local.towers.map(({x,z})=>[x,z]),sites.map(({x,z})=>[x,z]));
         assert.deepEqual(local.powers[side],choices.map(pair=>pair[0]));
@@ -43,6 +46,7 @@ for (const {id:map,name,sites} of MAPS) {
         assert.equal(local.gold[1-side],null);
         assert.ok(validState(sent,side,local));
         assert.ok(!validState({...sent,map:(map+1)%MAPS.length},side,local));
+        assert.ok(!validState({...sent,layout:1-layout},side,local));
         assert.ok(!validState({...sent,factions:[a,(c+1)%REALMS.length]},side,local));
       }
       for (const host of [0,1]) {
@@ -55,12 +59,25 @@ for (const {id:map,name,sites} of MAPS) {
           assert.ok(validState(state,side));
           assert.deepEqual(state.factions,factions);
           assert.equal(state.map,map);
+          assert.equal(state.layout,layout);
           assert.equal(state.units.at(-1)[2],rosterFor(factions[side])[4]);
         }
-        for (const state of createPeerRound(host,2,setup).states()) {
+        const next=nextLayout(map,match.layout);
+        assert.equal(next,mapLayouts(map)===2?1-layout:0);
+        const oldView=startView(host,match.states()[0]);
+        for (const [i,state] of createPeerRound(host,2,{...setup,layout:next}).states().entries()) {
           assert.equal(state.map,map);
+          assert.equal(state.layout,next);
           assert.deepEqual(state.factions,factions);
           assert.equal(state.units.length,1);
+          if (!i) {
+            assert.ok(validState(state,host,oldView,true));
+            assert.equal(validState(state,host,oldView),layout===next);
+            if (next!==layout) {
+              assert.throws(()=>applyFrame(oldView,state),/Mismatched battlefield/);
+              assert.ok(!validState({...state,layout},host,oldView,true));
+            }
+          }
         }
       }
     }
@@ -68,7 +85,7 @@ for (const {id:map,name,sites} of MAPS) {
 
   test(name+" hides undiscovered groves and forgets their control on retreat",()=>{
     for (const side of [0,1]) {
-      const b=new Battle(side,1,true,{map});
+      const b=new Battle(side,1,true,{map,layout});
       b.started=true;
       const foe=1-side,site=b.towers[4+foe],index=b.towers.indexOf(site);
       const initial=wire(b,side),local=startView(side,initial);
@@ -85,6 +102,7 @@ for (const {id:map,name,sites} of MAPS) {
       b.capture(.5);
       const visible=wire(b,side);
       assert.ok(validState(visible,side));
+      assert.ok(!validState({...visible,layout:1-layout},side),"discovery must correspond to the actual layout");
       assert.equal(visible.events.filter(e=>e.kind==="discover").length,1);
       assert.ok(visible.events.filter(e=>e.kind==="discover").every(e=>e.side===side));
       applyFrame(local,visible);
@@ -124,10 +142,13 @@ test("V3 validates map, faction, site and faction-specific units before applying
   for (const id of [null,undefined,false,"0",{},[],1.5,-1,Infinity,"__proto__"]) {
     assert.ok(!validFaction(id) && !validMap(id));
     assert.ok(!validState({...state,map:id},0));
+    assert.ok(!validState({...state,layout:id},0));
     assert.ok(!validState({...state,factions:[3,id]},0));
   }
   for(const factions of [0,[1],[0,1,2],[0,4],null]) assert.ok(!validState({...state,factions},0));
   assert.ok(!validState({...state,map:3},0));
+  assert.ok(!validState({...state,layout:1},0),"Moonlit Isle has one layout");
+  assert.ok(!validState({...state,map:0,layout:2},0));
   assert.ok(!validState({...state,queue:[["jelly",3,1]]},0));
   assert.ok(!validState({...state,units:[...state.units,...state.units]},0));
   for (const [i,value] of [[15,0],[5,1e12],[5,-10]]) {

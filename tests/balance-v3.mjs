@@ -2,8 +2,11 @@
 // public map geometry, discovered sites, and enemies in allied vision.
 // MODE=solo,duel MAPS=0,1,2 LEVELS=0,1,2 SEEDS=2 LIMIT=360 REPORT=... node tests/balance-v3.mjs
 import {writeFile} from "node:fs/promises";
-import {Battle,ROSTER,TOWER,REALMS,MAX_SQUADS,distance,direction,MAGIC} from "../src/battle.js";
-import {mapFor} from "../src/maps.js";
+import {resolve} from "node:path";
+import {pathToFileURL} from "node:url";
+const candidate=process.argv[2]||"src/battle.js";
+const {Battle,ROSTER,TOWER,REALMS,MAX_SQUADS,distance,MAGIC}=await import(pathToFileURL(resolve(candidate)));
+import {mapFor,mapLayouts,clearings} from "../src/maps.js";
 import {planPower} from "./strategy-powers.mjs";
 
 const env=process.env, hz=30, seconds=Number(env.LIMIT||360);
@@ -14,10 +17,11 @@ const strategies=(env.POLICIES||"rush,scout,flank").split(","),seeds=Number(env.
 const modes=(env.MODE||"solo,duel").split(",");
 const fraction=rows=>Math.round(1000*rows.filter(r=>r.win===0).length/rows.length)/10;
 const median=arr=>arr.sort((a,b)=>a-b)[Math.floor(arr.length/2)];
-const id=(map,f,g,mode,policy,level,seed)=>[map,f,g,mode,policy,level,seed].join("-");
+const layouts=map=>values("LAYOUTS","0,1").filter(n=>n<mapLayouts(map));
+const id=(map,layout,f,g,mode,policy,level,seed)=>[map,layout,f,g,mode,policy,level,seed].join("-");
 
 function command(b,side,policy,seed) {
-  const sign=direction(side),own=b.keeps[side],goal=b.keeps[1-side];
+  const own=b.keeps[side],goal=b.keeps[1-side];
   const sites=b.towers, lane=sites[(side+seed)%2], grove=sites[2+side];
   const [special,beast]=b.roster(side).slice(4);
   const mix=[
@@ -28,7 +32,11 @@ function command(b,side,policy,seed) {
   const recruits=ROSTER[policy]?[policy]:policy==="special"?[special]:mix;
   const scouts=new Map();
   const send=(u,s)=>{b.command([u],s);scouts.set(u,s)};
-  let order=0,nextRaid=19,attacking=false,explored=false;
+  // Both mirrored teams start with the same public clues, never a peek at
+  // which clearing rolled a grove. Reverse the search every other pair of games.
+  const route=clearings(b.map).filter((_,i)=>i%2===side);
+  if (seed%4>=2) route.reverse();
+  let order=0,nextRaid=19,attacking=false,search=0;
   const raid=policy==="flank" || policy==="tech", opening=raid || policy==="scout";
   const starter=b.army(side)[0];
   if(opening) send(starter,grove);
@@ -45,13 +53,13 @@ function command(b,side,policy,seed) {
         else if(!unit.order) scouts.delete(unit);
       } else if(!unit.order && distance(unit,site)>TOWER.radius) scouts.delete(unit);
     }
-    if(raid && !explored && sec>=6 && !defenders.length) {
+    if(raid && search<route.length && sec>=6 && !defenders.length &&
+      ![...scouts.values()].some(s=>s.explore) &&
+      !sites.some(s=>s.hidden && b.knownSite(s,side) && route.some(p=>distance(p,s)<1))) {
       const free=allies.find(u=>u!==starter && !scouts.has(u));
       if (free) {
-        const bank=b.map.channels[side===0?0:b.map.channels.length-1];
-        const x=b.map.channels.length>1?0:bank.x-sign*(bank.edge+7);
-        send(free,{...b.nav.groundPoint(x,-Math.sign(grove.z)*12),explore:true});
-        explored=true;
+        const p=route[search++];
+        send(free,{x:p.x,z:p.z,explore:true});
       }
     }
     if(raid && sec>=nextRaid && allies.length>=3 && !defenders.length) {
@@ -88,10 +96,10 @@ function command(b,side,policy,seed) {
   };
 }
 
-function match(map,f,g,mode,policy,level,seed) {
+function match(map,layout,f,g,mode,policy,level,seed) {
   const solo=mode==="solo", seat=seed%2;
   const factions=seat?[g,f]:[f,g];
-  const b=new Battle(seat,level,!solo,{map,factions});
+  const b=new Battle(seat,level,!solo,{map,layout,factions});
   const plans=[command(b,seat,policy,seed)];
   if(!solo) plans.push(command(b,1-seat,env.VERSUS||policy,seed));
   const stats=()=>({captures:0,discoveries:0,firstSite:null,firstDamage:null,upgrades:0,casts:0,kills:0,gold:0});
@@ -120,7 +128,7 @@ function match(map,f,g,mode,policy,level,seed) {
     bySide[s].kills=b.kills[s];bySide[s].gold=Math.round(bySide[s].gold);
     bySide[s].hp=Math.round(b.keeps[s].hp);
   }
-  return {id:id(map,f,g,mode,policy,level,seed),mode,policy,level,map,f,g,seed,
+  return {id:id(map,layout,f,g,mode,policy,level,seed),mode,policy,level,map,layout,f,g,seed,
     win:b.winner===null?null:b.winner===-1?-1:+(b.winner!==seat),time:Math.round(b.time),firstFight,
     player:bySide[seat],opponent:bySide[1-seat]};
 }
@@ -128,8 +136,8 @@ const results=[];
 const average=a=>Math.round(10*a.reduce((n,v)=>n+v,0)/a.length)/10;
 for(const mode of modes) for(const level of (mode==="solo"?levels:[1])) for(const policy of strategies) {
   const group=[];
-  for(const map of maps)for(const f of factions)for(const g of factions)for(let seed=0;seed<seeds;seed++) {
-    const result=match(map,f,g,mode,policy,level,seed);results.push(result);group.push(result);
+  for(const map of maps)for(const layout of layouts(map))for(const f of factions)for(const g of factions)for(let seed=0;seed<seeds;seed++) {
+    const result=match(map,layout,f,g,mode,policy,level,seed);results.push(result);group.push(result);
   }
   const stat=(field)=>average(group.map(r=>r.player[field]));
   const count=win=>group.filter(r=>r.win===win).length;

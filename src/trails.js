@@ -21,7 +21,7 @@ function islandPaths(x,z,left,right) {
 
 // Distance along the normal, including at the sloping forks.
 export function trailDistance(x,z,map=DEFAULT_MAP) {
-  if(map!==DEFAULT_MAP) {
+  if(map.id!==DEFAULT_MAP.id) {
     const first=map.channels[0],last=map.channels.at(-1);
     if(first!==last && abs(x)<last.x) return islandPaths(x,z,first,last);
     const r=abs(x),bank=last.x+last.edge-.24,span=20.5-bank;

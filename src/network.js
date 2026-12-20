@@ -1,18 +1,19 @@
 // Both browsers read the same authoritative simulation. A local
 // Battle is kept only as a render model, preserving squad identities for taps.
 import { Battle, DRAW, REALMS, ROSTER, rosterFor, MAX_SQUADS, KEEP_HP, UPGRADES, MAGIC, POWER_TIERS, powerChoices } from "./battle.js";
-import {MAPS} from "./maps.js";
+import {MAPS,mapFor,mapLayouts,drawLayout as nextLayout} from "./maps.js";
 import {t} from "./i18n.js";
 import {showEvent, showShot, showZone} from "./visibility.js";
 
 // Increment when a snapshot or order becomes incompatible. Public peer IDs
 // and same-tab invite channels also carry this version before a seat is taken.
-export const DUEL_VERSION=7;
+export const DUEL_VERSION=8;
 export const versionError="These games use different versions. Refresh both games and create a new invite.";
 export const versionMessage=()=>t(versionError,"Le versioni del gioco sono diverse. Ricaricate entrambe le pagine e create un nuovo invito.");
 export const validMap=id=>Number.isInteger(id) && id>=0 && id<MAPS.length;
 export const validFaction=id=>Number.isInteger(id) && id>=0 && id<REALMS.length;
 export const validSeat=id=>id===0 || id===1;
+export {nextLayout};
 // The host's faction stays private until both players commit. The map is
 // shown to the guest and checked against the actual room before admission.
 export const invitationParams=(code,map)=>new URLSearchParams({join:code,v:DUEL_VERSION,map}).toString();
@@ -92,7 +93,7 @@ function validEvent(e,side,f) {
   if (e.kind==="hit") return validSeat(e.side) && shotKinds.has(e.source) && (e.arrow===undefined || rank(e.arrow));
   if (["capture","lost","build","built","discover"].includes(e.kind))
     return validSeat(e.side) && (e.kind!=="discover" || side===undefined || side===e.side)
-      && MAPS[f.map].sites.some(s=>s.x===e.x && s.z===e.z);
+      && mapFor(f.map,f.layout).sites.some(s=>s.x===e.x && s.z===e.z);
   if (e.kind==="power") return validZone(e.name,e.side,side,f) && validRally(e.x,e.z);
   if (e.kind!=="unlock" && e.kind!=="learn") return true;
   return (side===undefined || e.side===side) && Number.isInteger(e.tier) && e.tier>=1 &&
@@ -109,22 +110,26 @@ function validUnit(row,factions) {
       !rosterFor(factions[row[1]]).includes(row[2])) return false;
   const order=row[14];
   return Number.isSafeInteger(row[0]) && row[0]>0 && row.slice(3,14).every(Number.isFinite)
-    && row[15]>=1 && row[5]>=0 && row[5]<=row[15]
+    && Number.isFinite(row[15]) && row[15]>=1 && row[5]>=0 && row[5]<=row[15]
     && (order===null || Number.isSafeInteger(order) || Array.isArray(order) && order.length===2 && order.every(Number.isFinite))
-    && timer(row[15]) && timer(row[16]) && timer(row[17]) && rank(row[18]) && rank(row[19]) && rank(row[20])
+    && timer(row[16]) && timer(row[17]) && rank(row[18]) && rank(row[19]) && rank(row[20])
     && timer(row[21]) && row[21]<=3;
 }
-export function validState(f,side,battle) {
-  return f?.kind==="frame" && f.version===DUEL_VERSION && Number.isFinite(f.time) && Number.isFinite(f.countdown)
-    && validMap(f.map) && Array.isArray(f.factions) && f.factions.length===2 && f.factions.every(validFaction)
-    && (!battle || battle.player===side && battle.mapId===f.map && f.factions.every((id,i)=>battle.factions[i]===id))
+export function validState(f,side,battle,rematch=false) {
+  if (f?.kind!=="frame" || f.version!==DUEL_VERSION || !validMap(f.map) ||
+      !Number.isInteger(f.layout) || f.layout<0 || f.layout>=mapLayouts(f.map)) return false;
+  const sites=mapFor(f.map,f.layout).sites;
+  return Number.isFinite(f.time) && Number.isFinite(f.countdown)
+    && Array.isArray(f.factions) && f.factions.length===2 && f.factions.every(validFaction)
+    && (!battle || battle.player===side && battle.mapId===f.map && f.factions.every((id,i)=>battle.factions[i]===id)
+      && f.layout===(rematch?nextLayout(f.map,battle.layout):battle.layout))
     && timer(f.gold) && timer(f.kills) && timer(f.recruited)
     && (f.winner===null || f.winner===0 || f.winner===1 || f.winner===DRAW)
     && Array.isArray(f.keeps) && f.keeps.length===2
     && f.keeps.every(row=>row===null || Array.isArray(row) && row.length===3 && row.every(Number.isFinite))
     && validPowers(f,side)
-    && Array.isArray(f.shrines) && f.shrines.length===MAPS[f.map].sites.length
-    && f.shrines.every((row,i)=>validSite(row,MAPS[f.map].sites[i]))
+    && Array.isArray(f.shrines) && f.shrines.length===sites.length
+    && f.shrines.every((row,i)=>validSite(row,sites[i]))
     && Array.isArray(f.units) && f.units.length<=MAX_SQUADS*2
     && f.units.every((row,i)=>validUnit(row,f.factions) && (!i || row[0]>f.units[i-1][0]))
     && Array.isArray(f.upgrades) && f.upgrades.length===4 && f.upgrades.every(rank)
@@ -230,7 +235,7 @@ export function frame(b,countdown,view) {
   });
   return {
     kind:"frame",version:DUEL_VERSION,countdown,time:round(b.time),winner:b.winner,
-    map:b.mapId,factions:[...b.factions],
+    map:b.mapId,layout:b.layout,factions:[...b.factions],
     units:units.map(u=>{
       const own=u.side===side,order=own?u.order:null;
       // Only send equipment that this visible squad is actually wearing.
@@ -265,6 +270,7 @@ export function frame(b,countdown,view) {
 }
 
 export function applyFrame(b,f) {
+  if (b.mapId!==f.map || b.layout!==f.layout) throw new RangeError("Mismatched battlefield");
   b.time=f.time;
   b.started=f.countdown===0;
   b.winner=f.winner;
@@ -315,7 +321,7 @@ export function applyFrame(b,f) {
 }
 
 export function startView(side,state) {
-  const battle=new Battle(side,1,true,{map:state.map,factions:[...state.factions]});
+  const battle=new Battle(side,1,true,{map:state.map,layout:state.layout,factions:[...state.factions]});
   battle.units.length=0;
   battle.gold[1-side]=null;
   applyFrame(battle,state);
@@ -381,7 +387,7 @@ export function connectMatch({
         onConnection?.(msg.state);
         break;
       case "start":
-        if (!validState(msg.state,side,battle) || msg.state.map!==map || msg.state.factions[side]!==faction ||
+        if (!validState(msg.state,side,battle,msg.round!==round) || msg.state.map!==map || msg.state.factions[side]!==faction ||
             !Number.isSafeInteger(msg.round) || msg.round<Math.max(1,round) || msg.round>round+1) return end(versionMessage());
         if (msg.round!==round) {
           round=msg.round;

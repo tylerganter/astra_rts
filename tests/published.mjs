@@ -143,6 +143,36 @@ try {
     await p.locator(".refund")[act]();
     assert.equal(await p.locator(".refund").count(),0);
     assert.ok(Number(await p.locator("#armyGold").innerText())>=180);
+    await p.locator("#armyBack")[act]();
+    // Change both army and world in a running match without reloading.
+    // Exercise the real standalone bundle, with no simulation handles.
+    for(const [f,m,rival,ally,beast,power] of [
+      [2,1,3,"jelly","leviathan","current"],
+      [3,2,3,"smith","phoenix","kindle"],
+      [1,0,2,"spore","moth","mirage"]
+    ]) {
+      await p.locator("#pause")[act]();
+      await p.locator("#new")[act]();
+      await p.locator('#realms [data-faction="'+f+'"]')[act]();
+      await p.locator('#mapChoices [data-map="'+m+'"]')[act]();
+      await p.selectOption("#rival",String(rival));
+      await p.locator("#start")[act]();
+      await p.locator("#"+ally).waitFor();
+      assert.deepEqual(await p.locator("#cards .card").evaluateAll(els=>els.map(el=>el.id)),
+        ["sword","pike","horse","bow",ally,beast]);
+      assert.equal(await p.getAttribute("body","data-faction"),String(f));
+      assert.equal(await p.innerText("#income"),"+6/s");
+      assert.equal(await p.innerText("#goldCount"),"180");
+      assert.equal(await p.innerText("#squadCount"),"1");
+      assert.ok(await p.locator("#"+beast+" .lock").isVisible());
+      await p.locator("#all")[act]();
+      await p.locator("#powers")[act]();
+      assert.ok(await p.locator('[data-learn="'+power+'"]').isDisabled());
+      await p.locator("#powerBack")[act]();
+      await p.locator("#clear")[act]();
+      await p.locator("#"+ally)[act]();
+      await p.locator("#"+ally+".training").waitFor();
+    }
     await context.close();
     console.log(width+"px published embed, first screenshot, standalone, castle selection, bilingual settings, Luce, training and refund passed.");
   }

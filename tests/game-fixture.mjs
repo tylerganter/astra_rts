@@ -19,7 +19,7 @@ export async function gameFixture({duels=false}={}) {
     define:{__STATIC__:String(duels),__DUELS__:"true"},bundle:true,write:false,minify:true,target:"es2020",
     plugins:duels?[{name:"duel-fixture",setup(plugin) {
       plugin.onLoad({filter:/\/src\/peer\.js$/},async({path})=>{
-        const peer=await read(path),start="const game=new Battle(0,1,true,setup);";
+        const peer=await read(path),start="const game=new Battle(0,1,true,";
         assert.ok(peer.includes(start));
         return {contents:peer.replace(start,start.replace("=new","=window.authority=new"))};
       });

@@ -37,9 +37,15 @@ dialog:has(.choicePanel) {width:min(536px,95vw);padding:22px 20px 20px;max-heigh
   .enemySetup select {flex:1;height:38px}
   .enemySetup #level button {min-height:37px}
 }
-@media (max-height:640px) and (min-width:620px) {
+/* Keep Back and Start reachable even when a short iframe or large system
+   fonts force scrolling through the setup choices. */
+#menu[open]:has(#soloSetup) {display:grid;grid-template-rows:minmax(0,1fr);overflow:hidden}
+#menu:has(#soloSetup) #back {top:3px;right:3px;z-index:1}
+#soloSetup {display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0}
+#soloSetup .setupScroll {overflow:auto;overscroll-behavior:contain;padding:0 2px 4px;margin:0 -2px}
+@media (max-height:640px) and (min-width:480px) {
   dialog:has(#soloSetup) {width:min(820px,96vw);padding:15px}
-  #soloSetup #setupChoices .choicePanel {display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+  #soloSetup #setupChoices .choicePanel {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
   #soloSetup .choicePanel > :nth-child(n+4) {grid-column:2}
   #soloSetup .choicePanel > :nth-child(4) {grid-row:1}
   #soloSetup .choicePanel > :nth-child(5) {grid-row:2}
@@ -49,10 +55,65 @@ dialog:has(.choicePanel) {width:min(536px,95vw);padding:22px 20px 20px;max-heigh
   #menu #soloSetup #realms button span {width:41px}
   #menu #soloSetup .choices strong {font-size:14px}
   #menu #soloSetup .signature {display:none}
-  #menu #soloSetup #description {display:none}
   #menu #soloSetup #stageInfo,#menu #soloSetup p {font-size:12px;line-height:1.2}
+  #menu #soloSetup #description {margin-top:4px}
   #soloSetup .enemySetup {margin-top:9px}
   #soloSetup #start {margin-top:10px}
+}
+/* Fit the blog's short landscape frame and small phones without cropping
+   faction or map names. Leave the descriptions available at every size. */
+@media (max-height:410px),(max-width:640px) and (max-height:710px) {
+  #menu:has(#soloSetup) {padding:10px}
+  #menu #soloSetup h2 {font-size:21px;margin-bottom:5px}
+  #menu #soloSetup h3 {font-size:15px;margin:5px 0 4px}
+  #menu #soloSetup .choices {gap:4px}
+  #menu #soloSetup .choices strong {font-size:13px}
+  #menu #soloSetup #realms button {padding:5px 0 4px;gap:3px}
+  #menu #soloSetup #realms button span {width:36px}
+  #menu #soloSetup #mapChoices button {padding-bottom:4px;gap:3px}
+  #menu #soloSetup #mapChoices svg {max-height:48px}
+  #menu #soloSetup #stageInfo,#menu #soloSetup p {font-size:12px;line-height:1.2;margin-top:7px}
+  #menu #soloSetup #stageInfo p {margin-top:2px}
+  #soloSetup .enemySetup {gap:5px;margin-top:7px}
+  #soloSetup .enemySetup label {font-size:15px}
+  #soloSetup .enemySetup select {height:37px;font-size:15px}
+  #soloSetup #level button {min-height:37px}
+  #soloSetup #start {margin-top:7px}
+}
+@media (min-width:720px) and (min-height:375px) and (max-height:410px),
+       (max-width:479px) and (min-height:615px) and (max-height:710px) {
+  #menu #soloSetup h2 {font-size:25px}
+  #menu #soloSetup #mapChoices svg {max-height:60px}
+  #menu #soloSetup .choices strong {font-size:14px}
+  #menu #soloSetup #realms button span {width:42px}
+}
+@media (max-height:355px),(max-width:360px) and (max-height:550px) {
+  #menu:has(#soloSetup) {padding:8px;max-height:97.5dvh}
+  #menu #soloSetup h2 {font-size:19px;margin-bottom:3px}
+  #menu #soloSetup h3 {font-size:14px;margin:3px 0}
+  #menu #soloSetup .choices strong {font-size:12px}
+  #menu #soloSetup .signature {display:none}
+  #menu #soloSetup #realms button {padding:3px 0;gap:2px}
+  #menu #soloSetup #realms button span {width:30px}
+  #menu #soloSetup #mapChoices button {padding-bottom:3px;gap:2px}
+  #menu #soloSetup #mapChoices svg {max-height:30px}
+  #menu #soloSetup #stageInfo,#menu #soloSetup p {margin-top:4px;line-height:1.12}
+  #soloSetup .enemySetup {margin-top:5px}
+  #soloSetup #start {margin-top:5px;min-height:38px;font-size:16px}
+}
+@media (min-width:480px) and (max-height:310px) {
+  #soloSetup {grid-template-rows:minmax(0,1fr) auto}
+  #soloSetup h2 {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  #menu:has(#soloSetup) #back {top:0;right:5px;height:29px;width:44px}
+}
+@media (max-width:479px) and (max-height:580px) {
+  #soloSetup .enemySetup {display:grid;grid-template-columns:74px minmax(0,1fr);text-align:left;gap:2px 5px}
+  #soloSetup .enemySetup label {font-size:14px}
+  #soloSetup .enemySetup select {grid-column:1;min-width:0;font-size:14px;padding-inline:3px}
+  #soloSetup #level {position:relative}
+  #soloSetup #level:before {content:attr(aria-label);position:absolute;bottom:calc(100% + 2px);left:0;
+    color:var(--accent);font:400 14px var(--serif)}
+  #soloSetup #level button {font-size:12px;padding:0}
 }
 /* Before the first order the map chooser occupies the spellbook slot.
    Selecting a squad, aiming or starting combat returns it to Powers. */

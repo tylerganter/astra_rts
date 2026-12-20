@@ -104,6 +104,7 @@ try {
   await tap("#friend");
   await p.waitForSelector("#lobbyGo");
   assert.equal(await label(p,"lobbyGo"),"Create room");
+  assert.deepEqual(await p.locator("#lobby [data-seat]").allInnerTexts(),["Bottom","Top"]);
   assert.equal(await p.locator("#lobby #realms button").count(),4);
   assert.equal(await p.locator("#lobby #mapChoices button").count(),3);
   await tap('#lobby button[data-faction="3"]');

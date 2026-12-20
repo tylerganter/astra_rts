@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {BASE_INCOME,Battle,distance,MAX_SQUADS,ROSTER,SITE_INCOME,TOWER} from "../src/battle.js";
-import {DEFAULT_MAP,MAPS,mapFor} from "../src/maps.js";
-import {floorAt} from "../src/land.js";
+import {DEFAULT_MAP,MAPS,mapFor,mapLayouts,clearings} from "../src/maps.js";
+import {floorAt,roadDistance,shore} from "../src/land.js";
 import {Walk} from "../src/luce.js";
 import {randomStream} from "../src/geometry.js";
 
@@ -18,18 +18,47 @@ function dry(nav,p) {
 test("three distinct crossing plans, stable ids and safe fallback",()=>{
   assert.equal(mapFor(99),DEFAULT_MAP);
   assert.equal(mapFor(null),DEFAULT_MAP);
+  assert.deepEqual(MAPS.map(mapLayouts),[2,2,1]);
+  assert.equal(mapLayouts(-1),0);
   assert.deepEqual(MAPS.map(m=>m.channels.map(c=>c.lanes.length)),[[3],[2],[2,2]]);
   for(const [id,map] of MAPS.entries()) {
     assert.equal(mapFor(id),map);
     assert.equal(mapFor(map),map);
+    assert.equal(mapFor(id,9),map);
     assert.ok(map.name && map.it && map.description && map.descriptionIt);
   }
 });
 
-for(const map of MAPS) {
-  const match=(factions=[0,1])=>new Battle(0,1,true,{map:map.id,factions});
-  test(map.name+" begins symmetric and neutral, with two distant hidden clearings",()=>{
+for(const original of MAPS) {
+  test(original.name+" keeps the woods, opening travel time and visible objectives consistent",()=>{
+    const clear=clearings(original);
+    assert.equal(clear.length,mapLayouts(original)*2);
+    for(let i=0;i<mapLayouts(original);i++) {
+      const map=mapFor(original.id,i);
+      assert.equal(mapFor(map),map);
+      assert.equal(map.layout,i);
+      assert.equal(map.channels,original.channels);
+      assert.deepEqual(clearings(map),clear);
+      assert.deepEqual(map.sites.slice(0,4),original.sites.slice(0,4));
+      for(let x=-20;x<=20;x+=2) for(let z=-13;z<=13;z+=2)
+        assert.equal(roadDistance(x,z,map),roadDistance(x,z,original));
+      for(const side of [0,1]) {
+        const s=map.sites[4+side],u={x:side?14:-14,z:side?.2:-.2};
+        assert.equal(clear[2*i+side],s);
+        assert.ok(shore(s.x,s.z,map)>1.5);
+        assert.ok(Math.abs(distance(u,s)-distance(u,original.sites[4+side]))<.2);
+        assert.ok(clear.every(t=>t===s || distance(s,t)>2*TOWER.radius));
+      }
+    }
+  });
+}
+const boards=MAPS.flatMap(m=>Array.from({length:mapLayouts(m)},(_,i)=>mapFor(m.id,i)));
+for(const map of boards) {
+  const label=map.name+" #"+(map.layout+1);
+  const match=(factions=[0,1])=>new Battle(0,1,true,{map:map.id,layout:map.layout,factions});
+  test(label+" begins symmetric and neutral, with two distant hidden clearings",()=>{
     const b=match([1,1]); // Test even with both players' extended scouting.
+    assert.equal(b.map,map);
     assert.deepEqual([b.income(0),b.income(1)],[BASE_INCOME,BASE_INCOME]);
     assert.equal(b.towers.length,6);
     assert.equal(b.towers.filter(s=>s.hidden).length,2);
@@ -42,7 +71,7 @@ for(const map of MAPS) {
     }
   });
 
-  test(map.name+" idle deployment never captures territory without an order",()=>{
+  test(label+" idle deployment never captures territory without an order",()=>{
     for(const faction of [0,1,2,3]) {
       const b=match([faction,faction]);
       b.gold=[2000,2000];
@@ -54,7 +83,7 @@ for(const map of MAPS) {
     }
   });
 
-  test(map.name+" both armies can scout, take and lose a hidden clearing",()=>{
+  test(label+" both armies can scout, take and lose a hidden clearing",()=>{
     for(const side of [0,1]) {
       const b=match();
       const grove=b.towers[4+side],rival=1-side;
@@ -81,7 +110,7 @@ for(const map of MAPS) {
     }
   });
 
-  test(map.name+" every site, crossing, flank and bank connects without walking through water",()=>{
+  test(label+" every site, crossing, flank and bank connects without walking through water",()=>{
     const {nav}=match();
     const points=map.sites.concat([{x:-14,z:0},{x:14,z:0},{x:-25,z:14},{x:25,z:-14}]);
     for(const c of map.channels) {
@@ -105,6 +134,7 @@ for(const map of MAPS) {
     }
   });
 
+  if(map.layout) continue; // Bridges and dog paths are shared by both layouts.
   test(map.name+" a full mixed column can rally on any bridge and leave by either bank",()=>{
     for(const c of map.channels) for(const lane of c.lanes) for(const side of [0,1]) {
       const b=match();

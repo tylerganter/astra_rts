@@ -1,5 +1,5 @@
 import {icon} from "./icons.js";
-import {choicePanel, mapName, factionName} from "./picker.js";
+import {choicePanel, crestClass, mapName, factionName} from "./picker.js";
 import {connectMatch, DUEL_VERSION, isServer, joinCode, probeServer, validMap, versionMessage} from "./network.js";
 import {t} from "./i18n.js";
 
@@ -23,11 +23,11 @@ function clearInvite() {
   history.replaceState(history.state,"",url);
 }
 
-function crests() {
+function crests(factions=[0,1]) {
   return `<div class="rivals" aria-hidden="true">
-    <span class="round"><span class="magic lion"></span></span>
+    <span class="round"><span class="${crestClass(factions[0])}"></span></span>
     ${icon("sword")}
-    <span class="round"><span class="magic wolf"></span></span>
+    <span class="round"><span class="${crestClass(factions[1])}"></span></span>
   </div>`;
 }
 
@@ -65,7 +65,7 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
         "Public PeerJS signaling and STUN services from Cloudflare and Google use your IP address to pair devices. Gameplay stays between players. Only share the invite with your friend.",
         "Il servizio pubblico di PeerJS e i server STUN di Cloudflare e Google usano il tuo indirizzo IP per collegare i dispositivi. I dati di gioco passano solo tra i giocatori. Condividi l’invito solo con il tuo amico."
       )}</p>`:"";
-  let session, roundStarted=false, disposed=false, attempt=0, rematching=false;
+  let session, factions, roundStarted=false, disposed=false, attempt=0, rematching=false;
   let pendingVote=false;
   const find=selector=>menu.querySelector(selector);
   const unbind=()=>{
@@ -185,8 +185,8 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
           <ol>
             <li>${t("Run <code>npm start</code> in the game folder.","Esegui <code>npm start</code> nella cartella del gioco.")}</li>
             <li>${t(`Open ${address} on that computer.`,`Apri ${address} su quel computer.`)}</li>
-            <li>${t("Open Settings and choose <strong>Play a friend</strong> to show the QR code.",
-              "Apri le impostazioni e scegli <strong>Sfida un amico</strong> per mostrare il codice QR.")}</li>
+            <li>${t("In Settings, choose <strong>Play a friend</strong>. Pick your faction and map, then tap <strong>Create room</strong> for the QR code.",
+              "Nelle impostazioni scegli <strong>Sfida un amico</strong>. Scegli fazione e mappa, poi tocca <strong>Crea stanza</strong> per il codice QR.")}</li>
           </ol>`,t("Back to solo","Torna alla partita in solitaria"));
         }
       }
@@ -203,6 +203,7 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
       session=open({
         code, side, faction, map, onRoom:guard(hostRoom),
         onStart:guard((battle,active)=>{
+          factions=battle.factions;
           roundStarted=true;
           rematching=false;
           pendingVote=false;
@@ -228,7 +229,7 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
   function rematch() {
     if (!session || !roundStarted || rematching || disposed) return;
     rematching=pendingVote=true;
-    display(t("Rematch","Rivincita"),`${crests()}<p role="status" class="inviteStatus">${waitForFriend()}</p>`,
+    display(t("Rematch","Rivincita"),`${crests(factions)}<p role="status" class="inviteStatus">${waitForFriend()}</p>`,
       t("Leave match","Abbandona la partita"));
     if (!session.rematch()) connection("reconnecting");
   }
@@ -247,8 +248,8 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
     }
     const seatChoice=invite?"":`<div class="seatChoice" role="group" aria-label="${t("Starting side","Lato di partenza")}">
       <span>${t("Start on","Partenza")}</span>
-      <button type="button" data-seat="0">${t("Left","Sinistra")}</button>
-      <button type="button" data-seat="1">${t("Right","Destra")}</button>
+      <button type="button" data-seat="0"><span>${t("Left","Sinistra")}</span><span>${t("Bottom","In basso")}</span></button>
+      <button type="button" data-seat="1"><span>${t("Right","Destra")}</span><span>${t("Top","In alto")}</span></button>
     </div>`;
     display(invite?t("Join the battle","Entra in battaglia"):playFriend(),
       `<div id="lobbySetup"></div>${seatChoice}${notice}`,invite?playSolo():back(),

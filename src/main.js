@@ -17,7 +17,7 @@ import {t} from "./i18n.js";
 import {unitName,unitHint,stageName,magicName,recruitMessage} from "./terms.js";
 import {cardTip,fieldText,aimLabel,economyTip,goldBreakdown,startHint} from "./field-text.js";
 import {crestClass} from "./picker.js";
-import {paused,finished,multiplayer,battleSetup} from "./menus.js";
+import {paused,finished,multiplayer,battleSetup,nextLayout} from "./menus.js";
 
 const $=id=>document.getElementById(id);
 const put=(el,value)=>{if(el.textContent!==String(value)) el.textContent=value};
@@ -40,7 +40,7 @@ class Game {
     this.setup();
     this.site=new SitePanel(this);
     this.updateInput=controls(this);
-    this.reset(new Battle());
+    this.reset(new Battle(0,1,false,{layout:nextLayout(0)}));
     if(__DUELS__ && hasInvite()) multiplayer(this);
     this.last=performance.now();
     requestAnimationFrame(t=>this.frame(t));
@@ -174,6 +174,7 @@ class Game {
   notify(msg,ms=2000) {
     this.recruitNotice=null;
     const el=$("toast");
+    el.classList.toggle("opening",!this.b.started && !this.session);
     el.textContent=msg;el.classList.add("show");
     clearTimeout(this.timeout);
     this.timeout=setTimeout(()=>el.classList.remove("show"),ms);
@@ -270,7 +271,7 @@ class Game {
   command(point,target=null,hold=false) {
     this.lastTap=null;
     if(!this.selected.size) return;
-    if(target && ROSTER[target.type]?.flying && [...this.selected].every(u=>u.type==="horse"||u.type==="sword")) {
+    if(target && ROSTER[target.type]?.flying && [...this.selected].every(u=>!this.b.canHit(u,target))) {
       return this.notify(t("Use archers, pikes or magic against fliers.","Usa arcieri, picchieri o magia contro le creature volanti."));
     }
     if(this.session) this.session.send({kind:"order",ids:[...this.selected].map(u=>u.id),point,target:target?.id??null,hold});
@@ -418,7 +419,7 @@ class Game {
       if(e.side!==b.player) continue;
       if(e.kind==="unlock" && b.powers[b.player].length<e.tier)
         this.notify(t("Power ready! Choose a path in Powers","Potere pronto! Scegli in Poteri"),3300);
-      if(e.kind==="discover") this.notify(t("Hidden grove found! Hold it for +2 gold/s","Bosco nascosto scoperto! Conquistalo per +2 oro/s"),3300);
+      if(e.kind==="discover") this.notify(t(`Hidden grove found! Hold it for +${SITE_INCOME} gold/s`,`Bosco nascosto scoperto! Conquistalo per +${SITE_INCOME} oro/s`),3300);
       if(e.kind==="capture" || e.kind==="lost") {
         const site=b.towers.find(s=>s.x===e.x && s.z===e.z);
         const captured=e.kind==="capture";

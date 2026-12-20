@@ -30,7 +30,7 @@ const spells={
   ward:["Scudo stellare","Allies in the starlight take half damage.","Gli alleati sotto le stelle subiscono metà dei danni."],
   solar:["Soffio solare","Burn enemies and make their castle more vulnerable to attack.","Brucia i nemici e rende il castello più vulnerabile agli attacchi."],
   eclipse:["Eclissi totale","Silence enemy towers and castles. Weaken troops in the dark.","Ferma il fuoco di torri e castelli nemici. Indebolisce le truppe nel buio."],
-  current:["Corrente","Allies in the current move 60% faster and attack 20% faster.","Nella corrente gli alleati si muovono il 60% più in fretta e attaccano il 20% più spesso."],
+  current:["Corrente","Allies in the current move 60% faster and attack 20% faster.","Nella corrente, movimento +60% e attacchi +20%."],
   undertow:["Risacca","Drag ground troops inward, slowing and damaging them.","Trascina le truppe di terra al centro, rallentandole e ferendole."],
   tidepool:["Fonte di perle","Cleanse corrosion, fire and slows. Restore 19 HP per second.","Rimuove acido, fiamme e rallentamenti. Cura 19 PV al secondo."],
   tempest:["Maelstrom","Drown out enemy towers and castle bolts. Slow and hurt their troops.","Blocca il fuoco di torri e castelli. Rallenta e ferisce le truppe nemiche."],

@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import {launchChrome,research,save,setRallyAndRefund,clearRally,verifyLiveSettings,verifyLockedPowers,verifyCombatPowers} from "./peer-browser.mjs";
 import {DUEL_VERSION} from "../src/network.js";
 import {ROSTER,rosterFor} from "../src/battle.js";
-import {MAPS} from "../src/maps.js";
+import {MAPS,mapLayouts} from "../src/maps.js";
 import {readFile,mkdir} from "node:fs/promises";
 import QRCode from "qrcode";
 
@@ -208,6 +208,13 @@ async function runMatch() {
   assert.deepEqual(await host.evaluate(()=>localChannels),[]);
   const link=await invite(host);
   console.log("No multiplayer side effects at startup. QR contents and asset path verified.");
+  // A scan of the previous build's QR should explain how to recover without
+  // attempting a connection or consuming a guest seat.
+  await guest.goto(link.replace("&v="+DUEL_VERSION,"&v="+(DUEL_VERSION-1)));
+  assert.match(await guest.textContent('#lobby [role="alert"]'),/different versions.+Refresh both games/);
+  assert.equal(await guest.locator("#lobbyGo").count(),0);
+  assert.deepEqual(await guest.evaluate(()=>localChannels),[]);
+  await guest.goto("about:blank");
   const before=requests.length;
   await guest.goto(link);
   await guest.waitForSelector("#lobbyGo");
@@ -235,6 +242,7 @@ async function runMatch() {
   const start=await guest.evaluate(()=>observations.initial);
   assert.equal(start.version,DUEL_VERSION);
   assert.equal(start.map,setup.map);
+  assert.ok(Number.isInteger(start.layout) && start.layout>=0 && start.layout<mapLayouts(start.map));
   assert.deepEqual(start.factions,setup.factions);
   assert.deepEqual(start.shrines.slice(0,4).map(s=>s[0]),[null,null,null,null]);
   assert.deepEqual(start.shrines.slice(4),[null,null]);
@@ -262,6 +270,7 @@ async function runMatch() {
     const final=await guest.evaluate(()=>observations.latest);
     assert.deepEqual(final.factions,start.factions);
     assert.equal(final.map,start.map);
+    assert.equal(final.layout,start.layout);
     assert.equal(final.units.at(-1)[2],rosterFor(setup.factions[guestSeat])[4]);
     assert.deepEqual(errors,[]);
     console.log("Duel setup, special recruits and map passed for",setup);
@@ -363,6 +372,7 @@ async function runMatch() {
     assert.match(await host.evaluate(()=>connectionNotices.join(" ")),/In attesa del tuo amico/);
     await guest.tap("#sword");
     await guest.waitForFunction(()=>document.querySelector("#squadCount").textContent==="3");
+    assert.equal(await guest.evaluate(()=>observations.latest.layout),start.layout);
     console.log("Data channel reconnect and resumed match passed.");
   }
   assert.ok(!JSON.stringify(signals).includes(privatePart));
@@ -398,7 +408,11 @@ async function runMatch() {
       await p.waitForFunction(()=>!document.querySelector("#menu").open && document.querySelector("#squadCount").textContent==="1");
       await p.waitForFunction(()=>document.querySelector("#duel").hidden);
     }
-    console.log("Guest victory and accepted rematch passed.");
+    const rematch=await guest.evaluate(()=>observations.initial);
+    assert.equal(rematch.map,start.map);
+    assert.deepEqual(rematch.factions,start.factions);
+    assert.equal(rematch.layout,1-start.layout);
+    console.log("Guest victory, accepted rematch and rotated hidden groves passed.");
     await verifyLockedPowers(host,guest);
     assert.equal(await host.locator("#dragon.locked").count(),1);
     for(const rank of [1,2]) await research(host,"arrow",rank);

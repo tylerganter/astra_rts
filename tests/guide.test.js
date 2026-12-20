@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {Battle,BUFF,CASTLE_SIGHT,POWER_TIERS,MAX_SQUADS,REALMS,ROSTER,TOWER,UPGRADES,rosterFor} from "../src/battle.js";
+import {Battle,BUFF,CASTLE_SIGHT,POWER_TIERS,MAX_SQUADS,REALMS,ROSTER,TOWER,UPGRADES,TYPES,rosterFor} from "../src/battle.js";
 import {guideBody} from "../src/guide.js";
 import {getLanguage,setLanguage} from "../src/i18n.js";
 import {magicName,stageName,unitHint,unitName,upgradeName} from "../src/terms.js";
+import {MAPS} from "../src/maps.js";
+import {trait} from "../src/picker.js";
 
 // Restore the browser/build flags so testing one edition cannot affect another.
 function setup(ctx,language,touch,web=true,duels=true) {
@@ -19,41 +21,67 @@ function setup(ctx,language,touch,web=true,duels=true) {
 }
 
 for(const language of ["it","en"]) for(const side of [0,1]) for(const touch of [false,true]) {
-  test(`guide · ${language} · ${REALMS[side]} · ${touch?"touch":"desktop"}`,ctx=>{
+  test(`guide · ${language} · seat ${side} · ${touch?"touch":"desktop"} · every matchup and map`,ctx=>{
     setup(ctx,language,touch);
-    const b=new Battle(side),it=language==="it";
-    const html=guideBody({b});
-    assert.ok(html.startsWith(it?"<h2>Guida</h2>":"<h2>Field guide</h2>"));
-    assert.ok(html.indexOf(stageName(side))<html.indexOf(stageName(b.enemy)));
-    assert.match(html,it?/primo ordine/:/first order/);
-    assert.match(html,it?/nebbia.*castello.*nascosto/:/castle.*fog.*hidden/);
-    assert.match(html,it?/ingranaggio/:/gear/);
-    assert.match(html,it?/Sfida un amico.*Crea stanza.*codice QR.*Entra in battaglia/:/Play a friend.*Create room.*QR code.*Join battle/);
-    assert.match(html,it?/recuperare tutto l’oro.*punto di raduno/:/full refund.*rally point/);
-    assert.match(html,it?/Frecce scintillanti.*Frecce acide/:/Spark arrows.*Acid arrows/);
-    const keyboard=it?"Scorciatoie da tastiera":"Keyboard shortcuts";
-    assert.equal(html.includes(keyboard),!touch);
-    if(touch) assert.match(html,it?/Tocca due volte.*Tieni premuto.*due dita/:/Double-tap.*Press and hold.*Pinch/);
-    else assert.match(html,it?/doppio clic.*Maiusc.*Alt/:/Double-click.*Shift-click.*Alt/);
-    assert.doesNotMatch(html,/(undefined|\[object Object\]|NaN)/);
-    if(it) assert.doesNotMatch(html,/\b(Field guide|squads?|gold|seconds?|click|hover|archers|swordsmen|castle|settings|upgrades|training|tap|watchtower|friend|join)\b/i);
-    const rows=[...html.matchAll(/<div class="row">.*?<span>(.*?)<\/span><\/div>/gs)];
-    const order=[...rosterFor(side),...rosterFor(b.enemy).slice(4)];
-    assert.equal(rows.length,order.length);
-    for(const [i,type] of order.entries()) {
-      const {cost,build}=ROSTER[type];
-      assert.ok(rows[i][0].includes(type+"Art"));
-      assert.ok(rows[i][1].includes(unitName(type)));
-      assert.ok(rows[i][1].includes(unitHint(type)));
-      assert.ok(rows[i][1].includes(cost+(it?" oro":" gold")+" · "+build+"s"));
-    }
-    assert.ok(html.includes((it?"reclutare "+(side?"la":"il"):"recruit a")+" <strong>"+unitName(order[5])+"</strong>"));
-    for(const term of [BUFF.weapon+"%",BUFF.armor+"%",BUFF.arrow+"%",2*BUFF.arrow+"%",CASTLE_SIGHT.join(" → "),
-      UPGRADES.castle.costs[0],MAX_SQUADS+(it?" squadre":" squads"),TOWER.cost,TOWER.build+(it?" secondi":" seconds"),
-      upgradeName("armor"),upgradeName("weapon"),POWER_TIERS.join(" / "),magicName("meteor"),it?"Poteri":"Powers",it?"bosco":"grove"]) {
-      assert.ok(html.includes(term),String(term));
+    for(const player of REALMS.keys()) for(const enemy of REALMS.keys()) for(const map of MAPS) {
+      const factions=side?[enemy,player]:[player,enemy];
+      checkGuide(new Battle(side,1,false,{factions,map:map.id}),player,enemy,map,touch,language==="it");
     }
   });
+}
+
+function checkGuide(b,player,enemy,map,touch,it) {
+  const html=guideBody({b});
+  assert.ok(html.startsWith(it?"<h2>Guida</h2>":"<h2>Field guide</h2>"));
+  const colors=it?["verde acqua","rosa"]:["mint","pink"];
+  const strong=text=>"<strong>"+text+"</strong>";
+  const yours=strong(colors[b.player]),theirs=strong(colors[b.enemy]);
+  const own=strong(stageName(player)),rival=strong(stageName(enemy));
+  assert.ok(html.includes(strong(REALMS[player])) && html.includes(yours) && html.includes(own));
+  assert.ok(html.includes(trait(player)));
+  if(player===enemy) {
+    assert.ok(html.includes(theirs) && html.indexOf(yours)<html.indexOf(theirs));
+    assert.ok(html.includes(it?"Entrambi gli eserciti":"Both armies"));
+    assert.equal(html.split(trait(player)).length,2,"Avoid duplicate traits in mirror duels");
+    assert.ok(!html.includes(it?" · Avversario":" · Opponent"));
+  } else {
+    assert.ok(html.indexOf(own)<html.indexOf(rival));
+    const label=REALMS[enemy]+(it?" · Avversario":" · Opponent");
+    assert.ok(html.includes(label) && html.indexOf(label)<html.indexOf(trait(enemy)));
+    assert.ok(html.indexOf(trait(enemy))<html.indexOf(strong(unitName(rosterFor(enemy)[4]))));
+  }
+  assert.ok(html.includes(it?map.it:map.name) && html.includes(it?map.descriptionIt:map.description));
+  assert.match(html,it?/funghi color ambra.*Lanterna magica/:/amber mushrooms.*Lantern Sight/);
+  assert.ok(html.includes(it?(touch?"Tocca il totale":"Fai clic sul totale"):(touch?"Tap your gold":"Click your gold")));
+  assert.match(html,it?/primo ordine/:/first order/);
+  assert.match(html,it?/nebbia.*castello.*nascosto/:/castle.*fog.*hidden/);
+  assert.match(html,it?/ingranaggio/:/gear/);
+  assert.match(html,it?/Sfida un amico.*Crea stanza.*codice QR.*Entra in battaglia/:/Play a friend.*Create room.*QR code.*Join battle/);
+  assert.match(html,it?/recuperare tutto l’oro.*punto di raduno/:/full refund.*rally point/);
+  assert.match(html,it?/Frecce scintillanti.*Frecce acide/:/Spark arrows.*Acid arrows/);
+  const keyboard=it?"Scorciatoie da tastiera":"Keyboard shortcuts";
+  assert.equal(html.includes(keyboard),!touch);
+  if(touch) assert.match(html,it?/Tocca due volte.*Tieni premuto.*due dita/:/Double-tap.*Press and hold.*Pinch/);
+  else assert.match(html,it?/doppio clic.*Maiusc.*Alt/:/Double-click.*Shift-click.*Alt/);
+  assert.doesNotMatch(html,/(undefined|\[object Object\]|NaN)/);
+  if(it) assert.doesNotMatch(html,/\b(Field guide|squads?|gold|seconds?|click|hover|archers|swordsmen|castle|settings|upgrades|training|tap|watchtower|friend|join)\b/i);
+  const rows=[...html.matchAll(/<div class="row">.*?<span>(.*?)<\/span><\/div>/gs)];
+  const order=[...rosterFor(player),...(player===enemy?[]:rosterFor(enemy).slice(TYPES.length))];
+  assert.equal(rows.length,order.length);
+  for(const [i,type] of order.entries()) {
+    const {cost,build}=ROSTER[type];
+    assert.ok(rows[i][0].includes(type+'Art" data-faction="'+(i<6?player:enemy)+'"'));
+    assert.ok(rows[i][1].includes(unitName(type)));
+    assert.ok(rows[i][1].includes(unitHint(type)));
+    assert.ok(rows[i][1].includes(cost+(it?" oro":" gold")+" · "+(it?String(build).replace(".",",")+" s":build+"s")));
+  }
+  const article=["moth","phoenix"].includes(order[5])?"la":"il";
+  assert.ok(html.includes((it?"reclutare "+article:"recruit a")+" "+strong(unitName(order[5]))));
+  for(const term of [BUFF.weapon+"%",BUFF.armor+"%",BUFF.arrow+"%",2*BUFF.arrow+"%",CASTLE_SIGHT.join(" → "),
+    UPGRADES.castle.costs[0],MAX_SQUADS+(it?" squadre":" squads"),TOWER.cost,TOWER.build+(it?" secondi":" seconds"),
+    upgradeName("armor"),upgradeName("weapon"),POWER_TIERS.join(" / "),magicName("meteor"),it?"Poteri":"Powers",it?"bosco":"grove"]) {
+    assert.ok(html.includes(term),String(term));
+  }
 }
 
 test("the guide follows round state and language changes without restarting",ctx=>{
@@ -61,8 +89,7 @@ test("the guide follows round state and language changes without restarting",ctx
   const game={b:new Battle()};
   game.b.started=true;
   assert.match(guideBody(game),/solo battle is paused/);
-  assert.match(guideBody(game),/Play a friend.*QR code/);
-  assert.doesNotMatch(guideBody(game),/Create room/);
+  assert.match(guideBody(game),/same Wi-Fi.*Play a friend.*Create room.*QR code/);
   game.session={};
   assert.match(guideBody(game),/duel continues while you read/);
   assert.doesNotMatch(guideBody(game),/Play a friend/);

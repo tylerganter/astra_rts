@@ -50,6 +50,8 @@ async function check(page,session,width) {
     return page.evaluate(({selected,zoom})=>{
       const b=new game.b.constructor(0,1,true),{w}=game;
       b.units.length=0;
+      // All groves start neutral. Exercise the enemy-owned case below.
+      Object.assign(b.towers[3],{side:1,progress:-1});
       const units=window.units={
         a:b.spawn(0,"sword",-10,-7),b:b.spawn(0,"sword",-10,7),
         c:b.spawn(0,"bow",-14,0),foe:b.spawn(1,"pike",2,0)
@@ -64,7 +66,7 @@ async function check(page,session,width) {
         points[key]=w.screen(p.x,p.renderZ,p.height).map(Math.round);
         points[key+"Badge"]=[Math.round(m.x),Math.round(m.by)];
       }
-      points.site=w.screen(0,b.towers[1].z).map(Math.round);
+      points.site=w.screen(b.towers[1].x,b.towers[1].z).map(Math.round);
       const fruit=game.overlay.postMarks[3];
       points.grove=[fruit.x,fruit.y].map(Math.round);
       for(const [x,z] of [[-6,-12],[-6,12],[-5,0],[0,0],[4.7,6]]) {
@@ -237,5 +239,49 @@ async function check(page,session,width) {
   p=await setup("ac");
   await down(p.a);await move(p.bBadge);await preview("move");
   await up();await verify("ac","ac");
-  console.log(width+"px moving taps, death, drift, double tap, hold, pinch, pan and drag orders passed");
+
+  // On Split Falls and Moonlit Isle the flag may be off-center. Start
+  // Cinder in the left seat to decouple the army's identity from its color.
+  for(const map of [1,2]) {
+    const {smith,foe,flag}=await page.evaluate(map=>{
+      const b=new game.b.constructor(0,1,true,{factions:[3,2],map});
+      b.units.length=0;
+      window.units={a:b.spawn(0,"smith",-14,0),foe:b.spawn(1,"leviathan",-4,0)};
+      game.reset(b);game.select([units.a]);game.draw(.1);
+      const badge=u=>{
+        const m=game.overlay.markers.find(m=>m.u===u);
+        return [m.x,m.by].map(Math.round);
+      };
+      const site=b.towers[1];
+      return {smith:badge(units.a),foe:badge(units.foe),flag:game.w.screen(site.x,site.z).map(Math.round)};
+    },map);
+    assert.equal(await pick(smith),"a");
+    assert.equal(await pick(foe),"foe");
+    assert.equal(await pick(flag),"site");
+    await tap(foe);
+    await verify("a");
+    assert.match(await page.locator("#toast.show").innerText({timeout:750}),/flier|flying/i,
+      "Ground-only smiths should get guidance instead of silently dropping an attack");
+    await down(smith);await move(flag);await preview("capture");
+    await up();await verify("a","a");
+    assert.ok(await page.evaluate(()=>{
+      const {x,z,target}=units.a.order,site=game.b.towers[1];
+      return !target && x===site.x && z===site.z;
+    }),"Capture should snap to the chosen crossing on map "+map);
+
+    // A mixed selection still has a valid attack. Only those capable of
+    // reaching the flying enemy should leave their previous orders.
+    await page.evaluate(()=>{
+      units.b=game.b.spawn(0,"bow",-13,-5);
+      game.select([units.a,units.b]);game.draw(.1);
+    });
+    assert.equal(await pick(foe),"foe");
+    await tap(foe);
+    await verify("ab","ab");
+    assert.ok(await page.evaluate(()=>{
+      const {x,z,target}=units.a.order,site=game.b.towers[1];
+      return !target && x===site.x && z===site.z && units.b.order.target===units.foe;
+    }),"Smiths should keep marching while the archers target a flier");
+  }
+  console.log(width+"px moving taps, death, drift, double tap, hold, pinch, pan and orders on every map passed");
 }

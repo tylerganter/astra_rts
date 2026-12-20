@@ -17,6 +17,7 @@ const positions=[0,1,-1,2,-2,3,-3].flatMap(dy=>
 const paths=Object.fromEntries(Object.entries(weapons).map(([k,d])=>[k,new Path2D(d)]));
 paths.flag=new Path2D("M3 1h2v21H3z M6 3Q10 1 14 3T23 3L19 9L23 15Q18 17 14 15T6 15Z");
 paths.gem=new Path2D("M12 0L20 12L12 24L4 12Z");
+paths.star=new Path2D("M12 0Q13 10 23 12Q13 14 12 24Q11 14 1 12Q11 10 12 0Z");
 const team=["#35efce","#ff5d9f"],deep=["#0f9185","#bc285e"],hi=["#acfff4","#ffafc9"];
 const gold="#ffd46b";
 const fine="#fff3c8";
@@ -41,6 +42,11 @@ function glow(c,x,y,r,color) {
   const g=c.createRadialGradient(x,y,0,x,y,r);
   g.addColorStop(0,color+"ce");g.addColorStop(.27,color+"66");g.addColorStop(1,color+"00");
   circle(c,x,y,r,g);
+}
+const dialPoint=(w,site)=>w.screen(0,Math.sign(site.z)*2.85,.08);
+function dialStar(c,x,y,r) {
+  glow(c,x,y,r*1.8,gold);
+  sprite(c,"star",x,y,r*2,fine);
 }
 const ink="#200e3c";
 function groveCoin(c,site,x,y,r) {
@@ -113,7 +119,7 @@ export class Overlay {
     // These controls can change width with language, income and research.
     // Cache their rectangles so badge placement never queries layout in
     // the inner search loop.
-    this.panels=document.querySelectorAll("#resources, #upgrades, nav, #sitePanel, #atlas, #zoom, #spells, #powers");
+    this.panels=document.querySelectorAll("#resources, #upgrades, nav, #sitePanel, #atlas, #zoom, #spells, #powers, #setupBattle");
     const observer=new ResizeObserver(()=>this.measureControls());
     for(const el of this.panels) observer.observe(el);
     this.resize();
@@ -165,7 +171,7 @@ export class Overlay {
     fade.addColorStop(0,"#06121912");fade.addColorStop(1,"#06131c8a");
     c.fillStyle=fade;c.fillRect(0,0,408,270);
   }
-  minimap(b,selected) {
+  minimap(b,selected,time) {
     if (!this.map.offsetWidth) return;
     if(this.backdrop!==this.w.map) this.paintMap();
     const c=this.map.getContext("2d"), sx=408/56,sy=270/38;
@@ -192,6 +198,13 @@ export class Overlay {
     for(const s of b.towers) {
       if(!b.knownSite(s)) continue;
       const x=204+s.x*sx,y=135+s.z*sy;
+      if(s.hidden && !this.w.reduceMotion.matches) {
+        const flash=this.fx.find(e=>e.kind==="discover" && e.side===b.player && e.x===s.x && e.z===s.z);
+        if(flash) {
+          const f=clamp((time-flash.start)/flash.duration,0,1);
+          c.globalAlpha=1-f;circle(c,x,y,19+f*14,null,fine,3);c.globalAlpha=1;
+        }
+      }
       if(!b.siteVisible(b.player,s)) {
         circle(c,x,y,14,ink,"#cfc0e8",2);
         text(c,"?",x,y+8,"#f2defd",23);
@@ -489,20 +502,42 @@ export class Overlay {
     this.siteMarks.push({x,y,r,z:site.z,site});
     return [x,y];
   }
+  // Corner clearings can project behind the resource strip on a short
+  // landscape phone. Pin the fruit just inside the nearest free space.
+  grovePin(x,y,r) {
+    const w=this.w;
+    if(x<0 || y<0 || x>w.width || y>w.height) return null;
+    const dx=x<w.width/2?3:-3,dy=y<w.height/2?3:-3;
+    const pad=r+5;
+    for(let i=0;i<20;i++,x+=dx,y+=dy) {
+      if(!this.controls.some(h=>x+pad>h.left && x-pad<h.right && y+pad>h.top && y-pad<h.bottom))
+        return i?[x,y]:null;
+    }
+    return null;
+  }
   sites(b,aim) {
     const w=this.w,c=this.c;
     this.siteMarks=[];
     this.postMarks=[];
     for(const site of b.towers) {
       if(!b.knownSite(site)) continue;
+      // One permanent star per discovery. Neither ownership nor the other
+      // commander's exploration changes the player's moon dial.
+      if(site.hidden && b.map.slug==="isle")
+        dialStar(c,...dialPoint(w,site),clamp(w.ppu*.48,4,14));
       const [x,y]=w.screen(site.x,site.z,.45);
       const [fx,fy]=w.screen(...siteAnchor(site,w.portrait),site.grove?FRUIT_HEIGHT:3.43);
       const r=clamp(w.ppu*.85,11,19);
+      const pin=site.hidden && this.grovePin(fx,fy,r);
+      if(pin) {
+        c.beginPath();c.moveTo(x,y);c.lineTo(...pin);
+        c.strokeStyle="#e6ddff9c";c.lineWidth=1.5;c.stroke();
+      }
       // Reserve a badge-free spot on every pennant and tower, including
       // contested sites without a plus sign or construction countdown.
       this.postMarks.push({x:fx,y:fy,r:Math.max(r,1.08*w.ppu)});
       if(!b.siteVisible(b.player,site)) {
-        const [mx,my]=this.siteMark(site,fx,fy,r);
+        const [mx,my]=this.siteMark(site,...(pin||[fx,fy]),r);
         circle(c,mx,my,r,ink,"#cfc0e8",1.8);
         text(c,"?",mx,my+r*.55,"#f2defd",Math.round(r*1.5));
         continue;
@@ -525,9 +560,9 @@ export class Overlay {
       if(site.grove) {
         // The fruit itself is the control. Only pin a foreground coin if
         // a garrison could hide it, or the grove has stopped paying out.
-        if(contested || b.units.some(u=>distance(u,site)<TOWER.radius && b.visible(b.player,u))) {
+        if(pin || contested || b.units.some(u=>distance(u,site)<TOWER.radius && b.visible(b.player,u))) {
           const size=clamp(.89*w.ppu,10,19);
-          const [mx,my]=this.siteMark(site,fx,fy,size);
+          const [mx,my]=this.siteMark(site,...(pin||[fx,fy]),size);
           groveCoin(c,site,mx,my,size);
         }
         continue;
@@ -601,7 +636,7 @@ export class Overlay {
       c.fillStyle="#73ccff38";c.strokeStyle="#b7e6ff";c.lineWidth=1.5;
       c.fillRect(...box);c.strokeRect(...box);
     }
-    this.minimap(b,selected);
+    this.minimap(b,selected,time);
   }
   preview(g,b) {
     const c=this.c,w=this.w,{origin,point,target}=g;
@@ -653,6 +688,30 @@ export class Overlay {
     }
     c.restore();
   }
+  discovery(b,e,f) {
+    const w=this.w,c=this.c;
+    if(w.reduceMotion.matches) return;
+    const site=b.towers.find(s=>s.hidden && s.x===e.x && s.z===e.z);
+    if(!site || !b.knownSite(site)) return;
+    const pin=this.siteMarks.find(m=>m.site===site);
+    const [x,y]=pin?[pin.x,pin.y]:w.screen(...siteAnchor(site,w.portrait),FRUIT_HEIGHT+.42);
+    const size=clamp(w.ppu,10,26);
+    const island=b.map.slug==="isle";
+    if(island && f<.5) {
+      const [dx,dy]=dialPoint(w,site);
+      const p=.5-.5*Math.cos(TAU*f);
+      dialStar(c,dx+(x-dx)*p,dy+(y-dy)*p,size*.62);
+    }
+    const pulse=island?(f-.36)/.64:f;
+    if(pulse<0) return;
+    const r=size*(1.1+1.05*pulse);
+    c.globalAlpha=.9*Math.sin(Math.PI*pulse);
+    circle(c,x,y,r,null,gold,1.6);
+    for(let i=0;i<5;i++) {
+      const a=i*TAU/5+.27*pulse;
+      sprite(c,"star",x+r*Math.cos(a),y+r*Math.sin(a),size*.68,fine);
+    }
+  }
   effects(time,b) {
     const c=this.c,w=this.w;
     this.fx=this.fx.filter(e=>{
@@ -672,6 +731,8 @@ export class Overlay {
         const rank=e.arrow && (e.side===b.player || b.units.some(u=>
           u.side===e.side && u.type==="bow" && b.visible(b.player,u)))?e.arrow:0;
         impact(c,w,e,x,y,f,rank);
+      } else if(e.kind==="discover") {
+        this.discovery(b,e,f);
       } else if(e.kind==="upgrade" && e.upgrade==="castle") {
         // Show the scouting ring sweeping out to its new radius.
         const r=CASTLE_SIGHT[e.level]*w.ppu*(1-Math.pow(1-f,3));
@@ -705,7 +766,7 @@ export class Overlay {
   }
   push(e,start) {
     if(["bow","capture","lost","incoming"].includes(e.kind)) return;
-    const duration=({meteor:.88,upgrade:1.37,pulse:.74,heal:1.14,trample:1.05,impale:1.05,float:1.02,order:.78,spawn:.65,fall:.43})[e.kind]||.26;
+    const duration=({discover:1.16,meteor:.88,upgrade:1.37,pulse:.74,heal:1.14,trample:1.05,impale:1.05,float:1.02,order:.78,spawn:.65,fall:.43})[e.kind]||.26;
     this.fx.push({...e,start,duration});
   }
 }

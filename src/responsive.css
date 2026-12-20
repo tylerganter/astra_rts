@@ -527,3 +527,13 @@ html:lang(it) #preferences .action:not(#resume) {padding-inline:3px;gap:.3em}
   .powerCard p {font-size:12px;line-height:1.12}
   #powerBook .action {min-height:36px;height:36px}
 }
+
+/* The pink army deploys at the top on a phone. Put starting hints over
+   the shrouded bank, clear of its sword squad and the command buttons. */
+@media(max-aspect-ratio:10/11),(max-width:600px) and (min-height:500px) {
+  .red #toast.opening {top:auto;bottom:calc(var(--bottom) + var(--cardH) + 61px);text-wrap:balance}
+}
+@media(max-width:740px) and (min-aspect-ratio:10/11) and (max-height:499px) {
+  #toast.opening {left:50%;right:auto;transform:translateX(-50%);top:var(--top);margin:0;
+    max-width:calc(100% - min(58vw,300px));padding:3px 5px;text-wrap:balance;font-size:12px}
+}

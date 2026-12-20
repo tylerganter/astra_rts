@@ -6,9 +6,11 @@ import {resolve} from "node:path";
 import {gameFixture} from "./game-fixture.mjs";
 import {launchChrome} from "./peer-browser.mjs";
 import {postZ} from "../src/sites.js";
-import {LANES,TOWER} from "../src/battle.js";
+import {REALMS,TOWER} from "../src/battle.js";
+import {DEFAULT_MAP} from "../src/maps.js";
 
 const html=await gameFixture();
+const flags=DEFAULT_MAP.sites.filter(site=>!site.grove);
 const out=process.env.SCREENSHOTS||"test-output/selection";
 await mkdir(out,{recursive:true});
 const errors=[],browser=await launchChrome(["--enable-unsafe-swiftshader"]);
@@ -43,15 +45,16 @@ try {
         await this.up();
       }
     };
-    for(const side of [0,1]) await check(p,input,side,width,touch);
+    for(const faction of REALMS.keys()) await check(p,input,faction,width,touch);
     await session?.detach();
     await p.close();
   }
 } finally {await browser.close()}
 assert.deepEqual(errors,[]);
 
-async function check(p,input,side,width,touch) {
-  const name=width+"-"+(side?"gloam":"bloom"),start=errors.length;
+async function check(p,input,faction,width,touch) {
+  const side=faction%2;
+  const name=width+"-"+REALMS[faction].toLowerCase(),start=errors.length;
   const click=async xy=>{await input.down(xy);await input.up()};
   const shot=async label=>{
     await p.evaluate(()=>game.draw(0));
@@ -70,9 +73,9 @@ async function check(p,input,side,width,touch) {
         u.order?.target?u.order.target.id:u.order?[u.order.x,u.order.z]:null]))
     };
   });
-  const points=await p.evaluate(({side,posts})=>{
+  const points=await p.evaluate(({side,posts,faction})=>{
     const {w,overlay}=game,sign=1-2*side;
-    const b=new game.b.constructor(side);
+    const b=new game.b.constructor(side,1,false,{factions:[faction-side,faction-side+1]});
     const own=b.units[side],enemy=b.units[1-side];
     Object.assign(enemy,{x:-sign,z:0});
     const bow=b.spawn(side,"bow",-8*sign,6);
@@ -86,7 +89,7 @@ async function check(p,input,side,width,touch) {
     const home=marker(b.keeps[side]),foe=marker(b.keeps[1-side]);
     const hp=m=>[m.bar.x+m.bar.w*.28,m.bar.y+m.bar.h/2].map(Math.round);
     // Offsets from the keep's projected center, in map units. Sample the
-    // actual fern canopy and crystal peak, including their outer silhouette.
+    // upper pavilion and side walls, including the outer silhouette.
     const offset=(x,y)=>[home.x+w.ppu*x,home.y+w.ppu*y].map(Math.round);
     const roof=w.portrait ? side?offset(1,-3.55):offset(.48,-2.3)
       : side?offset(1.02,-3.81):offset(.15,-4.44);
@@ -101,7 +104,7 @@ async function check(p,input,side,width,touch) {
       enemy:badge(enemy),enemyId:enemy.id,enemyKeep:hp(foe),keepId:foe.u.id,
       plus:[plus.x,plus.y].map(Math.round),flag:at(0,posts[0],2.5),tower:at(0,posts[0],1.6),
       neutral:at(0,posts[1],2.5),hostile:at(0,posts[1],3.5),site:b.towers[1].z};
-  },{side,posts:[LANES[0],LANES[2]].map(z=>postZ(z,touch))});
+  },{side,faction,posts:flags.map(s=>postZ(s.z,touch))});
 
   async function field(xy) {
     const exposed=await p.evaluate(([x,y])=>document.elementFromPoint(x,y)===game.overlay.canvas,xy);
@@ -174,7 +177,7 @@ async function check(p,input,side,width,touch) {
   await input.order(points.bow,points.castle.badge,"regroup");
   assert.deepEqual((await state()).orders.bow,await p.evaluate(()=>[game.b.keeps[game.b.player].x*.74,0]));
   await input.order(points.bow,points.tower,"move");
-  assert.deepEqual((await state()).orders.bow,[0,LANES[0]]);
+  assert.deepEqual((await state()).orders.bow,[flags[0].x,flags[0].z]);
   assert.equal(await p.isVisible("#sitePanel"),false);
   await field(points.enemyKeep);
   const siege=await state();
