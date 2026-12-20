@@ -1,5 +1,17 @@
 # Bloom vs Gloam releases
 
+## V3.2.0 · Large battlefields
+
+Firefly Fen, Amber Crown and Starfall Rift have four times the playable area at the original zoom. Both solo players and duel hosts can choose **Large · 4×**. The minimap shows your current view. Drag to explore and tap the faction crest or press Home to return. The two hidden groves move on each rematch. [Scripted balance results](BALANCE.md) cover the new maps.
+
+| Source tag | Game commit | Blog commit on main |
+| --- | --- | --- |
+| v3.2.0 | `7b80e4ffbf10042d5232750aa9322a0aef1dca1b` | `c80e9fa2b0a922667f8549beb373690c03688f39` |
+
+The web build has SHA-256 `80fbe30868d48c36e02db685d7846be35ee49cd8d1e32a13a6fb199aacdedfdf`. This release uses duel protocol 9. Reload both players’ games before creating a room.
+
+The blog cleanup in `f106180` retired the V1 and V2 play links and files. Both builds are available in the [archives](archives/). To restore V3.1 without putting those links back, restore just `assets/bloom-vs-gloam.html` from that blog commit.
+
 ## V3.1.0 · Battle setup and a static preview
 
 Choose a map, faction, opponent and difficulty, then press **Start battle**. The clock waits for your first order. **Play a friend** brings your choices into the lobby. An invite still opens the join screen directly.

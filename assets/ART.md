@@ -2,7 +2,7 @@
 
 The troop portrait atlas [bestiary.jpg](bestiary.jpg) was created with the built-in image generation tool. The first supplied illustration was the style and palette reference. Art is packed as a three-by-three square JPEG for the two offline HTML files. The field, castles, monsters, spells and vegetation use original procedural Three.js, canvas and vector art.
 
-[courts.jpg](courts.jpg) supplies the faction chooser. The two keeps on the battlefield are separate 3D models. [equipment.webp](equipment.webp) contains sixteen transparent views of the actual weapons, armor and keeps. Regenerate those frames with `npm run art:equipment` after a model change.
+[courts.jpg](courts.jpg) is the original pair of illustrated courts. Each of the four keeps on the battlefield has a separate 3D model. [equipment.webp](equipment.webp) contains thirty-two transparent views of the actual weapons, armor and keeps. Regenerate those frames with `npm run art:equipment` after a model change.
 
 ## Image prompt
 
@@ -20,3 +20,45 @@ Bottom row left to right:
 8) The moon moth, a cosmic plush pink moth with ornate vibrant psychedelic wings, big multicolored hypnotic eyespots and a crescent moon forehead, on midnight purple.
 9) A giant radiant yellow sun with a single big green eye in its center looking up, rough undulating wiggly rays on deep purple, an emblem.
 Remember strict square 3 by 3 atlas ONLY. No white edges, no type, no grid lines, perfectly equally sized squares.
+
+## Tide and Cinder
+
+The built-in image generation tool used [bestiary.jpg](bestiary.jpg) as the style reference for two original 3 × 3 sheets. [tide-cinder.webp](tide-cinder.webp) packs their six painted characters and the middle emblem from each final row. The upper row belongs to Tide and the lower to Cinder. Columns hold swords, pikes, cavalry, archers, jelly or smith, leviathan or phoenix, and the faction crest. CSS uses the unit type so changes to recruit order keep the same art. The curling wave and the phoenix eye are also the crests in the setup screen, lobby and HUD. The [vector sheet](factions.svg) supplies the four basic Gloam units.
+
+Each 418 px source tile had two pixels trimmed from each edge to keep ink from adjacent cells out of the picture. The game uses 256 px tiles in a 1792 × 512 WebP at quality 0.8. Both builds embed the same atlas. Run `node tests/faction-models.mjs` to check the portraits alongside their 3D counterparts.
+
+### Tide prompt
+
+```text
+Use case: stylized-concept. Game art asset for a surreal RTS.
+Use the attached 3 by 3 square atlas from this game as the STYLE, TEXTURE, COLOR AND COMPOSITION REFERENCE. Paint a NEW SET of NINE original creature portraits, arranged in an identical SQUARE 3x3 grid of 9 EXACTLY EQUAL EDGES square cells. Exactly three columns, three rows. Edge-to-edge colored backgrounds touching without borders. Zero gaps, zero margins, zero lettering. Each separate icon fills ONE square completely. Keep each subject's face centered in its individual cell, without overlap into any other cell. Retain the reference's handmade dark plum line weight, gently wobbly ink, playful simple shapes, flat matte electric silkscreen inks with faint risograph speckle, and exuberant psychedelic underground zine character designs. All eyes have the distinctive huge hypnotic high contrast round concentric rings of lemon, magenta and jade set in warm ivory like the reference. Expressive slightly unhinged, weird and charming. Big clear silhouettes legible at 65px. Fill each square with its character's face or the rider and beast, as close and bold as the reference. Small four-point star sparks in the negative space. Each background a different single vivid flat color. No realistic lighting, no 3D, no polished generic fantasy game art, no microdetail, no modern app gradients, no comic panels or lettering.
+These six characters are the TIDE faction, a reef carnival of sea creatures in foam aqua, rich cobalt, golden yellow and salmon coral, with pearls, curling fins and little spirals. Broaden the poses and facial expressions. ALL portrait subjects looking or going to the RIGHT. Match original images for colors and 3/4 poses, but DIFFERENT species.
+Top row exactly from left to right:
+1. A grinning aquatic knight. Mint axolotl face with six frilly salmon coral gill fans, idiotically happy grin and two intense eyes. He brandishes ONE ivory curved sword on the right side. Lavender backdrop.
+2. A startled round bright golden pufferfish soldier with spikes, teal fin tips and puckered orange tube lips and huge bulging eyes. Gripping ONE long candy-striped pike with a clear white spearhead at the top right. Turquoise backdrop.
+3. A tiny round blue one-eyed anglerfish rider with a dangling yellow lure on a large grinning vermilion crab with raised red pincers, prominent stalk eyes and blue shell markings. Bright peach-orange backdrop. No spear.
+Middle row exactly from left to right:
+4. An aqua cuttlefish archer with a swept pointed hood-like mantle, yellow forehead star, red-orange fins and curling tiny tentacle beard, drawing a clear pink bow with a single horizontal ivory arrow pointing right, just like the archer pose of the reference. Hot pink backdrop.
+5. A floating psychedelic electric blue and aqua jellyfish, plump translucent scalloped bell, two weird dizzy eyes, gold star, hypnotic tentacles like glowing strings of pearls and short lightning bolts, acid lemon yellow backdrop.
+6. A majestic flying koi leviathan, close portrait. A huge sea-dragon fish with undulating neck, open fanged mouth, long curling saffron whiskers, brilliant cream belly and a magnificent spray of layered coral and gold fins. Deep blue and mint scales. Deep violet backdrop.
+Bottom row: three DIFFERENT crest options for this same faction, each a strong bold centered round emblem with one big rainbow staring eye, filling the cell like the sun emblem in the reference. All on solid deep eggplant. Left a nautilus with vivid spiral shell and squid tentacles that curl under it. Middle a huge curled foaming aqua tidal wave with a single huge eye inside and splash tendrils on top. Right a deep sea blue little ocean planet cyclops encircled with a bright turquoise ring of curling foam and pink comet fins. All three are separate sharply legible emblem options.
+Remember 3 columns and 3 rows exactly, perfectly equal independent square portraits and straight boundaries like the reference. No frames, margins, gutters, labels or type.
+```
+
+### Cinder prompt
+
+```text
+Use case: stylized-concept. Game art asset for a surreal RTS.
+Use the attached 3 by 3 square atlas from this game as the STYLE, TEXTURE, COLOR AND COMPOSITION REFERENCE. Paint a NEW SET of NINE original creature portraits, arranged in an identical SQUARE 3x3 grid of 9 EXACTLY EQUAL EDGES square cells. Exactly three columns, three rows. Edge-to-edge colored backgrounds touching without borders. Zero gaps, zero margins, zero lettering. Each separate icon fills ONE square completely. Keep each subject's face centered in its individual cell, without overlap into any other cell. Retain the reference's handmade dark plum line weight, gently wobbly ink, playful simple shapes, flat matte electric silkscreen inks with faint risograph speckle, and exuberant psychedelic underground zine character designs. All eyes have the distinctive huge hypnotic high contrast round concentric rings of lemon, magenta and jade set in warm ivory like the reference. Expressive slightly unhinged, weird and charming. Big clear silhouettes legible at 65px. Fill each square with its character's face or the rider and beast, as close and bold as the reference. Small four-point star sparks in the negative space. Each background a different single vivid flat color. No realistic lighting, no 3D, no polished generic fantasy game art, no microdetail, no modern app gradients, no comic panels or lettering.
+These six characters are the CINDER faction, a carnival of volcanic woodland creatures in bright vermilion, hot pink, deep blackberry plum, golden saffron and little mint embers. Broaden the poses and facial expressions. ALL portrait subjects looking or going to the RIGHT. Match original images for colors and 3/4 poses, but DIFFERENT species.
+Top row exactly from left to right:
+1. A tiny mischievous bright cherry-red imp swordsman in a charcoal plum hood with two curling yellow horns, two hypnotic bulging eyes, small bright candle flame on top of his head, open fanged grin, brandishing a single curved ivory sword clearly silhouetted on his right. Lilac backdrop.
+2. A cheeky bright orange fire fox with long flaming red ears tipped yellow, cream cheeks, two massive concentric eyes, little purple nose and pink protruding tongue. It grips one long candy-striped pike with a large ivory point on the upper right. Aqua backdrop.
+3. A tiny red one-eyed horned fire imp rider going full tilt on a large charging black-purple boar with huge ivory tusks, a coral snout and a blazing pink-orange mane. Acid yellow backdrop. No spear.
+Middle row exactly from left to right:
+4. An alert saffron and red fire owl archer, sweeping flame-feather ear tufts, violet eyebrows, small beak and enormous weird round eyes. Holding a drawn pink bow with horizontal arrow aiming right VERY clearly like reference. Deep turquoise backdrop.
+5. A hulking grumpy purple volcanic rock golem blacksmith made of broken blocky obsidian boulders, flame erupting from his crown, bright orange seams of molten lava and a big iron square-headed hammer on a stick held up on right. Deep hot pink backdrop.
+6. A majestic blazing rainbow phoenix in profile, a big hypnotic eye and golden beak open, flaming yellow-orange-pink crest waving left, proud neck and layers of red, pink, lemon, mint and coral feathers in the glowing mane. Deep purple backdrop.
+Bottom row: three DIFFERENT crest options for this same faction, each a strong bold centered round emblem with one big rainbow staring eye, filling the cell like the sun emblem in the reference. All on solid deep eggplant. Left a mad curling vermilion and golden fireball with pink flame plumes whipping up. Middle a big disembodied golden eye framed by two pink phoenix wings, a burning coral crown and a single molten teardrop. Right a black volcanic planet cyclops encircled with a bright golden ring of licking flames and tiny pink comets. All three are separate sharply legible emblem options.
+Remember 3 columns and 3 rows exactly, perfectly equal independent square portraits and straight boundaries like the reference. No frames, margins, gutters, labels or type.
+```

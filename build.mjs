@@ -17,6 +17,7 @@ css+=await read("src/responsive.css");
 css+=await read("src/portraits.css");
 css+=await read("src/picker.css");
 css=css.replaceAll("@factions",await asset("assets/factions.svg","image/svg+xml"));
+css=css.replaceAll("@elements",await asset("assets/tide-cinder.webp","image/webp"));
 for (const name of ["bestiary","courts"]) {
   css=css.replaceAll("@"+name, await asset("assets/"+name+".jpg","image/jpeg"));
 }

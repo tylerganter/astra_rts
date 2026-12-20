@@ -136,11 +136,12 @@ try {
     await writeFile(`${dir}/${name}.png`,Buffer.from(data.split(",")[1],"base64"));
   }
   // A guide entry can show a different army from the player's own cards.
-  // Check all 24 portraits under both selectors and both older crests.
+  // Check all 24 portraits under both selectors and all four crests.
   const sprites=await readFile("src/game.css","utf8");
   const original=sprites.slice(sprites.indexOf(".magic,.portrait"),sprites.indexOf("header {"));
   const art=original+await readFile("src/portraits.css","utf8");
   const css=art.replaceAll("@bestiary","data:image/jpeg;base64,"+(await readFile("assets/bestiary.jpg")).toString("base64"))
+    .replaceAll("@elements","data:image/webp;base64,"+(await readFile("assets/tide-cinder.webp")).toString("base64"))
     .replaceAll("@factions","data:image/svg+xml;base64,"+(await readFile("assets/factions.svg")).toString("base64"));
   await page.setViewportSize({width:1064,height:608});
   await page.addStyleTag({content:css+`
@@ -155,11 +156,12 @@ try {
       const style=getComputedStyle(el);
       return style.backgroundImage.length+" "+style.backgroundPosition+" "+style.backgroundSize;
     };
-    const images=new Set();
+    const images=new Set(),crests=new Set();
     for(let i=0;i<4;i++) {
       const b=new Battle(0,1,false,{factions:[i,i]});
       const crest=document.createElement("i");crest.className="magic faction"+i;
       document.body.append(crest);
+      crests.add(key(crest));
       for(const type of b.roster(0)) {
         const el=document.createElement("div");
         el.className="portrait "+type+"Art";
@@ -174,17 +176,20 @@ try {
         images.add(getComputedStyle(el).backgroundImage);
       }
     }
+    if(crests.size!==4 || images.size!==3) throw Error("Expected four distinct crests and three portrait sheets");
     for(const picture of images) {
       const image=new Image();
       image.src=picture.slice(5,-2);
       await image.decode();
-      if(image.naturalWidth!==1152) continue;
+      const [cols,rows]=picture.includes("image/svg")?[4,1]:picture.includes("image/webp")?[7,2]:[3,3];
+      const size=image.naturalWidth/cols;
+      if(!Number.isInteger(size) || image.naturalHeight!==size*rows) throw Error("Misaligned portrait sheet");
       const c=document.createElement("canvas").getContext("2d",{willReadFrequently:true});
-      c.canvas.width=192;c.canvas.height=192;
-      for(let i=0;i<18;i++) {
-        c.clearRect(0,0,192,192);
-        c.drawImage(image,-192*(i%6),-192*Math.floor(i/6));
-        const pixels=c.getImageData(0,0,192,192).data,colors=new Set();
+      c.canvas.width=size;c.canvas.height=size;
+      for(let i=0;i<cols*rows;i++) {
+        c.clearRect(0,0,size,size);
+        c.drawImage(image,-size*(i%cols),-size*Math.floor(i/cols));
+        const pixels=c.getImageData(0,0,size,size).data,colors=new Set();
         for(let a=0;a<pixels.length;a+=4) {
           if(!pixels[a+3]) throw Error("Missing background on tile "+i);
           colors.add((pixels[a]<<16)+(pixels[a+1]<<8)+pixels[a+2]);

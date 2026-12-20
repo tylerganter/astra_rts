@@ -1,19 +1,29 @@
-/* Each new court has its own field guide. An explicit faction on a guide or
-   lobby portrait overrides the player's choice on the body. */
+/* An explicit faction on a guide or lobby portrait overrides the player's.
+   Bloom and Gloam specialists use the original illustrated bestiary. */
 .magic.faction0 {background-position:100% 100%}
 .magic.faction1 {background-position:50% 100%}
-:is(body[data-faction="1"] .portrait:not([data-faction]),.portrait[data-faction="1"]):is(.swordArt,.pikeArt,.horseArt,.bowArt),
+:is(body[data-faction="1"] .portrait:not([data-faction]),.portrait[data-faction="1"]):is(.swordArt,.pikeArt,.horseArt,.bowArt) {
+  background-image:url(@factions);
+  background-size:400% 100%;
+  background-position:calc(var(--slot,0) * 100% / 3) 0;
+}
+
+/* One row per court. Use unit identity so reordering the cards keeps their art. */
 :is(body[data-faction="2"],body[data-faction="3"]) .portrait:not([data-faction]),
 .portrait:is([data-faction="2"],[data-faction="3"]),
 .magic:is(.faction2,.faction3) {
-  background-image:url(@factions);
-  background-size:600% 300%;
-  background-position:var(--species,0%) var(--court,0%);
+  background-image:url(@elements);
+  background-size:700% 200%;
+  background-position:calc(var(--slot,0) * 100% / 6) var(--court,0%);
 }
-:is(body[data-faction="2"] .portrait:not([data-faction]),.portrait[data-faction="2"]) {--court:50%}
-:is(body[data-faction="3"] .portrait:not([data-faction]),.portrait[data-faction="3"]) {--court:100%}
-.pikeArt {--species:20%}
-.horseArt {--species:40%}
-.bowArt {--species:60%}
-.jellyArt,.smithArt,.magic.faction2 {--species:80%}
-.leviathanArt,.phoenixArt,.magic.faction3 {--species:100%}
+body[data-faction="3"] .portrait:not([data-faction]),.portrait[data-faction="3"],.magic.faction3 {--court:100%}
+.pikeArt {--slot:1}
+.horseArt {--slot:2}
+.bowArt {--slot:3}
+.jellyArt,.smithArt {--slot:4}
+.leviathanArt,.phoenixArt {--slot:5}
+.magic:is(.faction2,.faction3) {--slot:6}
+
+/* The fliers look up and right. Keep the lock below their eyes even on
+   the smallest cards, above the price and clear of the shortcut key. */
+.card:is(#leviathan,#phoenix,#smith) i.lock {top:auto;bottom:26%}
