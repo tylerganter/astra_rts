@@ -35,7 +35,11 @@ export const UPGRADES = {
   castle:{name:"Castle", costs:[340,500], times:[11,16], hint:`Add catapults and unlock your specialist, then raise a lookout and unlock your champion. Each level adds ${BUFF.castle} health, sight and stronger defensive fire.`}
 };
 export const CATAPULT={radius:2.75,splash:.32};
-export const TOWER = {cost:120,build:8,range:7.5,sight:14,siteSight:6.5,damage:18,period:1.8,radius:3.05,capture:3,wardHP:100,hp:320,repairDelay:9,repair:5};
+export const TOWER = {
+  cost:120,build:8,range:7.5,sight:14,siteSight:6.5,damage:20,period:1.8,
+  radius:3.05,capture:3,wardHP:100,hp:360,repairDelay:9,repair:5,
+  healRadius:6,heal:6,quiet:4
+};
 export const POWER_TIERS=[200,500,1000,1600];
 export const SIEGE_BONUS=40;
 export const siegeRank=points=>POWER_TIERS.reduce((n,tier)=>n+Number(points>=tier),0);
@@ -247,7 +251,7 @@ export class Battle {
       angle:Math.atan2(this.map.starts[side].dx,this.map.starts[side].dz),order:null, target:null,hold:false,
       cooldown:0, hit:0, attack:0, stun:0, slow:0, acid:0, burn:0, lastHurt:-10, run:0, walk:0, moving:false,
       brace:0, stalled:0, pushX:0, pushZ:0, headingX:0, headingZ:0, response:null,
-      nextPulse:0, lastPulse:-10
+      nextPulse:0, lastPulse:-10, recovering:false
     };
     if(level) {
       unit.level=level;
@@ -589,9 +593,9 @@ export class Battle {
       u.lastHurt=this.time;
       if (flash) u.hit=.19;
       if (!u.hp) {
-        const owner=u.side;
+        const owner=u.side, built=u.built;
         this.clearSite(u);
-        this.event("lost",u,{side:owner});
+        this.event("lost",u,{side:owner,built});
       }
       return;
     }
@@ -610,6 +614,7 @@ export class Battle {
       else if (u.veil>0) dmg*=.72;
     }
     u.hp=Math.max(0,u.hp-dmg);
+    if (u.recovering) u.recovering=false;
     const rescued=!u.hp && secondLife(this,u);
     if (u.type!=="keep") {
       // Each squad has a finite point budget. Only new wounds inflicted
@@ -789,6 +794,12 @@ export class Battle {
     if (!t || !this.canHit(u,t)) return null;
     if (distance(r,t)>GUARD_RADIUS) return distance(u,r)>.36 ? r : null;
     return t;
+  }
+  // A rest stop for wounded units, never a second source of passive healing.
+  refuge(u) {
+    if(u.hp>=u.max || u.target || this.time-u.lastHurt<TOWER.quiet) return null;
+    return this.towers.find(s=>s.side===u.side && s.built && !s.contested &&
+      this.time-s.lastHurt>=TOWER.quiet && distance(s,u)<=TOWER.healRadius);
   }
   mend(u) {
     if (this.time<u.nextPulse) return;
@@ -1362,9 +1373,25 @@ export class Battle {
     }
     return this.keeps[plan.front];
   }
+  takeShelter(u,foe) {
+    // Wounded bots can pause a march at a quiet tower. Never cancel a
+    // scout's claim, a defensive order, a fight or the final siege.
+    if (u.hold || (u.target && u.target!==foe) || u.response || u.courtyard || this.time-u.lastHurt<1 ||
+        (u.order && !u.order.rally && u.order.target!==foe) || distance(u,foe)<12) return false;
+    const resting=this.time<u.restUntil;
+    if (u.hp>=u.max*(resting ? .72 : .52) || (!resting && u.restUntil>this.time-24)) return false;
+    if (this.towers.some(s=>s.side!==u.side && distance(u,s)<TOWER.radius)) return false;
+    const post=near(this.towers.filter(s=>s.built && s.side===u.side && !s.contested &&
+      this.time-s.lastHurt>=TOWER.quiet && distance(u,s)<TOWER.sight),u);
+    if (!post) return false;
+    if (!resting) u.restUntil=this.time+14;
+    u.order=distance(u,post)>TOWER.healRadius-.5 ? {x:post.x,z:post.z,rally:true} : null;
+    return true;
+  }
   think(side=this.enemy,plan=this.multi?this.plans[side]:this) {
     if (!this.active(side)) return;
-    const own=this.keeps[side],units=this.army(side);
+    const own=this.keeps[side];
+    let units=this.army(side);
     const rivals=this.rivals(side).filter(u=>this.visible(side,u));
     const foe=this.multi?this.chooseFront(side,plan,units):this.keeps[this.player];
     if (!foe) return;
@@ -1399,6 +1426,8 @@ export class Battle {
         if (guard) guard.order={target:danger,x:danger.x,z:danger.z};
       }
     }
+    if (this.difficulty && !breach && !invaders.length)
+      units=units.filter(u=>!this.takeShelter(u,foe));
     // Regrouping revisits the wave every three seconds. A commander down
     // to one site must still be able to free a scout to restore income.
     const starving=this.difficulty===2 && plan.wave>0 && this.income(side)<=BASE_INCOME+SITE_INCOME;
@@ -1491,7 +1520,12 @@ export class Battle {
       if (!u.hp) continue;
       if(u.veil>0) u.veil=Math.max(0,u.veil-dt);
       u.cooldown-=dt; u.hit-=dt; u.attack-=dt; u.stun-=dt; u.brace-=dt; u.slow-=dt;
+      u.recovering=false;
       if (this.time-u.lastHurt>4 && distance(u,this.keeps[u.side])<7.65) u.hp=Math.min(u.max,u.hp+dt*10);
+      else if (this.refuge(u)) {
+        u.hp=Math.min(u.max,u.hp+dt*TOWER.heal);
+        u.recovering=u.hp<u.max;
+      }
       else if (this.factions[u.side]===0 && this.time-u.lastHurt>5) u.hp=Math.min(u.max,u.hp+dt*4);
       this.control(u,dt,moves,attacks);
     }

@@ -1,5 +1,18 @@
 # Battle balance and controls
 
+## V5.1 · Watchtowers and recovery
+
+Capturing a site raises a 100 HP guard. Destroy it before trying to claim the ground. A completed watchtower now has 360 HP and deals 20 damage every 1.8 seconds. It still costs 120 gold and takes eight seconds to build. Range stays at 7.5 tiles, leaving room for archers to pressure a lone tower from outside its reach.
+
+On Firefly Fen, an unupgraded Bloom sword squad attacking from ten tiles out dies with 104 HP left on the tower. A sword and an archer together breach in 12.3 seconds and claim in 15.3. A lone archer can do it safely in 26 seconds if the defender ignores the raid. Run `npm run balance:outposts` to compare other compositions.
+
+An idle wounded squad within six tiles of an uncontested tower heals 6 HP per second once both have gone four seconds without damage. Recovery uses the strongest applicable rate. It never stacks with the castle's 10 HP per second or Bloom's 4. On Normal and Hard, marching squads below 52% HP may detour to a safe post for up to 14 seconds. They resume their march by 72% HP. Orders to finish a capture or defend the castle take priority.
+
+- On Firefly Fen, 324 pairs of raids varied the defenders, their wounds, time to recover and attacking army. The same defenders held 54 times with healing and 36 without. Run `npm run balance:raids`.
+- Across all eight maps and three difficulties, `LEVELS=0,1,2 npm run balance:towers` played 684 matches, then replayed each match once per tower buyer with only that buyer saving the gold. The 1,315 buyers won 661 games with towers and 636 when saving. Buying gained 18 wins on Easy and 17 on Normal, and lost 10 on Hard, mostly in free-for-alls. These are deterministic bot results. They measure the bot's building decisions as well as tower strength.
+- Of 2,456 finished towers, 1,981 fired or healed. Of those, 229 helped solely by healing. Median lifetime was 103 seconds. All 1,999 games ended within the 30-minute simulation limit.
+- The same starting matchups in `LEVELS=0,1,2 npm run balance:heroes` finished in a median 463 seconds. Of 1,800 seats, 1,757 ordered heroes, 1,523 brought them back, 1,331 reached level 3 and 556 reached level 5. Champions appeared in 1,286 seats. Bloom, Gloam, Tide and Dune won 204, 154, 173 and 153 games respectively. Easy accounted for most of Bloom’s lead.
+
 ## V5.0 · Heroes
 
 Heroes unlock at the first site capture or 200 combat points. A hero costs 270 gold on the first call, 150 on every return. Recruiting takes ten seconds either way. Max one living or queued hero per player. Level thresholds are 0, 100, 270, 510 and 820 XP. Each level adds 8.5% of base HP and 10.5% of base damage. A rank-up grants just the new HP. Equipment research does not change a hero.

@@ -37,6 +37,8 @@ try {
     const preview=await checkPreview(p,game,width,"live");
     assert.equal(await p.locator("figcaption em").innerText(),"Battle of Dawnford, nearly one-shot");
     const photo=p.locator(".dawnford-original img");
+    // The original screenshot can start below the lazy-loading threshold.
+    await photo.evaluate(img=>{img.loading="eager"});
     await photo.scrollIntoViewIfNeeded();
     assert.deepEqual(await photo.evaluate(async el=>{
       await el.decode();return [el.naturalWidth,el.naturalHeight];

@@ -61,6 +61,9 @@ export class Sound {
         [392,587,784,1174,1568].forEach((n,i)=>bell(n,i*.077,.2-i*.018));
         break;
       case "built": case "heal": case "capture": [523,659,784,1047].forEach((n,i)=>bell(n,i*.074));break;
+      case "breach":
+        note("noise",800,160,.3,.17);note("sine",120,53,.24,.16);
+        note("noise",1100,380,.12,.07,.13);break;
       case "lost": case "deny": note("triangle",180,89,.28,.38);break;
       case "bow": note("noise",2900,800,.18,.08);break;
       case "clash": {

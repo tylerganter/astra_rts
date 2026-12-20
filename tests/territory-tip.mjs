@@ -52,6 +52,19 @@ try {
       }).map(el=>el.id||el.localName);
     });
     assert.deepEqual(covered,[],`Opening hint overlaps controls at ${width}×${height} (${lang})`);
+    // Inspecting a locked hero shows a safe first move without spending
+    // gold, issuing orders or starting the clock. It survives a rematch.
+    const hintHero=async()=>{
+      const id=await p.evaluate(()=>game.b.heroType(game.b.player));
+      await tap(id);
+      assert.deepEqual(await p.evaluate(()=>{
+        const g=game.overlay.groveHint;
+        return [g?.grove,!!g?.hidden,g?.side,game.b.started,game.selected.size];
+      }),[true,false,null,false,0]);
+      assert.equal(await p.innerText("#goldCount"),"180");
+      assert.match(await p.innerText("#toast.show"),/200/);
+    };
+    await hintHero();
     await tap("bow");
     await p.evaluate(()=>document.getElementById("toast").classList.remove("show"));
     assert.equal(await advance(13),null);
@@ -81,7 +94,9 @@ try {
       const b=game.b;
       game.reset(new b.constructor(b.player,b.difficulty,false,{map:b.mapId,factions:b.factions}));
     });
+    await hintHero();
     await tap("bow");
+    await p.evaluate(()=>document.getElementById("toast").classList.remove("show"));
     assert.equal(await advance(15),null,"a rematch does not repeat the hint");
     await p.close();
     console.log(width+"px "+lang+" landmark, player order, income and rematch passed");

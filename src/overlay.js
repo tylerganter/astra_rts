@@ -1,4 +1,6 @@
 import {heroEffect} from "./hero-fx.js";
+import {towerHealEffects} from "./tower-heal-fx.js";
+import {breach} from "./breach.js";
 import {nativeScale} from "./resolution.js";
 import {teamColors} from "./team-colors.js";
 import {bodyHeight,pickMarker} from "./targeting.js";
@@ -154,6 +156,7 @@ export class Overlay {
     this.w=w;
     this.map=map;
     this.markers=[];
+    this.towerHeal=towerHealEffects();
     this.fx=[];
     this.fog=document.createElement("canvas");
     this.miniFog=document.createElement("canvas");
@@ -370,6 +373,7 @@ export class Overlay {
       list.push({u,x,y,r,by,offset,zLift,hero,selected:selected.has(u),anchor:x,
         world:w,people:people?.get(u)?.points,size:Math.max(13,w.ppu*(hero?1.71:spec.elite?2.14:1.34))});
     }
+    this.towerHeal(c,w,b,list);
     // Give each badge a stable lane clear of the flag and badges already
     // placed. Preserve the original body position even when its icon shifts.
     const normalW=Math.round(37*s),barH=Math.max(3,Math.round(3.45*s));
@@ -570,7 +574,7 @@ export class Overlay {
         u.built?t("Enemy tower","Torre nemica"):t("Enemy guard","Presidio nemico"))+
         (u.hp>0 && b.siteInSight(b.player,u)?" · "+Math.ceil(u.hp)+t(" HP"," PV"):""):
       u.grove ? !own && selected.size?t("Capture grove · +","Conquista il bosco · +")+SITE_INCOME+t(" gold/s"," oro/s"):groveName(u):
-      own ? u.built?t("Tower range","Gittata della torre"):u.remaining?t("Construction","Costruzione"):
+      own ? u.built?t("Tower range and healing","Gittata e cure"):u.remaining?t("Construction","Costruzione"):
         u.contested?t("Contested","Contesa"):t("Build tower","Costruisci torre"):
       !selected.size?t("Bridge info","Info sul ponte"):t("Capture","Conquista");
     actionLabel(c,w,x,y<64?y+38:y-32,label,color);
@@ -727,7 +731,16 @@ export class Overlay {
       }
       if(this.rangeSite===site && !aim) {
         c.save();c.setLineDash([7,5]);c.globalAlpha=.72;
-        aura(c,w,site,site.grove?TOWER.radius:TOWER.range,team[b.player]);
+        aura(c,w,site,site.grove?TOWER.radius:TOWER.range,site.built?gold:team[b.player]);
+        // The steady inner ring matches the mint crosses on resting squads.
+        if(site.built && !site.contested) {
+          c.setLineDash([]);
+          const radius=TOWER.healRadius*w.ppu;
+          const [cx,cy]=w.screen(site.x,site.z,.12);
+          c.beginPath();c.ellipse(cx,cy,radius,radius*w.sine,0,0,TAU);
+          c.strokeStyle=ink;c.lineWidth=3.5;c.stroke();
+          c.strokeStyle="#77ffbf";c.lineWidth=1.55;c.stroke();
+        }
         c.restore();
       }
       if(site.grove) {
@@ -901,6 +914,7 @@ export class Overlay {
     this.fx=this.fx.filter(e=>{
       const f=(time-e.start)/e.duration;
       if(f>1 || !showEvent(b,e)) return false;
+      if(e.kind==="lost")return breach(c,w,b,e,f);
       if(e.kind==="hero") {heroEffect(c,w,e,f);return true}
       const hit=e.kind==="hit";
       if(hit && e.height===undefined) {
@@ -962,8 +976,9 @@ export class Overlay {
     });
   }
   push(e,start) {
-    if(["bow","capture","lost","incoming"].includes(e.kind)) return;
-    const duration=e.kind==="hero"?(e.action==="skill"?.85:1.25):({discover:1.16,meteor:.88,upgrade:1.37,pulse:.74,heal:1.14,trample:1.05,impale:1.05,hammer:.8,float:1.02,order:.78,spawn:.65,fall:.43})[e.kind]||.26;
+    if(["bow","capture","incoming"].includes(e.kind)) return;
+    const duration=e.kind==="lost"?(e.built?.83:.62):e.kind==="hero"?(e.action==="skill"?.85:1.25):
+      ({discover:1.16,meteor:.88,upgrade:1.37,pulse:.74,heal:1.14,trample:1.05,impale:1.05,hammer:.8,float:1.02,order:.78,spawn:.65,fall:.43})[e.kind]||.26;
     this.fx.push({...e,start,duration});
   }
 }

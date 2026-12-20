@@ -191,7 +191,10 @@ class Game {
     el.classList.toggle("opening",!this.b.started && !this.session);
     el.textContent=msg;el.classList.add("show");
     clearTimeout(this.timeout);
-    this.timeout=setTimeout(()=>el.classList.remove("show"),ms);
+    this.timeout=setTimeout(()=>{
+      el.classList.remove("show");
+      this.overlay.groveHint=null;
+    },ms);
   }
   pause() { if(this.b.winner===null && !this.menu.open) paused(this) }
   select(arr) {
@@ -387,10 +390,17 @@ class Game {
     const {point,target}=this.orderAt(x,y,{hit,site});
     this.command(point,target);
   }
+  homeGrove() {
+    const b=this.b,side=b.player;
+    return b.towers.find(s=>s.grove && !s.hidden && s.side===null &&
+      (b.multi?s.home===side:s.x*b.keeps[side].x>0));
+  }
   suggestGrove() {
     const {b,overlay}=this, side=b.player;
-    if(b.spectating || this.session || b.pvp || this.menu.open || b.winner!==null || b.time<14) return;
-    if(!overlay.groveHint && (this.groveHintShown || b.time>24)) return;
+    // An explicitly requested hint can be active before the opening move,
+    // on a rematch or online. Only the automatic coach is limited to solo.
+    if(!overlay.groveHint && (this.groveHintShown || b.spectating || this.session || b.pvp ||
+        this.menu.open || b.winner!==null || b.time<14 || b.time>24)) return;
     const toast=$("toast"), army=b.army(side);
     // Offer one early hint to a player still relying on the castle alone.
     // Taking a flag or sending a squad to a grove already shows intent.
@@ -406,7 +416,7 @@ class Game {
     if(claiming) this.groveHintShown=true;
     if(claiming || !army.length || this.damaged || this.aim || this.gesture ||
       this.w.zoom>1.15 || !$("sitePanel").hidden || toast.classList.contains("show")) return;
-    const site=b.towers.find(s=>s.grove && !s.hidden && s.side===null && (b.multi?s.home===side:s.x*b.keeps[side].x>0));
+    const site=this.homeGrove();
     if(!site) return;
     this.groveHintShown=true;
     this.notify(t(`Send a squad to the gold grove for +${SITE_INCOME} gold/s`,
@@ -489,6 +499,8 @@ class Game {
       if(!showEvent(b,e)) continue;
       this.overlay.push(e,this.now);
       if(e.side===b.player || !["capture","lost","built","upgrade"].includes(e.kind)) this.sound.play(e.kind,e.name);
+      if(e.kind==="lost" && e.side!==b.player && b.visible(b.player,{x:e.x,z:e.z}))
+        this.sound.play("breach");
       if(e.kind==="hero" && e.side===b.player) {
         if(e.action==="rank") {
           this.notify(heroStatus(e.name,e.level),2400);
@@ -512,7 +524,9 @@ class Game {
         if(captured && !site?.grove && !this.aim) this.site.open(site);
         else this.notify(description+" · "+(captured?"+":"−")+SITE_INCOME+t(" gold/s"," oro/s"));
       }
-      if(e.kind==="built") this.notify(t("Watchtower ready · Sight extended","Torre di guardia pronta · Visuale ampliata"));
+      if(e.kind==="built") this.notify(t(
+        `Watchtower ready · Rest here for +${TOWER.heal} HP/s`,
+        `Torre pronta · Riposa qui per +${TOWER.heal} PV/s`),3200);
     }
     b.events.length=0;
     const hero=b.heroes[b.player];

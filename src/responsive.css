@@ -572,3 +572,27 @@ html:lang(it) #preferences .action:not(#resume) {padding-inline:3px;gap:.3em}
   .largeMap #resources {left:calc(var(--left) + var(--circle)*.47);padding-left:calc(var(--circle)*.79)}
   .largeMap #homeView {display:block}
 }
+
+/* Desktop status messages share the title slot. The second row would
+   cover the northern bridge flag and its tower button. */
+@media (width > 850px) and (height > 560px) and (aspect-ratio > 10/11) {
+  #toast,#game:has(#sitePanel:not([hidden])) #toast {
+    top:max(env(safe-area-inset-top),min(var(--top),1.9dvh));
+    width:max-content;max-width:50vw;text-wrap:balance;
+    padding:5px 12px;line-height:1.18
+  }
+  #game:has(#toast.show) #title {opacity:0}
+  @media (prefers-reduced-motion:no-preference) {
+    #game:not(:has(#toast.show)) #title {transition:opacity .14s .14s}
+  }
+  /* Leave extra room for the gold and squad totals in narrow windows. */
+  @media (width < 1240px),(height < 750px) {
+    #toast,#game:has(#sitePanel:not([hidden])) #toast {
+      --start:calc(var(--left) + max(270px,24vw));
+      --end:calc(var(--right) + clamp(160px,70vw - 550px,24vw));
+      left:var(--start);right:var(--end);max-width:calc(100% - var(--start) - var(--end));
+      top:max(env(safe-area-inset-top),4px);transform:none;margin-inline:auto;
+      padding:3px 8px;font-size:14px;line-height:1.1
+    }
+  }
+}

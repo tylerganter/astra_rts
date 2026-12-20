@@ -74,8 +74,12 @@ export class SitePanel {
     this.defend.hidden=!this.game.selected.size;
     this.defend.disabled=blocked;
     const label=t("Defend here","Difendi qui");
-    if(this.defend.getAttribute("aria-label")!==label) {
-      const hint=t("Send selected squads to defend this site","Invia le squadre selezionate a difendere questa postazione");
+    const canRest=site.built && !site.contested;
+    if(this.defend.getAttribute("aria-label")!==label || this.defend.dataset.healing!==String(canRest)) {
+      this.defend.dataset.healing=String(canRest);
+      const hint=canRest?t(`Send squads here to defend and recover ${TOWER.heal} HP/s out of combat`,
+        `Invia le squadre a difendere la torre e recuperare ${TOWER.heal} PV/s fuori dal combattimento`):
+        t("Send selected squads to defend this site","Invia le squadre selezionate a difendere questa postazione");
       this.defend.setAttribute("aria-label",label);
       this.defend.setAttribute("aria-description",hint);
       this.defend.dataset.tip=hint;
@@ -98,12 +102,13 @@ export class SitePanel {
     // Short embeds put the build action just above the far keep.
     if(!this.button.hidden) {
       const short=site.contested?t("Contested","Contesa"):
-        need?t("Need "+need,"−"+need+" oro"):t("Sight + fire · ","Vista e tiro · ")+TOWER.build+"s";
+        need?t("Need "+need,"−"+need+" oro"):t("Fire + healing · ","Tiro e cure · ")+TOWER.build+"s";
       if($("siteEffect").dataset.short!==short) $("siteEffect").dataset.short=short;
     }
     put($("siteEffect"),site.contested ?
       (site.remaining?t("Contested · Build paused","Sotto attacco · Lavori fermi"):t("Drive away the attackers!","Respingi gli assalitori!")):
       need && !this.button.hidden ? goldNeeded(need):
-        site.built?health+" · "+rate(site):t("Sight and fire","Vista e tiro")+" · "+TOWER.build+"s");
+        site.built?health+" · "+t(`Heals ${TOWER.heal}/s`,`Cura ${TOWER.heal}/s`):
+        t("Sight, fire, healing","Vista, tiro e cure")+" · "+TOWER.build+"s");
   }
 }

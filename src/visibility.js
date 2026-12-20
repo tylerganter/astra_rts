@@ -13,7 +13,13 @@ export function showZone(b,zone,side=b.player) {
 
 // A network projectile or effect carries only coordinates. A castle enters
 // sight at its nearest wall, so a point check at its center isn't sufficient.
-function visibleImpact(b,side,point) {
+function visibleImpact(b,side,point,canHitSite=false) {
+  // Ordinary sight can reach past the patrol radius. A volley ending at
+  // the guard must not give away a grove before discovery or after retreat.
+  if(canHitSite && (!point.type || point.type==="site")) {
+    const grove=b.towers.find(s=>s.hidden && s.x===point.x && s.z===point.z);
+    if(grove) return b.siteInSight(side,grove);
+  }
   const keep=b.keeps.find(k=>k.x===point.x && k.z===point.z);
   return keep ? b.keepVisible(side,keep) : b.visible(side,{x:point.x,z:point.z});
 }
@@ -22,7 +28,7 @@ export function showShot(b,s,side=b.player) {
   if(s.kind==="meteor") return showZone(b,{name:"meteor",side:s.side,x:s.to.x,z:s.to.z},side);
   if(s.kind==="bolt" || s.kind==="stone") return b.keepVisible(side,b.keeps[s.side]) && b.visible(side,s.to);
   if(s.kind==="tower") return visibleSite(b,side,s.from) && b.visible(side,s.to);
-  return (s.side===side || b.visible(side,s.from)) && visibleImpact(b,side,s.to);
+  return (s.side===side || b.visible(side,s.from)) && visibleImpact(b,side,s.to,true);
 }
 
 function visibleSite(b,side,point) {
@@ -41,7 +47,11 @@ export function showEvent(b,e,side=b.player) {
   if(["capture","lost","build","built"].includes(e.kind)) return e.side===side || visibleSite(b,side,e);
   if((e.source==="bolt" || e.source==="stone") && !b.keepVisible(side,b.keeps[e.side])) return false;
   // A hit carries the attacker's side, but its location belongs to the target.
-  if(e.kind==="hit") return visibleImpact(b,side,e);
+  if(e.kind==="hit") {
+    // Defensive fire only targets units or watch jellies.
+    const canHitSite=e.source!=="tower" && e.source!=="bolt" && e.source!=="stone";
+    return visibleImpact(b,side,e,canHitSite);
+  }
   if(e.kind==="bow" || e.kind==="fall") return e.side===side || visibleImpact(b,side,e);
   return b.visible(side,e);
 }

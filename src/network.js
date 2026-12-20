@@ -8,7 +8,7 @@ import {showEvent, showShot, showZone} from "./visibility.js";
 
 // Increment when a snapshot or order becomes incompatible. Public peer IDs
 // and same-tab invite channels also carry this version before a seat is taken.
-export const DUEL_VERSION=16;
+export const DUEL_VERSION=17;
 export const versionError="These games use different versions. Refresh both games and create a new invite.";
 export const versionMessage=()=>t(versionError,"Le versioni del gioco sono diverse. Ricaricate entrambe le pagine e create un nuovo invito.");
 export const validMap=id=>Number.isInteger(id) && id>=0 && id<MAPS.length;
@@ -109,7 +109,8 @@ function validEvent(e,side,f) {
     && rank(e.level) && e.level>0;
   if (e.kind==="hit") return validSource(f,e.side,e.source) && (e.arrow===undefined || rank(e.arrow));
   if (["capture","lost","build","built","discover"].includes(e.kind))
-    return validSeat(e.side,f.map) && (e.kind!=="discover" || side===undefined || side===e.side)
+    return validSeat(e.side,f.map) && (e.kind!=="lost" || typeof e.built==="boolean")
+      && (e.kind!=="discover" || side===undefined || side===e.side)
       && mapFor(f.map,f.layout).sites.some(s=>s.x===e.x && s.z===e.z);
   if (e.kind==="power" && e.name==="watch") return validSeat(e.side,f.map) && (side===undefined || e.side===side)
     && f.factions[e.side]===2 && f.powers.includes("watch") && validRally(e.x,e.z,f.map);
@@ -135,7 +136,7 @@ function validDefense(row,site) {
     timer(row[1]) && row[1]<=.19 && timer(row[2]) && row[2]<=.24;
 }
 function validUnit(row,f) {
-  if (!Array.isArray(row) || row.length!==24 || !validSeat(row[1],f.map) || f.eliminated?.[row[1]] ||
+  if (!Array.isArray(row) || row.length!==25 || !validSeat(row[1],f.map) || f.eliminated?.[row[1]] ||
       !fieldable(f.factions[row[1]],row[2])) return false;
   const spec=ROSTER[row[2]],level=row[22];
   if (spec.hero ? !validLevel(level) || row[15]!==heroHealth(spec,level) || row[18] || row[19] || row[20] : level!==0)
@@ -145,7 +146,8 @@ function validUnit(row,f) {
     && Number.isFinite(row[15]) && row[15]>=1 && row[5]>0 && row[5]<=row[15]
     && (order===null || Number.isSafeInteger(order) || Array.isArray(order) && order.length===2 && order.every(Number.isFinite))
     && timer(row[16]) && timer(row[17]) && rank(row[18]) && rank(row[19]) && rank(row[20])
-    && timer(row[21]) && row[21]<=3 && timer(row[23]) && row[23]<=4;
+    && timer(row[21]) && row[21]<=3 && timer(row[23]) && row[23]<=4
+    && (row[24]===0 || row[24]===1);
 }
 // The private record is sent to its commander alone. Other seats only see
 // the level worn by a hero currently in sight, never a respawn queue or XP.
@@ -342,7 +344,7 @@ export function frame(b,countdown,view) {
         remaining(u.stun),round(u.walk),+u.moving,+(own && u.hold),own?targetId(u.target):0,
         order?(order.target?targetId(order.target)||null:xy(order)):null,u.max,remaining(u.slow||0),
         remaining(u.acid||0),melee?rank.weapon:0,hero||u.type==="bow"?0:rank.armor,u.type==="bow"?(rank.arrow||0):0,
-        Math.min(3,remaining(u.burn||0)),u.level||0,remaining(u.veil||0)
+        Math.min(3,remaining(u.burn||0)),u.level||0,remaining(u.veil||0),u.recovering?1:0
       ];
     }).sort((a,b)=>a[0]-b[0]),
     jellies:jellies.map(j=>[view.id(j),j.side,...xy(j),positive(j.hp),remaining(j.hit)]),
@@ -411,9 +413,9 @@ export function applyFrame(b,f) {
   });
   const existing=new Map(b.units.map(u=>[u.id,u]));
   const targets=new Map([...b.keeps,...b.towers.filter(s=>s.snapshotVisible)].map(k=>[k.id,k]));
-  b.units=f.units.map(([id,side,type,x,z,hp,angle,hit,attack,stun,walk,moving,hold,,,max,slow,acid,weapon,armor,arrow,burn,level,veil])=>{
+  b.units=f.units.map(([id,side,type,x,z,hp,angle,hit,attack,stun,walk,moving,hold,,,max,slow,acid,weapon,armor,arrow,burn,level,veil,recovering])=>{
     const u=existing.get(id)||b.createUnit(side,type,x,z,level);
-    Object.assign(u,{id,x,z,hp,max,angle,hit,attack,stun,walk,slow,acid,weapon,armor,arrow,burn,level,veil,moving:!!moving,hold:!!hold});
+    Object.assign(u,{id,x,z,hp,max,angle,hit,attack,stun,walk,slow,acid,weapon,armor,arrow,burn,level,veil,recovering:!!recovering,moving:!!moving,hold:!!hold});
     targets.set(id,u);
     existing.delete(id);
     return u;

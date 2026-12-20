@@ -42,7 +42,7 @@ All sites start neutral. Classic maps have two bridge flags, two public groves a
 
 Claim a flag or grove, or earn 200 combat points. The portrait with the gold rim unlocks for the rest of the battle. A hero costs 270 gold, trains in 10 seconds and fills one squad slot. You can field a hero and a champion together.
 
-Tap card **7** again to select and center your hero. All hero abilities trigger automatically. Fight nearby and capture fresh territory to fill the gold bar. If your hero falls, the same card lets you bring them back for 150 gold with their level and experience intact. Each match starts fresh.
+Tap card **7** again to center your hero and see their health. A broken heart on the portrait warns you when they fall below one third health, even offscreen. All hero abilities trigger automatically. Fight nearby and capture fresh territory to fill the gold bar. If your hero falls, the same card lets you bring them back for 150 gold with their level and experience intact. Each match starts fresh.
 
 | Hero | First ability | Level 3 | Level 5 |
 | --- | --- | --- | --- |
@@ -60,7 +60,8 @@ Tap card **7** again to select and center your hero. All hero abilities trigger 
 - Use the portraits to train squads. Keys **1–4** train swordsmen, pikemen, archers and cavalry in that order. Hover or press and hold to inspect a unit. Tap the squad count to set a rally point or refund a recruit before it deploys.
 - Swords counter pikes, pikes stop cavalry and cavalry trample swords. Protect archers behind the line. They always have 158 HP, even at maximum armor. Arrow research still improves their attacks.
 - Your castle starts with 1,675 HP and makes 6 gold per second. Each side starts with 180 gold and one sword squad. Every uncontested grove or bridge flag adds 2 gold per second. Send a squad to hold a site alone for three seconds to claim it. Raids interrupt income immediately.
-- Tap the gold counter for an income breakdown. If a raid interrupts income, the rate turns orange. Select troops, tap the threatened grove, flag or tower, then choose **Defend here** (the shield on narrow screens). Tap a captured bridge flag to build a watchtower. A claimed grove or flag has a 100 HP guard. Building a watchtower increases that to 320 HP and adds a ballista. Order a squad to attack an enemy site to break its defenses and move in to claim it. Holding position lets archers fire without moving in. Defenses repair 5 HP per second after nine quiet seconds.
+- Tap the gold counter for an income breakdown. If a raid interrupts income, the rate turns orange. Select troops, tap the threatened grove, flag or tower, then choose **Defend here** (the shield on narrow screens). Tap a captured bridge flag to build a watchtower. A claimed grove or flag has a 100 HP guard. A watchtower costs 120 gold and takes eight uncontested seconds to build. It has 360 HP, a ballista and a field hospital. Order a squad to attack an enemy site to break its defenses and move in to claim it. Holding position lets archers fire without moving in. Defenses repair 5 HP per second after nine quiet seconds.
+- Tap a built tower to see its ballista range (dashed gold) and recovery area (solid mint). A wounded squad can rest within six tiles of an uncontested tower. If neither has taken damage for four seconds and the squad has no target, it recovers 6 HP per second. The mint crosses show who is healing. Retreat all the way to the castle for 10 HP per second.
 - Upgrades take time and share one research slot. The training queue keeps running separately. Castle I takes 11 seconds and costs 340 gold. It unlocks the specialist on card 5 and adds two alternating catapults that damage clusters of ground troops. Castle II takes 16 seconds and costs another 500 gold. It raises a central lookout and unlocks your champion on card 6. You can have one champion at a time, including recruits still training. Health, damage, range and sight improve at both levels. Troops change equipment as soon as research finishes.
 - The gear opens Settings. Choose English or Italiano, change sound and music, read the field guide or open a QR invite. Tyler’s blog opens in a new tab. Solo battles pause in menus. A multiplayer match continues while you use a menu. Music is opt-in and the browser saves your preferences when storage is available.
 - The enemy castle and its defenders disappear beyond your sight. Swordsmen can scout the other bank. The attack command can still send squads toward the castle through the fog.
@@ -121,6 +122,12 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:density` | High-density phones, adaptive resolution and offscreen drawing in a 40-squad battle |
 | `npm run test:art` | 24 squad models, equipment and formations |
 | `npm run test:heroes` | Recruit and revive each hero, compare two clients and check badges, effects and touch controls |
+| `npm run test:hero-public` | Play Easy to the end using regular desktop and touch controls on the static build |
+| `npm run test:tower-effects` | Check healing, destruction, fog and reduced motion |
+| `npm run test:notice` | Confirm desktop notices leave the northern crossing clear |
+| `npm run balance:raids` | Replay 324 attacks with and without healing |
+| `npm run balance:outposts` | Measure times to break and claim each type of site |
+| `LEVELS=0,1,2 npm run balance:towers` | Replay each buyer's match while that player saves the tower cost |
 | `npm run balance:heroes` | Compare hero purchases and levels across maps and matchups |
 | `npm run test:touch` | Touch selection, target movement, death, drag, pinch and pan |
 | `npm run test:selection` | Switch squads, inspect structures, regroup, capture and attack with all four factions on desktop and mobile |

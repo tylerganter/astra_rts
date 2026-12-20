@@ -1,6 +1,16 @@
 # Bloom vs Gloam releases
 
+## V5.1.0 · A place to fall back
+
+Watchtowers now have 360 HP, fire stronger bolts and heal wounded squads after four quiet seconds. Tap a tower to check its range and recovery area. Normal and Hard opponents can pull back to safety. A breached guard or tower breaks apart before the site can be claimed.
+
+Tap a locked hero to highlight a nearby grove. A broken heart on a deployed hero’s portrait warns you below one third health. Tap to check HP and move the camera. Notices leave the northern crossing clear on desktop.
+
+Multiplayer protocol 17 adds recovery and breach effects. Hidden groves no longer give away their positions through projectiles. Refresh older tabs before sharing an invite.
+
 ## V5.0.0 · A hero for every faction
+
+Game commit `576ae4b7d3a0b19301d62ff9a6267aa5b10205be` and blog commit `d5ce5d3f1dd2c3b40e28aa3f6ddd0332c4cc3dec` are the rollback point before watchtower recovery.
 
 Briar, Vesper, Marina and Khepri each have a seventh portrait, a field model that gains new gear at levels 3 and 5 and their own automatic abilities. Claim any site or earn 200 combat points to recruit. A fallen hero can return at the level they earned this match. The bot can recruit, revive and scout with heroes. Tap an active portrait or press **7** to find your hero.
 

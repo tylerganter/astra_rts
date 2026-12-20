@@ -176,7 +176,25 @@ async function lifecycle(page,info,activate){
   const {type,price,gold}=info;
   const one=await train(page,type,price,gold,activate);
   assert.equal(one.level,1);
+  // Damage and recovery must update the portrait with XP held constant,
+  // even when the hero is initially off screen.
+  const wound=await page.evaluate(type=>{
+    const h=game.b.army(0).find(u=>u.type===type),card=document.getElementById(type);
+    h.hp=10;
+    game.updateUI();
+    const style=getComputedStyle(card,"::before");
+    return [card.classList.contains("wounded"),style.backgroundImage!=="none",
+      card.getAttribute("aria-label").includes("10/"+h.max),card.style.getPropertyValue("--experience")];
+  },type);
+  assert.deepEqual(wound.slice(0,3),[true,true,true]);
   await focus(page,type,activate);
+  assert.match(await page.innerText("#toast.show"),/10\/\d+ (HP|PV)/);
+  assert.deepEqual(await page.evaluate(type=>{
+    const [h]=game.selected,card=document.getElementById(type);
+    h.hp=h.max;
+    game.updateUI();
+    return [card.classList.contains("wounded"),card.classList.contains("chosen"),card.style.getPropertyValue("--experience")];
+  },type),[false,true,wound[3]]);
   const badge=await page.evaluate(()=>{
     const [hero]=game.selected;
     game.select([]);game.draw(0);
@@ -199,6 +217,7 @@ async function lifecycle(page,info,activate){
     b.step(1/30);
     game.processEvents();game.updateUI();game.draw(0);
     const card=document.getElementById(type);
+    if(card.classList.contains("wounded"))throw Error("Wound warning obscures revive state");
     if(card.dataset.mode!=="fallen" || card.querySelector(".price").textContent!=="150")
       throw Error("Hero revival price mismatch");
     return {fallen:b.heroes[0].fallen,xp:b.heroes[0].xp,selected:game.selected.has(h),gold:b.gold[0],price:b.price(0,type)};
@@ -216,6 +235,7 @@ async function lifecycle(page,info,activate){
   }),[dead.gold,earned.xp,true]);
   const two=await train(page,type,dead.price,dead.gold,activate);
   assert.ok(two.revive && one.id!==two.id);
+  assert.equal(await page.locator(".heroCard.wounded").count(),0);
   assert.equal(two.level,earned.level);
   assert.equal(two.xp,earned.xp);
   await focus(page,type,activate);
