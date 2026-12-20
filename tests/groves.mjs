@@ -61,7 +61,10 @@ try {
       assert.ok(await p.evaluate(()=>[...game.selected][0].hold),tag+" kept orders");
       await tap(points[other]);
       const dest=sites[other],goal={x:dest.x,z:dest.z};
-      assert.deepEqual(await p.evaluate(()=>[...game.selected][0].order),goal,tag+" raid");
+      assert.ok(await p.evaluate(i=>{
+        const {target,x,z}=[...game.selected][0].order;
+        return target===game.b.towers[i] && x===target.x && z===target.z;
+      },other),tag+" targets the guard before capture");
       await p.evaluate(()=>game.setAim("scout"));
       await press(points[other]);
       assert.deepEqual(await p.evaluate(()=>game.cursor),goal,tag+" preview");

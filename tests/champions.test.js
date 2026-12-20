@@ -65,20 +65,21 @@ test("a Sunbird can raid from the start, within pike reach and highly vulnerable
   }
 });
 
-test("Moon moth doubles neutralization and capture on flags and groves, including fractional ticks",()=>{
+test("Moon moth speeds the claim only after a guard falls, including fractional ticks",()=>{
   for(const side of [0,1]) for(const siteIndex of [0,2,4]) {
     const b=world([1,1]),s=b.towers[siteIndex];
     const moth=b.spawn(side,"moth",s.x,s.z);
     b.spawn(side,"sword",s.x+.5,s.z);
     s.side=1-side;s.progress=direction(1-side);
     b.capture(1);
-    same(s.progress,direction(1-side)/3);
+    same(s.progress,direction(1-side));
     const defender=b.spawn(1-side,"moth",s.x,s.z);
     b.capture(1);
     assert.equal(s.contested,true);
-    same(s.progress,direction(1-side)/3);
+    same(s.progress,direction(1-side));
     defender.hp=0;
-    b.capture(1.25);
+    b.hurt(s,TOWER.wardHP,true,false,side);
+    b.capture(.75);
     assert.equal(s.side,null);
     same(s.progress,.5*direction(side));
     // Leaving cuts the bonus immediately, without erasing earned progress.
@@ -90,17 +91,18 @@ test("Moon moth doubles neutralization and capture on flags and groves, includin
   }
 });
 
-test("the Titan halves tower demolition, while the moth only speeds the claim that follows",()=>{
+test("only the moth speeds the claim following a tower breach",()=>{
   for(const type of ["smith","moth","dragon","leviathan"]) {
     const b=world([REALMS.findIndex((_,id)=>rosterFor(id).includes(type)),0]);
     const s=b.towers[0];
     Object.assign(s,{side:1,built:true,progress:-1});
     b.spawn(0,type,s.x,s.z);
-    const demolish=TOWER.dismantle/(type==="smith"?2:1);
     const claim=TOWER.capture/(type==="moth"?2:1);
-    b.capture(demolish-dt);
+    b.capture(15);
     assert.ok(s.built && s.side===1);
-    b.capture(dt+claim*.5);
+    assert.equal(s.hp,TOWER.hp);
+    b.hurt(s,s.hp);
+    b.capture(claim*.5);
     assert.equal(s.built,false);
     assert.equal(s.side,null);
     same(s.progress,.5);

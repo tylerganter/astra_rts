@@ -1,15 +1,13 @@
 // Both browsers read the same authoritative simulation. A local
 // Battle is kept only as a render model, preserving squad identities for taps.
-import { Battle, DRAW, REALMS, ROSTER, rosterFor, MAX_SQUADS, KEEP_HP, UPGRADES, MAGIC, POWER_TIERS, powerChoices } from "./battle.js";
+import { Battle, DRAW, REALMS, ROSTER, rosterFor, MAX_SQUADS, KEEP_HP, TOWER, UPGRADES, MAGIC, POWER_TIERS, powerChoices } from "./battle.js";
 import {MAPS,mapFor,mapLayouts,drawLayout as nextLayout} from "./maps.js";
 import {t} from "./i18n.js";
 import {showEvent, showShot, showZone} from "./visibility.js";
 
 // Increment when a snapshot or order becomes incompatible. Public peer IDs
 // and same-tab invite channels also carry this version before a seat is taken.
-// Guests check prices locally before ordering. Don't pair with clients
-// that still charge 135 for a sage.
-export const DUEL_VERSION=13;
+export const DUEL_VERSION=14;
 export const versionError="These games use different versions. Refresh both games and create a new invite.";
 export const versionMessage=()=>t(versionError,"Le versioni del gioco sono diverse. Ricaricate entrambe le pagine e create un nuovo invito.");
 export const validMap=id=>Number.isInteger(id) && id>=0 && id<MAPS.length;
@@ -115,6 +113,14 @@ function validSite(row,site,f) {
     && Number.isFinite(row[1]) && Math.abs(row[1])<=1 && typeof row[2]==="boolean"
     && timer(row[3]) && typeof row[4]==="boolean" && (!site.grove || !row[2] && !row[3]);
 }
+// Ownership of bridge flags is public. Damage and visible recoil are visible
+// only to their owner and to commanders with an actual scout in range.
+function validDefense(row,site) {
+  if(row===null) return true;
+  return site?.[0]!=null && Array.isArray(row) && row.length===3 &&
+    Number.isFinite(row[0]) && row[0]>0 && row[0]<=(site[2]?TOWER.hp:TOWER.wardHP) &&
+    timer(row[1]) && row[1]<=.19 && timer(row[2]) && row[2]<=.24;
+}
 function validUnit(row,f) {
   if (!Array.isArray(row) || row.length!==22 || !validSeat(row[1],f.map) ||
       !rosterFor(f.factions[row[1]]).includes(row[2])) return false;
@@ -166,6 +172,8 @@ export function validState(f,side,battle,rematch=false) {
     && validPowers(f,side)
     && Array.isArray(f.shrines) && f.shrines.length===sites.length
     && f.shrines.every((row,i)=>validSite(row,sites[i],f))
+    && Array.isArray(f.defenses) && f.defenses.length===sites.length
+    && f.defenses.every((row,i)=>validDefense(row,f.shrines[i]))
     && Array.isArray(f.units) && f.units.length<=MAX_SQUADS*players
     && f.units.every((row,i)=>validUnit(row,f) && (!i || row[0]>f.units[i-1][0]))
     && validJellies(f,side)
@@ -219,6 +227,11 @@ export function perform(b,side,action,view=null) {
   if (!group.length) return;
   if (hold===true) return b.command(group,null,null,true);
   if (target!=null) {
+    const post=b.towers.find(s=>s.id===target);
+    if(post) {
+      if(post.side!==side && b.siteVisible(side,post)) b.command(group,null,post);
+      return;
+    }
     const enemy=[...b.rivals(side),...b.keeps,...b.jellies].find(u=>u.side!==side && b.active(u.side) && id(u)===target);
     // Attack Keep uses a fixed objective even when its walls are in fog.
     if (enemy && (enemy.type==="keep" || b.visible(side,enemy))) b.command(group,null,enemy);
@@ -236,7 +249,7 @@ export class CommanderView {
   discover(u) {
     if (!this.ids.has(u)) this.ids.set(u,this.nextId++);
   }
-  id(u) { return u?.type==="keep"?u.id:this.ids.get(u); }
+  id(u) { return u?.type==="keep" || u?.type==="site"?u.id:this.ids.get(u); }
 }
 
 const round=n=>Math.round(n*1000)/1000;
@@ -253,7 +266,7 @@ export function frame(b,countdown,view) {
   const jellies=b.jellies.filter(shown);
   for (const u of units) view.discover(u);
   for (const j of jellies) view.discover(j);
-  const targets=new Set([...units,...jellies,...b.keeps]);
+  const targets=new Set([...units,...jellies,...b.keeps,...b.towers.filter(s=>b.siteVisible(side,s))]);
   const targetId=t=>targets.has(t)?view.id(t):0;
   const keepInSight=b.keeps.map(k=>b.keepVisible(side,k));
   const archers=new Set(units.filter(u=>u.type==="bow").map(u=>u.side));
@@ -297,6 +310,8 @@ export function frame(b,countdown,view) {
     shrines:b.towers.map(s=>b.siteVisible(side,s)
       ? [s.side,round(s.progress),s.built,remaining(s.remaining),s.contested,...(b.multi?[s.claimant]:[])]
       : b.knownSite(s,side)?[]:null),
+    defenses:b.towers.map(s=>s.side!==null && s.hp>0 && b.siteInSight(side,s)
+      ? [positive(s.hp),remaining(s.hit),remaining(s.cooldown-(TOWER.period-.24))] : null),
     shots:shots.map(s=>[s.kind,s.side,round(s.start),round(s.end),...xy(s.from),...xy(s.to),
       ...(s.kind==="arrows"?[s.arrow||0]:s.kind==="stone"?[s.arm]:[])]),
     gold:Math.floor(b.gold[side]),kills:b.winner===null?0:b.kills[side],recruited:b.recruited[side],
@@ -343,11 +358,14 @@ export function applyFrame(b,f) {
     const row=f.shrines[index];
     s.discovered[player]=row!==null;
     s.snapshotVisible=!!row?.length;
+    const defense=f.defenses[index];
+    [s.hp,s.hit,s.recoil]=defense??[0,0,0];
+    s.max=defense?(row[2]?TOWER.hp:TOWER.wardHP):0;
     s.claimant=row?.[5]??null;
     [s.side,s.progress,s.built,s.remaining,s.contested]=row?.length?row:[null,0,false,0,false];
   });
   const existing=new Map(b.units.map(u=>[u.id,u]));
-  const targets=new Map(b.keeps.map(k=>[k.id,k]));
+  const targets=new Map([...b.keeps,...b.towers.filter(s=>s.snapshotVisible)].map(k=>[k.id,k]));
   b.units=f.units.map(([id,side,type,x,z,hp,angle,hit,attack,stun,walk,moving,hold,,,max,slow,acid,weapon,armor,arrow,burn])=>{
     const u=existing.get(id)||b.spawn(side,type,x,z);
     Object.assign(u,{id,x,z,hp,max,angle,hit,attack,stun,walk,slow,acid,weapon,armor,arrow,burn,moving:!!moving,hold:!!hold});

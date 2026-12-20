@@ -186,7 +186,7 @@ test("idle guards escape distant castle fire while a siege order still closes an
   }
 });
 
-test("watchtower fire draws idle squads into the circle to dismantle and capture it",()=>{
+test("watchtower fire draws idle squads to attack, with reinforcements to finish the siege",()=>{
   for (const side of [0,1]) {
     const b=field();
     const site=Object.assign(b.towers[side],{side:1-side,built:true,progress:direction(1-side)});
@@ -195,10 +195,12 @@ test("watchtower fire draws idle squads into the circle to dismantle and capture
     assert.ok(guard.hp<guard.max);
     assert.ok(distance(guard,site)<TOWER.radius);
     assert.equal(site.contested,true);
-    advance(b,TOWER.dismantle+TOWER.capture);
+    assert.ok(site.hp<site.max,"the guard returns fire");
+    for(let i=1;i<=2;i++) b.spawn(side,"pike",site.x-direction(side)*1.8,site.z+i*.5);
+    advance(b,16);
     assert.equal(site.built,false);
     assert.equal(site.side,side);
-    assert.ok(guard.hp>0);
+    assert.ok(b.army(side).some(u=>u.hp>0));
   }
 });
 

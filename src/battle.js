@@ -14,13 +14,13 @@ export const ROSTER = {
   jelly: { name: "Bell jelly", cost: 130, build: 6.5, hp: 195, count: 1, speed: 2.45, reach: 7.25, damage: 34, period: 1.6, sight: 12, shot:"sting", hint: "Arc lightning to a second enemy and slow both. Excellent for catching fleeing squads." },
   leviathan: { name: "Leviathan", cost: 270, build: 9, hp: 540, count: 1, speed: 3.15, reach: 3.9, damage: 55, period: 1.55, sight: 13, shot:"surge", amphibious:true, elite:true, swimSpeed:1.65, hint: "Swims swiftly across open water. Waves slow groups and stop cavalry charges. Vulnerable to melee on land." },
   phoenix: { name: "Sunbird", cost: 145, build: 6.5, hp: 190, count: 1, speed: 4.85, reach: 3.05, damage: 27, period: 1.5, sight: 12, shot:"flare", flying:true, hint: "Fast, fragile flier. Sets clusters of enemies ablaze at close range. Avoid pikes and archers." },
-  smith: { name: "Mesa Titan", cost: 300, build: 12, hp: 590, count: 1, speed: 2.15, reach: 2.95, damage: 62, period: 2, sight: 11, elite:true, slamRadius:3.35, dismantleRate:2, hint: "Smashes gates, tears down towers twice as fast and stuns groups with hammer blows. Vulnerable to fliers." }
+  smith: { name: "Mesa Titan", cost: 300, build: 12, hp: 590, count: 1, speed: 2.15, reach: 2.95, damage: 62, period: 2, sight: 11, elite:true, slamRadius:3.35, dismantleRate:2, hint: "Smashes gates, deals double damage to sites and stuns groups with hammer blows. Vulnerable to fliers." }
 };
 export const TYPES = ["sword","pike","horse","bow"];
 const rosters = [["sage","dragon"],["spore","moth"],["jelly","leviathan"],["phoenix","smith"]].map(pair=>[...TYPES,...pair]);
 export const rosterFor = faction=>rosters[faction];
 export const CASTLE_SIGHT=[13,15,18];
-export const KEEP_HP=1550;
+export const KEEP_HP=1675;
 export const DRAW=-1;
 export const BASE_INCOME=6, SITE_INCOME=2;
 export const GROVES=[{x:-9,z:-8},{x:9,z:8}];
@@ -33,7 +33,7 @@ export const UPGRADES = {
   castle:{name:"Castle", costs:[340,500], times:[11,16], hint:`Build catapults and unlock your champion, then raise a lookout. Each level adds ${BUFF.castle} health, sight and stronger defensive fire.`}
 };
 export const CATAPULT={radius:2.75,splash:.32};
-export const TOWER = {cost:120,build:8,range:7.5,sight:14,siteSight:6.5,damage:18,period:1.8,radius:3.05,capture:3,dismantle:5};
+export const TOWER = {cost:120,build:8,range:7.5,sight:14,siteSight:6.5,damage:18,period:1.8,radius:3.05,capture:3,wardHP:100,hp:320,repairDelay:9,repair:5};
 export const POWER_TIERS=[200,500,1000,1600];
 export const SIEGE_BONUS=40;
 export const siegeRank=points=>POWER_TIERS.reduce((n,tier)=>n+Number(points>=tier),0);
@@ -139,7 +139,8 @@ export class Battle {
     this.jellies=[];
     this.keeps=this.map.starts.map(({x,z},side)=>({id:-(side+1),type:"keep",side,x,z,hp:KEEP_HP,max:KEEP_HP,cooldown:.2,hit:0}));
     this.enemy=this.nearestRival(player).side;
-    this.towers=this.shrines=this.map.sites.map(site=>({...site,side:null,progress:0,
+    this.towers=this.shrines=this.map.sites.map((site,index)=>({...site,type:"site",id:-(100+index),
+      hp:0,max:0,hit:0,lastHurt:-Infinity,generation:0,side:null,progress:0,
       claimant:null,discovered:this.seats.map(()=>!site.hidden),built:false,remaining:0,contested:false,cooldown:0}));
     this.gold=this.seats.map(()=>180);
     this.upgrades=this.seats.map(()=>({weapon:0, arrow:0, armor:0, castle:0}));
@@ -221,6 +222,11 @@ export class Battle {
       !!this.zone("scout",side,site) ||
       this.jellies.some(j=>j.side===side && j.hp>0 && distance(j,site)<=MAGIC.watch.radius);
   }
+  // Public landmarks stay targetable at a distance. Their health is local
+  // intelligence. Hidden groves still need a patrol to reveal their owner.
+  siteInSight(side,s) {
+    return s.side===side || (this.siteVisible(side,s) && this.vision(side).some(p=>distance(p,s)<=p.r));
+  }
   knownSite(site,side=this.player) { return !site.hidden || site.discovered[side] || this.siteVisible(side,site); }
   siteOwner(site,side=this.player) { return this.siteVisible(side,site)?site.side:null; }
   spawn(side,type,x,z) {
@@ -257,6 +263,7 @@ export class Battle {
   }
   visible(side,u) {
     if (u.type==="keep") return this.keepVisible(side,u);
+    if (u.type==="site") return this.siteInSight(side,u);
     return u.side===side || this.vision(side).some(p=>distance(p,u)<=p.r);
   }
   upgradeCost(side,kind) {
@@ -374,8 +381,13 @@ export class Battle {
     if (!group.length || !this.active(group[0].side) || this.winner!==null) return;
     // The enemy base is a fixed map objective. An army can march on its
     // known location even before any scout sees its walls or health.
-    if (target && (!this.active(target.side) || target.side===group[0].side || (target.type!=="keep" &&
-      (!target.hp || !this.visible(group[0].side,target))))) return;
+    const side=group[0].side;
+    if (!target && point?.type==="site" && this.towers.includes(point) && this.siteOwner(point,side)!==null &&
+      point.side!==side) target=point;
+    if (target?.type==="site") {
+      if (!this.towers.includes(target) || target.side===side || !this.siteVisible(side,target)) return;
+    } else if (target && (!this.active(target.side) || target.side===side || (target.type!=="keep" &&
+      (!target.hp || !this.visible(side,target))))) return;
     if (target) group=group.filter(u=>this.canHit(u,target));
     if (!group.length) return;
     this.started=true;
@@ -542,6 +554,18 @@ export class Battle {
   }
   hurt(u,dmg,flash=true,credit=false,source=this.multi?null:1-u.side) {
     if (u.hp<=0) return;
+    if (u.type==="site") {
+      if (u.side===null || source===u.side) return;
+      u.hp=Math.max(0,u.hp-dmg);
+      u.lastHurt=this.time;
+      if (flash) u.hit=.19;
+      if (!u.hp) {
+        const owner=u.side;
+        this.clearSite(u);
+        this.event("lost",u,{side:owner});
+      }
+      return;
+    }
     if (u.type==="watch") {
       u.hp=Math.max(0,u.hp-dmg);
       if (flash) u.hit=.19;
@@ -585,9 +609,7 @@ export class Battle {
       this.eliminated[side]=true;
       this.research[side]=this.rallies[side]=null;
       this.queues[side].length=0;
-      for (const s of this.towers) if (s.side===side || s.claimant===side) {
-        Object.assign(s,{side:null,claimant:null,progress:0,built:false,remaining:0,contested:false,cooldown:0});
-      }
+      for (const s of this.towers) if (s.side===side || s.claimant===side) this.clearSite(s);
     }
     const alive=u=>this.active(u.side);
     for (const u of [...this.units,...this.jellies]) if (!alive(u)) u.hp=0;
@@ -596,7 +618,7 @@ export class Battle {
     this.zones=this.zones.filter(alive);
     this.shots=this.shots.filter(s=>alive(s) && (s.to.side===undefined || alive(s.to)));
     for (const u of this.units) {
-      if (u.order?.target && !alive(u.order.target)) u.order=null;
+      if (u.order?.target && u.order.target.type!=="site" && !alive(u.order.target)) u.order=null;
       if (u.target && !alive(u.target)) u.target=null;
     }
     const left=this.seats.filter(side=>this.active(side));
@@ -611,9 +633,12 @@ export class Battle {
       }
       this.event("meteor",s.to,{side:s.side});
     } else {
+      // Orders follow the landmark across the breach. Volleys are aimed at
+      // a particular garrison and cannot hit a later occupant.
+      if (s.to.type==="site" && (s.to.generation!==s.generation || !s.to.hp || s.to.side===s.side)) return;
       if (s.to.hp>0) {
         this.hurt(s.to,s.damage,true,s.kind!=="bolt" && s.kind!=="stone" && s.kind!=="tower",s.side);
-        if (s.to.type==="watch") {
+        if (s.to.type==="watch" || s.to.type==="site") {
           this.event("hit",s.to,{side:s.side,source:s.kind,arrow:s.arrow});
           return;
         }
@@ -666,6 +691,7 @@ export class Battle {
   shoot(u,t,damage) {
     const shot={kind:u.type==="keep"?"bolt":u.type==="tower"?"tower":ROSTER[u.type].shot,side:u.side,start:this.time,
       end:this.time+.17+distance(u,t)*.048,from:{x:u.x,z:u.z},to:t,damage,shooter:u.id};
+    if (t.type==="site") shot.generation=t.generation;
     if (u.type==="keep" && this.upgrades[u.side].castle>0) {
       shot.kind="stone";
       shot.arm=u.lastArm===1?-1:1;
@@ -720,8 +746,7 @@ export class Battle {
     const r=u.response;
     if (!r) return null;
     if (r.tower) {
-      // Walk into the capture circle to dismantle a watchtower.
-      return r.tower.built && r.tower.side!==u.side && distance(u,r.tower)>TOWER.radius-.35 ? r.tower : null;
+      return r.tower.built && r.tower.side!==u.side && r.tower.hp>0 ? r.tower : null;
     }
     if (r.exit) return distance(u,r.exit)>.36 ? r.exit : null;
     const t=this.units.find(t=>t.id===r.id);
@@ -775,6 +800,7 @@ export class Battle {
       if (this.zone("volcano",u.side,t)) damage*=2.05;
       if (u.type==="smith") damage*=1.1;
     }
+    if (t.type==="site") damage*=spec.dismantleRate ?? (spec.shot ? .85 : 1);
     if (u.type==="bow" && ROSTER[t.type]?.flying) damage*=2.3;
     if (spec.shot) {
       this.shoot(u,t,damage);
@@ -793,7 +819,7 @@ export class Battle {
         this.event("impale",t);
       }
       damage*=1+BUFF.weapon*this.upgrades[u.side].weapon/100;
-      if (u.type==="smith" && t.type!=="keep" && t.type!=="watch" && u.brace<=0) {
+      if (u.type==="smith" && ROSTER[t.type] && u.brace<=0) {
         u.brace=5;
         for (const victim of this.units) {
           if (!victim.hp || victim.side===u.side || ROSTER[victim.type].flying || distance(t,victim)>spec.slamRadius) continue;
@@ -812,11 +838,12 @@ export class Battle {
   }
   acquire(u) {
     const spec=ROSTER[u.type],reach=spec.reach;
-    const explicit=u.order?.target;
+    const objective=u.order?.target;
+    const explicit=objective?.type==="site" && objective.side===null ? null : objective;
     const keep=explicit?.type==="keep"?explicit:this.multi?this.nearestRival(u.side,u):this.keeps[1-u.side];
     // A ground order permits retreats. Only fight on the way if a foe physically
     // blocks the march. Otherwise resume guarding the area after arrival.
-    const direct=u.order && !u.order.rally && !explicit;
+    const direct=u.order && !u.order.rally && !objective;
     const limit=direct ? (spec.flying ? 0 : 2.3) : u.hold || u.order ? reach+.025 : Math.max(reach,5.45);
     let threat=null, best=Infinity;
     for (const t of this.units) {
@@ -837,8 +864,24 @@ export class Battle {
     if (keep && explicit===keep && distance(u,keep)<=siegeReach(spec) &&
         (keep.hp<keep.max*.4 || this.zone("siege",u.side,u))) return keep;
     if (explicit && explicit!==keep && distance(u,explicit)<=reach+.025) return explicit;
-    if (threat || explicit) return threat || explicit;
+    if (threat) return threat;
+    if (explicit && explicit!==keep) return explicit;
+    if (objective?.type==="site") return null;
     if (keep && !direct && distance(u,keep)<=siegeReach(spec)+(!u.order && !u.hold?1.8:0)) return keep;
+    // Ordinary moves must still let the player retreat. A siege column
+    // clears a firing tower in its path but ignores unarmed side objectives.
+    if (!u.courtyard && !u.order) {
+      let target=null,best=Infinity;
+      for (const s of this.towers) {
+        if (s.side===u.side || !s.hp || !this.siteVisible(u.side,s)) continue;
+        const d=distance(u,s);
+        if (d<best && d<=(u.hold ? reach+.025 : Math.max(reach,TOWER.radius))) {target=s;best=d}
+      }
+      if (target) return target;
+    } else if (explicit===keep && keep) {
+      const tower=this.towers.find(s=>s.built && s.side!==u.side && distance(s,u)<=TOWER.range);
+      return tower || keep;
+    }
     // A light cannot divert a march, break a siege or distract a defender
     // from an attacking squad. Idle patrols will extinguish it on sight.
     if (u.order || u.response || !this.jellies.length) return null;
@@ -859,6 +902,16 @@ export class Battle {
     }
     const t=u.order?.target;
     if (!t || t.type==="keep") return;
+    if (t.type==="site") {
+      if (!this.siteVisible(u.side,t)) {
+        u.order={x:t.x,z:t.z};
+        u.target=null;
+      } else if (t.side===u.side) {
+        u.order=null;
+        u.target=null;
+      } else if (!t.hp) u.target=null;
+      return;
+    }
     if (!this.visible(u.side,t)) {
       // Pursue the last sighting, never a live reference to a hidden opponent.
       const project=crossesWater(ROSTER[u.type]) ? this.nav.onMap : this.nav.groundPoint;
@@ -949,6 +1002,11 @@ export class Battle {
       this.nav.constrain(u,z);
     }
   }
+  clearSite(s) {
+    Object.assign(s,{side:null,progress:0,claimant:null,built:false,remaining:0,contested:false,cooldown:0,
+      hp:0,max:0,hit:0,lastHurt:-Infinity});
+    s.generation++;
+  }
   buildTower(side,index) {
     if (this.winner!==null || !this.active(side) || !Number.isInteger(index)) return false;
     const s=this.towers[index];
@@ -967,44 +1025,38 @@ export class Battle {
         this.event("discover",s,{side});
         // A bot on a search route stops to claim what it actually found.
         const scout=this.units.find(u=>u.side===side && u.order?.explore && distance(u,s)<=9.5);
-        if (scout && s.side!==side) scout.order={x:s.x,z:s.z};
+        if (scout && s.side!==side) this.scoutSite(scout,s);
       }
       let first=null, both=false;
       // At most one side can advance. A single specialist speeds the whole
       // party, even if it arrives midway through the capture. No stacking.
-      let claimRate=1,dismantleRate=1;
+      let claimRate=1;
       for (const u of this.units) if (u.hp && !u.courtyard && distance(u,s)<TOWER.radius) {
         if (first===null) first=u.side;
         else if (first!==u.side) both=true;
         const spec=ROSTER[u.type];
         if (spec.claimRate) claimRate=spec.claimRate;
-        if (spec.dismantleRate) dismantleRate=spec.dismantleRate;
       }
       const owner=s.side;
-      s.contested=both || (owner!==null && first!==null && first!==owner);
-      let elapsed=dt;
+      s.hit=Math.max(0,s.hit-dt);
+      s.contested=both || (owner!==null && ((first!==null && first!==owner) || this.time-s.lastHurt<2.2));
       if (owner!==null) {
-        // Dismantling precedes capture. An unfinished tower offers no protection.
-        const sign=direction(owner);
+        // Presence interrupts income and construction, never possession.
+        // Damage persists if a raiding party withdraws before the breach.
+        s.progress=direction(owner);
+        if (!s.max) s.hp=s.max=s.built ? TOWER.hp : TOWER.wardHP;
         if (!s.contested) {
-          s.progress=sign;
           if (s.remaining>0) {
             s.remaining-=dt;
             if (s.remaining<=1e-8) {
               s.remaining=0;
               s.built=true;
+              s.hp+=TOWER.hp-s.max;
+              s.max=TOWER.hp;
               this.event("built",s,{side:owner});
             }
           }
-        } else if (!both) {
-          const duration=s.built ? TOWER.dismantle/dismantleRate : TOWER.capture/claimRate;
-          const remaining=Math.abs(s.progress)*duration-dt;
-          s.progress=sign*Math.max(0,remaining/duration);
-          if (remaining<=1e-8) {
-            Object.assign(s,{side:null,progress:0,built:false,remaining:0,contested:false,cooldown:0});
-            this.event("lost",s,{side:owner});
-            elapsed=Math.max(0,-remaining);
-          }
+          if (this.time-s.lastHurt>=TOWER.repairDelay) s.hp=Math.min(s.max,s.hp+TOWER.repair*dt);
         }
       }
       if (s.side===null) {
@@ -1015,10 +1067,11 @@ export class Battle {
         // may resume its own partial claim after the fight clears.
         if (s.claimant!==null && s.claimant!==side) s.progress=0;
         s.claimant=side;
-        const progress=Math.max(0,s.progress*sign)+elapsed*claimRate/TOWER.capture;
+        const progress=Math.max(0,s.progress*sign)+dt*claimRate/TOWER.capture;
         s.progress=progress*sign;
         if (progress>=1-1e-8) {
           s.side=side;
+          s.max=s.hp=TOWER.wardHP;
           s.claimant=null;
           s.progress=sign;
           this.event("capture",s,{side});
@@ -1107,6 +1160,10 @@ export class Battle {
     }
     plan.nextSpell=this.time+[4,1.8,.9][level];
   }
+  scoutSite(u,s) {
+    u.order={x:s.x,z:s.z};
+    if (this.siteOwner(s,u.side)!==null) u.order.target=s;
+  }
   raid(units,rivals,side=this.enemy,plan=this,foe=this.nearestRival(side)) {
     const own=this.keeps[side];
     const opening=plan.wave===0, hard=this.difficulty===2;
@@ -1143,7 +1200,7 @@ export class Battle {
       if (plan.patrol===plan.patrolRoute.length) return;
       const goal=plan.patrolRoute[plan.patrol++];
       scout.order={...goal,explore:true};
-    } else if (site) scout.order={x:site.x,z:site.z};
+    } else if (site) this.scoutSite(scout,site);
     else return;
     // A patrol comes out of the same army as the assault. Normal contests
     // a second route before its next wave, easing early pressure at the gate.

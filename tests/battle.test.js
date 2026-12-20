@@ -568,6 +568,8 @@ test("a threatened site blocks construction, pauses a paid project and cancels i
   advance(b,3);
   function contest() {
     const foe=b.spawn(1,"sword",1.4,s.z);
+    // This check exercises the building clock. Isolate damage until the breach.
+    foe.cooldown=owner.cooldown=30;
     b.command([foe],null,null,true);
     advance(b,1);
     assert.ok(s.contested);
@@ -590,6 +592,8 @@ test("a threatened site blocks construction, pauses a paid project and cancels i
   contest();
   b.hurt(owner,owner.hp);
   advance(b,3);
+  assert.equal(s.side,0);
+  b.hurt(s,s.hp);
   assert.equal(s.side,null);
   assert.equal(s.built,false);
   assert.equal(s.remaining,0);
@@ -744,7 +748,7 @@ test("unopposed bot pressure defeats a passive keep, faster at each difficulty",
 });
 
 test("all factions can scout both layouts, win a supported assault on Normal and finish the match",()=>{
-  const order=["sword","sword","pike","bow"];
+  const order=["sword","pike","bow","horse"],limit=5;
   for(const layout of [0,1]) for(const factions of [[0,1],[2,3]]) for(const side of [0,1]) {
     const b=new Battle(side,1,false,{layout,factions});
     const [river,woods]=clearings(b.map).filter((_,i)=>i%2===side);
@@ -752,7 +756,14 @@ test("all factions can scout both layouts, win a supported assault on Normal and
     let next=0, patrol;
     b.command(b.army(side),b.towers[2+side]);
     for (let sec=0; sec<360 && b.winner===null; sec++) {
-      while (b.recruit(side,order[next%order.length])) next++;
+      // Save for a weapon upgrade before sending a full wave. A lone scout
+      // can take neutral ground, but an occupied site takes real damage.
+      const opening=b.army(side);
+      if(opening.length>=limit && !b.research[side]) {
+        const upgrade=["weapon","armor","arrow","castle"].find(t=>!b.upgrades[side][t]);
+        if(upgrade)b.upgrade(side,upgrade);
+      }
+      while ((opening.length<limit || b.research[side] || b.upgrades[side].weapon) && b.recruit(side,order[next%order.length])) next++;
       // Wait until the opening squads assemble, then send reinforcements.
       const army=b.army(side), enemies=b.army(1-side).filter(u=>b.visible(side,u));
       if (sec===5) {
@@ -763,12 +774,15 @@ test("all factions can scout both layouts, win a supported assault on Normal and
       if (sec===12 && !b.towers.some(s=>s.hidden && b.knownSite(s,side))) {
         b.command([patrol],woods);
       }
-      if (sec>=24 && sec%8===0) {
-        const scout=army.find(u=>u.type==="sword" && !u.target && !u.order);
+      if (sec===7) b.command([army[0]],b.towers[side]);
+      if (sec>=20 && sec%6===0) {
+        const scout=army.find(u=>!u.target && !u.order && !ROSTER[u.type].shot);
         const site=scout && b.towers.filter(s=>b.knownSite(s,side) && b.siteOwner(s,side)!==side)
           .sort((a,b)=>distance(scout,a)-distance(scout,b))[0];
-        if (scout && site && army.length>3) b.command([scout],site);
-        b.command(army.filter(u=>!site || u!==scout),null,b.keeps[1-side]);
+        if (scout && site && army.length>=3) b.command([scout],null,site);
+        const wave=army.filter(u=>(!site || u!==scout) && u.order?.target?.type!=="site");
+        if(wave.length>=limit || wave.some(u=>u.order?.target?.type==="keep"))
+          b.command(wave,null,b.keeps[1-side]);
       }
       b.learn(side,[signature,"meteor","ward","siege"][b.powers[side].length]);
       if (enemies.length>=2) {
@@ -1273,7 +1287,7 @@ test("an enemy leaving sight during movement is dropped before the next frame",(
   assert.deepEqual(hunter.order,{x:6,z:0});
 });
 
-test("a built tower takes five seconds to dismantle, then three more to claim its site",()=>{
+test("a built tower resists an unsupported rush and must fall before the claim timer starts",()=>{
   const b=field(),tower=b.towers[1],spot={x:12,z:tower.z};
   assert.equal(b.visible(0,spot),false);
   const squad=b.spawn(0,"pike",0,tower.z);
@@ -1294,6 +1308,9 @@ test("a built tower takes five seconds to dismantle, then three more to claim it
   assert.ok(tower.built);
   assert.ok(b.visible(0,spot));
   b.step(dt);
+  assert.ok(tower.hp>0 && tower.hp<tower.max);
+  assert.ok(raider.hp<raider.max);
+  b.hurt(tower,tower.hp);
   assert.equal(tower.side,null);
   assert.equal(tower.built,false);
   assert.equal(tower.remaining,0);

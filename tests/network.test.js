@@ -472,7 +472,10 @@ test("both players see tower construction, contest, projectiles and loss without
     update();
     assert.equal(clients[side].shots.length,0,"a retreating target's position is never disclosed");
     foe.x=site.x;foe.z=site.z;
-    b.capture(TOWER.dismantle);
+    b.capture(TOWER.capture*2);
+    update();
+    assert.ok(clients.every(c=>c.towers[index].hp===TOWER.hp));
+    b.hurt(site,site.hp,true,false,other);
     update();
     for (const c of clients) {
       assert.equal(c.towers[index].side,null);

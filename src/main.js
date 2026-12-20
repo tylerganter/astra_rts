@@ -256,6 +256,7 @@ class Game {
   }
   activeTarget(hit) {
     const b=this.b;
+    if(hit.type==="site") return b.towers.includes(hit) && b.siteVisible(b.player,hit) && hit.side!==b.player;
     const active=b.units.includes(hit) || b.keeps.includes(hit) || b.jellies.includes(hit);
     return !!hit.hp && active && b.visible(b.player,hit);
   }
@@ -269,8 +270,12 @@ class Game {
       const {dx,dz}=this.b.map.starts[hit.side];
       return {kind:"regroup",point:{x:hit.x+dx*courtyard,z:hit.z+dz*courtyard}};
     }
-    if(site) return {kind:site.side===this.b.player?"move":site.built?"dismantle":"capture",
-      point:{x:site.x,z:site.z}};
+    if(site) {
+      const owner=this.b.siteOwner(site);
+      const hostile=owner!==null && owner!==this.b.player;
+      return {kind:hostile?"dismantle":owner===null?"capture":"move",point:{x:site.x,z:site.z},
+        target:hostile?site:null};
+    }
     const p=this.w.at(x,y);
     const project=[...this.selected].every(u=>crossesWater(ROSTER[u.type]))?this.b.nav.onMap:this.b.nav.groundPoint;
     return {kind:"move",point:project(p.x,p.z)};
@@ -357,10 +362,13 @@ class Game {
       return;
     }
     if(site && !this.selected.size) {
-      if(site.built) this.notify(t("Hold the bridge alone for "+TOWER.dismantle+"s to tear down the tower.","Presidia il ponte senza nemici per "+TOWER.dismantle+"s per demolire la torre."));
-      else {
+      if(b.siteOwner(site)!==null) {
+        const hp=site.hp>0 && b.siteInSight(b.player,site)?Math.ceil(site.hp)+t(" HP · "," PV · "):"";
+        this.notify(hp+t("Send troops to break the defenses, then hold the ring.",
+          "Invia le truppe ad abbattere le difese, poi presidia il cerchio."),3400);
+      } else {
         const siteName=site.grove?t("grove","bosco"):t("flag","vessillo");
-        const duration=TOWER.capture*(b.siteOwner(site)===null?1:2);
+        const duration=TOWER.capture;
         this.notify(t("Hold the "+siteName+" alone for "+duration+"s to earn +"+SITE_INCOME+" gold/s.",
           "Presidia il "+siteName+" senza nemici per "+duration+"s per ottenere +"+SITE_INCOME+" oro/s."));
       }

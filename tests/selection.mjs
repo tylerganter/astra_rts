@@ -173,7 +173,7 @@ async function check(p,input,faction,width,touch) {
   await shot("tower");
   await press("#closeSite");
   await field(points.hostile);
-  assert.deepEqual((await state()).orders.bow,[0,points.site],"Enemy tower issues a capture order");
+  assert.equal((await state()).orders.bow,await p.evaluate(()=>game.b.towers[1].id),"Enemy tower issues an attack and claim order");
   await field(points.enemyKeep);
   assert.equal((await state()).orders.bow,points.keepId,"Scouted rival castle issues a siege order");
   await castle("wall");

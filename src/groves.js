@@ -1,5 +1,6 @@
 import {SEAT_COLORS} from "./team-colors.js";
 import {Ink, arc, cream, ink, mint, pop} from "./ink.js";
+import {ward} from "./outposts.js";
 import {modelPicker} from "./keep-picking.js";
 import {groveAnchor, FRUIT_HEIGHT} from "./sites.js";
 
@@ -64,9 +65,9 @@ export function grove(scene,point,shade,players=2) {
   const tints=players>2?SEAT_COLORS.slice(0,players):[mint,pop];
   const neutral=players>2?leaves(root,"#d8e1e8","#6c7995"):leaves(root,"#b99ee0","#775ca9");
   const crowns=[neutral,...tints.map((color,i)=>leaves(root,color,shades[i]))];
-  const fruit=sunfruit(root);
+  const fruit=sunfruit(root),protect=ward(root,tints,true);
   fruit.rotation.x=-.79;
-  const animate=(time,site,portrait,known)=>{
+  const animate=(time,site,portrait,known,inSight=true)=>{
     root.visible=known;
     if(!known) return;
     // A rematch can use the other clearing without rebuilding the woods.
@@ -75,9 +76,11 @@ export function grove(scene,point,shade,players=2) {
     root.rotation.y=portrait?-Math.PI/2:0;
     const owner=site.side===null?0:site.side+1;
     crowns.forEach((c,i)=>c.visible=i===owner);
+    const hit=protect(site,inSight);
+    crowns[owner].rotation.z=.086*hit;
     const beat=owner && !site.contested && !still.matches?Math.sin(2*time+site.z):0;
     // Lift the coin clear of the curved leaves along the view axis.
-    fruit.position.set(0,FRUIT_HEIGHT+.57+.1*beat,.49);
+    fruit.position.set(0,FRUIT_HEIGHT+.57+.1*beat-.22*hit,.49);
     fruit.rotation.y=.15*beat;
   };
   const contains=modelPicker(root);

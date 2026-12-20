@@ -431,7 +431,8 @@ export class Overlay {
     return this.siteControl(x,y) || b.towers[this.w.pickPost(x,y,touch)] || this.nearSite(b,x,y,touch);
   }
   siteControl(x,y) {
-    return this.siteMarks.find(m=>Math.hypot(x-m.x,y-m.y)<=m.r+1)?.site;
+    return this.siteMarks.find(m=>Math.hypot(x-m.x,y-m.y)<=m.r+1)?.site ??
+      this.siteBars.find(m=>Math.abs(x-m.x)<=m.w*.5 && Math.abs(y-m.y)<=m.h*.5+1)?.site;
   }
   nearSite(b,x,y,touch) {
     // Allow a little imprecision on small screens. The middle of the deck
@@ -518,9 +519,9 @@ export class Overlay {
     this.updateHover(selected,time);
     const u=this.hovered;
     if(!u) return;
-    const c=this.c,w=this.w,side=u.type?u.side:b.siteOwner(u),own=side===b.player;
+    const c=this.c,w=this.w,side=u.type==="site"?b.siteOwner(u):u.side,own=side===b.player;
     const color=own?"#fff780":side===null?gold:b.map.players>2?team[side]:"#ffb7a4";
-    if(u.type) {
+    if(u.type!=="site") {
       const m=this.markers.find(m=>m.u===u);
       if(!m) return;
       const keep=u.type==="keep";
@@ -537,10 +538,13 @@ export class Overlay {
       u.type==="keep" ? own?t("Upgrades","Potenziamenti"):
       selected.size?t("Attack","Attacca"):t("Castle health","Salute del castello"):
       !b.siteVisible(b.player,u)?t("Scout grove","Esplora il bosco"):
+      !own && side!==null ? (selected.size?t("Attack, then claim","Attacca e conquista"):
+        u.built?t("Enemy tower","Torre nemica"):t("Enemy guard","Presidio nemico"))+
+        (u.hp>0 && b.siteInSight(b.player,u)?" · "+Math.ceil(u.hp)+t(" HP"," PV"):""):
       u.grove ? !own && selected.size?t("Capture grove · +","Conquista il bosco · +")+SITE_INCOME+t(" gold/s"," oro/s"):groveName(u):
       own ? u.built?t("Tower range","Gittata della torre"):u.remaining?t("Construction","Costruzione"):
         u.contested?t("Contested","Contesa"):t("Build tower","Costruisci torre"):
-      !selected.size?t("Bridge info","Info sul ponte"):u.built?t("Dismantle","Demolisci"):t("Capture","Conquista");
+      !selected.size?t("Bridge info","Info sul ponte"):t("Capture","Conquista");
     actionLabel(c,w,x,y<64?y+38:y-32,label,color);
   }
   orders(b,selected,time) {
@@ -630,6 +634,7 @@ export class Overlay {
     const team=teamColors(b.map);
     const w=this.w,c=this.c;
     this.siteMarks=[];
+    this.siteBars=[];
     this.postMarks=[];
     for(const site of b.towers) {
       if(!b.knownSite(site)) continue;
@@ -655,6 +660,22 @@ export class Overlay {
         continue;
       }
       const {side,progress,remaining,contested,built}=site;
+      // Show a damaged guard even between attacks. Idle friendly sites
+      // need no extra tag until the player inspects them.
+      if(side!==null && site.hp>0 && b.siteInSight(b.player,site) &&
+        (site.hp<site.max || contested || side!==b.player || this.rangeSite===site || this.hovered===site)) {
+        const width=clamp(w.ppu*(built?2.55:1.82),built?40:30,built?77:50);
+        const ht=clamp(w.ppu*.18,3,6);
+        let [bx,by]=pin||[fx,fy];
+        const lift=built?Math.max(2*r,1.9*w.ppu*w.cosine+r):r+8;
+        bx=clamp(bx,width/2+6,w.width-width/2-6);
+        by-=lift+ht;
+        if(by<6 || this.controls.some(h=>bx+width/2>h.left && bx-width/2<h.right && by+ht>h.top && by<h.bottom))
+          by=(pin?.[1]??fy)+r+6;
+        bar(c,bx,by,width,ht,site,false,team);
+        this.siteBars.push({x:bx,y:by+ht*.5,w:width,h:ht,site});
+        this.postMarks.push({x:bx,y:by,r:width*.42});
+      }
       const turning=Math.abs(progress)>0 && Math.abs(progress)<1;
       if(turning || contested) {
         const extent=w.ppu*TOWER.radius;
@@ -667,7 +688,7 @@ export class Overlay {
         // Only a local champion can light the fast-capture ring. Neither
         // the badge nor the effect discloses a raider under the shroud.
         if(turning && side!==b.player && !aim && b.units.some(u=>u.side===b.player &&
-          (built?ROSTER[u.type].dismantleRate:ROSTER[u.type].claimRate) &&
+          ROSTER[u.type].claimRate &&
           !u.courtyard && distance(u,site)<TOWER.radius) &&
           !b.units.some(u=>u.side!==b.player && !u.courtyard && distance(u,site)<TOWER.radius)) {
           const edge=extent+4, phase=TAU*Math.abs(progress)-Math.PI/2;
@@ -771,10 +792,12 @@ export class Overlay {
   }
   preview(g,b) {
     const c=this.c,w=this.w,{origin,point,target}=g;
-    const lost=target && (!target.hp || !b.visible(b.player,target));
+    const lost=target && (target.type==="site"
+      ? !b.siteVisible(b.player,target) || target.side===b.player
+      : !target.hp || !b.visible(b.player,target));
     const kind=lost || !origin.hp?"cancel":g.kind;
     const label=kind==="cancel"?t("Cancel","Annulla"):kind==="move"?t("Move","Sposta"):
-      kind==="regroup"?t("Regroup","Rientra"):kind==="dismantle"?t("Dismantle","Demolisci"):
+      kind==="regroup"?t("Regroup","Rientra"):kind==="dismantle"?t("Attack, then claim","Attacca e conquista"):
       kind==="capture"?t("Capture","Conquista"):t("Attack","Attacca");
     const color=kind==="attack"||kind==="dismantle"?"#ff887a":kind==="cancel"?"#dec0fb":kind==="capture"?gold:"#fff98c";
     c.save();

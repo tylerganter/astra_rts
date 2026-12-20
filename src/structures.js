@@ -90,7 +90,7 @@ export function crossings(scene,map,shade) {
         // A grove out of sight stays marked, without its owner's colour,
         // production pulse or progress. An undiscovered one has no model.
         const visible=battle.siteVisible(battle.player,site);
-        tower.animate(time,visible?site:{side:null,x:site.x,z:site.z},portrait,battle.knownSite(site));
+        tower.animate(time,visible?site:{side:null,x:site.x,z:site.z},portrait,battle.knownSite(site),battle.siteInSight(battle.player,site));
       });
     },
     pickPost:(world,x,y,touch)=>towers.findIndex(tower=>tower.pick(world,x,y,touch))

@@ -45,6 +45,8 @@ test("groves start neutral, block income under attack and change hands in two st
     assert.equal(b.income(side),BASE_INCOME);
     b.hurt(guard,guard.max);
     advance(b,TOWER.capture);
+    assert.equal(land.side,side,"unarmed presence cannot break the guard");
+    b.hurt(land,land.hp,true,false,other);
     assert.equal(land.side,null);
     advance(b,TOWER.capture);
     assert.equal(land.side,other);

@@ -231,12 +231,12 @@ async function check(page,session,width) {
 
   p=await setup("a");
   assert.equal(await pick(p.grove),"site");
-  await down(p.aBadge);await move(p.grove);await preview("capture");
+  await down(p.aBadge);await move(p.grove);await preview("dismantle");
   await up();await verify("a","a");
   assert.ok(await page.evaluate(()=>{
     const {x,z,target}=units.a.order,site=game.b.towers[3];
-    return !target && x===site.x && z===site.z;
-  }),"Drag onto an enemy grove should snap to its clearing");
+    return target===site && x===site.x && z===site.z;
+  }),"Drag onto an enemy grove should attack its guard, then claim the clearing");
 
   p=await setup("ac");
   await down(p.a);await move(p.bBadge);await preview("move");

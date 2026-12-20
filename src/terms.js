@@ -13,7 +13,7 @@ const units={
   spore:["Sporino","Lancia spore esplosive sulle formazioni compatte. Tieni lontana la cavalleria."],
   jelly:["Medusa campana","Scarica un fulmine su due nemici e li rallenta. Perfetta per inseguire le truppe in fuga."],
   leviathan:["Leviatano","Nuota veloce nei fiumi. Le onde rallentano i gruppi e fermano le cariche. A terra è vulnerabile in mischia."],
-  smith:["Titano della rupe","Sfonda le porte, abbatte le torri in metà tempo e stordisce gruppi di nemici. Teme chi vola."],
+  smith:["Titano della rupe","Sfonda le porte, infligge danni doppi alle difese dei siti e stordisce gruppi di nemici. Teme chi vola."],
   phoenix:["Uccello del sole","Veloce e fragile. Incendia gruppi di nemici da vicino. Evita picchieri e arcieri."],
   moth:["Falena lunare","Conquista i siti indifesi in metà tempo. Sorvola i fiumi e rallenta chi la insegue."]
 };

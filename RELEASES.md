@@ -1,6 +1,13 @@
 # Bloom vs Gloam releases
 
+## V4.2.0 · Breach and capture
+
+Enemy sites need a siege before a claim. Capture a neutral flag or grove to get a small garrison. A paid watchtower adds a ballista, a larger health pool and vision. The ramparts crumble under attack and repair between fights. Castles start with 1,675 HP. Protocol 14 adds targeted site attacks and hides garrison health outside your sight.
+
 ## V4.1.0 · Field portraits
+
+Game commit `e85ddf4adf7fa49d4e8420571b567cc6c24df08e` and blog commit `1b176eda2d8a804bc202382d944918222ed3b5d1` are the rollback point for occupation-based captures.
+
 
 Gloam’s first four cards and Dune’s whole roster have new illustrated portraits. All 24 unit models have new features based on the recruitment art. The battlefield can draw at up to 3× on dense screens. Armies outside the view still fight without spending time on invisible character poses. Round health bars no longer intercept taps on the soldier next to them.
 

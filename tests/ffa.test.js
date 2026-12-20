@@ -152,7 +152,9 @@ test("a third army must restart a partial claim even when both progress signs ma
   b.capture(TOWER.build);
   assert.equal(s.built,true);
   visit(3);
-  b.capture(TOWER.dismantle);
+  b.capture(TOWER.capture*2);
+  assert.equal(s.side,2);
+  b.hurt(s,TOWER.hp,true,false,3);
   assert.equal(s.built,false);
   assert.equal(s.side,null);
   b.capture(TOWER.capture);

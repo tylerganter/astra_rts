@@ -81,11 +81,12 @@ export class SitePanel {
       this.defend.dataset.tip=hint;
       put(this.defend.querySelector("span"),label);
     }
+    const health=site.hp>0?Math.ceil(site.hp)+"/"+site.max+t(" HP"," PV"):"";
     if(site.grove) {
       this.button.hidden=this.button.disabled=true;
       put($("siteName"),groveName(site));
       put($("siteEffect"),site.contested?t("Drive out the raiders!","Respingi gli assalitori!"):
-        t("Keep enemies outside the ring.","Tieni i nemici fuori dal cerchio."));
+        health);
       return;
     }
     const need=Math.max(0,TOWER.cost-Math.floor(b.gold[b.player]));
@@ -103,6 +104,6 @@ export class SitePanel {
     put($("siteEffect"),site.contested ?
       (site.remaining?t("Contested · Build paused","Sotto attacco · Lavori fermi"):t("Drive away the attackers!","Respingi gli assalitori!")):
       need && !this.button.hidden ? goldNeeded(need):
-        t("Extra sight and ranged fire","Più visuale e tiro a distanza")+(this.button.hidden?"":" · "+TOWER.build+"s"));
+        site.built?health+" · "+rate(site):t("Sight and fire","Vista e tiro")+" · "+TOWER.build+"s");
   }
 }

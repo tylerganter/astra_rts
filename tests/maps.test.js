@@ -107,6 +107,10 @@ for(const map of boards) {
       assert.equal(b.income(side),BASE_INCOME);
       assert.ok(b.knownSite(grove,rival));
       b.capture(TOWER.capture*2);
+      assert.equal(grove.side,side,"occupying the clearing is not enough");
+      b.hurt(grove,grove.hp,true,false,rival);
+      assert.equal(grove.side,null);
+      b.capture(TOWER.capture);
       assert.equal(grove.side,rival);
       assert.ok(b.knownSite(grove,side));
       assert.ok(!b.siteVisible(side,grove));

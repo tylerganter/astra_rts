@@ -1,5 +1,11 @@
 # Battle balance and controls
 
+## V4.2
+
+The 100 HP guard resists a lone early raider for several attacks. A watchtower has 320 HP and can defeat a lone sword squad. Archers have 8.8 range against its 7.5, but their attacks and other ranged shots deal 85% damage to site defenses. The Mesa Titan deals double. Income and construction stop when enemies enter or attack. Site health is local intelligence. Damage taken during construction carries forward. Repairs restore 5 HP/s after nine quiet seconds.
+
+The starting keep gained 125 HP (1,550 → 1,675). In the stock trials all 264 duels and 192 free-for-alls concluded. In order of Bloom, Gloam, Tide and Dune, duel wins were 70 / 68 / 51 / 75 and free-for-all wins were 44 / 49 / 33 / 66. All 960 additional matches with different openings and mirror factions ended. Tide still needs attention on the largest maps.
+
 ## V4.1
 
 Bloom's sage costs 120 gold. Dune's wounded melee damage bonus fell from 30% to 25%. Tide now includes the amphibious Leviathan when picking a scout. These tests rotate positions and hidden layouts on Normal and Hard, with the same 30 Hz simulation, prices and shroud as the game. They measure the decisions of these bots. Human play can differ substantially.

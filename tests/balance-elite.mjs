@@ -10,7 +10,7 @@ import {resolve,dirname} from "node:path";
 import {pathToFileURL} from "node:url";
 
 const source=pathToFileURL(resolve(process.argv[2]||"src/battle.js"));
-const {Battle,ROSTER,TYPES,REALMS,POWER_TIERS,rosterFor,direction,distance}=await import(source);
+const {Battle,ROSTER,TOWER,TYPES,REALMS,POWER_TIERS,rosterFor,direction,distance}=await import(source);
 const {MAPS:allMaps}=await import(new URL("./maps.js",source));
 const MAPS=allMaps.filter(m=>m.players===2);
 const tune=JSON.parse(process.env.TUNE||"{}");
@@ -50,11 +50,13 @@ function fortify(b,side,tier) {
 function capture({type,f},built) {
   const b=testBattle(fen,0,f,0),flag=b.towers[0];
   b.units=[];
-  if(built) Object.assign(flag,{side:1,progress:-1,built});
+  if(built) Object.assign(flag,{side:1,progress:-1,built,hp:TOWER.hp,max:TOWER.hp});
   const u=b.spawn(0,type,flag.x,flag.z);
-  b.command([u],null,null,true);
-  for(let i=0;i<hz*12 && (built?flag.built:flag.side!==0);i++) tick(b);
-  assert.ok(built?!flag.built:flag.side===0,`${type} failed to take a site`);
+  b.command([u],null,built?flag:null,!built);
+  for(let i=0;i<hz*45 && u.hp>0 && (built?flag.built:flag.side!==0);i++) tick(b);
+  // A solo raider can now lose to a functioning tower.
+  if(built && flag.built) return u.hp>0 ? "45s+" : "repelled";
+  if(!built) assert.equal(flag.side,0,`${type} failed to take a site`);
   return round(b.time);
 }
 
