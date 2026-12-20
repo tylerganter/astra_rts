@@ -1,4 +1,5 @@
 import test from "node:test";
+import {clearings} from "../src/maps.js";
 import assert from "node:assert/strict";
 import {
   Battle, DRAW, POWER_TIERS, TYPES, ROSTER, MAX_SQUADS, MAGIC, KEEP_X, EDGE, LANES, distance, groundPoint,
@@ -742,34 +743,44 @@ test("unopposed bot pressure defeats a passive keep, faster at each difficulty",
   }
 });
 
-test("both realms can win a normal game with a supported assault, and victory is final",()=>{
-  for (const side of [0,1]) {
-    const b=new Battle(side), order=["sword","sword","pike","bow"];
-    let next=0;
+test("all factions can scout both layouts, win a supported assault on Normal and finish the match",()=>{
+  const order=["sword","sword","pike","bow"];
+  for(const layout of [0,1]) for(const factions of [[0,1],[2,3]]) for(const side of [0,1]) {
+    const b=new Battle(side,1,false,{layout,factions});
+    const [river,woods]=clearings(b.map).filter((_,i)=>i%2===side);
+    const signature=b.choices(side)[0][0];
+    let next=0, patrol;
     b.command(b.army(side),b.towers[2+side]);
     for (let sec=0; sec<360 && b.winner===null; sec++) {
       while (b.recruit(side,order[next%order.length])) next++;
       // Wait until the opening squads assemble, then send reinforcements.
       const army=b.army(side), enemies=b.army(1-side).filter(u=>b.visible(side,u));
       if (sec===5) {
-        b.command([army[1]],{x:side?11:-11,z:side?-12:12});
+        patrol=army[1];
+        b.command([patrol],river);
+      }
+      // Both amber rings are public. Check the second when the first was empty.
+      if (sec===12 && !b.towers.some(s=>s.hidden && b.knownSite(s,side))) {
+        b.command([patrol],woods);
       }
       if (sec>=24 && sec%8===0) {
         const scout=army.find(u=>u.type==="sword" && !u.target && !u.order);
-        const site=b.towers.find(s=>b.knownSite(s,side) && b.siteOwner(s,side)!==side);
+        const site=scout && b.towers.filter(s=>b.knownSite(s,side) && b.siteOwner(s,side)!==side)
+          .sort((a,b)=>distance(scout,a)-distance(scout,b))[0];
         if (scout && site && army.length>3) b.command([scout],site);
         b.command(army.filter(u=>!site || u!==scout),null,b.keeps[1-side]);
       }
-      b.learn(side,[side?"mirage":"heal","meteor","ward","siege"][b.powers[side].length]);
+      b.learn(side,[signature,"meteor","ward","siege"][b.powers[side].length]);
       if (enemies.length>=2) {
         b.cast("meteor",enemies[0]);
-        b.cast("mirage",enemies[0]);
+        if(signature!=="heal") b.cast(signature,signature==="mirage"?enemies[0]:army[0],side);
       }
       const wounded=army.find(t=>t.max-t.hp>75);
-      if (wounded) b.cast("heal",wounded);
+      if (wounded && signature==="heal") b.cast("heal",wounded);
       advance(b,1);
     }
-    assert.equal(b.winner,side);
+    assert.ok(b.towers.some(s=>s.hidden && s.discovered[side]));
+    assert.equal(b.winner,side,"faction "+factions[side]+" layout "+layout);
     assert.equal(b.keeps[1-side].hp,0);
     const end=b.time;
     assert.equal(b.recruit(side,"sword"),null);

@@ -558,6 +558,12 @@ export class Overlay {
         c.restore();
       }
       if(site.grove) {
+        if(site===this.groveHint && !aim && !turning && side===null) {
+          const wave=w.reduceMotion.matches ? .4 : .5+.5*Math.cos(b.time*4);
+          const glow=clamp(1.48*w.ppu,15,40)+4*wave;
+          circle(c,fx,fy,glow,null,ink,4);
+          circle(c,fx,fy,glow,null,gold,2);
+        }
         // The fruit itself is the control. Only pin a foreground coin if
         // a garrison could hide it, or the grove has stopped paying out.
         if(pin || contested || b.units.some(u=>distance(u,site)<TOWER.radius && b.visible(b.player,u))) {
@@ -740,8 +746,9 @@ export class Overlay {
         c.lineWidth=2;c.strokeStyle=hi[e.side];c.globalAlpha=(1-f)*.82;c.stroke();
       } else if(e.kind==="upgrade") {
         this.equipment(b,e,f);
-      } else if(e.kind==="float" || e.kind==="trample" || e.kind==="impale") {
-        const label=e.text || (e.kind==="impale"?t("Impaled!","Infilzati!"):t("Trampled!","Travolti!"));
+      } else if(e.kind==="float" || e.kind==="trample" || e.kind==="impale" || e.kind==="hammer") {
+        const label=e.kind==="hammer"?t("Stunned!","Storditi!"):
+          e.text || (e.kind==="impale"?t("Impaled!","Infilzati!"):t("Trampled!","Travolti!"));
         text(c,label,x,y-w.ppu*(2.5+f*2.9),e.color||"#ffe488",this.compact?12:16);
       } else if(e.kind==="order") {
         c.beginPath();c.ellipse(x,y+w.ppu*.58,w.ppu*(.65+f),w.ppu*(.42+f*.68),0,0,TAU);
@@ -766,7 +773,7 @@ export class Overlay {
   }
   push(e,start) {
     if(["bow","capture","lost","incoming"].includes(e.kind)) return;
-    const duration=({discover:1.16,meteor:.88,upgrade:1.37,pulse:.74,heal:1.14,trample:1.05,impale:1.05,float:1.02,order:.78,spawn:.65,fall:.43})[e.kind]||.26;
+    const duration=({discover:1.16,meteor:.88,upgrade:1.37,pulse:.74,heal:1.14,trample:1.05,impale:1.05,hammer:.8,float:1.02,order:.78,spawn:.65,fall:.43})[e.kind]||.26;
     this.fx.push({...e,start,duration});
   }
 }

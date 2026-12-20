@@ -13,7 +13,7 @@ const cues=[
   [5.14,"bow"],[5.42,"clash","clash"],[6.51,"clash"],[6.77,"bow"],[7.24,"trample","clash"],
   [7.91,"fall"],[8.22,"heal"],[8.43,"bow"],[8.66,"clash"],[9.28,"spawn"],
   [9.61,"select"],[9.91,"order","clash"],[10.17,"bow"],[10.71,"incoming"],
-  [11.53,"meteor","fall","clash","bow"],[12.22,"impale"],[12.84,"clash"],
+  [11.53,"meteor","fall","clash","bow"],[12.22,"impale"],[12.84,"hammer","clash"],
   [13.37,"bow"],[14.12,"capture"],[14.44,"order"],[15.18,"bow","clash"],
   [15.62,"alarm"],[16.39,"trample","fall"],[16.85,"bow"],[17.01,"clash"],
   [17.71,"spawn"],[18.03,"select"],[18.15,"order"],[18.68,"bow","clash"],

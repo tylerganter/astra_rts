@@ -2,9 +2,24 @@
 
 [Play the published game](https://tylerganter.com/blog/assets/bloom-vs-gloam.html) · [Read the post and see the original](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/)
 
-A Three.js skirmish between Bloom and Gloam. Destroy the other castle to win. Solo play starts with your first order or recruitment. Change sides or choose Easy, Normal or Hard under Settings → New battle.
+An original Three.js strategy game set at a forest rave. Destroy the rival castle to win. Choose **Map & faction** before your first order or open **Settings → New battle** to change the battlefield, factions and difficulty. Recruiting or issuing an order starts the clock. The host picks the map for a QR duel and each player picks a faction. Mirror matches are allowed.
 
-[Play V1](https://tylerganter.com/blog/assets/bloom-vs-gloam-v1.html) · [Version history and rollback](RELEASES.md). The early experiments under `design/` use the V1 engine.
+[Play V2](https://tylerganter.com/blog/assets/bloom-vs-gloam-v2.html) · [Play V1](https://tylerganter.com/blog/assets/bloom-vs-gloam-v1.html) · [Version history and rollback](RELEASES.md). The early experiments under `design/` use the V1 engine.
+
+## Armies and maps
+
+Every army fields swordsmen, pikemen, cavalry and archers. Each also has two exclusive units, four signature powers and a faction trait. Team colors identify ownership even when both players pick the same faction.
+
+| Faction | Advantage | Specialist | Flying unit |
+| --- | --- | --- | --- |
+| Bloom | Recover 4 HP per second in the field after five seconds without damage | Toad sage heals nearby allies | Sun dragon deals splash damage |
+| Gloam | See two tiles farther and reveal hidden groves at greater range | Sporelings hit clusters | Moon moth slows prey |
+| Tide | Ground squads move 12% faster | Bell jelly chains lightning between two enemies | Leviathan breaks charges with slowing waves |
+| Cinder | Melee squads hit 20% harder below half health and deal 10% more damage to castles | Ashen smiths stun ground forces and smash gates | Phoenix leaves a lingering burn |
+
+**Prism Crossing** offers a direct rainbow bridge and two outer crossings. **Split Falls** forces a choice between the two flanks. **Moonlit Isle** has two staggered rivers and four bridges. Its moon dial records each discovery.
+
+All six sites start neutral. Two bridge flags and two groves are visible. Search rings of amber mushrooms for two more groves. A scout or Lantern Sight reveals a clearing. After the scout leaves, the map remembers the location and hides changes in ownership until you return. The two single-river maps rotate the mirrored pair on rematches. The island's groves stay at opposite ends of the island.
 
 ## Play
 
@@ -12,10 +27,10 @@ A Three.js skirmish between Bloom and Gloam. Destroy the other castle to win. So
 - Switch directly to another squad. Tap your castle, flag or watchtower to open its controls without changing the selected squads or their orders. To regroup, right-click your castle or drag a selected squad onto it. Do the same on a friendly post to send reinforcements there.
 - On a phone, drag a selected soldier or badge to preview a move, attack or capture. Release to give the order, or slide back to cancel. Drag open ground to pan when zoomed in.
 - Use the portraits to train squads. Hover or press and hold to inspect a unit. Tap the squad count to set a rally point or refund a recruit before it deploys.
-- Swords counter pikes, pikes stop cavalry and cavalry trample swords. Protect archers behind the line. Bloom adds a healing toad and a Sun dragon. Gloam adds a Sporeling and a Moon moth.
-- Your castle makes 6 gold per second. Each player starts with one of the two gold groves. Every uncontested grove or bridge flag adds 2 gold per second. Send a squad to hold a site alone for three seconds to claim it. Raids interrupt income immediately.
+- Swords counter pikes, pikes stop cavalry and cavalry trample swords. Protect archers behind the line. They always have 158 HP, even at maximum armor. Arrow research still improves their attacks.
+- Your castle makes 6 gold per second. Each side starts with 180 gold and one sword squad. Every uncontested grove or bridge flag adds 2 gold per second. Send a squad to hold a site alone for three seconds to claim it. Raids interrupt income immediately.
 - Tap the gold counter for an income breakdown. If a raid interrupts income, the rate turns orange. Select troops, tap the threatened grove, flag or tower, then choose **Defend here** (the shield on narrow screens). Tap a captured bridge flag to build a watchtower. It takes five seconds of enemy occupation to dismantle it before capture can begin.
-- Upgrades take time and share one research slot. The training queue keeps running separately. The first castle expansion unlocks your flying beast, and both levels improve sight, health and defensive fire. Troops change equipment as soon as research finishes.
+- Upgrades take time and share one research slot. The training queue keeps running separately. The first castle upgrade unlocks your flying beast, and both levels improve sight, health and defensive fire. Troops change equipment as soon as research finishes.
 - The gear opens Settings. Choose English or Italiano, change sound and music, read the field guide or open a QR invite. Tyler’s blog opens in a new tab. Solo battles pause in menus. A friend duel continues while you use a menu. Music is opt-in and the browser saves your preferences when storage is available.
 - The enemy castle and its defenders disappear beyond your sight. Swordsmen can scout the other bank. The attack command can still send squads toward the castle through the fog.
 - Idle squads under fire pursue nearby shooters, try to dismantle hostile towers and evade fliers they can't hit. Hold keeps a squad on its spot. Archers need to enter castle bolt range to attack the walls.
@@ -59,8 +74,13 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | Command | Coverage |
 | --- | --- |
 | `npm run fulltest` | Solo controls, touch play, win and restart |
+| `npm run test:picker` | Touch setup, mirror matches, bilingual mobile and embedded layouts |
+| `npm run test:maps` | Crossings, discovery, hidden groves, rematches and island dial |
+| `npm run test:tip` | One-time grove hint, tapping a marked site and earning income |
+| `npm run balance:v3` | Compare faction pairs across all maps and layouts |
+| `WAVES=1 npm run balance:units` | Formation counters, equipment, specialist and training comparisons |
 | `npm run test:touch` | Touch selection, target movement, death, drag, pinch and pan |
-| `npm run test:selection` | Switch squads, inspect structures, regroup, capture and attack with both factions on desktop and mobile |
+| `npm run test:selection` | Switch squads, inspect structures, regroup, capture and attack with all four factions on desktop and mobile |
 | `npm run test:sites` | Switch between bridge flags and home without obscuring targets on phone and blog layouts |
 | `npm run test:picking` | Compare castle hit areas to the rendered shapes at different upgrade levels and zoom settings |
 | `npm run test:crowd` | Both armies at full strength, tap accuracy, markers and tower controls |
@@ -68,7 +88,7 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:powers` | Bilingual powers, effects, draw, results and rematch |
 | `npm run test:power-layout` | Power book, cooldowns and controls across screen sizes |
 | `npm run balance:territory` | Compare map control, raids, armor investment and combat progression against Hard |
-| `npm run test:upgrade` | Capture, construction, paid research, both factions and flying beasts |
+| `npm run test:upgrade` | Capture, construction, paid research, all four factions and their flying beasts |
 | `npm run test:reinforcements` | Rally orders, targeted refunds, troop timers and reset |
 | `npm run test:settings` | Language switching, audio controls, QR navigation, preferences, Luce and denied storage |
 | `npm run test:visibility` | Shrouded castles and scouting, including zoom, minimap and mobile |

@@ -178,6 +178,22 @@ test("V3 validates map, faction, site and faction-specific units before applying
   }
 });
 
+test("both duel seats receive hammer stuns in sight without sharing translated text",()=>{
+  const b=new Battle(0,1,true,{factions:[3,0]});
+  b.units.length=0;
+  const smith=b.spawn(0,"smith",-1,0),target=b.spawn(1,"sword",1,0);
+  b.attack(smith,target);
+  for(const side of [0,1]) {
+    const sent=wire(b,side);
+    assert.ok(validState(sent,side));
+    const local=startView(side,sent);
+    assert.deepEqual(local.events.filter(e=>e.kind==="hammer"),[{kind:"hammer",x:1,z:0}]);
+    assert.equal(local.army(1).at(-1).stun,.8);
+  }
+  smith.x=-20;
+  assert.ok(!wire(b,0).events.some(e=>e.kind==="hammer"),"the stun event cannot leak through fog");
+});
+
 test("burn and acid timers are independent, bounded, and visible only with the squad",()=>{
   const b=new Battle(1,1,true,{map:1,factions:[3,2]});
   const squad=b.army(0)[0],view=new CommanderView(1);

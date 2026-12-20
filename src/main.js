@@ -5,7 +5,7 @@ import {Groove} from "./groove.js";
 import {setupPowers,refreshPowers} from "./power-ui.js";
 import {forge,forgeUI,researchHUD,upgradeComplete} from "./upgrade.js";
 import {hasInvite} from "./lobby.js";
-import {Battle, DRAW, SITE_INCOME, ROSTER, REALMS, TOWER, clamp, onMap} from "./battle.js";
+import {Battle, DRAW, SITE_INCOME, ROSTER, REALMS, TOWER, clamp, distance, onMap} from "./battle.js";
 import {World} from "./world.js";
 import {troops} from "./troops.js";
 import {Overlay} from "./overlay.js";
@@ -140,7 +140,7 @@ class Game {
     this.acc=0;this.endTime=null;this.shown=false;this.blocked=false;
     this.introAt=this.now+5;
     this.w.zoom=1;this.w.cameraUpdate();
-    this.overlay.fx=[];this.lastTap=null;this.lowKeep=false;this.damaged=false;this.box=this.gesture=null;
+    this.overlay.fx=[];this.overlay.groveHint=null;this.lastTap=null;this.lowKeep=false;this.damaged=false;this.box=this.gesture=null;
     this.select([]);
     this.menu.close();
     this.menu.oncancel=null;
@@ -174,6 +174,7 @@ class Game {
   notify(msg,ms=2000) {
     this.recruitNotice=null;
     const el=$("toast");
+    this.overlay.groveHint=null;
     el.classList.toggle("opening",!this.b.started && !this.session);
     el.textContent=msg;el.classList.add("show");
     clearTimeout(this.timeout);
@@ -349,6 +350,33 @@ class Game {
     const {point,target}=this.orderAt(x,y,{hit,site});
     this.command(point,target);
   }
+  suggestGrove() {
+    const {b,overlay}=this, side=b.player;
+    if(this.session || b.pvp || this.menu.open || b.winner!==null || b.time<14) return;
+    if(!overlay.groveHint && (this.groveHintShown || b.time>24)) return;
+    const toast=$("toast"), army=b.army(side);
+    // Offer one early hint to a player still relying on the castle alone.
+    // Taking a flag or sending a squad to a grove already shows intent.
+    const claiming=b.towers.some(s=>b.knownSite(s) && (s.side===side ||
+      army.some(u=>distance(u,s)<TOWER.radius || (u.order && distance(u.order,s)<TOWER.radius))));
+    if(overlay.groveHint) {
+      if(claiming || this.aim || !toast.classList.contains("show")) {
+        toast.classList.remove("show");
+        overlay.groveHint=null;
+      }
+      return;
+    }
+    if(claiming) this.groveHintShown=true;
+    if(claiming || !army.length || this.damaged || this.aim || this.gesture ||
+      this.w.zoom>1.15 || !$("sitePanel").hidden || toast.classList.contains("show")) return;
+    const site=b.towers.find(s=>s.grove && !s.hidden && s.side===null && s.x*b.keeps[side].x>0);
+    if(!site) return;
+    this.groveHintShown=true;
+    this.notify(t(`Send a squad to the gold grove for +${SITE_INCOME} gold/s`,
+      `Manda una squadra al bosco d’oro per +${SITE_INCOME} oro/s`),4600);
+    toast.classList.add("opening");
+    overlay.groveHint=site;
+  }
   updateUI() {
     const {b}=this, side=b.player;
     const count=b.army(side).length;
@@ -408,6 +436,7 @@ class Game {
     }
     refreshPowers(this);
     this.orderUI();
+    this.suggestGrove();
   }
   processEvents() {
     const {b}=this;
@@ -423,6 +452,7 @@ class Game {
       if(e.kind==="capture" || e.kind==="lost") {
         const site=b.towers.find(s=>s.x===e.x && s.z===e.z);
         const captured=e.kind==="capture";
+        if(captured) this.groveHintShown=true;
         const description=site?.grove
           ? captured?t("Grove claimed","Bosco conquistato"):t("Grove lost","Bosco perso")
           : captured?t("Flag claimed","Bandiera presa"):t("Flag lost","Bandiera persa");

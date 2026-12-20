@@ -103,8 +103,12 @@ async function solo() {
   await p.locator("#level button").first().click();
   await click("start");
   // A repeated portrait shows both the remaining time and the stack size.
-  // Mass a first infantry wave and bring in archers behind it.
+  // Send the starter to the public grove. Training reinforcements no longer
+  // gives a free +2/s. In V3 the player has to take this site on the map.
   await waitForArmy(p,1);
+  await click("all");
+  await p.mouse.click(466,165);
+  await click("clear");
   await click("sword");
   await p.keyboard.press("1");
   await waitForArmy(p,1,2);
@@ -114,6 +118,7 @@ async function solo() {
   await shot(p,"training");
   await waitForArmy(p,2,1);
   await waitForArmy(p,3);
+  await p.waitForFunction(()=>document.querySelector("#income").innerText==="+8/s",null,{timeout:4500});
   await click("all");await click("attack");
   await shot(p,"charge");
   await p.waitForFunction(()=>+document.getElementById("goldCount").textContent>=100);

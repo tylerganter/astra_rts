@@ -70,6 +70,10 @@ export class Sound {
       case "impale":
         note("noise",2400,720,.18,.24);note("triangle",440,125,.22,.12);
         note("sine",1280,840,.31,.09,.03);break;
+      case "hammer":
+        // The simultaneous melee clash supplies the attack. Add weight and a short anvil ring.
+        note("triangle",168,58,.19,.3);
+        note("sine",680,666,.27,.13,.012);note("sine",1151,1135,.21,.055,.012);break;
       case "trample":
         for(const t of [0,.065,.15]) {
           note("noise",980,240,.16,.17,t);note("sine",133,47,.2,.25,t);

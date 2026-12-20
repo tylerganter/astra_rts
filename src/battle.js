@@ -159,8 +159,11 @@ export class Battle {
     // Patrol only public landmarks. All layouts list the same candidate
     // clearings. The AI learns which of them pays on the ground.
     const bank=direction(this.enemy);
-    this.patrolRoute=clearings(this.map).map(p=>({x:p.x,z:p.z}))
-      .sort((a,b)=>bank*(a.x-b.x || a.z-b.z));
+    // With three approaches the two outer bridgeheads need early cover.
+    // Elsewhere, search the near bank first. Only terrain determines the route.
+    const bridgeheads=difficulty===2 && this.map.slug==="prism";
+    this.patrolRoute=clearings(this.map).map(p=>({x:p.x,z:p.z})).sort((a,b)=>
+      (bridgeheads && Math.abs(a.x)-Math.abs(b.x)) || bank*(a.x-b.x || a.z-b.z));
     this.wave=0;
     for (const side of [0,1]) {
       const sign=direction(side);
@@ -669,7 +672,7 @@ export class Battle {
       }
       if (u.type==="smith" && t.type!=="keep" && u.brace<=0) {
         t.stun=Math.max(.8,t.stun);t.run=0;u.brace=5;
-        this.event("impale",t);
+        this.event("hammer",t);
       }
       this.hurt(t,damage*(1+BUFF.weapon*this.upgrades[u.side].weapon/100),true,true);
       this.event("clash",{x:(u.x+t.x)/2,z:(u.z+t.z)/2},{advantage:strong});
@@ -957,8 +960,7 @@ export class Battle {
     const patrol=this.patrol<this.patrolRoute.length && this.time>(hard?4:12) && this.income(side)>BASE_INCOME &&
       this.towers.some(s=>!this.knownSite(s,side)) && !units.some(u=>u.order?.explore);
     if (patrol && (!site || !site.grove || site.x*own.x<0)) {
-      // Skip ground an earlier patrol already explored. Only scout clearings
-      // that could still be empty, using the same radius as a visible squad.
+      // Skip groves a different patrol already discovered.
       while (this.patrol<this.patrolRoute.length && this.towers.some(s=>this.knownSite(s,side) && distance(s,this.patrolRoute[this.patrol])<1))
         this.patrol++;
       if (this.patrol===this.patrolRoute.length) return;
@@ -966,7 +968,9 @@ export class Battle {
       scout.order={...goal,explore:true};
     } else if (site) scout.order={x:site.x,z:site.z};
     else return;
-    this.nextScout=this.time+[42,19,5][this.difficulty];
+    // A patrol comes out of the same army as the assault. Normal contests
+    // a second route before its next wave, easing early pressure at the gate.
+    this.nextScout=this.time+[42,6,5][this.difficulty];
   }
   provision(units,rivals,underAttack,breach=false) {
     const side=this.enemy, upgrades=this.upgrades[side], level=this.difficulty;

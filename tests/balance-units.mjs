@@ -10,36 +10,42 @@ import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 
 const path=process.argv[2]||"src/battle.js";
-const {Battle,ROSTER,rosterFor,distance}=await import(pathToFileURL(resolve(path)));
+const {Battle,ROSTER,rosterFor,distance,REALMS=["Bloom","Gloam"]}=await import(pathToFileURL(resolve(path)));
 const tune=JSON.parse(process.env.TUNE||"{}");
 for(const [type,props] of Object.entries(tune)) for(const [key,value] of Object.entries(props)) {
   assert.ok(typeof ROSTER[type]?.[key]==="number" && Number.isFinite(value) && value>0,`Bad override ${type}.${key}`);
   ROSTER[type][key]=value;
 }
-const code={S:"sword",P:"pike",C:"horse",A:"bow",H:"sage",F:"spore",D:"dragon",M:"moth"};
+const code={S:"sword",P:"pike",C:"horse",A:"bow",H:"sage",F:"spore",D:"dragon",M:"moth",
+  J:"jelly",L:"leviathan",K:"smith",X:"phoenix"};
+const courts=REALMS.map((_,id)=>id);
 const cost=line=>[...line].reduce((sum,c)=>sum+ROSTER[code[c]].cost,0);
-const legal=(side,line)=>[...line].every(c=>rosterFor(side).includes(code[c]));
+const legal=(faction,line)=>[...line].every(c=>rosterFor(faction).includes(code[c]));
 const sum=x=>x.reduce((a,b)=>a+b,0);
 const mean=x=>sum(x)/x.length;
 const hz=30,limit=50;
 const report=[];
 
-function skirmish(left,right,rank,gap,arena,flip,order) {
-  const b=new Battle(0,1,true);
+function skirmish(left,right,rank,gap,arena,flip,order,matchup) {
+  // A specified pair swaps sides along with its units. Preserve the old
+  // Bloom/Gloam seat assignment in the historical two-court comparison.
+  const factions=matchup?(flip?[...matchup].reverse():matchup):[0,1];
+  const b=new Battle(0,1,true,{factions});
   b.units.length=0;
   b.started=true;
-  // Remove keep fire, passive healing, vision and accidental siege targeting.
+  // Remove keep fire, castle healing, vision and accidental siege targeting.
+  // Individual faction traits (including Bloom's field healing) stay active.
   for(const k of b.keeps) k.x*=8;
   const lines=[left,right],teams=[[],[]];
-  const canPlay=s=>legal(s,left)&&legal(1-s,right);
-  const owner=canPlay(+flip)?+flip:1-Number(flip);
+  const canPlay=s=>legal(factions[s],left)&&legal(factions[1-s],right);
+  const owner=!matchup && !canPlay(+flip)?1-Number(flip):Number(flip);
   assert.ok(canPlay(owner),left+" vs "+right+" is not a legal matchup");
   const sign=flip?-1:1, bridge=arena==="bridge";
   // Rotate opening positions and reverse spawn order for every trial. Core
   // armies also exchange factions. Specials stay with their correct owner.
   for(const i of flip?[1,0]:[0,1]) {
     const side=i?1-owner:owner,dir=sign*(i?1:-1);
-    Object.assign(b.upgrades[side],{weapon:rank,arrow:rank,armor:rank,castle:/[DM]/.test(lines[i])?1:0});
+    Object.assign(b.upgrades[side],{weapon:rank,arrow:rank,armor:rank,castle:/[DMLX]/.test(lines[i])?1:0});
     let depth=gap/2;
     // Front line then missile screen, respecting the wider formation on land.
     for(const ranged of [false,true]) {
@@ -73,7 +79,7 @@ function skirmish(left,right,rank,gap,arena,flip,order) {
           if(!u.hp) continue;
           if(!i && order==="hold") {b.command([u],null,null,true);continue}
           const spec=ROSTER[u.type];
-          const target=seen.filter(t=>!ROSTER[t.type].flying || spec.shot || u.type==="pike")
+          const target=seen.filter(t=>b.canHit?b.canHit(u,t):!ROSTER[t.type].flying || spec.shot || u.type==="pike")
             .sort((a,c)=>distance(a,u)-distance(c,u))[0];
           if(!target) {
             if(!seen.length) b.command([u],{x:bridge?0:sign*11.8,z:0});
@@ -92,11 +98,12 @@ function skirmish(left,right,rank,gap,arena,flip,order) {
     }
     b.events.length=0;
     eliminated ||= teams.some(team=>team.every(u=>!u.hp));
-    // A dying archer can still win a trade with a volley in flight or acid.
-    if(eliminated && !b.shots.length && !b.units.some(u=>u.acid>0)) {settled=true;break}
+    // A last volley, acid or lingering phoenix fire can still win a trade.
+    if(eliminated && !b.shots.length && !b.units.some(u=>u.acid>0 || u.burn>0)) {settled=true;break}
   }
   const a=power(teams[0]),c=power(teams[1]);
   const result={left,right,rank,gap,arena,flip,order,owner,settled,
+    leftFaction:factions[owner],rightFaction:factions[1-owner],fixedPair:!!matchup,
     winner:settled?Math.sign(a-c):null,edge:100*(a/cost(left)-c/cost(right)),
     seconds:b.time,tramples,impales};
   report.push(result);
@@ -108,9 +115,9 @@ function skirmish(left,right,rank,gap,arena,flip,order) {
 const duel=[["field",2.3],["field",5.6],["field",8.5],["field",11.5],["field",15.5]];
 const formations=[["field",4.8],["field",11.5],["offset",13.4],["bridge",5.8],["bridge",13.7]];
 const cache=new Map();
-function group(l,r,rank,layouts,order="press") {
+function group(l,r,rank,layouts,order="press",matchup) {
   return layouts.flatMap(([arena,gap])=>[false,true].map(flip=>{
-    const args=[l,r,rank,gap,arena,flip,order],key=args.join("/");
+    const args=[l,r,rank,gap,arena,flip,order,matchup],key=args.join("/");
     if(!cache.has(key)) cache.set(key,skirmish(...args));
     return cache.get(key);
   }));
@@ -124,6 +131,7 @@ function stat(samples) {
 const label=(l,r)=>(l+" vs "+r+" ("+cost(l)+"/"+cost(r)+")").padEnd(27);
 console.log(path,JSON.stringify(tune),"· 30 Hz · left survivor edge in points, wins, draws");
 console.log("S sword, P pike, C cavalry, A archer, H sage, F spore, D dragon, M moth");
+if(courts.length===4) console.log("J jelly, L Leviathan, K smith, X phoenix");
 function fixed() {
   console.log("\nDuel gaps (edge at rank 0)     2.3  5.6  8.5 11.5 15.5   Rank 1 /10   Rank 2 /10");
   for(const pair of ["SP","PC","CS","CA","AS","AP","AH","AF","AD","AM","PD","PM","HF","DM"]) {
@@ -156,14 +164,41 @@ function fixed() {
   }
 }
 
+// Isolate army differences by reversing the two physical seats for every
+// matchup, including mirrors. Keep the opening sword for the stack tests.
+function factions() {
+  const oppose=(l,r,f,layouts)=>[0,1,2].map(k=>
+    courts.flatMap(g=>group(l,r,k,layouts,"press",[f,g])));
+  const row=(title,samples)=>{
+    const results=samples.map(stat).join("");
+    console.log(title.padEnd(25)+results);
+  };
+  console.log("\nAll opponents, both seats. 40 trials per rank. Rank 0 / 1 / 2");
+  for(const f of courts) {
+    const support="HFJK"[f],beast="DMLX"[f];
+    for(const [l,r] of ["SP","PC","CS","CA","AS","AP",support+"A"])
+      row(REALMS[f]+" "+l+" vs "+r,oppose(l,r,f,duel));
+    for(const r of ["AA","PPP"]) row(REALMS[f]+" "+beast+" vs "+r,oppose(beast,r,f,formations));
+    // Compare the opportunity cost of adding a single specialist in
+    // place of cavalry in an otherwise identical front and back line.
+    row(label("SPA"+support,"SPAC"),oppose("SPA"+support,"SPAC",f,formations));
+    const stack="S"+support.repeat(3);
+    for(const r of ["SSSSSSS","SPPAA","SAAAA","SCCC","SSCAA"])
+      row(label(stack,r),oppose(stack,r,f,formations));
+    row(REALMS[f]+" stacks vs stacks",[0,1,2].map(k=>courts.flatMap(g=>
+      group(stack,"S"+"HFJK"[g].repeat(3),k,formations,"press",[f,g]))));
+  }
+}
+
 // Run the real production queue with the free sword and no engagement. For
 // each possible launch second, pit *deployed* squads against the opponent's
 // simultaneous roster. Repeated matchups are cached but keep their time weight.
 const starts=6,end=80,openings={};
 function recruit(pattern) {
-  const side=legal(0,pattern)?0:1;
-  assert.ok(legal(side,pattern));
-  const b=new Battle(side,1,true);
+  const faction=courts.find(id=>legal(id,pattern));
+  assert.notEqual(faction,undefined,"No faction can train "+pattern);
+  const side=faction%2;
+  const b=new Battle(side,1,true,{factions:side?[0,faction]:[faction,1]});
   const history=[],times=[];
   let purchased=0,army="S";
   for(let k=1;k<=hz*end;k++) {
@@ -177,11 +212,12 @@ function recruit(pattern) {
     assert.equal(b.recruited[side]+1,army.length);
     if(k%hz===0 && k/hz>=starts)history.push(army);
   }
-  return {history,times};
+  return {history,times,faction};
 }
 function waves() {
   const opponents=["S","A","C","PA","SPA"];
   const tactics=["H","F","HASP","FASP","SPAH","SPAF","SA"];
+  if(courts.length===4) tactics.push("J","K","JASP","KASP","SPAJ","SPAK");
   for(const pattern of [...opponents,...tactics]) openings[pattern]=recruit(pattern);
   const pct=rows=>[
     Math.round(mean(rows.map(t=>t.edge))),
@@ -192,15 +228,19 @@ function waves() {
   console.log("Edge / win% / draw% (weighted by launch time, not independent samples)");
   console.log("Left "+[...opponents,"field","bridge","overall"].map(c=>c.padStart(12)).join("")+"    Deployments in seconds");
   for(const l of tactics) {
-    const buckets=opponents.map(r=>openings[l].history.flatMap((line,i)=>
-      group(line,openings[r].history[i],0,[["field",11.5],["bridge",8.8]])));
+    const pairs=courts.length===4?courts.map(g=>[openings[l].faction,g]):[undefined];
+    const buckets=opponents.map(r=>openings[l].history.flatMap((line,i)=>pairs.flatMap(pair=>
+      group(line,openings[r].history[i],0,[["field",11.5],["bridge",8.8]],"press",pair))));
     const samples=buckets.flat();
     const byArena=["field","bridge"].map(a=>samples.filter(m=>m.arena===a));
     console.log(l.padEnd(5)+[...buckets,...byArena,samples].map(pct).join("")+"   "+openings[l].times.join(", "));
   }
 }
 if(process.env.WAVES==="1") waves();
-else fixed();
+else {
+  fixed();
+  if(courts.length===4) factions();
+}
 const timedOut=report.filter(m=>!m.settled).length;
 console.log(report.length,"unique trials,",timedOut,"timeouts at",limit+"s. No spells, keeps or research costs.");
 if(process.env.REPORT) await writeFile(process.env.REPORT,JSON.stringify({path,tune,openings,report})+"\n");

@@ -152,14 +152,18 @@ test("smiths use weapon research, have a stun cooldown and cannot target fliers"
   victim.run=5;
   b.attack(smith,victim);
   assert.ok(victim.stun>0 && victim.run===0 && smith.brace>0);
+  assert.ok(b.events.some(e=>e.kind==="hammer"));
+  assert.ok(!b.events.some(e=>e.kind==="impale"));
   const damage=victim.max-victim.hp,hp=victim.hp;
   victim.stun=0;b.upgrades[0].weapon=1;
   b.attack(smith,victim);
   close(victim.stun,0);
   close(hp-victim.hp,damage*(1+BUFF.weapon/100));
   const keep=b.keeps[1];
+  smith.brace=0;
   b.attack(smith,keep);
   assert.ok(keep.max-keep.hp>hp-victim.hp);
+  assert.equal(b.events.filter(e=>e.kind==="hammer").length,1,"no stun cue on cooldown or against keeps");
 });
 
 test("phoenix splash burns nearby enemies for the full duration with no passive combat points",()=>{

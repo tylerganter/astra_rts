@@ -164,7 +164,7 @@ try {
       assert.equal(await p.innerText("#income"),"+6/s");
       assert.equal(await p.innerText("#goldCount"),"180");
       assert.equal(await p.innerText("#squadCount"),"1");
-      assert.ok(await p.locator("#"+beast+" .lock").isVisible());
+      assert.ok(await p.locator("#"+beast+".locked > i.lock").isVisible());
       await p.locator("#all")[act]();
       await p.locator("#powers")[act]();
       assert.ok(await p.locator('[data-learn="'+power+'"]').isDisabled());
@@ -174,7 +174,7 @@ try {
       await p.locator("#"+ally+".training").waitFor();
     }
     await context.close();
-    console.log(width+"px published embed, first screenshot, standalone, castle selection, bilingual settings, Luce, training and refund passed.");
+    console.log(width+"px published embed, first screenshot, standalone, castle selection, bilingual settings, Luce, training, refund and all four rosters across three maps passed.");
   }
   assert.deepEqual(errors,[]);
 } finally {await b.close()}
