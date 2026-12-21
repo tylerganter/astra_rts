@@ -12,6 +12,21 @@ One forge handles all eight upgrades. Starting with one sword squad, 180 gold an
 
 A castle has 2,150 / 2,600 / 3,050 HP. Each level keeps the existing damage to the walls. Heroes cost 520 gold and take 36 seconds. After death they cost 360 gold and take 28 seconds. Their health and damage rise by about 15% over V5.1, with the same level thresholds. Defeating a hero still yields at most 270 combat points, so an expensive summon cannot unlock two enemy powers at once. Hero summons reserve one slot but never stall ordinary recruits. Both can run alongside research.
 
+### V5.2.1 · Recruiting while building
+
+The bot used to save for a champion throughout the 78-second lookout project, sometimes leaving several hundred gold idle. It now starts reserving its next purchase when 20 seconds remain. Threats at home still let it break the reserve.
+
+All 684 battles finished. At 450 starts per faction, Bloom won 178 games, Gloam 168, Tide 167 and Dune 171. The median was 9:38. Of 1,800 commanders, 1,445 fielded a hero, 868 revived one, and six finished all eight upgrades. The first fully researched army appeared at 20:02 in this sample. The 6:24 research minimum for a player with unlimited resources is unchanged.
+
+Here are four of the 18 groups in the 864-game scripted player run. Each row counts outcomes from the scripted player’s perspective, with a ten-minute time limit.
+
+| Player opening | Bot | Wins | Losses | Still playing |
+| --- | --- | ---: | ---: | ---: |
+| Mixed army | Easy | 22 | 7 | 19 |
+| Expansion and spells | Normal | 11 | 37 | 0 |
+| Five-squad siege | Normal | 20 | 26 | 2 |
+| Five-squad siege | Hard | 7 | 37 | 4 |
+
 ### Tests at V5.2.0
 
 `REPEATS=8 npm run balance:skill` plays each opening 48 times per difficulty across six duel maps. At a ten-minute cutoff, the basic mixed-army script won 22 games on Easy, lost nine and was still playing 17. The same script won 44 on the previous Easy and none on the previous Normal. On Normal the two-site opening with spells went from 25 wins to 11, and a five-squad siege went from 28 wins to 19. The siege won seven games on Hard, up from five. The Hard bot kept its tactics. No difficulty has a private income or unit bonus.

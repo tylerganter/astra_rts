@@ -1312,7 +1312,11 @@ export class Battle {
     const wantsBeast=this.time>=plan.nextBeast && !count(beast);
     const hero=this.heroType(side);
     const heroReady=this.heroes[side].unlocked && this.time>=plan.nextHero && !count(hero);
-    const championReadySoon=castle>=championTier || (castle+1===championTier && this.research[side]?.type==="castle");
+    // Keep training while the lookout rises. Reserve the final few seconds
+    // for the champion so the barracks are free when it unlocks.
+    const project=this.research[side];
+    const championReadySoon=castle>=championTier || (castle+1===championTier &&
+      project?.type==="castle" && project.remaining<=20);
     const saveForBeast=!breach && wantsBeast && !underAttack && championReadySoon &&
       total>=garrison && total<MAX_SQUADS && this.time>=plan.nextBuy;
     // Easy often loses its third squad between its slow barracks orders.

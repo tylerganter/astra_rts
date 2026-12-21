@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V5.2.1 · Reinforcements during construction
+
+The rollback points are game `49d9bfcd6a709e1581e48bddb3ba2b304fe358ff` (v5.2.0) and blog `c105c816b6ac01fb52f5d703f236609c060c3dd9`.
+
+A bot building its second castle upgrade keeps training troops and can summon a hero during the first 58 seconds. It starts saving for a champion during the last 20 seconds. This removes a long gap in attacks without giving the bot free resources. Multiplayer remains on protocol 18. The two-client test now trains cavalry alongside a hero, cancels a queued archer and checks that the hero still arrives.
+
 ## V5.2.0 · Summon and train
 
 The rollback points are game `ba5d77d8de785e04670adae7f8977d24a5b5c092` (v5.1.1) and blog `f1342a5a2fe4546167109e35295422b61ff3ad51`.

@@ -70,12 +70,32 @@ try {
     await p.tap("#cards #"+type);
     await p.waitForFunction(name=>game.b.queues[game.b.player][0]?.type===name,type);
   }
+  // Check visible, independent clocks via the guest UI, including a refund
+  // behind the active horse and summon while the host keeps simulating.
+  await guest.tap("#cards #horse");
+  await guest.tap("#cards #bow");
+  await guest.waitForSelector("#cards #horse.training");
+  await guest.waitForSelector("#cards #marina.training");
+  await guest.tap("#supply");
+  await guest.waitForSelector("#trainingList .trainItem:nth-child(3)");
+  const labels=await guest.locator("#trainingList .trainLabel span").allTextContents();
+  assert.match(labels[0],/^Summoning · [1-9]\d?s$/);
+  assert.match(labels[1],/^Training · [1-6]s$/);
+  assert.match(labels[2],/^#2 · Ready in (?:[1-9]|1[01])s$/);
+  await guest.tap("#trainingList .trainItem:nth-child(3) .refund");
+  await host.waitForFunction(()=>authority.queues[0].length===2 && authority.queues[0][1].type==="horse");
+  await guest.tap("#armyBack");
+  await host.evaluate(()=>authority.train(0,6));
+  await guest.waitForFunction(()=>game.b.army(0).some(u=>u.type==="horse")&&game.b.queues[0].length===1);
+  assert.equal(await guest.locator("#cards #marina.training").count(),1,"summon outlasts horse");
+  assert.ok(!(await guest.evaluate(()=>game.b.army(0).some(u=>u.type==="bow"))));
   await host.evaluate(()=>{for(const s of [0,3])authority.train(s,60)});
   for(const [p,type] of [[guest,"marina"],[host,"khepri"]]){
     await p.waitForFunction(name=>game.b.army(game.b.player).some(u=>u.type===name),type);
     await p.tap("#cards #"+type);
     await p.waitForFunction(name=>game.selected.size===1&&[...game.selected][0].type===name,type);
   }
+  assert.equal(await guest.evaluate(()=>heroEvents.filter(e=>e.action==="arrival" && e.name==="marina").length),1);
   assert.deepEqual(await guest.evaluate(()=>[game.b.units.some(u=>u.type==="khepri"),lastFrame.units.some(u=>u[2]==="khepri")]),[false,false]);
   assert.equal(await host.evaluate(()=>game.b.units.some(u=>u.type==="marina")),false);
   const levelUp=()=>host.evaluate(()=>{
@@ -122,5 +142,5 @@ try {
   assert.equal(await guest.evaluate(()=>game.b.heroes[3]?.xp||0),0);
   assert.equal(await host.evaluate(()=>authority.queues[0].length),0);
   assert.deepEqual(errors,[]);
-  console.log("Two touch clients passed hero recruitment, rank visibility, fog, retreat and spectator privacy.");
+  console.log("Two touch clients passed parallel hero recruitment, refunds, arrival, rank visibility, fog, retreat and spectator privacy.");
 }finally{await browser.close()}

@@ -102,6 +102,29 @@ test("Dune's close-range burn and hammer can punish a spread formation",()=>{
   assert.ok(Math.abs(hp-edge.hp-10)<1e-6);
 });
 
+test("bots train during Castle II and save a slot as the champion unlock approaches",()=>{
+  for(const level of [0,1,2]) {
+    const b=new Battle(0,level), side=b.enemy, queue=b.queues[side];
+    const provision=()=>b.provision(b.army(side),[],false);
+    b.time=160;
+    b.spawn(side,"bow",b.keeps[side].x,5);
+    b.gold[side]=2000;
+    b.upgrades[side].castle=1;
+    assert.ok(b.upgrade(side,"castle"));
+    provision();
+    assert.equal(queue.length,1);
+    const elapsed=b.research[side].remaining-1;
+    b.time+=elapsed;
+    b.train(side,elapsed);
+    b.advanceResearch(side,elapsed);
+    provision();
+    assert.equal(queue.length,0);
+    b.advanceResearch(side,1);
+    provision();
+    assert.equal(queue[0]?.type,b.roster(side).at(-1));
+  }
+});
+
 for (const level of [0,1,2]) {
   test("difficulty "+level+" earns and deploys both advanced troops for every faction",()=>{
     for (const faction of REALMS.keys()) {
