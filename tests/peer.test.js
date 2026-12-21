@@ -5,7 +5,7 @@ import {startView,applyFrame,DUEL_VERSION} from "../src/network.js";
 import {ROSTER, DRAW, TOWER, UPGRADES, BUFF, KEEP_HP, POWER_TIERS, MAGIC} from "../src/battle.js";
 
 function until(match,predicate,label) {
-  for(let i=0;i<30*120;i++) {
+  for(let i=0;i<30*150;i++) {
     const states=match.states();
     if (predicate(...states)) return states;
     match.advance();

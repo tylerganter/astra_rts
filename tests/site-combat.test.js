@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {Battle,TOWER,KEEP_HP,BUFF,ROSTER,distance,direction} from "../src/battle.js";
+import {Battle,TOWER,KEEP_HP,UPGRADES,BUFF,ROSTER,distance,direction} from "../src/battle.js";
 
 const hz=30;
 function field(factions=[0,1],map=0) {
@@ -219,9 +219,9 @@ test("an eliminated faction's towers fall and its attackers can still contest th
 
 test("higher starting castle health also carries through research",()=>{
   const b=field();
-  assert.ok(KEEP_HP>1550);
+  assert.ok(KEEP_HP>=2100);
   b.gold[0]=1000;
   assert.ok(b.upgrade(0,"castle"));
-  advance(b,15);
+  advance(b,UPGRADES.castle.times[0]);
   assert.equal(b.keeps[0].max,KEEP_HP+BUFF.castle);
 });

@@ -1,14 +1,14 @@
 // Both browsers read the same authoritative simulation. A local
 // Battle is kept only as a render model, preserving squad identities for taps.
 import { Battle, DRAW, REALMS, ROSTER, rosterFor, MAX_SQUADS, KEEP_HP, TOWER, UPGRADES, MAGIC, POWER_TIERS, powerChoices } from "./battle.js";
-import {HERO_TYPES,HERO_XP,heroLevel,heroHealth} from "./heroes.js";
+import {HERO_TYPES,HERO_XP,REVIVAL_TIME,heroLevel,heroHealth} from "./heroes.js";
 import {MAPS,mapFor,mapLayouts,drawLayout as nextLayout} from "./maps.js";
 import {t} from "./i18n.js";
 import {showEvent, showShot, showZone} from "./visibility.js";
 
 // Increment when a snapshot or order becomes incompatible. Public peer IDs
 // and same-tab invite channels also carry this version before a seat is taken.
-export const DUEL_VERSION=17;
+export const DUEL_VERSION=18;
 export const versionError="These games use different versions. Refresh both games and create a new invite.";
 export const versionMessage=()=>t(versionError,"Le versioni del gioco sono diverse. Ricaricate entrambe le pagine e create un nuovo invito.");
 export const validMap=id=>Number.isInteger(id) && id>=0 && id<MAPS.length;
@@ -101,7 +101,7 @@ function validEvent(e,side,f) {
   if (typeof e?.kind!=="string" || !Number.isFinite(e.x) || !Number.isFinite(e.z) ||
       (e.side!==undefined && !validSeat(e.side,f.map)) || e.source!==undefined && e.kind!=="hit") return false;
   if (e.kind==="hero") return validSeat(e.side,f.map) && e.name===HERO_TYPES[f.factions[e.side]] &&
-    validLevel(e.level) && ["skill","ultimate","revive","rank"].includes(e.action) &&
+    validLevel(e.level) && ["skill","ultimate","arrival","revive","rank"].includes(e.action) &&
     (e.action!=="ultimate" || e.level===5) && (e.action!=="rank" || e.level>1) &&
     Number.isFinite(e.radius) && e.radius>=0 && e.radius<=7;
   if (e.kind==="upgrade") return validSeat(e.side,f.map) && (side===undefined || side===e.side)
@@ -166,7 +166,8 @@ function validHero(f,side) {
   // An eliminated army is removed as a whole, without a separate hero death.
   if(side!==undefined && xp>0 && !fallen && !f.eliminated?.[side] && !(seats & (1<<side))) return false;
   let training=false;
-  for(const [type] of f.queue) if(ROSTER[type].hero) {
+  for(const [type,remaining] of f.queue) if(ROSTER[type].hero) {
+    if(fallen && remaining>REVIVAL_TIME) return false;
     if(training || !open || (side!==undefined && (seats & (1<<side)))) return false;
     training=true;
   }

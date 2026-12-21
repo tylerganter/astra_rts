@@ -13,7 +13,7 @@
     "playwright-core": "^1.56.1"
   },
   "name": "wildwave-rts",
-  "version": "5.1.1",
+  "version": "5.2.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
@@ -25,6 +25,7 @@
     "balance:towers": "node tests/balance-towers.mjs",
     "balance:raids": "node tests/tower-fallback.mjs",
     "balance:outposts": "node tests/tower-matchups.mjs",
+    "balance:skill": "node tests/balance-skill.mjs",
     "balance:heroes": "node tests/balance-heroes.mjs",
     "balance:formations": "node tests/hero-formations.mjs",
     "preview": "node tests/preview.mjs",
@@ -60,6 +61,7 @@
     "test:visibility": "node tests/visibility.mjs",
     "test:reinforcements": "node tests/reinforcements.mjs",
     "record:castles": "node tests/record-keeps.mjs",
+    "test:touch-orders": "node tests/touch-orders.mjs",
     "test:touch": "node tests/touch.mjs",
     "test:selection": "node tests/selection.mjs",
     "test:sites": "node tests/sites.mjs",

@@ -20,6 +20,16 @@ function collar(b,pal,colors,y=.825,r=.41) {
   }
 }
 
+// Every wrist meets its moving grip, even at full reach. The sleeve is a
+// single instanced part pointing along +Z, with its elbow dipped slightly.
+function bracer(arm,pal,archer) {
+  arm.sweep([[0,0,-.058,.121,pal.shade],[0,-.033,.213,.13,pal.base],
+    [0,-.106,.43,.103,pal.shade],[0,-.098,.586,.117,pal.silk],
+    [0,-.066,.788,.089,pal.shade],[0,-.032,.842,.098,pal.accent],
+    [0,-.016,.904,.082,pal.accent],[0,0,1,.063,pal.light]],[0,1,0],1,.017,0,5);
+  if(!archer) arm.jewel(pal.steel,0,-.019,.67,.117,.101,.236,-.161,0,0,.012,A1);
+}
+
 function flower(model,pal,w) {
   const {body:b,head:h,weapon:s,leg}=model;
   shoes(leg,pal);overcoat(b,pal);
@@ -195,12 +205,11 @@ function leafArcher(model,pal,w) {
   s.ball(pal.base,0,-.083,.149,.119,.107,.136,0,0,0,.025);
   s.line(milk,[0,0,-.398],[0,0,.667],.032);
   s.jewel(pal.edge,0,0,.694,.082,.066,.191,0,0,0,.015);
-  // A long, fanned quiver, a swept feather and an oversized recurved bow.
+  // A fanned quiver, a swept feather and a recurved bow.
   // The golden bow has sun rays. Acid limbs turn into curling barbed leaves.
-  b.line(pal.shade,[w*.237,.583,.157],[w*.35,.699,.918],.091,.093,.019,W0);
   b.line(pal.enamel,[-w*.214,.417,-.236],[-w*.548,1.061,-.695],.193,.252,.027,W1);
-  b.line(pal.shade,[w*.296,.677,.18],[w*.43,.722,.91],.103,.105,.018,W1);
-  b.ball(pal.steel,w*.424,.737,.89,.132,.141,.176,0,0,0,.019,W1);
+  s.ball(pal.steel,0,-.082,.142,.129,.132,.161,0,0,0,.018,W1);
+  s.ball(pal.light,0,0,-.386,.088,.101,.102,0,0,0,.016);
   for(const [tier,edge,fill] of [[W1ONLY,gold,sun],[W2,poison,acid]]) {
     b.line(edge,[-w*.388,.681,-.411],[-w*.541,.955,-.637],.224,.246,.016,tier);
     b.line(fill,[-w*.509,.936,-.62],[-w*.62,1.13,-.771],.284,.281,.022,tier);
@@ -210,9 +219,9 @@ function leafArcher(model,pal,w) {
     blade(h,plume,.147,edge,.036,tier);
     blade(h,plume.map(([z,y])=>[z*.948,y*.897]),.171,fill,.012,tier);
     for(const i of sides) {
-      const x=-w*(.718+i*.092),z=-.976+i*.123;
-      b.line(milk,[-w*.554,1.011,-.612],[x,1.581,z],.053,.051,.015,tier);
-      b.jewel(fill,x,1.522,z,.114,.268,.144,-.542,0,w*.479,.023,tier);
+      const x=-w*(.693+i*.089),z=-.913+i*.119;
+      b.line(milk,[-w*.554,1.011,-.612],[x,1.427,z],.049,.044,.013,tier);
+      b.jewel(fill,x,1.392,z,.089,.199,.116,-.542,0,w*.479,.017,tier);
       const tip=[[0,0,.169],[0,i*.339,.252],[0,i*.669,.031],
         [0,i*.869,-.31],[0,i*.948,-.477],[0,i*.868,-.647]];
       s.curve(edge,tip,.111,.031,tier,8);
@@ -294,8 +303,22 @@ function cavalry(model,pal,w) {
   const {body:b,head:h,weapon:s,flail,scarf}=model;
   if(pal.faction) steed(model,pal);
   else shell(model,pal);
-  b.ball(pal.shade,0,1.476,-.155,.373,.331,.338,.14,0,0,.025);
-  b.ball(sun,0,1.624,-.18,.415,.152,.441,.11,0,0,.024);
+  b.sweep([[0,1.179,-.17,.335,pal.silk],[0,1.386,-.204,.298,pal.shade],
+    [0,1.451,-.182,.31,sun],[0,1.527,-.149,.279,mango],[0,1.717,-.093,.351,pal.base],
+    [0,1.811,-.074,.302,pal.shade],[0,1.955,-.048,.169,ink]],[0,0,1],.926,.024);
+  b.jewel(pal.accent,0,1.643,.193,.125,.177,.07,0,0,0,.015);
+  for(const i of sides) {
+    // Crooked knees hug the saddle. Stirrup plates hang clear of the flanks.
+    b.sweep([[.192*i,1.317,-.195,.174,pal.shade],[.439*i,1.217,.048,.153,pal.silk],
+      [.582*i,1.091,.119,.14,pal.silk],[.629*i,.873,-.07,.099,dark],
+      [.653*i,.827,.092,.083,pal.accent]],[i,0,0],.795,.019,0,5);
+    b.jewel(pal.accent,i*.647,1.102,.116,.068,.153,.139,.18,0,0,.014);
+    b.jewel(pal.steel,i*.325,1.737,-.038,.243,.192,.269,0,0,0,.019,A1);
+    b.jewel(gold,i*.394,1.826,-.093,.143,.323,.158,-.512,0,-i*.612,.011,A2);
+  }
+  b.ball(pal.light,-w*.276,1.444,.414,.094,.105,.125,0,0,0,.014);
+  b.curve(ink,[[-w*.374,1.019,.763],[-w*.252,1.411,.429],[w*.197,1.193,.646],
+    [w*.371,1.01,.743]],.033,.009,0,5);
   if(!pal.faction) {
     hood(h,violet,"#b353ea");
     h.sweep([[0,.194,-.116,.357,violet],[0,.444,-.245,.309],[0,.596,-.453,.227],
@@ -358,15 +381,23 @@ function sage(model,pal,w) {
   const {body:b,head:h,leg,weapon:s,orb}=model;
   cap(b,[[0,.201,-.11,.003,violet],[0,.201,-.11,1.035,violet],[0,.245,-.11,1.089,hot],
     [0,.319,-.11,1.074,hot],[0,.381,-.11,1.021,violet],[0,1.276,.01,.542,"#562c94"]],1,.04);
-  b.ball(pal.base,0,.808,.311,.774,.621,.64,0,0,0,.041);
-  b.ball(milk,0,.888,.462,.64,.542,.541);
+  b.sweep([[0,.363,.126,.588,pal.shade],[0,.572,.238,.686,pal.base],
+    [0,.956,.238,.741,pal.base],[0,1.236,.138,.626,pal.shade],[0,1.54,.088,.37,pal.base]],
+    [0,0,1],.827,.032);
+  b.ball(milk,0,.888,.465,.574,.518,.413);
+  for(const i of sides) {
+    frond(b,[i*.186,1.088,.744],[i*.414,.794,.717],[i*.784,.294,.728],
+      .217,violet,rose,[0,0,1],.021);
+    frond(b,[i*.533,1.226,.382],[i*.768,1.339,.042],[i*1.249,1.486,-.222],
+      .228,meadow,bud,[0,0,1],.021);
+  }
   for(let i=0;i<10;i++) {
     const a=TAU*i/10;
     b.ball(sun,.766*Math.sin(a),1.092,.766*Math.cos(a),.283,.21,.281,0,a,0,.027);
     b.ball(hot,.721*Math.sin(a),1.229,.721*Math.cos(a),.238,.18,.211,0,a,0,.024);
   }
-  b.jewel(ink,0,.857,1.004,.155,.208,.088);
-  b.jewel(sun,0,.857,1.082,.134,.167,.066);
+  b.jewel(ink,0,.857,.892,.155,.208,.088);
+  b.jewel(sun,0,.857,.967,.134,.167,.066);
   b.ball(pal.base,-w*.764,.898,.433,.219,.296,.272,.36,0,0,.032);
   leg.ball(pal.shade,0,.461,-.266,.363,.417,.444,.79,0,0,.037);
   leg.ball(pal.base,0,.193,.01,.358,.209,.49,0,0,0,.032);
@@ -531,7 +562,9 @@ function dragon(model,pal) {
     }
     h.ball(dark,.192*i,.19,1.169,.047,.041,.073,.391);
     h.ball(jade,i*.462,.282,.224,.368,.361,.349,0,0,0,.019);
-    ringEye(h,i*.528,.308,.391,.318,i*.653,.347);
+    ringEye(h,i*.528,.308,.427,.262,i*.653,.347);
+    frond(h,[.239*i,.477,.588],[.508*i,.582,.471],[.904*i,.659,.138],
+      .089,leaf,lemon,[0,.562,1],.017);
     // Serrated frills fan out in three ruffs. The outer two stay visible
     // when the wing rises across the body.
     for(let j=0;j<7;j++){
@@ -591,10 +624,12 @@ function moth(model,pal) {
   for(const i of sides) {
     b.ball(pal.steel,i*.511,.149,.059,.207,.23,.401,.124,0,0,.021,A1);
     b.jewel(sun,i*.558,.236,-.109,.151,.294,.147,-.596,0,-i*.534,.029,A2);
-    b.curve(violet,[[.25*i,-.268,.107],[.613*i,-.654,.244],[.856*i,-.36,.54]],.079,.013);
-    b.ball(hot,i*.855,-.336,.551,.154,.18,.171,0,0,0,.023);
+    // Swept forelegs and hooked claws below the forewings.
+    b.sweep([[.279*i,-.211,.107,.088,violet],[.577*i,-.603,.261,.113,rose],
+      [.783*i,-.556,.697,.092,hot],[.818*i,-.423,.874,.059,mango],
+      [.724*i,-.332,.973,.014,lemon]],[0,1,0],1,.017,0,5);
   }
-  // Fluffy ruff and big, round, concentric pupils.
+  // A folded ruff frames the star eyes.
   h.ball("#ffaac7",0,0,0,.887,.713,.698,0,0,0,.053);
   h.ball("#ffb7c9",0,.108,.099,.818,.692,.733);
   for(let i=0;i<10;i++) {
@@ -602,12 +637,12 @@ function moth(model,pal) {
     h.ball(i%2?hot:"#ff9fc0",.693*Math.sin(a),.527*Math.cos(a),-.237,.216,.234,.319,.014,0,0,.022);
   }
   for(const i of sides) {
-    eye(h,i*.418,.18,.624,.385,jade,i*.451,.261,true);
-    h.ball(rose,i*.592,-.149,.51,.096,.048,.063,0,.666*i);
+    eye(h,i*.418,.18,.648,.305,jade,i*.451,.261,true);
+    frond(h,[.163*i,.412,.604],[.449*i,.531,.421],[.907*i,.589,.161],
+      .091,violet,rose,[0,.326,1],.018);
   }
   largeHelm(h,pal,.692,.284,.754);
-  h.ball(ink,0,-.087,.818,.092,.121,.043);
-  h.ball(mango,0,-.134,.846,.056,.052,.028);
+  h.jewel(mango,0,-.087,.818,.092,.131,.064,0,0,0,.014);
   h.sweep([[.132,.799,.287,.021,sun],[.011,.755,.411,.058,sun],
     [-.089,.637,.536,.064,sun],[-.024,.535,.652,.059,sun],
     [.098,.54,.656,.04,sun],[.132,.643,.583,.012,sun]],[0,1,1],.78,.013);
@@ -624,6 +659,8 @@ function moth(model,pal) {
   tail.ball(hot,0,0,-.349,.476,.394,.633,0,0,0,.046);
   tail.ball(mango,0,0,-.766,.374,.343,.238,0,0,0,.022);
   tail.ball(hot,0,0,-.97,.267,.272,.412,0,0,0,.049);
+  for(const i of sides) frond(tail,[.129*i,.012,-.643],[.306*i,.089,-1.267],
+    [.462*i,.278,-1.697],.132,rose,sun,[0,1,0],.019);
   tail.line(pal.steel,[0,0,-.248],[0,0,-.543],.519,.537,.024,A1);
   tail.jewel(gold,0,.264,-.739,.285,.251,.619,.238,0,0,.033,A2);
 
@@ -692,7 +729,8 @@ export function creature(side,type,faction=side) {
     const draw={dragon,moth,leviathan,phoenix};
     draw[type](model,pal);
   } else {
-    make("head","weapon");
+    make("head","weapon","arm");
+    bracer(model.arm,pal,type==="bow");
     if(type==="horse") {
       make("flail","scarf");
       if(faction===0) make("stalk","foot");

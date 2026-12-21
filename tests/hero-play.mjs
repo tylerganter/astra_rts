@@ -1,6 +1,7 @@
 // Test the actual recruit buttons, hotkeys, soldier markers and effect queue.
 // The fixture skips idle income and training, with no special public game API.
 import assert from "node:assert/strict";
+import {HEROES,REVIVAL_COST,REVIVAL_TIME} from "../src/heroes.js";
 import {gameFixture} from "./game-fixture.mjs";
 import {startSolo} from "./start-solo.mjs";
 import {launchChrome} from "./peer-browser.mjs";
@@ -40,7 +41,7 @@ async function setup(page,width,height,faction,lang){
     const cards=Array.from(document.querySelectorAll("#cards button.card"));
     if(cards.length!==7)throw Error("Seven recruit cards expected, got "+cards.length);
     const last=cards.at(-1);
-    if(last.dataset.mode!=="ready" || last.querySelector(".price").textContent!=="270")
+    if(last.dataset.mode!=="ready" || Number(last.querySelector(".price").textContent)!==b.price(0,hero))
       throw Error("Missed hero unlock or wrong price");
     const targets=cards.map(card=>{
       const {x,y,width,height,right,bottom}=card.getBoundingClientRect();
@@ -58,7 +59,7 @@ async function setup(page,width,height,faction,lang){
   assert.equal(info.type,info.model);
   assert.equal(info.lang,lang);
   assert.equal(info.hotkey,"7");
-  assert.equal(info.price,270);
+  assert.equal(info.price,HEROES[info.type].cost);
   assert.ok(info.label && info.tip && !/undefined|NaN/.test(info.label+info.tip));
   return info;
 }
@@ -82,7 +83,7 @@ async function train(page,type,price,initial,activate){
   assert.deepEqual(order.types,[type]);
   assert.equal(order.gold,initial-price);
   assert.ok(order.active);
-  assert.equal(order.wait,10);
+  assert.equal(order.wait,price===REVIVAL_COST?REVIVAL_TIME:HEROES[type].build);
   await activate();
   const state=await page.evaluate(type=>{
     const {b}=game,q=b.queues[0];
@@ -91,8 +92,14 @@ async function train(page,type,price,initial,activate){
     game.processEvents();game.updateUI();game.draw(0);
     const unit=b.army(0).find(u=>u.type===type);
     return {count,gold,level:unit?.level,xp:b.heroes[0].xp,id:unit?.id,
+      arrival:game.overlay.fx.some(e=>e.kind==="hero"&&e.name===type&&e.action==="arrival"),
+      toast:document.getElementById("toast").textContent,
       revive:game.overlay.fx.some(e=>e.kind==="hero"&&e.name===type&&e.action==="revive")};
   },type);
+  if(price!==REVIVAL_COST){
+    assert.ok(state.arrival,"first summon should show the hero crest");
+    assert.match(state.toast,/portrait|ritratto/);
+  }
   assert.equal(state.count,1,"duplicate queued hero");
   assert.equal(state.gold,initial-price,"duplicate charged twice");
   return state;
@@ -218,12 +225,12 @@ async function lifecycle(page,info,activate){
     game.processEvents();game.updateUI();game.draw(0);
     const card=document.getElementById(type);
     if(card.classList.contains("wounded"))throw Error("Wound warning obscures revive state");
-    if(card.dataset.mode!=="fallen" || card.querySelector(".price").textContent!=="150")
+    if(card.dataset.mode!=="fallen" || Number(card.querySelector(".price").textContent)!==b.price(0,type))
       throw Error("Hero revival price mismatch");
     return {fallen:b.heroes[0].fallen,xp:b.heroes[0].xp,selected:game.selected.has(h),gold:b.gold[0],price:b.price(0,type)};
   },type);
   assert.ok(dead.fallen && !dead.selected);
-  assert.equal(dead.price,150);
+  assert.equal(dead.price,REVIVAL_COST);
   assert.equal(dead.xp,earned.xp);
   // Check that a canceled revival refunds only what it cost and preserves XP.
   await activate();

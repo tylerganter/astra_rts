@@ -1,5 +1,17 @@
 # Bloom vs Gloam releases
 
+## V5.2.0 · Summon and train
+
+The rollback points are game `ba5d77d8de785e04670adae7f8977d24a5b5c092` (v5.1.1) and blog `f1342a5a2fe4546167109e35295422b61ff3ad51`.
+
+- Tap a selected squad again on touch screens and it stays selected. Tap an enemy badge to attack. A red crosshair tracks the order while the target stays in view. Hold a squad to add or remove it. Drag open ground to pan, including while setting a rally point from the squad count.
+- Heroes take longer and cost more to summon or revive. They train alongside regular troops. The army panel, card timers and refunds use the same two clocks. The hero’s crest signals the first arrival. A fallen hero still keeps all experience.
+- Castles start at 2,150 HP. Researching all eight upgrades takes at least 6 minutes 24 seconds. Easy and Normal send more credible attacks. Hard retains its existing tactics.
+- Bloom’s Healing Grove restores 10 HP per second, down from 12. Gloam’s Sporeling has 245 HP, up from 220.
+- All 28 battlefield models have revised proportions. The four heroes have distinct stances, weapons and armor. The forge thumbnails and the battle image on the blog use the new models.
+
+Multiplayer uses protocol 18. Reload the game on all devices before sharing a new room link.
+
 ## V5.1.1 · Crossing the line
 
 A squad can advance past friendly sentries on Hold to claim a neutral flag or finish a capture after a breach. The sentries stay in formation. The blog preview now shows Briar and Vesper fighting at the crossing with seven cards in the deck.

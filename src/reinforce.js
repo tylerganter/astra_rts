@@ -1,3 +1,4 @@
+import {ROSTER,trainingSchedule} from "./battle.js";
 import {icon} from "./icons.js";
 import {getLanguage,t} from "./i18n.js";
 import {unitName} from "./terms.js";
@@ -29,7 +30,7 @@ function cancel(game,index,id) {
 
 // When an army is training in a live duel, keep the same button nodes for
 // the whole time they are clickable. Both id and position must still match.
-export function armyUI(game) {
+export function armyUI(game,schedule=trainingSchedule(game.b.queues[game.b.player])) {
   const {b}=game,side=b.player;
   const list=$("trainingList"),queue=b.queues[side],rally=b.rallies[side];
   const flag=$("setRally");
@@ -62,11 +63,12 @@ export function armyUI(game) {
       button.onclick=()=>cancel(game,index,id);
     });
   }
-  let wait=0;
   queue.forEach((item,i)=>{
-    wait+=item.remaining;
+    const {position,eta}=schedule[i];
     const row=list.children[i],info=row.querySelector(".trainLabel span");
-    const copy=(i?"#"+(i+1)+t(" · Ready in "," · Pronta tra "):t("Training · ","In corso · "))+Math.ceil(wait)+"s";
+    const label=ROSTER[item.type].hero ? t("Summoning · ","Evocazione · ") :
+      position===1?t("Training · ","In corso · "):"#"+position+t(" · Ready in "," · Pronta tra ");
+    const copy=label+Math.ceil(eta)+"s";
     if(info.textContent!==copy) info.textContent=copy;
     row.querySelector(".refund").disabled=game.blocked;
   });

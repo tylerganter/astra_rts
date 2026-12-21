@@ -1,5 +1,25 @@
 # Battle balance and controls
 
+## V5.2 · Progression and difficulty
+
+One forge handles all eight upgrades. Starting with one sword squad, 180 gold and an income of six gold per second, a player can still take a flag, pressure a rival, and win before the final research tier. Buying absolutely everything costs 4,400 gold. Continuous research takes 384 seconds, up from 78, before counting time spent saving. Starting with castle research unlocks the two faction units earlier but leaves the core squads without new gear.
+
+| Upgrade | First rank | Second rank |
+| --- | --- | --- |
+| Melee or armor | 360 gold, 24 s | 700 gold, 68 s |
+| Arrows | 340 gold, 24 s | 680 gold, 68 s |
+| Castle | 440 gold, 30 s | 820 gold, 78 s |
+
+A castle has 2,150 / 2,600 / 3,050 HP. Each level keeps the existing damage to the walls. Heroes cost 520 gold and take 36 seconds. After death they cost 360 gold and take 28 seconds. Their health and damage rise by about 15% over V5.1, with the same level thresholds. Defeating a hero still yields at most 270 combat points, so an expensive summon cannot unlock two enemy powers at once. Hero summons reserve one slot but never stall ordinary recruits. Both can run alongside research.
+
+### Tests at V5.2.0
+
+`REPEATS=8 npm run balance:skill` plays each opening 48 times per difficulty across six duel maps. At a ten-minute cutoff, the basic mixed-army script won 22 games on Easy, lost nine and was still playing 17. The same script won 44 on the previous Easy and none on the previous Normal. On Normal the two-site opening with spells went from 25 wins to 11, and a five-squad siege went from 28 wins to 19. The siege won seven games on Hard, up from five. The Hard bot kept its tactics. No difficulty has a private income or unit bonus.
+
+`LEVELS=0,1,2 npm run balance:heroes` tested 684 bot matches over all eight maps. All ended before the 30-minute cutoff, with a median of 583 seconds. Out of 1,800 seats, 1,456 fielded a hero, 850 revived one and five finished the full tree. The earliest completion in that set was at 13:42. These scripts measure particular strategies. A human can save far more aggressively or finish much sooner.
+
+Healing Grove restores 10 HP per second for six seconds. Sporelings have 245 HP. With the previous values of 12 HP per second and 220 HP, Bloom, Gloam, Tide and Dune won 229, 131, 149 and 175 games. The same 684 lineups at the new values yielded 177, 157, 164 and 186 wins, with 450 seats per faction across duels and free-for-alls.
+
 ## V5.1 · Watchtowers and recovery
 
 Capturing a site raises a 100 HP guard. Destroy it before trying to claim the ground. A completed watchtower now has 360 HP and deals 20 damage every 1.8 seconds. It still costs 120 gold and takes eight seconds to build. Range stays at 7.5 tiles, leaving room for archers to pressure a lone tower from outside its reach.
@@ -39,7 +59,7 @@ The four basic squads are immediately available. The two castle projects give ea
 | Army | Specialist | Gold | HP | Champion | Gold | HP |
 | --- | --- | ---: | ---: | --- | ---: | ---: |
 | Bloom | Toad sage | 150 | 230 | Sun dragon | 320 | 560 |
-| Gloam | Sporeling | 165 | 220 | Moon moth | 285 | 440 |
+| Gloam | Sporeling | 165 | 245 | Moon moth | 285 | 440 |
 | Tide | Bell jelly | 160 | 225 | Leviathan | 325 | 720 |
 | Dune | Sunbird | 175 | 210 | Mesa Titan | 355 | 675 |
 

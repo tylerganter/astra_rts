@@ -1,5 +1,5 @@
 import {HERO_XP,heroLevel} from "./heroes.js";
-import {POWER_TIERS,ROSTER} from "./battle.js";
+import {POWER_TIERS} from "./battle.js";
 import {icon} from "./icons.js";
 import {unitName,unitHint} from "./terms.js";
 import {t} from "./i18n.js";
@@ -53,8 +53,8 @@ export function refreshHero(game,card,unit,queued) {
     status=t("Hero","Eroe")+" · "+status+" · ";
     if(mode==="locked") status+=heroLock()+" ";
     if(h.fallen) status+=t("Revive at ","Richiama al ")+levelName(level)+" · ";
-    if(queued) status+=t("Training","In addestramento");
-    else status+=cost+t(" gold"," oro")+" · "+ROSTER[type].build+"s";
+    if(queued) status+=t("Training alongside squads","In addestramento insieme alle squadre");
+    else status+=cost+t(" gold"," oro")+" · "+b.buildTime(side,type)+"s"+t(" · Squads train separately"," · Addestramento separato dalle squadre");
   }
   card.dataset.tip=status+" · "+unitHint(type);
   card.setAttribute("aria-label",card.dataset.tip);

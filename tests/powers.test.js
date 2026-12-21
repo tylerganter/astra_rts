@@ -56,7 +56,7 @@ test("groves start neutral, block income under attack and change hands in two st
   }
 });
 
-test("three sites buy Armor I 12.5 seconds sooner than one, and retaking territory cuts the lead",()=>{
+test("three sites buy Armor I 15 seconds sooner than one, and retaking territory cuts the lead",()=>{
   for(const flip of [false,true]){
     const b=skirmish();
     b.gold=[0,0];
@@ -64,23 +64,23 @@ test("three sites buy Armor I 12.5 seconds sooner than one, and retaking territo
     b.towers[0].side=b.towers[1].side=0;
     advance(b,10);
     if(flip)b.towers[0].side=1;
-    advance(b,15);
-    assert.equal(b.gold[0]-b.gold[1],flip?40:100);
+    advance(b,20);
+    assert.equal(b.gold[0]-b.gold[1],flip?40:120);
     assert.equal(b.upgrade(0,"armor"),!flip);
     assert.equal(b.upgrade(1,"armor"),false);
-    advance(b,flip?7:12.5);
+    advance(b,flip?8:15);
     assert.equal(b.gold[1],UPGRADES.armor.costs[0]);
   }
 });
 
 test("combat XP is a finite budget even through healing, armor and lethal overkill",()=>{
   for(const type of Object.keys(ROSTER)){
-    const b=skirmish(),u=b.spawn(1,type,1,0),cost=ROSTER[type].cost;
+    const b=skirmish(),u=b.spawn(1,type,1,0),cost=ROSTER[type].bounty??ROSTER[type].cost;
     b.hurt(u,u.hp*.5,true,true);
     close(b.points[0],cost*.25);
     u.hp=u.max;
     b.gold[1]=500;
-    assert.ok(b.upgrade(1,"armor"));b.advanceResearch(1,10);
+    assert.ok(b.upgrade(1,"armor"));b.advanceResearch(1,UPGRADES.armor.times[0]);
     b.hurt(u,u.hp*.5,true,true);
     close(b.points[0],cost*.25);
     b.hurt(u,u.hp*4,true,true);
@@ -173,13 +173,13 @@ test("healing and ward work only inside their rings and never revive a fallen sq
   u.hp=far.hp=95;
   cast(b,0,"heal",u);
   advance(b,3);
-  close(u.hp,131);close(far.hp,95);
+  close(u.hp,125);close(far.hp,95);
   cast(b,0,"ward",u);
   b.hurt(u,100);b.hurt(far,100);
-  close(u.hp,81);close(far.hp,0);
+  close(u.hp,75);close(far.hp,0);
   advance(b,9);
-  close(u.hp,117+4*4);close(far.hp,0); // Four seconds of Bloom regrowth.
-  b.hurt(u,100);close(u.hp,33);
+  close(u.hp,105+4*4);close(far.hp,0); // Four seconds of Bloom regrowth.
+  b.hurt(u,100);close(u.hp,21);
 });
 
 test("Hallucinations waste alternating attacks for enemies in the mist",()=>{

@@ -26,7 +26,7 @@ class Trial extends Battle {
     super(0,level,true,{map,layout,factions,bots:factions.map((_,i)=>i)});
     if (!this.multi) this.plans=this.seats.map(i=>this.botPlan(i));
     if (omit!==null) this.plans[omit].nextHero=early?0:Infinity;
-    this.stats=this.seats.map(i=>({type:this.heroType(i),unlock:null,orders:[],lives:[],levels:[],sites:0,fortified:[]}));
+    this.stats=this.seats.map(i=>({type:this.heroType(i),unlock:null,orders:[],lives:[],levels:[],sites:0,fortified:[],research:[]}));
     this.leaders=[];
     this.started=true;
   }
@@ -67,7 +67,11 @@ class Trial extends Battle {
   observe() {
     for (const e of this.events) {
       if (e.kind==="capture") this.stats[e.side].sites++;
-      if (e.kind==="upgrade" && e.upgrade==="castle") this.stats[e.side].fortified.push(at(this));
+      if (e.kind==="upgrade") {
+        const stat=this.stats[e.side];
+        stat.research.push([e.upgrade,at(this)]);
+        if(e.upgrade==="castle") stat.fortified.push(at(this));
+      }
     }
     for (const i of this.seats) {
       const stat=this.stats[i],state=this.heroes[i];

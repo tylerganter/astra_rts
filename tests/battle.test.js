@@ -619,11 +619,13 @@ test("each bridge can build independently while troops train and equipment upgra
   assert.equal(b.gold[0],0);
   advance(b,7);
   assert.equal(b.army(0).at(-1).type,"sage");
-  assert.equal(b.upgrades[0].armor,1);
+  assert.equal(b.upgrades[0].armor,0);
   assert.ok(b.towers.slice(0,2).every(t=>Math.abs(t.remaining-1)<1e-7));
   advance(b,1);
   assert.ok(b.towers.slice(0,2).every(t=>t.built));
   assert.equal(b.income(0),10);
+  advance(b,UPGRADES.armor.times[0]-TOWER.build);
+  assert.equal(b.upgrades[0].armor,1);
 });
 
 test("built towers strike nearby foes every 1.8s, including fliers, and never allies",()=>{
@@ -823,6 +825,8 @@ test("180 starting gold can fund a mixed opening or be saved for technology",()=
   advance(b,20);
   assert.deepEqual(b.gold,[130,300]);
   assert.equal(b.army(0).length,3);
+  assert.equal(b.upgrade(1,"weapon"),false);
+  advance(b,10);
   assert.ok(b.upgrade(1,"weapon"));
   assert.equal(b.gold[1],0);
 });
@@ -838,27 +842,25 @@ test("saving from the opening unlocks one champion per army after both castle pr
     assert.equal(b.recruit(side,beast),null);
     assert.equal(b.gold[side],initial);
     b.command(b.army(side),null,null,true);
-    advance(b,26+2/3);
-    assert.equal(b.gold[side],340);
+    const {costs,times}=UPGRADES.castle;
+    advance(b,(costs[0]-initial)/b.income(side));
+    assert.equal(b.gold[side],costs[0]);
     assert.ok(b.upgrade(side,"castle"));
-    advance(b,11-dt);
+    advance(b,times[0]-dt);
     assert.match(b.recruitError(side,beast),/castle/i);
     b.step(dt);
-    assert.match(b.recruitError(side,rosterFor(faction)[4]),/gold/i);
+    assert.equal(b.recruitError(side,rosterFor(faction)[4]),null);
     assert.match(b.recruitError(side,beast),/castle/i);
-    advance(b,(500-b.gold[side])/b.income(side)-dt);
+    advance(b,(costs[1]-b.gold[side])/b.income(side)-dt);
     assert.equal(b.upgrade(side,"castle"),false);
     b.step(dt);
-    assert.equal(b.gold[side],500);
+    assert.equal(b.gold[side],costs[1]);
     assert.ok(b.upgrade(side,"castle"));
-    advance(b,16-dt);
+    advance(b,times[1]-dt);
     assert.match(b.recruitError(side,beast),/castle/i);
     b.step(dt);
-    assert.match(b.recruitError(side,beast),/gold/i);
-    const saving=(ROSTER[beast].cost-b.gold[side])/b.income(side);
-    advance(b,saving-dt);
-    assert.match(b.recruitError(side,beast),/gold/i);
-    b.step(dt);
+    // Saving through the longer lookout job pays for the first champion.
+    assert.ok(b.gold[side]>=ROSTER[beast].cost);
     assert.equal(b.recruitError(side,beast),null);
     const before=b.gold[side];
     const order=b.recruit(side,beast);
@@ -884,15 +886,15 @@ test("saving from the opening unlocks one champion per army after both castle pr
 test("research charges once, takes the stated time and applies only at completion",()=>{
   const b=field();
   assert.equal(UPGRADES.weapon.name,"Melee");
-  assert.deepEqual(UPGRADES.arrow.costs,[280,420]);
-  assert.deepEqual(UPGRADES.weapon.costs,[300,460]);
-  assert.deepEqual(UPGRADES.armor.costs,[300,460]);
-  assert.deepEqual(UPGRADES.castle.costs,[340,500]);
+  assert.deepEqual(UPGRADES.arrow.costs,[340,680]);
+  assert.deepEqual(UPGRADES.weapon.costs,[360,700]);
+  assert.deepEqual(UPGRADES.armor.costs,[360,700]);
+  assert.deepEqual(UPGRADES.castle.costs,[440,820]);
   assert.equal(b.upgrade(0,"missing"),false);
   assert.equal(b.started,false);
   for(const kind of Object.keys(UPGRADES)) {
     for(const [rank,cost] of UPGRADES[kind].costs.entries()) {
-      const duration=(kind==="castle"?[11,16]:[7,10])[rank];
+      const duration=(kind==="castle"?[30,78]:[24,68])[rank];
       assert.equal(b.upgradeCost(0,kind),cost);
       assert.equal(b.upgradeTime(0,kind),duration);
       b.gold[0]=cost-.01;
@@ -942,10 +944,12 @@ test("both sides train and research simultaneously, and unfinished projects free
   }
   advance(b,5);
   assert.deepEqual(b.army(0).map(u=>u.max),[ROSTER.bow.hp]);
-  assert.ok(Math.abs(b.research[0].remaining-2)<1e-7);
-  assert.ok(Math.abs(b.research[1].remaining-6)<1e-7);
+  assert.ok(Math.abs(b.research[0].remaining-(UPGRADES.armor.times[0]-5))<1e-7);
+  assert.ok(Math.abs(b.research[1].remaining-(UPGRADES.castle.times[0]-5))<1e-7);
   advance(b,3);
   const base=[ROSTER.bow.hp,ROSTER.sword.hp];
+  assert.deepEqual(b.army(0).map(u=>u.max),base);
+  advance(b,UPGRADES.armor.times[0]-8);
   assert.deepEqual(b.army(0).map(u=>u.max),[base[0],Math.round(base[1]*(1+BUFF.armor/100))]);
   assert.deepEqual(b.army(1).map(u=>u.max),base);
   const remaining=b.research[1].remaining;
@@ -1172,16 +1176,16 @@ test("bots prioritize arrow upgrades against spotted fliers and can reach acid a
     b.nextBuy=100;
     b.nextUpgrade=0;
     b.think();
-    b.advanceResearch(1,16);
+    b.advanceResearch(1,b.research[1]?.remaining??0);
     assert.equal(b.upgrades[1].arrow,visible?1:0);
     b.nextUpgrade=0;
     b.think();
-    b.advanceResearch(1,16);
+    b.advanceResearch(1,b.research[1]?.remaining??0);
     assert.equal(b.upgrades[1].arrow,visible?2:1);
     for (let i=0;i<6;i++) {
       b.nextUpgrade=0;
       b.think();
-      b.advanceResearch(1,16);
+      b.advanceResearch(1,b.research[1]?.remaining??0);
     }
     assert.equal(b.upgrades[1].arrow,2);
   }
@@ -1200,7 +1204,7 @@ test("Easy delays fortification and raises wave frequency only after earning the
     b.time=130;
     b.think();
     assert.equal(b.research[enemy].type,"castle");
-    b.advanceResearch(enemy,11);
+    b.advanceResearch(enemy,UPGRADES.castle.times[0]);
     b.gold[enemy]=1000;
     b.time=224;
     b.think();
@@ -1208,7 +1212,7 @@ test("Easy delays fortification and raises wave frequency only after earning the
     b.time=225;
     b.think();
     assert.equal(b.research[enemy].type,"castle");
-    assert.equal(b.research[enemy].duration,16);
+    assert.equal(b.research[enemy].duration,UPGRADES.castle.times[1]);
   }
 });
 
@@ -1482,8 +1486,8 @@ test("each bot can build its castle and send both exclusive recruits",()=>{
     const b=new Battle(side,1), seen=new Set();
     b.started=true;
     // Keep the target standing long enough to observe a complete roster.
-    b.keeps[side].hp=b.keeps[side].max=10000;
-    advance(b,220,()=>{
+    b.keeps[side].hp=b.keeps[side].max=100000;
+    advance(b,480,()=>{
       for (const u of b.army(1-side)) seen.add(u.type);
     });
     assert.equal(b.upgrades[1-side].castle,2);

@@ -82,7 +82,7 @@ export function controls(game) {
     if(pointers.size===1) {
       const touch=e.pointerType!=="mouse";
       start={x,y,button,touch,shift:e.shiftKey,pan:button===1 || e.altKey || touch,
-        battle:game.b,aim:game.aim,id};
+        battle:game.b,aim:game.aim,rallyPan:touch && game.aim==="rally",id};
       if(game.aim) game.cursor=overlay.aimPoint(game.aim,x,y,touch);
       else {
         // Lock the intended target at press time for mice and fingers alike.
@@ -92,7 +92,7 @@ export function controls(game) {
         start.canSend=touch && game.selected.has(hit);
         if(touch && hit && hit.type!=="keep" && hit.side===game.b.player) {
           longPress=setTimeout(()=>{
-            if(!start || drag || blocked() || !game.b.units.includes(hit) || !hit.hp) return;
+            if(!start || drag || blocked() || game.aim!==start.aim || !game.b.units.includes(hit) || !hit.hp) return;
             const group=new Set(game.selected);
             if(group.has(hit)) group.delete(hit); else group.add(hit);
             game.select([...group]);
@@ -109,7 +109,9 @@ export function controls(game) {
   canvas.onpointermove=e=>{
     if(blocked()) return;
     const {clientX:x,clientY:y,pointerId:id}=e;
-    if(game.aim) game.cursor=overlay.aimPoint(game.aim,x,y,e.pointerType!=="mouse");
+    if(game.aim && (e.pointerType==="mouse" || (start?.id===id && drag!=="pan"))) {
+      game.cursor=overlay.aimPoint(game.aim,x,y,e.pointerType!=="mouse");
+    }
     if(!pointers.has(id)) {
       if(e.pointerType==="mouse") {
         overlay.pointer={x,y};
@@ -129,7 +131,9 @@ export function controls(game) {
       pinch=d;
       return;
     }
-    if(!start || game.aim || start.id!==id) return;
+    // Keep finger swipes available for camera movement while placing a
+    // rally point. Spells and mouse placement still use drag-to-aim.
+    if(!start || start.id!==id || game.aim!==start.aim || (game.aim && !start.rallyPan)) return;
     if(!drag && Math.hypot(x-start.x,y-start.y)>(start.touch?10:5)) {
       clearTimeout(longPress);
       game.lastTap=null;
@@ -163,8 +167,14 @@ export function controls(game) {
         // Some devices coalesce all movement into the final event. A lost
         // target or an interrupted click must never become a ground order.
         const drift=Math.hypot(e.clientX-start.x,e.clientY-start.y);
-        if(start.aim) game.tap(e.clientX,e.clientY,start);
-        else if(drift<=(start.touch?12:6)) game.tap(start.x,start.y,start);
+        if(start.aim) {
+          // Pointer capture delivers releases over the cancel button and
+          // other controls here too. Only open terrain accepts the cast.
+          // A mouse dragged beyond the window still aims at the map edge.
+          const over=document.elementFromPoint(e.clientX,e.clientY);
+          if(over!==canvas && (over || start.touch)) game.setAim(null);
+          else if(!start.rallyPan || drift<=12) game.tap(e.clientX,e.clientY,start);
+        } else if(drift<=(start.touch?12:6)) game.tap(start.x,start.y,start);
       }
     }
     cancelGesture();

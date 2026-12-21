@@ -1,4 +1,4 @@
-import {HERO_TYPES,HEROES,REVIVAL_COST} from "./heroes.js";
+import {HERO_TYPES,HEROES,REVIVAL_COST,REVIVAL_TIME} from "./heroes.js";
 import {SIEGE_BONUS,POWER_TIERS,SITE_INCOME,BASE_INCOME,REALMS,CASTLE_SIGHT,TYPES,ROSTER,rosterFor,MAGIC,MAX_SQUADS,UPGRADES,TOWER,BUFF} from "./battle.js";
 import {t} from "./i18n.js";
 import {unitName,unitHint,stageName,magicName,upgradeName} from "./terms.js";
@@ -60,6 +60,10 @@ function orders(touch,large) {
       `Seleziona una squadra. Poi ${select} un punto per spostarla o ${select} un nemico per attaccarlo. Usa lo scudo per difendere la posizione.`)+
     paragraph("Select another squad to switch directly. Open your castle, flag or watchtower at any time. Your squads keep their orders.",
       "Seleziona un’altra squadra per passare subito al suo comando. Puoi aprire il tuo castello, una tua bandiera o una tua torre senza cambiare gli ordini delle squadre.")+
+    (touch?paragraph("Double-tap a squad to select all of its kind. <strong>Press and hold</strong> a squad to add it to your group, or hold again to remove it. Drag empty ground to pan.",
+      "Tocca due volte una squadra per selezionare tutte quelle dello stesso tipo. <strong>Tieni premuto</strong> su una squadra per aggiungerla al gruppo. Ripeti per rimuoverla. Trascina il terreno libero per spostare la visuale."):"")+
+    (touch?paragraph("With troops selected, tap an enemy’s badge to attack it. A red crosshair marks your target. Tap × to clear the selection, then tap an enemy to inspect it.",
+      "Con le truppe selezionate, tocca il simbolo di un nemico per attaccarlo. Un mirino rosso indica il bersaglio. Tocca × per deselezionare le truppe, poi tocca un nemico per esaminarlo."):"")+
     paragraph("Idle squads fight back when shot. They pursue nearby shooters, move onto hostile tower sites or evade fliers they can’t hit. Hold keeps them in place until you issue another order.",
       "Le squadre inattive reagiscono al fuoco. Inseguono i tiratori vicini, avanzano verso le torri nemiche o sfuggono alle creature volanti che non possono colpire. Con Difendi restano ferme fino al prossimo ordine.")+
     paragraph("Enemy squads and their castle disappear in the fog. Send swordsmen to scout. <strong>Attack keep</strong> sends your selected squads to the castle even when it’s hidden.",
@@ -68,8 +72,8 @@ function orders(touch,large) {
       "Trascina il terreno libero o usa due dita per spostare la visuale anche con lo zoom al minimo."):
       paragraph("Hold the right mouse button and drag to pan, even at the widest zoom.",
       "Trascina con il tasto destro del mouse per spostare la visuale anche con lo zoom al minimo.")):"")+
-    (touch?paragraph("Double-tap a squad to select all of its kind. Press and hold to add or remove one squad. Drag a selected squad to give an order, or drag it onto your castle to regroup. Slide back to cancel. Pinch to zoom, then drag empty ground to pan.",
-      "Tocca due volte una squadra per selezionare tutte quelle dello stesso tipo. Tieni premuto per aggiungerne o rimuoverne una. Trascina una squadra selezionata per dare un ordine o trascinala sul tuo castello per farla rientrare. Torna al punto di partenza per annullare. Allarga due dita per ingrandire e trascina il terreno libero per spostare la visuale."):
+    (touch?paragraph("Drag a selected squad to give an order, or drag it onto your castle to regroup. Slide back to cancel. Pinch to zoom.",
+      "Trascina una squadra selezionata per dare un ordine o trascinala sul tuo castello per farla rientrare. Torna al punto di partenza per annullare. Allarga o avvicina due dita per regolare lo zoom."):
     paragraph("Double-click a squad to select all of its kind. Drag a box or Shift-click to select several squads. Right-click your castle to regroup or a friendly flag to guard it. Scroll to zoom. Pan with WASD, the arrow keys or Alt-drag.",
       "Fai doppio clic su una squadra per selezionare tutte quelle dello stesso tipo. Traccia un rettangolo o fai clic con Maiusc per selezionarne più di una. Fai clic destro sul tuo castello per far rientrare le squadre o su una tua bandiera per presidiarla. Usa la rotellina per ingrandire. Spostati con WASD, con le frecce o trascinando con Alt premuto."));
 }
@@ -82,10 +86,10 @@ function training(touch) {
       "Tocca un ritratto per reclutare una squadra. Tieni premuto per leggere i punti di forza e il tempo di addestramento."):
     paragraph("Click a portrait to recruit a squad. Hover over it to see its strengths and training time.",
       "Fai clic su un ritratto per reclutare una squadra. Passa il mouse sul ritratto per leggere i punti di forza e il tempo di addestramento."))+
-    paragraph(`Squads train one at a time. The timer shows when the next one arrives. The # numbers show the queue order. You can have ${MAX_SQUADS} squads in total, including recruits in training.`,
-      `Le squadre si addestrano una alla volta. Il conto alla rovescia indica quando arriverà la prossima. Il numero dopo # indica la posizione in coda. Il limite di ${MAX_SQUADS} squadre include quelle in addestramento.`)+
-    paragraph("Open the <strong>squad count</strong> at the top to cancel training for a full refund or set a <strong>rally point</strong>. Only new squads march to that flag.",
-      "Apri il <strong>contatore delle squadre</strong> in alto per annullare un addestramento e recuperare tutto l’oro o per fissare un <strong>punto di raduno</strong>. Solo le nuove squadre raggiungono la bandiera.");
+    paragraph(`Squads train one at a time. Heroes have a separate timer, so you can train both at once. The # numbers show the queue order. You can have ${MAX_SQUADS} squads in total, including recruits in training.`,
+      `Le squadre si addestrano una alla volta. L’eroe ha un timer separato e può arrivare mentre addestri le truppe. Il numero dopo # indica la posizione in coda. Il limite di ${MAX_SQUADS} squadre include quelle in addestramento.`)+
+    paragraph("Open the <strong>squad count</strong> at the top to cancel training for a full refund or set a <strong>rally point</strong>. Tap the destination in your current view, even far from home. Only new recruits march there.",
+      "Apri il <strong>contatore delle squadre</strong> in alto per annullare un addestramento e recuperare tutto l’oro o per fissare un <strong>punto di raduno</strong>. Tocca la destinazione nella visuale attuale, anche lontano dal castello. Solo le nuove reclute la raggiungeranno.");
 }
 
 function heroes(player,opponents) {
@@ -93,8 +97,8 @@ function heroes(player,opponents) {
   return heading("Heroes","Eroi")+
     paragraph(`Claim any flag or grove, or earn ${POWER_TIERS[0]} combat points, to unlock your hero on card 7. Pay ${hero.cost} gold to recruit in ${hero.build} seconds. Your hero takes one squad slot. Tap the portrait again to select and center the hero.`,
       `Conquista una bandiera o un bosco, oppure ottieni ${POWER_TIERS[0]} punti battaglia per sbloccare l’eroe sulla carta 7. Il reclutamento costa ${hero.cost} oro e dura ${hero.build} secondi. L’eroe occupa un posto. Tocca di nuovo il ritratto per selezionarlo e centrare la visuale.`)+
-    paragraph(`A broken heart warns you below one third health. Fight near your hero and capture new sites to earn experience. Heroes use their abilities automatically and grow stronger through level 5. After a fall, revive for ${REVIVAL_COST} gold with all experience intact. Each battle starts fresh.`,
-      `Un cuore spezzato indica che resta meno di un terzo della salute. Combatti vicino all’eroe e conquista nuovi siti per ottenere esperienza. Gli eroi usano le abilità in automatico e crescono fino al livello 5. Richiama un eroe caduto per ${REVIVAL_COST} oro mantenendo tutta l’esperienza. Ogni partita riparte da zero.`)+
+    paragraph(`A broken heart warns you below one third health. Fight near your hero and capture new sites to earn experience. Heroes use their abilities automatically and grow stronger through level 5. After a fall, revive for ${REVIVAL_COST} gold in ${REVIVAL_TIME} seconds with all experience intact. Each battle starts fresh.`,
+      `Un cuore spezzato indica che resta meno di un terzo della salute. Combatti vicino all’eroe e conquista nuovi siti per ottenere esperienza. Gli eroi usano le abilità in automatico e crescono fino al livello 5. Richiama un eroe caduto in ${REVIVAL_TIME} secondi per ${REVIVAL_COST} oro mantenendo tutta l’esperienza. Ogni partita riparte da zero.`)+
     [player,...opponents].map(f=>{
       const type=HERO_TYPES[f];
       return `<div class="heroEntry"><div class="portrait ${type}Art" aria-hidden="true"></div>
@@ -112,8 +116,8 @@ function upgrades(player) {
   return heading("Upgrades","Potenziamenti")+
     paragraph("Research one upgrade at a time while your troops train. New equipment applies to current and future squads. Heroes improve by leveling up.",
       "Puoi sviluppare un potenziamento alla volta mentre addestri le truppe. Il nuovo equipaggiamento vale per le squadre attuali e future. Gli eroi migliorano salendo di livello.")+
-    paragraph(`${weapon} adds ${BUFF.weapon}% damage per level to all melee squads. ${armor} adds ${BUFF.armor}% health per level to all squads except archers.`,
-      `Ogni livello di ${weapon} aumenta del ${BUFF.weapon}% i danni in mischia. Ogni livello di ${armor} aumenta del ${BUFF.armor}% i punti vita di tutte le squadre tranne gli arcieri.`)+
+    paragraph(`${weapon} adds ${BUFF.weapon}% damage per level to melee squads except heroes. ${armor} adds ${BUFF.armor}% health per level to all squads except archers and heroes.`,
+      `Ogni livello di ${weapon} aumenta del ${BUFF.weapon}% i danni in mischia delle squadre, esclusi gli eroi. Ogni livello di ${armor} aumenta del ${BUFF.armor}% i punti vita di tutte le squadre tranne arcieri ed eroi.`)+
     paragraph(`${spark} boost archer damage by ${BUFF.arrow}%. ${acid} raise the bonus to ${2*BUFF.arrow}% and deal ${BUFF.acid} extra damage per second for ${BUFF.acidDuration} seconds to troops. Each hit restarts the timer.`,
       `Le ${spark} aumentano del ${BUFF.arrow}% i danni degli arcieri. Le ${acid} portano il bonus al ${2*BUFF.arrow}% e infliggono alle truppe ${BUFF.acid} danni extra al secondo per ${BUFF.acidDuration} secondi. Ogni colpo rinnova l’effetto.`)+
     paragraph(`${castle} adds ${BUFF.castle} health, ${BUFF.bolt} damage and ${BUFF.reach} range per level. The first level adds twin catapults that hit nearby ground troops. The second raises a lookout. Sight increases at both levels (${sight}).`,

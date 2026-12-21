@@ -54,7 +54,7 @@ try {
     await p.locator("#upgrades")[act]();
     assert.equal(await p.locator(".upgradeRow").count(),4);
     await p.locator("#upgrade-castle")[act]();
-    assert.match(await p.locator("#forgeMessage").innerText(),/Need 160 more gold/);
+    assert.match(await p.locator("#forgeMessage").innerText(),/Need 260 more gold/);
     await p.locator("#forgeBack")[act]();
     assert.equal(await p.locator("nav button:not(.time)").count(),1);
     await p.locator("button.time")[act]();

@@ -58,17 +58,25 @@ async function run({width,height,grove,flag,bridge,enemy}){
     await when("#briar:not(.locked)");
     assert.equal(await read("#income"),"+8/s");
     assert.equal(await read("#powerPoints"),"0/200");
-    assert.equal(await read("#briar .price"),"270");
+    assert.equal(await read("#briar .price"),"520");
     await log("Grove secured, hero unlocked before combat");
     await land(flag);
     await press("#clear");
-    await when("#briar:not(.poor)");
+    await when("#briar:not(.poor)",65000);
     await callHero();
     await when("#briar.training");
     assert.match(await read("#briar .queueTag"),/^\d+s/);
     await log("Briar training, income "+await read("#income"));
-    await when('#briar[data-mode="active"]');
-    assert.equal(await read("#income"),"+10/s","Scout should hold a second site before Briar arrives");
+    // A contested flag can change hands while we save. Train troops
+    // during the long summon and watch the two actual card timers.
+    for(const card of ["#bow","#sword"]){
+      await when(card+":not(.poor)");
+      await press(card);
+      await when(card+".training");
+      assert.ok(await ui("#briar.training").isVisible());
+      await when(card+":not(.training)");
+    }
+    await when('#briar[data-mode="active"]',50000);
     await callHero();
     await when(".heroCard.chosen");
     assert.match(await hero.getAttribute("aria-label"),/Level 1.*XP/);

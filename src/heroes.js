@@ -2,20 +2,22 @@
 // object has the short-lived parts (cooldowns, position and the second life).
 export const HERO_TYPES=["briar","vesper","marina","khepri"];
 export const HERO_XP=[0,100,270,510,820];
-export const REVIVAL_COST=150;
+export const REVIVAL_COST=360, REVIVAL_TIME=28;
 export const HERO_RADIUS=11.5;
 export const heroLevel=xp=>HERO_XP.reduce((n,threshold)=>n+Number(xp>=threshold),0);
 export const heroHealth=(spec,level)=>Math.round(spec.hp*(1+.085*(level-1)));
 export const heroDamage=(spec,level)=>spec.damage*(1+.105*(level-1));
-const hero={hero:true,count:1,cost:270,build:10,sight:13};
+// Hero kills are worth a champion, even on a second life. The summoning
+// premium should never buy two power tiers for the opposing army.
+const hero={hero:true,count:1,cost:520,build:36,bounty:270,sight:13};
 export const HEROES={
-  briar:{...hero,name:"Briar",hp:390,speed:2.95,reach:6.7,damage:34,period:1.42,shot:"bud",
+  briar:{...hero,name:"Briar",hp:450,speed:2.95,reach:6.7,damage:39,period:1.42,shot:"bud",
     hint:"Heals nearby allies. At level 3 clears acid and fire. At 5 traps enemies in thorns."},
-  vesper:{...hero,name:"Vesper",hp:405,speed:3.85,reach:2.75,damage:30,period:.94,
+  vesper:{...hero,name:"Vesper",hp:470,speed:3.85,reach:2.75,damage:35,period:.94,
     hint:"Slashes up to three foes. At level 3 drains wounded enemies. At 5 cheats death once per life."},
-  marina:{...hero,name:"Marina",hp:365,speed:2.62,reach:7.2,damage:35,period:1.45,shot:"pearl",amphibious:true,swimSpeed:1.55,
+  marina:{...hero,name:"Marina",hp:420,speed:2.62,reach:7.2,damage:40,period:1.45,shot:"pearl",amphibious:true,swimSpeed:1.55,
     hint:"Swims across rivers and traps a foe in a bubble. At level 3 catches three. At 5 calls a whirlpool."},
-  khepri:{...hero,name:"Khepri",hp:485,speed:2.72,reach:2.85,damage:40,period:1.42,
+  khepri:{...hero,name:"Khepri",hp:560,speed:2.72,reach:2.85,damage:46,period:1.42,
     hint:"Shields nearby allies in sand. At level 3 breaks walls. At 5 calls down a solar storm."}
 };
 

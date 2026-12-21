@@ -112,13 +112,13 @@ test("Vesper's crescent drains once per slash and the second life cannot award e
       assert.equal(hero.acid+hero.burn+hero.slow+hero.stun,0);
       assert.equal(b.kills[1],0);
       assert.equal(b.heroes[0].fallen,false);
-      close(b.points[1]-original,ROSTER.vesper.cost*.5);
+      close(b.points[1]-original,ROSTER.vesper.bounty*.5);
       b.hurt(hero,5000,true,true,1);
     }
     assert.equal(hero.hp,0);
     assert.equal(b.kills[1],1);
     assert.equal(b.heroes[0].fallen,true);
-    close(b.points[1]-original,ROSTER.vesper.cost);
+    close(b.points[1]-original,ROSTER.vesper.bounty);
     assert.equal(actions(b).filter(a=>a==="ultimate").length,Number(level===5));
   }
 });

@@ -7,7 +7,7 @@ import {Groove} from "./groove.js";
 import {setupPowers,refreshPowers} from "./power-ui.js";
 import {forge,forgeUI,researchHUD,upgradeComplete} from "./upgrade.js";
 import {hasInvite} from "./lobby.js";
-import {Battle, DRAW, KEEP_X, SITE_INCOME, ROSTER, REALMS, TOWER, clamp, distance, crossesWater} from "./battle.js";
+import {Battle, DRAW, KEEP_X, SITE_INCOME, ROSTER, REALMS, TOWER, clamp, distance, crossesWater, trainingSchedule} from "./battle.js";
 import {World} from "./world.js";
 import {troops} from "./troops.js";
 import {Overlay} from "./overlay.js";
@@ -227,7 +227,11 @@ class Game {
     this.lastTap=null;
     this.site.close();
     if(id && id!=="rally" && !this.b.powers[this.b.player].includes(id)) return;
-    if(id && this.b.cooldowns[id]>0) return this.notify(magicName(id)+t(" ready in "," disponibile tra ")+Math.ceil(this.b.cooldowns[id])+"s");
+    if(id && this.b.cooldowns[id]>0) {
+      // Trying to change spells must never leave the previous one armed.
+      this.notify(magicName(id)+t(" ready in "," disponibile tra ")+Math.ceil(this.b.cooldowns[id])+"s");
+      id=null;
+    }
     this.aim=this.aim===id?null:id;
     this.cursor=null;
     $("aim").hidden=!this.aim;
@@ -355,6 +359,12 @@ class Game {
         this.lastTap=null;
         return;
       }
+      // Keep a touch selection intact when a player taps their squad
+      // again before choosing another target. Hold to toggle one member.
+      if(touch && !shift && this.selected.has(hit)) {
+        this.lastTap={id:hit.id,t:performance.now()};
+        return;
+      }
       const set=shift?new Set(this.selected):new Set();
       if(this.selected.has(hit) && (shift || this.selected.size===1)) set.delete(hit);
       else set.add(hit);
@@ -362,7 +372,8 @@ class Game {
       this.lastTap={id:hit.id,t:performance.now()};
       if(touch && set.size && !this.dragHintShown) {
         this.dragHintShown=true;
-        this.notify(t("Tap the ground or drag this squad to move","Tocca il terreno o trascina la squadra per muoverla"),2600);
+        this.notify(t("Tap an enemy badge to attack or the ground to move",
+          "Tocca un’icona nemica per attaccare o il terreno per muoverti"),3100);
       }
       return;
     }
@@ -381,7 +392,12 @@ class Game {
     }
     if(!this.selected.size) {
       if(hit?.type==="keep") this.notify(stageName(b.factions[hit.side])+"  ·  "+Math.ceil(hit.hp)+" / "+hit.max+t(" HP"," PV"));
-      else if(hit) this.notify(t("Enemy "+unitName(hit.type).toLowerCase(),"Nemico · "+unitName(hit.type))+"  ·  "+unitHint(hit.type));
+      else if(hit && touch && !this.attackHintShown && b.army(b.player).length) {
+        this.attackHintShown=true;
+        this.notify(unitName(hit.type)+" · "+Math.ceil(hit.hp)+t(" HP"," PV")+" · "+
+          t("Tap your squad, then this enemy to attack",
+            "Per attaccare, tocca la tua squadra e poi il nemico"),3100);
+      } else if(hit) this.notify(t("Enemy "+unitName(hit.type).toLowerCase(),"Nemico · "+unitName(hit.type))+"  ·  "+unitHint(hit.type));
       else if(b.multi) this.notify(t("Select one of your squads or use Select all","Scegli una delle tue squadre o premi Seleziona tutto"));
       else this.notify(t("Select a "+(b.player?"pink":"mint")+" squad or use Select all",
         "Scegli una squadra "+(b.player?"rosa":"verde acqua")+" o premi Seleziona tutto"));
@@ -449,13 +465,13 @@ class Game {
       if(!this.selected.size && !this.aim && $("sitePanel").hidden && !$("caption").offsetHeight &&
          !$("toast").classList.contains("show")) this.notify(startHint(),3200);
     }
-    const queue=b.queues?.[side]||[];
+    const queue=b.queues[side],schedule=trainingSchedule(queue);
     put($("squadCount"),count);
     put($("reserved"),queue.length?"+"+queue.length:"");
     $("reserved").parentElement.dataset.tip=queue.length
-      ? t("Manage training · ","Addestramento · ")+queue.map(q=>unitName(q.type)+" "+Math.ceil(q.remaining)+"s").join(" → ")
+      ? t("Manage training · ","Addestramento · ")+queue.map((q,i)=>unitName(q.type)+" "+Math.ceil(schedule[i].eta)+"s").join(" · ")
       : t("Manage training and set a rally point for new squads · R","Gestisci l’addestramento e il punto di raduno · R");
-    if(this.menu.open && $("trainingList")) armyUI(this);
+    if(this.menu.open && $("trainingList")) armyUI(this,schedule);
     $("supply").classList.toggle("rallied",!!b.rallies[side]);
     const supplyLabel=t("Manage reinforcements, "+count+" squads in battle and "+queue.length+" in training",
       "Gestisci rinforzi. Squadre in campo "+count+", in addestramento "+queue.length);
@@ -471,14 +487,14 @@ class Game {
       const card=$(id);
       const pos=queue.findIndex(q=>q.type===id);
       const n=queue.reduce((v,q)=>v+Number(q.type===id),0);
-      const active=pos===0;
+      const active=schedule[pos]?.position===1;
       card.classList.toggle("queued",pos!==-1);
       card.classList.toggle("training",active);
       if(card.dataset.queued!==String(n)) card.dataset.queued=n;
       if(pos>=0) {
-        const tag=active?Math.ceil(queue[0].remaining)+"s":"#"+(pos+1);
+        const tag=active?Math.ceil(queue[pos].remaining)+"s":"#"+schedule[pos].position;
         put(card.querySelector(".queueTag"),tag+(n>1?" ×"+n:""));
-        if(active) card.querySelector(".meter span").style.transform="scaleX("+clamp(1-queue[0].remaining/ROSTER[id].build,0,1)+")";
+        if(active) card.querySelector(".meter span").style.transform="scaleX("+clamp(1-queue[pos].remaining/b.buildTime(side,id),0,1)+")";
       }
       card.classList.toggle("locked",!!lock);
       card.classList.toggle("poor",!lock && !present && !!b.recruitError(side,id));
@@ -505,6 +521,8 @@ class Game {
         if(e.action==="rank") {
           this.notify(heroStatus(e.name,e.level),2400);
           this.sound.play("rank",e.name);
+        } else if(e.action==="arrival" && !b.spectating) {
+          this.notify(unitName(e.name)+t(" arrived · Tap the portrait to focus"," in campo · Tocca il ritratto per centrare la visuale"),2900);
         } else if(e.action==="revive") {
           this.notify(unitName(e.name)+t(" returns · Level "," ritorna · Livello ")+e.level,2200);
         } else if(e.action==="ultimate") this.sound.play("signature",e.name);

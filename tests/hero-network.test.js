@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {Battle,POWER_TIERS,ROSTER} from "../src/battle.js";
-import {HERO_TYPES,HERO_XP,REVIVAL_COST,heroHealth,rewardHero} from "../src/heroes.js";
+import {HERO_TYPES,HERO_XP,REVIVAL_COST,REVIVAL_TIME,heroHealth,rewardHero} from "../src/heroes.js";
 import {CommanderView,frame,applyFrame,startView,perform,validState} from "../src/network.js";
 import {HostRoom} from "../src/room.js";
 import {showEvent} from "../src/visibility.js";
@@ -29,7 +29,7 @@ for (const [faction,type] of HERO_TYPES.entries()) {
     b.earn(side,POWER_TIERS[0]);
     for(const wrong of [null,{},[type],"constructor",...HERO_TYPES.filter(name=>name!==type)])
       assert.ok(!send({kind:"recruit",type:wrong}));
-    for(const kind of ["hero","rank","skill","ultimate","revive","cast"])
+    for(const kind of ["hero","rank","skill","ultimate","arrival","revive","cast"])
       assert.ok(!send({kind,name:type,type,level:5,point:{x:0,z:0}}));
     assert.deepEqual(read().hero,[0,true,false]);
     assert.equal(b.gold[side],1000);
@@ -44,7 +44,9 @@ for (const [faction,type] of HERO_TYPES.entries()) {
     b.train(side,1);
     const unit=hero(b,side);
     assert.equal(unit.level,1);
-    applyFrame(local,read());
+    const arrived=read();
+    assert.equal(arrived.events.filter(e=>e.kind==="hero" && e.name===type && e.action==="arrival").length,1);
+    applyFrame(local,arrived);
     const first=hero(local,side);
     assert.ok(!recruit());
     Object.assign(b.upgrades[side],{weapon:2,armor:2,arrow:2});
@@ -211,9 +213,10 @@ test("Malformed hero records, duplicate summons, impossible equipment and invali
   const ready={...initial,hero:[0,true,false]};
   assert.ok(validState({...ready,queue:[item]},0));
   for(const queue of [
-    [item,["briar",10,2]],[["vesper",5,1]],[["briar",11,1]],
+    [item,["briar",10,2]],[["vesper",5,1]],[["briar",ROSTER.briar.build+1,1]],
     [["briar",NaN,1]],[["briar",-1,1]],[["briar",1,-1]]
   ])invalid(ready,{queue});
+  invalid(ready,{hero:[0,true,true],queue:[["briar",REVIVAL_TIME+1,1]]});
   const u=b.spawn(0,"briar",-10,0);
   const active=snapshot(b,view);
   invalid(active,{queue:[item]});
@@ -253,16 +256,16 @@ test("A guest reconnects mid-summon, skips deployment frames and starts clean on
   const local=startView(side,read());
   const grove=local.towers.find(s=>s.grove && !s.hidden && s.x>0);
   match.order(side,{kind:"order",ids:[local.army(side)[0].id],point:{x:grove.x,z:grove.z}});
-  advance(18);
+  advance(52);
   const action={kind:"recruit",type:"marina"};
   match.order(side,action);
   advance(3);
   const pending=read();
   assert.ok(validState(pending,side,local));
-  assert.deepEqual(pending.queue,[["marina",7,1]]);
+  assert.deepEqual(pending.queue,[["marina",ROSTER.marina.build-3,1]]);
   const guest=startView(side,pending);
   match.order(side,action);
-  advance(8);
+  advance(ROSTER.marina.build-2);
   const skipped=match.frames(i=>i!==side);
   assert.equal(skipped[side],null);
   assert.deepEqual(skipped[0].hero,[0,false,false]);

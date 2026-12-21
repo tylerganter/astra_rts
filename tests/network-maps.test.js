@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {Battle,REALMS,ROSTER,POWER_TIERS,powerChoices,rosterFor,TOWER} from "../src/battle.js";
+import {Battle,REALMS,ROSTER,UPGRADES,POWER_TIERS,powerChoices,rosterFor,TOWER} from "../src/battle.js";
 import {MAPS,mapFor,mapLayouts} from "../src/maps.js";
 import {CommanderView,frame,startView,applyFrame,perform,validState,validMap,validFaction,nextLayout} from "../src/network.js";
 import {createPeerRound} from "../src/peer.js";
@@ -52,9 +52,9 @@ for (const {id:map,name:title,sites,layout} of variants) {
       for (const host of [0,1]) {
         const match=createPeerRound(host,1,setup);
         // Let both players earn castle and specialist gold at the base rate.
-        for (let i=0;i<90+30*30;i++) match.advance();
+        for (let i=0;i<90+30*45;i++) match.advance();
         for (const side of [0,1]) match.order(side,{kind:"upgrade",type:"castle"});
-        for (let i=0;i<30*30;i++) match.advance();
+        for (let i=0;i<30*UPGRADES.castle.times[0];i++) match.advance();
         for (const side of [0,1]) match.order(side,{kind:"recruit",type:rosterFor(factions[side])[4]});
         for (let i=0;i<240;i++) match.advance();
         for (const [index,state] of match.states().entries()) {

@@ -19,7 +19,9 @@ async function until(condition,label,max=4000) {
   }
 }
 test("two clients can use a QR invite, reconnect, finish, rematch and leave",async t=>{
-  const server=createGameServer({tickMs:2});
+  const tickMs=2;
+  const projectTimeout=(type,rank)=>4000+UPGRADES[type].times[rank-1]*30*tickMs;
+  const server=createGameServer({tickMs});
   server.listen(0,process.env.LAN_TEST?"0.0.0.0":"127.0.0.1");
   await once(server,"listening");
   const base="http://127.0.0.1:"+server.address().port;
@@ -134,7 +136,7 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   await until(()=>host.b.gold[1]>=castleCost,"host specialist funding",10000);
   host.session.send({kind:"upgrade",type:"castle"});
   host.session.send({kind:"recruit",type:"spore"});
-  await until(()=>host.b.upgrades[1].castle===1,"host specialist unlock");
+  await until(()=>host.b.upgrades[1].castle===1,"host specialist unlock",projectTimeout("castle",1));
   assert.deepEqual(host.b.queues[1],[],"no early specialist");
   assert.ok(!host.b.recruited[1]);
   await until(()=>host.b.gold[1]>=ROSTER.spore.cost+arrowCost && guest.b.gold[0]>=castleCost,"early savings",10000);
@@ -188,17 +190,17 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   assert.equal(guest.b.army(0)[0],selected);
   assert.equal(guest.b.research[0].type,"castle");
   assert.equal(host.b.research[1].type,"arrow");
-  await until(()=>guest.b.upgrades[0].castle===1 && host.b.upgrades[1].arrow===1,"pending projects finish");
+  await until(()=>guest.b.upgrades[0].castle===1 && host.b.upgrades[1].arrow===1,"pending projects finish",projectTimeout("castle",1));
   assert.equal(guest.b.keeps[0].max,KEEP_HP+BUFF.castle);
   assert.equal(host.b.keeps[0].max,KEEP_HP);
   assert.ok(host.b.events.some(e=>e.kind==="upgrade" && e.side===1));
   assert.ok(guest.b.events.some(e=>e.kind==="upgrade" && e.side===0));
   assert.deepEqual(host.b.research,[null,null]);
   assert.deepEqual(guest.b.research,[null,null]);
-  await until(()=>guest.b.gold[0]>=UPGRADES.castle.costs[1],"lookout savings",10000);
+  await until(()=>guest.b.gold[0]>=UPGRADES.castle.costs[1],"lookout savings",15000);
   guest.session.send({kind:"upgrade",type:"castle"});
   guest.session.send({kind:"recruit",type:"dragon"});
-  await until(()=>guest.b.upgrades[0].castle===2,"lookout completion");
+  await until(()=>guest.b.upgrades[0].castle===2,"lookout completion",projectTimeout("castle",2));
   assert.equal(guest.b.keeps[0].max,KEEP_HP+2*BUFF.castle);
   assert.equal(guest.b.queues[0].length,0);
   await until(()=>guest.b.gold[0]>=ROSTER.dragon.cost,"dragon savings",10000);

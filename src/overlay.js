@@ -91,6 +91,20 @@ function bar(c,x,y,w,h,u,selected,team) {
   pill(c,x,y,w*u.hp/u.max,h,u.hit>0?"#fff":team[u.side]);
 }
 const coronet=new Path2D("M-.64 -.6L-.91 -1.37L-.38 -1.1L0 -1.67L.38 -1.1L.91 -1.37L.64 -.6Z");
+function crosshair(c,x,y,r) {
+  c.save();
+  c.translate(x,y);
+  c.beginPath();
+  c.arc(0,0,r+4,0,TAU);
+  for(let i=0;i<4;i++) {
+    c.moveTo(r+1,0);c.lineTo(r+8,0);
+    c.rotate(TAU/4);
+  }
+  c.lineCap="round";
+  c.strokeStyle=ink;c.lineWidth=5;c.stroke();
+  c.strokeStyle="#ff705d";c.lineWidth=2.5;c.stroke();
+  c.restore();
+}
 function badge(c,type,side,x,y,r,selected,team,medal,level) {
   if(selected) circle(c,x,y,r+3.8,"#fffc6b",ink,1.5);
   if(medal) {
@@ -359,6 +373,10 @@ export class Overlay {
     const s=clamp(w.ppu/22,this.compact?.64:.8,1.3);
     const keeps=b.keeps.filter(k=>liveKeep(b,k)).map(k=>keepMarker(k,w,s))
       .filter(k=>Math.abs(k.x-w.width/2)<w.width/2+6*w.ppu);
+    // Only manual attack orders get a reticle. Resolve them against
+    // visible markers so a lost target cannot reveal itself in the fog.
+    const targets=new Set();
+    for(const u of selected) if(u.order?.target) targets.add(u.order.target);
     for(const u of b.units.concat(b.jellies)) {
       if(!b.visible(b.player,u)) continue;
       const spec=u.type==="watch"?MAGIC.watch:ROSTER[u.type];
@@ -370,7 +388,7 @@ export class Overlay {
       const zLift=w.portrait && (u.side&1)?1:-1;
       const offset=(hero?2.13:spec.amphibious?2.7:spec.elite?2.5:spec.flying?2:u.type==="horse"||tall.has(u.type)?1.87:1.57)*w.ppu;
       const by=y+zLift*(offset+r*(hero && zLift>0?2.25:1.65));
-      list.push({u,x,y,r,by,offset,zLift,hero,selected:selected.has(u),anchor:x,
+      list.push({u,x,y,r,by,offset,zLift,hero,selected:selected.has(u),targeted:targets.has(u),anchor:x,
         world:w,people:people?.get(u)?.points,size:Math.max(13,w.ppu*(hero?1.71:spec.elite?2.14:1.34))});
     }
     this.towerHeal(c,w,b,list);
@@ -435,8 +453,9 @@ export class Overlay {
         c.lineWidth=1.4;c.stroke();
       }
     }
-    for(const {u,x,r,by,bar:hp,selected,medal,guard} of list) {
+    for(const {u,x,r,by,bar:hp,selected,targeted,medal,guard} of list) {
       if(selected) glow(c,x,by,r*2.1,"#fff7ab");
+      if(targeted) crosshair(c,x,by,r);
       badge(c,u.type,u.side,x,by,r,selected,team,medal,u.level);
       if(u.hold) {
         const hx=guard?.x??x+r,hy=guard?.y??by-.66*r;

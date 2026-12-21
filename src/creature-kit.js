@@ -229,30 +229,44 @@ export function cap(f,rings,depth=.88,stroke=.028) {
 }
 
 function shoes(leg,pal) {
-  leg.line(ink,[0,0,0],[0,-.239,0],.078);
-  leg.ball(pal.shade,0,-.254,.04,.13,.124,.202,0,0,0,.026);
-  leg.ball(pal.accent,0,-.229,.128,.13,.11,.141);
+  leg.sweep([[0,.079,0,.092,pal.silk],[0,-.106,.004,.108,pal.silk],
+    [0,-.268,.071,.083,ink],[0,-.306,.05,.106,pal.shade],
+    [0,-.479,-.016,.075,pal.shade],[0,-.548,.019,.091,dark]],[0,0,1],1,.017,0,5);
+  leg.jewel(pal.accent,0,-.307,.126,.093,.113,.052,0,0,0,.012);
+  leg.sweep([[0,-.517,-.087,.069,dark],[0,-.517,.034,.109,pal.shade],
+    [0,-.531,.156,.093,pal.shade],[0,-.498,.216,.041,pal.accent]],
+    [0,1,0],.804,.02,0,5);
 }
 
 function overcoat(f,pal,armor=true) {
-  f.ball(pal.shade,0,.49,-.066,.353,.285,.31,0,0,0,.042);
-  f.ball(pal.base,0,.601,.045,.292,.292,.294,0,0,0,.022);
-  f.line(sun,[0,.465,.01],[0,.533,.01],.367,.361);
-  f.jewel(ink,0,.515,.368,.095,.098,.04);
+  f.sweep([[0,.209,-.071,.329,pal.shade],[0,.261,-.056,.357,pal.silk],
+    [0,.469,-.048,.263,pal.shade],[0,.682,.02,.356,pal.base],
+    [0,.781,.027,.335,pal.base],[0,.856,.032,.174,pal.shade],
+    [0,.961,.056,.151,pal.shade]],[0,0,1],.826,.023);
+  f.line(sun,[0,.431,-.016],[0,.497,-.01],.301,.302,.012);
+  f.jewel(ink,0,.461,.284,.085,.076,.041);
+  f.jewel(pal.accent,0,.467,.309,.046,.053,.037);
+  for(const i of sides) {
+    // Open the long edge of the tunic over each leg for a split stride.
+    frond(f,[i*.133,.474,-.093],[i*.293,.288,-.072],[i*.392,.112,-.24],
+      .147,pal.silk,pal.edge,[i,.22,1],.014);
+    frond(f,[.083*i,.583,.258],[.233*i,.721,.241],[.376*i,.778,.082],
+      .065,pal.shade,pal.light,[0,0,1],.009);
+  }
   if(!armor) return;
   // Overlapping enamel lamellae. Broad, high-contrast trims survive the
   // overview camera. The cape and shield have their own animated joints.
-  f.line(pal.enamel,[0,.285,0],[0,.768,.06],.39,.48,.039,A1);
-  f.line(pal.steel,[0,.351,0],[0,.484,.027],.461,.433,.018,A1);
+  f.line(pal.enamel,[0,.279,0],[0,.786,.031],.341,.426,.033,A1);
+  f.line(pal.steel,[0,.339,0],[0,.439,.027],.403,.373,.017,A1);
   f.jewel(pal.steel,0,.552,.417,.261,.277,.134,0,0,0,.019,A1);
   f.jewel(pal.base,0,.585,.506,.15,.173,.121,0,0,0,.013,A1);
   for(const i of sides) {
-    f.jewel(pal.steel,i*.417,.617,.072,.301,.303,.39,.18,0,-i*.278,.039,A1);
-    f.jewel(pal.enamel,i*.471,.687,.181,.247,.206,.305,-.216,0,-i*.442,.014,A1);
-    f.jewel(pal.base,i*.48,.738,.293,.188,.155,.237,-.35,0,-i*.46,.014,A1);
-    f.jewel(gold,i*.441,.793,-.067,.224,.498,.294,-.641,0,-i*.61,.038,A2);
-    f.jewel(sun,i*.556,.816,.14,.176,.334,.234,-.469,0,-i*.674,.016,A2);
-    f.jewel(pal.gem,i*.497,.668,.374,.147,.157,.147,0,0,0,.016,A2);
+    f.jewel(pal.steel,i*.394,.65,.072,.242,.242,.314,.18,0,-i*.278,.029,A1);
+    f.jewel(pal.enamel,i*.419,.708,.163,.208,.168,.237,-.216,0,-i*.442,.014,A1);
+    f.jewel(pal.base,i*.446,.739,.214,.149,.119,.189,-.35,0,-i*.46,.014,A1);
+    f.jewel(gold,i*.401,.789,-.063,.165,.376,.219,-.641,0,-i*.61,.026,A2);
+    f.jewel(sun,i*.489,.814,.126,.142,.247,.185,-.469,0,-i*.674,.016,A2);
+    f.jewel(pal.gem,i*.431,.68,.334,.121,.125,.119,0,0,0,.016,A2);
   }
 }
 // Bevelled heraldry in the local XY plane. The centre projects forward,

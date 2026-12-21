@@ -265,10 +265,14 @@ export function smith({body:b,head:h,leg,weapon:s},pal) {
         [0,0,1],1.173,.018,A2,5);
     }
   }
-  block(leg,0,-.094,.015,.251,.219,.256,ochre);
-  block(leg,0,-.25,.016,.29,.087,.316,teal);
-  block(leg,0,-.392,.111,.319,.152,.418,stone);
-  leg.jewel(brass,0,-.31,.522,.136,.132,.084,0,0,0,.014);
+  // Stacked sandstone greaves with a floating keystone over each knee.
+  block(leg,0,-.094,.015,.224,.226,.222,ochre);
+  block(leg,0,-.248,.016,.266,.076,.274,teal);
+  block(leg,0,-.414,-.023,.237,.169,.248,limestone);
+  block(leg,0,-.489,.014,.27,.044,.277,brass);
+  block(leg,0,-.63,.111,.287,.144,.396,stone);
+  leg.jewel(brass,0,-.309,.294,.186,.211,.084,0,0,0,.014);
+  leg.jewel(teal,0,-.302,.339,.114,.16,.077,0,0,0,.009);
 
   // A stepped nemes, two heavy lintels over the eyes and a fluted chin.
   block(h,0,.039,-.033,.568,.456,.526,stone);

@@ -177,7 +177,7 @@ const cast={briar:blossomWind,vesper:sickle,marina:tide,khepri:dust};
 export function heroEffect(c,w,e,f){
   if(f<0 || f>=1 || !Object.prototype.hasOwnProperty.call(cast,e.name))return;
   const [x,y]=w.screen(e.x,e.z,.16);
-  const rank=e.action==="rank",returning=e.action==="revive",big=e.action==="ultimate";
+  const rank=e.action==="rank",arriving=e.action==="revive" || e.action==="arrival",big=e.action==="ultimate";
   const ppu=w.ppu,s=w.sine,r=ppu*(e.radius>0?e.radius:2.6);
   if(x+r+60<0 || x-r-60>w.width || y+r+60<0 || y-r-ppu*7-60>w.height)return;
   const still=w.reduceMotion.matches,phase=still?.47:f;
@@ -186,7 +186,7 @@ export function heroEffect(c,w,e,f){
   const size=Math.max(5.2,Math.min(ppu*.46,14));
   c.save();c.translate(x,y);c.lineCap="round";c.lineJoin="round";
   c.globalAlpha*=Math.min(1,f*12,(1-f)*4.8);
-  if(rank || returning){
+  if(rank || arriving){
     // An arc above the health plate, or below the feet by the top edge.
     const high=3.32*ppu+size*(4.65+3.47*pulse);
     const room=y-(w.playTop||0);

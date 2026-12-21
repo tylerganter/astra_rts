@@ -1,7 +1,7 @@
 import {channel} from "node:diagnostics_channel";
 import assert from "node:assert/strict";
 import {chromium} from "playwright-core";
-import {ROSTER,UPGRADES} from "../src/battle.js";
+import {ROSTER,UPGRADES,BASE_INCOME} from "../src/battle.js";
 
 export async function expectWelcome(page) {
   await page.waitForSelector("body.opening #menu[open] #soloSetup");
@@ -32,7 +32,8 @@ export async function cancelJoin(page,base,escape=false) {
 }
 
 export async function save(page,cost) {
-  await page.waitForFunction(n=>Number(document.querySelector("#goldCount").textContent)>=n,cost,{timeout:90000});
+  const timeout=30000+Math.ceil(cost/BASE_INCOME)*1000;
+  await page.waitForFunction(n=>Number(document.querySelector("#goldCount").textContent)>=n,cost,{timeout});
 }
 
 export async function verifyLockedPowers(host,guest) {
@@ -158,7 +159,7 @@ export async function research(page,type,level) {
   await page.tap("#upgrades");
   await page.waitForSelector('[data-row="'+type+'"] .pending');
   assert.equal(await page.locator(".upgradeRow button:not(:disabled)").count(),0);
-  await page.waitForFunction(([selector,n])=>document.querySelectorAll(selector).length===n,[pips,level],{timeout:30000});
+  await page.waitForFunction(([selector,n])=>document.querySelectorAll(selector).length===n,[pips,level],{timeout:30000+UPGRADES[type].times[level-1]*1000});
   assert.equal(await page.getAttribute("#upgrades","data-job"),"idle");
   assert.equal(await page.locator('[data-row="weapon"] .full').count(),0);
   await page.tap("#forgeBack");

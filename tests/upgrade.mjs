@@ -30,7 +30,7 @@ async function save(p,gold) {
   // Read the rendered HUD so enemy raids and bridge income count.
   const saved=await p.evaluate(goal=>{
     const wallet=document.querySelector("#goldCount");
-    for(let i=0;i<500 && Number(wallet.textContent)<goal;i++) window.advanceFrames(1);
+    for(let i=0;i<750 && Number(wallet.textContent)<goal;i++) window.advanceFrames(1);
     return Number(wallet.textContent);
   },gold);
   assert.ok(saved>=gold,"Only earned "+saved+" of "+gold+" gold");
@@ -106,6 +106,16 @@ async function startSaving(p,mobile=false) {
   assert.match(await text(p,"toast"),/holding position/i);
 }
 
+// With longer research, an army that only saves is overrun before the
+// lookout opens. Buy a small garrison through the normal recruit controls.
+async function defend(p,mobile=false) {
+  for(let i=0;i<2;i++){
+    await save(p,ROSTER.bow.cost);
+    if(mobile) await p.tap("#bow");
+    else await button(p,"bow");
+  }
+}
+
 async function buy(p,id,tier,mobile=false) {
   const spec=UPGRADES[id],cost=spec.costs[tier-1],duration=spec.times[tier-1];
   const wallet=await amount(p);
@@ -159,16 +169,17 @@ async function champion(p,faction,mobile=false) {
   assert.ok((await text(p,"menu")).includes(stage));
   assert.equal(await text(p,"treasury"),"180");
   await press("upgrade-castle");
-  assert.match(await text(p,"forgeMessage"),/need 160 more gold.*move or recruit/i);
+  assert.match(await text(p,"forgeMessage"),/need 260 more gold.*move or recruit/i);
   assert.equal(await text(p,"treasury"),"180");
   await shot(p,beast+(mobile?"-locked-touch":"-locked"));
   await press("forgeBack");
   await startSaving(p,mobile);
+  await defend(p,mobile);
   await save(p,UPGRADES.castle.costs[0]);
   if(mobile) await press(beast);
   else await key(p,"6");
   await buy(p,"castle",1,mobile);
-  await advance(p,10);
+  await advance(p,UPGRADES.castle.times[0]-1);
   assert.ok(await p.locator("#"+beast+" > .lock").isVisible());
   assert.match(await text(p,"upgrades"),/Castle [12]s/);
   if(!mobile) {
@@ -261,11 +272,10 @@ async function claimTower(p,faction) {
 async function upgrades(p,faction) {
   const {name,support}=factions[faction];
   await newBattle(p,faction);
-  // Cover both projects with the income from the uncontested bridge.
-  await key(p,"x");
-  await p.mouse.click(683,faction%2?163:539);
-  await advance(p,12);
-  assert.equal(await text(p,"income"),"+"+(BASE_INCOME+SITE_INCOME)+"/s");
+  // Check the full forge at base income with a defensive garrison.
+  // claimTower separately covers bridge control and interrupted income.
+  await startSaving(p);
+  await defend(p);
   await save(p,UPGRADES.castle.costs[0]);
   await key(p,"5");
   await buy(p,"castle",1);
@@ -277,10 +287,10 @@ async function upgrades(p,faction) {
   await training(p,null,support);
   await advance(p,3);
   await training(p,null,support);
-  assert.match(await text(p,"upgrades"),/Melee [45]s/);
+  assert.match(await text(p,"upgrades"),/Melee 2[12]s/);
   const research=await p.locator("#upgrades").evaluate(el=>parseFloat(el.style.getPropertyValue("--done")));
   const trainingProgress=await p.locator("#"+support+" .meter span").evaluate(el=>new DOMMatrix(el.style.transform).a);
-  assert.ok(research>40 && research<45);
+  assert.ok(Math.abs(research-300/UPGRADES.weapon.times[0])<1);
   assert.ok(Math.abs(trainingProgress-3/ROSTER[support].build)<.01);
   await button(p,"upgrades");
   await checkBusy(p,"weapon");
@@ -293,7 +303,7 @@ async function upgrades(p,faction) {
   assert.equal(await p.locator('[data-row="weapon"] strong').innerText(),"Melee II");
   assert.equal(await p.locator('[data-row="weapon"] .full').count(),1);
   await buy(p,"armor",1);
-  await advance(p,7.2);
+  await advance(p,UPGRADES.armor.times[0]+.2);
   await button(p,"upgrades");
   assert.equal(await p.locator(".levels .full").count(),3);
   assert.equal(await p.locator('[data-row="armor"] strong').innerText(),"Armor II");
@@ -302,6 +312,7 @@ async function upgrades(p,faction) {
 
   await newBattle(p,faction);
   await startSaving(p);
+  await defend(p);
   for(const [i,label] of ["Spark arrows","Acid arrows"].entries()) {
     await save(p,UPGRADES.arrow.costs[i]);
     await button(p,"upgrades");
