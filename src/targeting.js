@@ -49,7 +49,7 @@ export function pickMarker(markers,x,y,touch,eligible) {
     // Formations rotate, spread out and lose individual members. Resolve
     // the nearest actual soldier before considering the gaps in a formation.
     for(const p of m.people || []) {
-      const [px,py]=m.world.screen(p.x,p.renderZ,p.height);
+      const [px,py]=m.world.screen(p.renderX??p.x,p.renderZ,p.height);
       const d=Math.hypot(px-x,py-y),reach=(p.radius+.26)*m.world.ppu;
       if(d<=reach) consider(m,2+d/reach);
       else if(touch && d-reach<=9) consider(m,4+(d-reach)/9);

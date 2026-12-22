@@ -10,7 +10,7 @@ const units={
   khepri:["Khepri","Protegge gli alleati con la sabbia. Al livello 3 abbatte le mura. Al 5 evoca una tempesta solare."],
   sword:["Spadaccini","Esploratori economici e fragili. Falciano i picchieri ma temono le cariche della cavalleria."],
   pike:["Picchieri","Infilza la cavalleria in carica e colpisci chi vola basso. Tieni lontani gli spadaccini."],
-  horse:["Cavalleria","Prendi la rincorsa per travolgere gli spadaccini. Evita le picche."],
+  horse:["Cavalleria","Travolgi spadaccini e arcieri per atterrarli. Evita le picche."],
   bow:["Arcieri","Abbatti le creature volanti da lontano. Proteggi gli arcieri dagli attacchi corpo a corpo."],
   sage:["Rospo saggio","Sputa magia e ogni quattro secondi cura gli alleati vicini, tranne gli altri saggi."],
   dragon:["Drago solare","Sorvola il fiume e sputa fuoco sui gruppi di nemici. Evita gli arcieri."],

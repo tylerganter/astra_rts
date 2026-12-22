@@ -2,7 +2,7 @@ import {SEAT_COLORS} from "./team-colors.js";
 import * as T from "three";
 import {bodyHeight} from "./targeting.js";
 import {floorAt} from "./land.js";
-import {ROSTER, members, MAX_SQUADS, clamp} from "./battle.js";
+import {ROSTER, members, MAX_SQUADS, clamp, ATTACK_TIME, KNOCKDOWN} from "./battle.js";
 import {creature, creaturePaint, equip} from "./creatures.js";
 
 // First entries are the formation center so casualties leave a coherent group.
@@ -23,6 +23,28 @@ const radii={sword:.626,pike:.629,horse:.796,bow:.608,spore:.716,sage:1.28,drago
 const pos=new T.Vector3(), scale=new T.Vector3(), q=new T.Quaternion(), e=new T.Euler();
 const local=new T.Matrix4(),tmp=new T.Matrix4(),base=new T.Matrix4(),torso=new T.Matrix4(),head=new T.Matrix4();
 const attach=new T.Matrix4(),spine=new T.Matrix4(),tint=new T.Color(),sides=[-1,1];
+
+// One simulation hit per squad. Give each member its own wind-up, contact
+// and follow-through within that hit's animation window. The end time stays
+// fixed across ticks, so the order varies from blow to blow without jitter.
+const fraction=x=>x-Math.floor(x);
+function swing(u,j,clock) {
+  if(!(u.attack>0) || u.knockdown>0) return 0;
+  const remaining=clamp(u.attack/ATTACK_TIME,0,1);
+  if(ROSTER[u.type].count===1) return Math.sin(Math.PI*remaining*remaining);
+  const beat=Math.round((clock+u.attack)*10);
+  const seed=u.id*.371+beat*.137;
+  const delay=.18*fraction(seed+j*.618034);
+  const speed=fraction(seed*.72+j*.413);
+  const duration=Math.min(ATTACK_TIME-delay,.255+.09*speed);
+  const phase=(ATTACK_TIME-u.attack-delay)/duration;
+  if(phase<=0 || phase>=1) return 0;
+  return Math.sin(Math.PI*(1-phase)**(1.35+speed))*(.93+.07*speed);
+}
+function ease(x) {
+  x=clamp(x,0,1);
+  return x*x*(3-2*x);
+}
 function pose(parent,x,y,z,angle=0,pitch=0,roll=0,s=1,out=tmp) {
   local.compose(pos.set(x,y,z),q.setFromEuler(e.set(pitch,angle,roll,"YXZ")),scale.setScalar(s));
   return parent?out.multiplyMatrices(parent,local):out.copy(local);
@@ -54,7 +76,7 @@ function hold(g,i,x=0,y=0,z=0) {
   sleeve(g,i*.25,.781,.081,grip.x,grip.y,grip.z);
 }
 
-function footsoldier(g,u,idle,walk,lift,strike,lean,look,turn,facing) {
+function footsoldier(g,u,idle,walk,lift,strike,lean,look,turn,facing,fall,faction) {
   const w=(u.side&1)?1:-1;
   const breathe=.022*Math.sin(idle);
   const lunge=u.type==="bow"?-.089:.211;
@@ -65,11 +87,16 @@ function footsoldier(g,u,idle,walk,lift,strike,lean,look,turn,facing) {
   const stance=sage||spore?0:(pike?.201:u.type==="bow"?-.284:.226)*w;
   pose(base,0,bob+(sage?0:.22),lunge*strike,.124*walk+stance*(1-strike),lean,.042*walk,1,torso);
   pose(torso,0,sage?0:-.052,0);
-  place(g.body,tmp.scale(sage?scale.set(.816,1.135,.849):scale.set(.891,1.195,.873)));
+  // Fold the leafy mantle, desert scarf and armored cape against the back
+  // before the shoulders meet the ground. Unfurl on the last part of the rise.
+  const fold=ease(fall*1.85);
+  const cloth=u.type==="bow"?.38:faction===3?.4:0;
+  place(g.body,tmp.scale(sage?scale.set(.816,1.135,.849):scale.set(.891,1.195,.873-cloth*fold)));
   if(tint.b && g.cape) {
     const wind=u.moving?.29:.029,heavy=tint.b===2;
-    place(g.cape,pose(torso,0,.939,-.213,.062*Math.sin(idle),
-      .734+wind+.097*Math.sin(idle*1.939)+.063*walk,.087*Math.cos(idle),heavy?.89:.794));
+    pose(torso,0,.939,-.213,.062*Math.sin(idle),
+      (.734+wind+.097*Math.sin(idle*1.939)+.063*walk)*(1-fold)-.12*fold,.087*Math.cos(idle),heavy?.89:.794);
+    place(g.cape,tmp.scale(scale.set(1,1-.19*fold,1-.66*fold)));
     if(g.shield) {
       const guard=pike?.721:.842;
       const x=-w*.484,y=.701+.113*strike,z=.426+.191*strike;
@@ -84,8 +111,8 @@ function footsoldier(g,u,idle,walk,lift,strike,lean,look,turn,facing) {
         pose(base,i*.143,.594-.053*gait*gait+.131*Math.max(0,lift*i),-.083*step,i*.211,step,i*.178);
     place(g.leg,leg);
   }
-  const nod=look+.046*Math.sin(idle*1.18)+.074*strike;
-  const twirl=turn+.072*Math.sin(idle*.413)-stance*.75;
+  const nod=look*(1-fall)+.046*Math.sin(idle*1.18)+.074*strike;
+  const twirl=turn*(1-fall)+.072*Math.sin(idle*.413)-stance*.75;
   if (sage) {
     place(g.head,pose(torso,0,1.956,.104,twirl*1.263,nod*.976,.028*Math.sin(idle),.688));
     sleeve(g,w*.496,1.23,.197,w*.966,1.126,.559,1.55);
@@ -499,17 +526,51 @@ export function troops(scene,world) {
         prev.radius=r;
         const phase=record.walk*(type==="smith"?2.986:mounted?pace[faction]:5.13)+j*4.04+u.id*7;
         const idle=time*2.85+j*45+u.id*29;
-        const walk=record.drive*Math.cos(phase),lift=record.drive*Math.sin(phase);
-        const remaining=clamp(u.attack/.42,0,1);
-        const strike=Math.sin(Math.PI*remaining*remaining);
-        const lean=u.stun>0?-.274:u.moving?.089:0;
-        pose(null,px,y,pz,angle+.032*Math.sin(idle*.412),0,0,hero?1.075:amount[type],base);
+        const strike=prev.strike=swing(u,j,battle.time);
+        const lean=u.knockdown>0?0:u.stun>0?-.274:u.moving?.089:0;
+        const facingAngle=angle+.032*Math.sin(idle*.412);
+        const size=hero?1.075:amount[type];
+        pose(null,px,y,pz,facingAngle,0,0,size,base);
         pose(base,.069,.073,-.06).scale(scale.set(r*2.25,1,r*(mounted?3.5:2.62)));
         shadows.setMatrixAt(shadows.count++,tmp);
         if (selection.has(u)) {
           pose(base,0,.118,0,0,0,0,r);
           rings.setMatrixAt(rings.count++,tmp);
         }
+        // Fall along the path of the charge, regardless of which way the
+        // soldier is looking. Ground shadows and selection rings stay put.
+        prev.fall=0;
+        prev.renderX=px;
+        if(u.knockdown>0) {
+          const offset=fraction(u.id*.27+j*.618034);
+          const dir=u.knockAngle??angle+Math.PI,dx=Math.sin(dir),dz=Math.cos(dir);
+          const across=(px-u.x)*dz-(pz-u.z)*dx;
+          const depth=(px-u.x)*dx+(pz-u.z)*dz;
+          const age=KNOCKDOWN-u.knockdown-.04*offset-.09*clamp(.5+depth*.34,0,1);
+          const drop=ease(age/.18);
+          const rise=ease((age-.663)/.35);
+          const fall=prev.fall=drop*(1-rise);
+          // Front rank goes first. Shoulders roll outwards, leaving a
+          // visible path between the two files the riders just crossed.
+          const spread=clamp(across+.33*(offset-.5),-1,1);
+          const axis=dir+.33*spread;
+          const hop=.23*Math.sin(drop*Math.PI);
+          const tilt=fall*(1.286+.065*offset);
+          const shift=-.25*fall,side=.36*spread*fall;
+          const bx=px+shift*dx+side*dz,bz=pz+shift*dz-side*dx;
+          pose(null,bx,y+.36*fall+hop,bz,axis,tilt,0,size,base);
+          // Even a flank hit ends on the back, weapon arm uppermost. Start
+          // the twist before landing and unwind it as the feet take weight.
+          const relative=facingAngle-axis-Math.PI;
+          const roll=Math.atan2(Math.sin(relative),Math.cos(relative))*ease(fall*1.5);
+          pose(base,0,0,0,facingAngle-axis-roll,0,.13*(offset-.5)*fall,1,base);
+          prev.renderX=bx+.87*Math.sin(tilt)*Math.sin(axis);
+          prev.renderZ=bz+.87*Math.sin(tilt)*Math.cos(axis);
+          prev.height=y+.36*fall+hop+.87*Math.cos(tilt);
+          prev.radius+=.34*fall;
+        }
+        const drive=record.drive*(1-prev.fall);
+        const walk=drive*Math.cos(phase),lift=drive*Math.sin(phase);
         if(hero) heroPose(g,u,idle,walk,lift,record.drive,strike,lean,look,glance,facing);
         else if(flying){
           // A smooth altitude independent of the cliffs and banks below.
@@ -522,7 +583,7 @@ export function troops(scene,world) {
           base.scale(scale.setScalar(1.556));
           titan(g,u,idle,walk,Math.abs(walk),strike,lean,look,glance);
         }
-        else footsoldier(g,u,idle,walk,lift,strike,lean,look,glance,facing);
+        else footsoldier(g,u,idle,walk,lift,strike,lean,look,glance,facing,prev.fall,faction);
       }
     }
     for(const u of people.keys()) if(!active.has(u)) people.delete(u);

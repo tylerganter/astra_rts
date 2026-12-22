@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V5.5.0 · Cavalry breakthroughs
+
+The rollback points are game `46da2111a6dd0902168c5afad16a57adde4c7ffa` (v5.4.0) and blog `dea38f073f1b1adc9611e8902a45de73c19dbc5d`.
+
+A running charge can carry riders through several ranks. Health, melee research and the defender’s armor determine how hard a hit lands. Surviving swords and archers fall along the path of impact and scramble back up. Soldiers swing at individually staggered times within the same squad attack.
+
 ## V5.4.0 · Light the crossing
 
 The rollback points are game `306c390957f5feef6b596aea3b3fc9a7830f7802` (v5.3.0) and blog `cc1964c1a7cf4711fcc3c74ea1382b6dca9dc472`.

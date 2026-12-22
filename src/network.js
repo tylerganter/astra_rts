@@ -1,6 +1,6 @@
 // Both browsers read the same authoritative simulation. A local
 // Battle is kept only as a render model, preserving squad identities for taps.
-import { Battle, DRAW, REALMS, ROSTER, rosterFor, MAX_SQUADS, KEEP_HP, TOWER, UPGRADES, MAGIC, POWER_TIERS, powerChoices } from "./battle.js";
+import { Battle, DRAW, REALMS, ROSTER, rosterFor, MAX_SQUADS, KEEP_HP, TOWER, KNOCKDOWN, UPGRADES, MAGIC, POWER_TIERS, powerChoices } from "./battle.js";
 import {HERO_TYPES,HERO_XP,REVIVAL_TIME,heroLevel,heroHealth} from "./heroes.js";
 import {MAPS,mapFor,mapLayouts,drawLayout as nextLayout} from "./maps.js";
 import {t} from "./i18n.js";
@@ -187,6 +187,21 @@ function validJellies(f,side) {
   }
   return true;
 }
+// Optional visual state, keyed by the observer's visible unit IDs. Old
+// clients can still use the normal stun timers and the same unit rows.
+function validKnockdowns(f) {
+  if(f.knockdowns===undefined) return true;
+  if(!Array.isArray(f.knockdowns) || f.knockdowns.length>f.units.length) return false;
+  const seen=new Set();
+  for(const pair of f.knockdowns) {
+    if(!Array.isArray(pair) || pair.length!==3) return false;
+    const [id,left,angle]=pair,unit=f.units.find(row=>row[0]===id);
+    if(!unit || seen.has(id) || (unit[2]!=="sword" && unit[2]!=="bow") ||
+      !timer(left) || left>KNOCKDOWN || !Number.isFinite(angle) || Math.abs(angle)>3.142) return false;
+    seen.add(id);
+  }
+  return true;
+}
 export function validState(f,side,battle,rematch=false) {
   if (f?.kind!=="frame" || f.version!==DUEL_VERSION || !validMap(f.map) ||
       !Number.isInteger(f.layout) || f.layout<0 || f.layout>=mapLayouts(f.map)) return false;
@@ -219,6 +234,7 @@ export function validState(f,side,battle,rematch=false) {
     && f.defenses.every((row,i)=>validDefense(row,f.shrines[i]))
     && Array.isArray(f.units) && f.units.length<=MAX_SQUADS*players
     && f.units.every((row,i)=>validUnit(row,f) && (!i || row[0]>f.units[i-1][0]))
+    && validKnockdowns(f)
     && validJellies(f,side)
     && Array.isArray(f.upgrades) && f.upgrades.length===4 && f.upgrades.every(rank)
     && validProject(f.research)
@@ -335,6 +351,8 @@ export function frame(b,countdown,view) {
     map:b.mapId,layout:b.layout,factions:[...b.factions],
     ...(b.multi?{eliminated:[...b.eliminated]}:{}),
     ...(b.multi && b.winner!==null?{scores:[...b.kills]}:{}),
+    ...(units.some(u=>u.knockdown>0)?{knockdowns:units.filter(u=>u.knockdown>0)
+      .map(u=>[view.id(u),remaining(u.knockdown),round(u.knockAngle)]).sort((a,b)=>a[0]-b[0])}:{}),
     units:units.map(u=>{
       const own=u.side===side,order=own?u.order:null;
       // Only send equipment that this visible squad is actually wearing.
@@ -416,12 +434,14 @@ export function applyFrame(b,f) {
   const targets=new Map([...b.keeps,...b.towers.filter(s=>s.snapshotVisible)].map(k=>[k.id,k]));
   b.units=f.units.map(([id,side,type,x,z,hp,angle,hit,attack,stun,walk,moving,hold,,,max,slow,acid,weapon,armor,arrow,burn,level,veil,recovering])=>{
     const u=existing.get(id)||b.createUnit(side,type,x,z,level);
-    Object.assign(u,{id,x,z,hp,max,angle,hit,attack,stun,walk,slow,acid,weapon,armor,arrow,burn,level,veil,recovering:!!recovering,moving:!!moving,hold:!!hold});
+    Object.assign(u,{id,x,z,hp,max,angle,hit,attack,stun,knockdown:0,walk,slow,acid,weapon,armor,arrow,burn,level,veil,recovering:!!recovering,moving:!!moving,hold:!!hold});
     targets.set(id,u);
     existing.delete(id);
     return u;
   });
   for (const u of existing.values()) u.hp=0;
+  if(f.knockdowns) for(const [id,knockdown,knockAngle] of f.knockdowns)
+    Object.assign(targets.get(id),{knockdown,knockAngle});
   for (const j of b.jellies) j.hp=0;
   b.jellies=f.jellies.map(([id,side,x,z,hp,hit])=>{
     const j=b.jellies.find(j=>j.id===id) || {id,type:"watch",max:MAGIC.watch.hp};

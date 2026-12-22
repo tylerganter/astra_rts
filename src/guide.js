@@ -102,6 +102,16 @@ function training(touch) {
       "Apri il <strong>contatore delle squadre</strong> in alto per annullare un addestramento e recuperare tutto l’oro o per fissare un <strong>punto di raduno</strong>. Tocca la destinazione nella visuale attuale, anche lontano dal castello. Solo le nuove reclute la raggiungeranno.");
 }
 
+function charge(touch) {
+  return heading("Cavalry charges","Cariche di cavalleria")+
+    paragraph(touch?"Give riders room to build speed, then tap <strong>the ground beyond</strong> a line of swords or archers to ride through it. Tap an enemy badge to circle back and finish the fight.":
+      "Give riders room to build speed, then click <strong>the ground beyond</strong> a line of swords or archers to ride through it. Click an enemy badge to circle back and finish the fight.",
+      touch?"Lascia spazio per la rincorsa, poi tocca <strong>il terreno oltre</strong> la fila di spadaccini o arcieri per travolgerla. Tocca lo stemma nemico per tornare all’attacco dopo la carica.":
+      "Lascia spazio per la rincorsa, poi fai clic <strong>sul terreno oltre</strong> la fila di spadaccini o arcieri per travolgerla. Fai clic sullo stemma nemico per tornare all’attacco dopo la carica.")+
+    paragraph("Wounded riders can knock a squad down. Healthy riders with upgraded weapons can wipe out unarmored swordsmen. Braced pikes stop the charge.",
+      "Anche i cavalieri feriti possono atterrare una squadra. A piena salute e con armi potenziate possono eliminare gli spadaccini senza armatura. Le picche schierate fermano la carica.");
+}
+
 function heroes(player,opponents) {
   const hero=HEROES[HERO_TYPES[player]];
   return heading("Heroes","Eroi")+
@@ -195,6 +205,6 @@ export function guideBody(game) {
   const troops=heading("All factions","Tutte le fazioni")+TYPES.map(type=>troopRow(type,player)).join("")+
     heading(REALMS[player]+" · "+label)+specialists(player)+
     opponents.map(id=>heading(REALMS[id]+t(" · Opponent"," · Avversario"))+paragraph(trait(id))+specialists(id)).join("");
-  return introduction(game)+orders(touch,b.map.scale>1)+groups(touch)+training(touch)+heroes(player,opponents)+troops+upgrades(player)+towersAndSpells(touch,b.factions.includes(2))+
+  return introduction(game)+orders(touch,b.map.scale>1)+groups(touch)+training(touch)+charge(touch)+heroes(player,opponents)+troops+upgrades(player)+towersAndSpells(touch,b.factions.includes(2))+
     settings(game.session,b.multi)+(touch?"":shortcuts());
 }

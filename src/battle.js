@@ -7,7 +7,7 @@ export const ROSTER = {
   ...HEROES,
   sword: { name: "Swordsmen", cost: 70, build: 3, hp: 240, count: 6, speed: 2.65, reach: 2.45, damage: 19, period: 1, sight: 16, strong: "pike", bonus: 2.35, hint: "Cheap, fragile scouts. Cut through pikemen and avoid cavalry charges." },
   pike:  { name: "Pikemen", cost: 90, build: 4, hp: 275, count: 6, speed: 2.25, reach: 3.15, damage: 26, period: 1.28, sight: 11, strong: "horse", bonus: 3.05, hint: "Impale charging cavalry and strike low fliers. Vulnerable to swordsmen." },
-  horse: { name: "Cavalry", cost: 140, build: 6, hp: 355, count: 3, speed: 4.65, reach: 2.65, damage: 31, period: 1.12, sight: 12, strong: "sword", bonus: 1.88, hint: "Trample swordsmen after a running start. Avoid pikes." },
+  horse: { name: "Cavalry", cost: 140, build: 6, hp: 355, count: 3, speed: 4.65, reach: 2.65, damage: 31, period: 1.12, sight: 12, strong: "sword", bonus: 1.88, hint: "Ride through swords and archers to knock them down. Avoid pikes." },
   bow:   { name: "Archers", cost: 100, build: 5, hp: 158, count: 5, speed: 2.5, reach: 8.8, damage: 34, period: 1.62, sight: 11.5, shot:"arrows", hint: "Shoot down fliers from afar. Protect archers from melee attacks." },
   sage:  { name: "Toad sage", castle: 1, cost: 150, build: 7, hp: 230, count: 1, speed: 2.35, reach: 6.5, damage: 30, period: 1.7, sight: 11, shot:"sage", hint: "Spits magic and heals nearby allies every four seconds, except other sages." },
   dragon:{ name: "Sun dragon", castle: 2, cost: 320, build: 10, hp: 560, count: 1, speed: 3.8, reach: 6.25, damage: 68, period: 1.5, sight: 13, shot:"breath", flying:true, elite:true, hint: "Flies over the river and breathes fire on groups. Avoid archers." },
@@ -103,6 +103,13 @@ const GUARD_RADIUS=10;
 // Melee hits the near wall. Bows need to get within bolt range to
 // damage the structure, while retaining their full range against troops.
 const siegeReach=spec=>Math.min(spec.reach+2.18,KEEP_FIRE_RANGE-.25);
+const infantry=t=>t.type==="sword" || t.type==="bow";
+export const KNOCKDOWN=1.15, ATTACK_TIME=.42;
+const RUN_UP=3.3;
+
+// Only a sustained approach counts. Track the start of the run as well as
+// the last step, so a tight circle can't build up a straight-line charge.
+const aligned=(u,x,z)=>!u.run || u.runX===undefined || u.runX*x+u.runZ*z>.8;
 
 const counter = {sword:"horse", pike:"sword", horse:"pike", bow:"horse"};
 const unitHealth = (type,level)=>Math.round(ROSTER[type].hp*(1+BUFF.armor*(type==="bow"?0:level)/100));
@@ -264,7 +271,7 @@ export class Battle {
     const unit={
       id:this.nextId++, side,type,x,z,hp,max:hp,lowest:1,
       angle:Math.atan2(this.map.starts[side].dx,this.map.starts[side].dz),order:null, target:null,hold:false,
-      cooldown:0, hit:0, attack:0, stun:0, slow:0, acid:0, burn:0, lastHurt:-10, run:0, walk:0, moving:false,
+      cooldown:0, hit:0, attack:0, stun:0, knockdown:0, slow:0, acid:0, burn:0, lastHurt:-10, run:0, walk:0, moving:false,
       brace:0, stalled:0, pushX:0, pushZ:0, headingX:0, headingZ:0, response:null,
       nextPulse:0, lastPulse:-10, recovering:false
     };
@@ -469,6 +476,8 @@ export class Battle {
       sorted.splice(j,rank.length,...rank);
     }
     sorted.forEach((u,i)=>{
+      if (u.through && (hold || (target ? target!==u.order?.target :
+        (point.x-u.x)*u.through.dx+(point.z-u.z)*u.through.dz<.8*distance(u,point)))) u.through=null;
       u.courtyard=false;
       u.hold=hold;
       u.target=null;
@@ -595,7 +604,11 @@ export class Battle {
           if ((u.x-z.x)*direction(z.side)>(progress*2-1)*MAGIC.stampede.radius) continue;
           (z.trampled??=new Set()).add(u.id);
           this.hurt(u,142,true,false,z.side);
-          u.stun=1.15;
+          u.stun=Math.max(u.stun,KNOCKDOWN);
+          if(infantry(u)) {
+            u.knockdown=KNOCKDOWN;
+            u.knockAngle=direction(z.side)*Math.PI/2;
+          }
           u.run=0;
           Object.assign(u,this.nav.groundPoint(u.x+direction(z.side)*3.3,u.z));
           this.event("trample",u);
@@ -695,7 +708,7 @@ export class Battle {
     if (s.kind==="meteor") {
       for (const u of this.rivals(s.side)) if (distance(u,s.to)<=MAGIC.meteor.radius) {
         this.hurt(u,155,true,false,s.side);
-        u.stun=.65;
+        u.stun=Math.max(u.stun,.65);
       }
       this.event("meteor",s.to,{side:s.side});
     } else {
@@ -855,8 +868,9 @@ export class Battle {
       // attack timing so luring a heavy attacker wastes its entire volley.
       u.lastDecoy=mirage.start;
       u.run=0;
+      u.through=null;
       u.cooldown=period;
-      u.attack=.42;
+      u.attack=ATTACK_TIME;
       this.event("float",u,{text:"✧",color:"#ff8ae8"});
       return;
     }
@@ -881,14 +895,25 @@ export class Battle {
     if (spec.shot) {
       if(t.hp>0) this.shoot(u,t,damage);
     } else {
-      if (u.type==="horse" && u.run>3.3 && (strong || t.type==="bow")) {
-        damage+=strong?96:62;
-        t.stun=.9;
+      if (u.type==="horse" && (u.run>RUN_UP || u.through) && infantry(t) && !u.hold && !t.knockdown) {
+        // A rider's strength applies to the impact as well as the swing.
+        // Swordsmen in better armor absorb some of the impact. Archers
+        // never receive armor upgrades, even from a fully equipped army.
+        const gap=strong?Math.max(0,this.upgrades[t.side].armor-this.upgrades[u.side].weapon):0;
+        damage*=(1+1.5*power)*(1-.2*gap);
+        t.knockdown=KNOCKDOWN;
+        t.stun=Math.max(t.stun,KNOCKDOWN);
         this.event("trample",t);
+        const d=distance(u,t)||1,march=u.order && !u.order.target;
+        const dx=u.through?.dx??(march?u.headingX:(t.x-u.x)/d);
+        const dz=u.through?.dz??(march?u.headingZ:(t.z-u.z)/d);
+        t.knockAngle=Math.atan2(dx,dz);
+        u.through={dx,dz,until:this.time+KNOCKDOWN,exit:u.walk+d+2.45};
       }
       const approaching=Math.sin(t.angle)*(u.x-t.x)+Math.cos(t.angle)*(u.z-t.z)>0;
-      if (u.type==="pike" && strong && u.brace<=0 && t.run>1.2 && approaching) {
+      if (u.type==="pike" && strong && u.brace<=0 && (t.run>1.2 || t.through) && approaching) {
         t.run=0;
+        t.through=null;
         t.stun=1.3;
         damage+=74;
         u.brace=5;
@@ -910,7 +935,7 @@ export class Battle {
     }
     u.run=0;
     u.cooldown=period;
-    u.attack=.42;
+    u.attack=ATTACK_TIME;
   }
   acquire(u) {
     const spec=ROSTER[u.type],reach=spec.reach;
@@ -920,6 +945,7 @@ export class Battle {
     // A ground order permits retreats. Only fight on the way if a foe physically
     // blocks the march. Otherwise resume guarding the area after arrival.
     const direct=u.order && !u.order.rally && !objective;
+    const charging=direct && u.type==="horse" && u.run>RUN_UP;
     const limit=direct ? (spec.flying ? 0 : 2.3) : u.hold || u.order ? reach+.025 : Math.max(reach,5.45);
     let threat=null, best=Infinity;
     for (const t of this.units) {
@@ -927,7 +953,10 @@ export class Battle {
       const d=distance(u,t);
       // Autonomous responses use the squad's own sight. Explicit commands
       // can pursue targets spotted by other scouts or a friendly tower.
-      if (d>limit || d>this.sight(u)) continue;
+      if (direct && u.type==="horse" && t.knockdown) continue;
+      if (d>limit && !(charging && infantry(t) && d<=reach+.025 &&
+        aligned(u,(t.x-u.x)/d,(t.z-u.z)/d))) continue;
+      if (d>this.sight(u)) continue;
       if (u.response && t.id===u.response.id && d>reach && distance(u.response,t)>GUARD_RADIUS) continue;
       if (direct && ROSTER[t.type].flying) continue;
       if (direct && (u.order.x-u.x)*(t.x-u.x)+(u.order.z-u.z)*(t.z-u.z)<=0) continue;
@@ -1006,20 +1035,35 @@ export class Battle {
     const spec=ROSTER[u.type];
     this.trackTarget(u);
     if (u.courtyard && ((u.order && !u.order.rally) || u.response || u.target)) u.courtyard=false;
+    if (u.type==="horse" && (u.stun>0 || u.slow>0 || this.hostileZone("roots",u.side,u))) {
+      u.run=0;
+      u.through=null;
+    }
     if (u.stun>0) return;
     if (u.type==="sage") this.mend(u);
     if (u.type==="briar") blossom(this,u);
     if (u.order && !u.order.target && distance(u,u.order)<.36) u.order=null;
-    const threat=this.acquire(u), reply=threat ? null : this.guardResponse(u);
-    const focus=u.target=threat || (reply?.type ? reply : null), dest=focus || u.order || reply;
+    // Keep the original order and take a few normal movement steps beyond
+    // contact. A second rank in the path can fall too, once per crossing.
+    if (u.through && (this.time>=u.through.until || u.walk>=u.through.exit || u.stalled>.1)) u.through=null;
+    const pass=u.through;
+    if (pass) for (const t of this.units) {
+      if (!t.hp || t.side===u.side || !infantry(t) || t.knockdown || distance(u,t)>spec.reach) continue;
+      const x=t.x-u.x,z=t.z-u.z;
+      if (pass.dx*x+pass.dz*z>0 && Math.abs(pass.dx*z-pass.dz*x)<1.55)
+        attacks.push({u,focus:t,power:u.hp/u.max});
+    }
+    const threat=pass?null:this.acquire(u), reply=threat || pass ? null : this.guardResponse(u);
+    const focus=u.target=threat || (reply?.type ? reply : null), dest=pass || focus || u.order || reply;
     if (!dest) { u.run=0; return; }
     if (focus && distance(u,focus)<=(focus.type==="keep"?siegeReach(spec):spec.reach)+.025) {
       u.angle=Math.atan2(focus.x-u.x,focus.z-u.z);
+      if (u.type==="horse" && (u.cooldown>0 || !aligned(u,Math.sin(u.angle),Math.cos(u.angle)))) u.run=0;
       if (u.cooldown<=0) attacks.push({u,focus,power:u.hp/u.max});
       return;
     }
     if (u.hold || (!spec.flying && this.hostileZone("roots",u.side,u))) return;
-    const goal=this.nav.waypoint(u,dest);
+    const goal=pass?{x:u.x+pass.dx,z:u.z+pass.dz}:this.nav.waypoint(u,dest);
     const len=distance(u,goal);
     if (len<.0001) return;
     const stride=spec.amphibious && this.nav.inWater(u)?spec.swimSpeed:1;
@@ -1029,6 +1073,8 @@ export class Battle {
     // mirrored headings to angles and back can break a tie on a bridge.
     u.headingX=(goal.x-u.x)/len;
     u.headingZ=(goal.z-u.z)/len;
+    if (u.type==="horse" && !aligned(u,u.headingX,u.headingZ)) u.run=0;
+    if (u.type==="horse" && !u.run) { u.runX=u.headingX; u.runZ=u.headingZ; }
     moves.push({u,x:u.x,z:u.z,dx:u.headingX*step,dz:u.headingZ*step,step});
   }
   separate(dt) {
@@ -1075,6 +1121,7 @@ export class Battle {
       const a=this.units[i];
       for (let j=i+1;j<this.units.length;j++) {
         const b=this.units[j], x=a.x-b.x, z=a.z-b.z;
+        if ((a.type==="horse" && b.knockdown) || (b.type==="horse" && a.knockdown)) continue;
         if (a.side===b.side || Math.abs(x)>2.21 || Math.abs(z)>2.21 ||
             !!ROSTER[a.type].flying!==!!ROSTER[b.type].flying) continue;
         const d=Math.hypot(x,z);
@@ -1569,6 +1616,7 @@ export class Battle {
       if (!u.hp) continue;
       if(u.veil>0) u.veil=Math.max(0,u.veil-dt);
       u.cooldown-=dt; u.hit-=dt; u.attack-=dt; u.stun-=dt; u.brace-=dt; u.slow-=dt;
+      if (u.knockdown) u.knockdown=Math.max(0,u.knockdown-dt);
       u.recovering=false;
       if (this.time-u.lastHurt>4 && distance(u,this.keeps[u.side])<7.65) u.hp=Math.min(u.max,u.hp+dt*10);
       else if (this.refuge(u)) {
@@ -1599,7 +1647,8 @@ export class Battle {
       const advance=clamp(((u.x-x)*dx+(u.z-z)*dz)/step,0,step);
       u.moving=advance>step*.16;
       u.walk+=advance;
-      u.run+=advance;
+      if (u.through || advance<step*.44) u.run=0;
+      else u.run+=advance;
       u.stalled=advance<step*.44 ? u.stalled+dt : 0;
       // Accept a crowded destination once neighbours occupy the final slot.
       if (u.stalled>.6 && !u.target && u.order &&
