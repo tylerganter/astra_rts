@@ -92,6 +92,21 @@ try {
     assert.equal(await p.textContent("#menu h2"),"Victory");
     await p.tap("#again");
     assert.ok(await p.evaluate(()=>game.b.teams && !game.b.started && game.b.gold.every(n=>n===0)));
+    // A zero-gold purchase explains how to start. Keep the hint clear of
+    // both rows of controls, including the 2v2 ally shortcut.
+    for(const [width,height] of [[320,568],[390,844],[480,360],[568,320],[852,605],[1024,768]]) {
+      await p.setViewportSize({width,height});
+      await p.tap("#bow");
+      assert.match(await p.innerText("#toast.show"),/Move your squad/);
+      const overlaps=await p.evaluate(()=>{
+        const a=document.querySelector("#toast").getBoundingClientRect();
+        return ["allyView","upgrades","powers","resources","pause"].filter(id=>{
+          const b=document.getElementById(id).getBoundingClientRect();
+          return a.left<b.right && a.right>b.left && a.top<b.bottom && a.bottom>b.top;
+        });
+      });
+      assert.deepEqual(overlaps,[],"Opening hint covers controls at "+width+"×"+height);
+    }
     await ctx.close();
     console.log("Solo team setup, zero gold, ally orders, enemy-only targeting, victory and rematch passed.");
   }

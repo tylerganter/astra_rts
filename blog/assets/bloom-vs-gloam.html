@@ -919,6 +919,16 @@ dialog .forgeActions,.rallyOrders,.armyStatus {display:flex;align-items:center;g
   #toast {top:calc(var(--top) + var(--circle) + 52px);left:50%;right:auto;
     margin-inline:0;transform:translateX(-50%);max-width:94%}
 }
+/* Keep the right end of the phone hint row free for the ally crest.
+   Lower specificity preserves the bottom placement of red's early hints. */
+@media(max-width:500px) {
+  :where(#game:has(#allyView:not([hidden])):has(#sitePanel[hidden])) #toast {
+    top:calc(var(--top) + var(--circle) + 56px);
+    left:var(--left);right:calc(var(--right) + 112px);transform:none;
+    width:max-content;max-width:calc(100% - var(--left) - var(--right) - 112px);
+    text-wrap:balance;margin-inline:auto
+  }
+}
 /* Fit both next steps after a siege on a landscape phone. */
 @media(max-height:410px) {
   #menu:has(#again) {padding:12px 18px 15px;max-height:96dvh}
@@ -1188,8 +1198,10 @@ html:lang(it) #preferences .action:not(#resume) {padding-inline:3px;gap:.3em}
 }
 @media(min-width:456px) and (max-width:740px) and (min-aspect-ratio:10/11) and (max-height:499px) {
   /* The gold and squad counter is wider than the clock. Center the hint
-     in the free space between them, allowing for landscape safe areas. */
-  #toast.opening {left:calc(var(--left) + 202px);right:calc(var(--right) + 146px);
+     in the free space between them. In 2v2 the ally button fills that
+     space, so keep hints between Upgrades and Powers one row down. */
+  :where(#game:not(:has(#allyView:not([hidden])))) #toast.opening {
+    left:calc(var(--left) + 202px);right:calc(var(--right) + 146px);
     transform:none;top:var(--top);margin:0 auto;width:max-content;
     max-width:calc(100% - var(--left) - var(--right) - 348px);
     padding:3px 5px;text-wrap:balance;font-size:12px}
@@ -1244,6 +1256,7 @@ html:lang(it) #preferences .action:not(#resume) {padding-inline:3px;gap:.3em}
       top:max(env(safe-area-inset-top),4px);transform:none;margin-inline:auto;
       padding:3px 8px;font-size:14px;line-height:1.1
     }
+    #game:has(#allyView:not([hidden])) #toast {--end:calc(var(--right) + max(270px,25vw))}
   }
 }
 /* An explicit faction on a guide or lobby portrait overrides the player's.
