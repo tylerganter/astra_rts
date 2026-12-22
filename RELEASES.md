@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V5.7.0 · Ride through the line
+
+The rollback points are game `45f287a6043f6be7f8df3a4f9f4d5feedd394179` (v5.6.0) and blog `d149e18ee2d515b2a50d0eeeaf1c5cb89b3d2645`.
+
+The 16-step tutorial introduces one goal at a time. A spotlight and arrow point to the next action, and the deck reveals archers and cavalry when needed. The group lesson teaches Shift-click or touch and hold. Charge through a line of guards to reveal the practice gate. Restart or leave from Settings at any time.
+
 ## V5.6.0 · Four groups within reach
 
 The rollback points are game `838c66be6bc8df3b4a84a88d2884bf6d8dfdf815` (v5.5.1) and blog `2fd11e5bada15aa121dcb0252f297850855fcac8`.

@@ -18,10 +18,24 @@ export function controls(game) {
   const gap=()=>{const [a,b]=pointers.values();return Math.hypot(a.x-b.x,a.y-b.y)};
   function cancelGesture() {
     clearTimeout(longPress);
+    if(game.tutorial) game.tutorial.hold=null;
     start=drag=game.box=game.gesture=game.cursor=null;
     overlay.pointer=null;
   }
   function blocked() { return game.menu.open || game.b.winner!==null || game.blocked; }
+  const gameRoot=document.getElementById("game");
+  // Inert controls are also protected against a pending click from the last
+  // step. Update immediately so a fast second tap can't repeat an action.
+  gameRoot.addEventListener("click",e=>{
+    const button=e.target.closest("button");
+    if(game.tutorial && button && !game.tutorial.allows(button.id)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  },true);
+  gameRoot.addEventListener("click",e=>{
+    if(game.tutorial && !blocked() && e.target.closest("button")) game.tutorial.update(game);
+  });
   function cameraMoved() {
     game.lastTap=null;
     const p=overlay.pointer;
@@ -71,13 +85,17 @@ export function controls(game) {
   canvas.onwheel=e=>{
     if(embedded && !document.hasFocus()) return;
     e.preventDefault();
-    if(!blocked()) zoom(Math.exp(-e.deltaY*.00175),e.clientX,e.clientY);
+    if(!blocked() && !game.tutorial) zoom(Math.exp(-e.deltaY*.00175),e.clientX,e.clientY);
   };
   canvas.onpointerdown=e=>{
     if(blocked()) return;
     const {clientX:x,clientY:y,pointerId:id,button}=e;
     overlay.pointer=null;
     e.preventDefault();
+    if(game.tutorial && (pointers.size || button!==0 || e.altKey)) {
+      cancelGesture();
+      return;
+    }
     canvas.setPointerCapture(id);
     pointers.set(id,{x,y});
     if(pointers.size===1) {
@@ -88,18 +106,31 @@ export function controls(game) {
       else {
         // Lock the intended target at press time for mice and fingers alike.
         // A squad may move, die or leave sight before the button is released.
-        const {hit,site}=start.pick=overlay.pick(x,y,touch);
+        const lesson=game.tutorial;
+        start.pick=lesson?lesson.pick(game,x,y,touch):overlay.pick(x,y,touch);
+        if(!start.pick) {cancelGesture();return}
+        const {hit,site}=start.pick;
+        if(lesson) {
+          lesson.touch=touch;
+          start.lessonStep=lesson.number;
+          // Only the join-forces prompt adds to a selection. A held Shift
+          // must not send the entire group on the cavalry's practice run.
+          start.shift=lesson.addToSelection && e.shiftKey;
+        }
         start.siteOwner=site?.side;
         start.canSend=touch && game.selected.has(hit);
-        if(touch && hit && hit.type!=="keep" && hit.side===game.b.player) {
+        if(hit && hit.type!=="keep" && hit.side===game.b.player && (lesson?lesson.addToSelection:touch)) {
+          const duration=440;
+          if(lesson) lesson.hold={start:performance.now(),duration};
           longPress=setTimeout(()=>{
             if(!start || drag || blocked() || game.aim!==start.aim || !game.b.units.includes(hit) || !hit.hp) return;
             const group=new Set(game.selected);
             if(group.has(hit)) group.delete(hit); else group.add(hit);
             game.select([...group]);
+            lesson?.update(game);
             game.notify(group.size===1?t("1 squad selected","1 squadra selezionata"):group.size+t(" squads selected"," squadre selezionate"),900);
             cancelGesture();
-          },440);
+          },duration);
         }
       }
     } else {
@@ -110,6 +141,11 @@ export function controls(game) {
   canvas.onpointermove=e=>{
     if(blocked()) return;
     const {clientX:x,clientY:y,pointerId:id}=e;
+    if(game.tutorial) {
+      if(start && start.id===id && Math.hypot(x-start.x,y-start.y)>12) cancelGesture();
+      if(e.pointerType==="mouse") canvas.style.cursor=game.tutorial.pick(game,x,y,false)?"pointer":"default";
+      return;
+    }
     if(game.aim && (e.pointerType==="mouse" || (start?.id===id && drag!=="pan"))) {
       game.cursor=overlay.aimPoint(game.aim,x,y,e.pointerType!=="mouse");
     }
@@ -148,7 +184,15 @@ export function controls(game) {
   canvas.onpointerup=e=>{
     if(!pointers.delete(e.pointerId) || !start || e.pointerId!==start.id) return;
     if(!blocked() && game.b===start.battle && game.aim===start.aim) {
-      if(game.box) {
+      if(game.tutorial) {
+        const lesson=game.tutorial;
+        const steady=Math.hypot(e.clientX-start.x,e.clientY-start.y)<=(start.touch?12:6);
+        if(steady && lesson.number===start.lessonStep && !lesson.waiting) {
+          if(start.pick.ground) game.command(start.pick.ground);
+          else if(!lesson.addToSelection || start.shift) game.tap(start.x,start.y,start);
+          lesson.update(game);
+        }
+      } else if(game.box) {
         const [x,y,dx,dy]=game.box;
         const selected=game.b.army(game.b.player).filter(u=>{
           const [px,py]=w.screen(u.x,u.z,.85);
@@ -198,6 +242,7 @@ export function controls(game) {
   window.addEventListener("keydown",e=>{
     if(e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey ||
       blocked() || document.hidden || game.offscreen || editable(e.target)) return;
+    if(game.tutorial) return game.tutorial.key(game,e);
     if(/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)) {
       e.preventDefault(); // Include repeats so the page never scrolls behind the game.
       if(!e.repeat && !mini.matches(":active")) keys.add(e.code);

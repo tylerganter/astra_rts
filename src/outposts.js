@@ -216,7 +216,9 @@ export function outpost(scene,{x,z},players=2) {
   });
   frame.ring("#ffce71",0,2.12,0,1.12,.086,Math.PI/2);
   const scaffold=frame.finish(root);
-  const animate=(time,site,portrait,_known,inSight=true)=>{
+  const animate=(time,site,portrait,known=true,inSight=true)=>{
+    root.visible=known;
+    if(!known) return;
     root.position.set(x,0,postZ(z,portrait));
     root.rotation.y=portrait?-Math.PI/2:0;
     const progress=site.built?1:site.remaining?1-site.remaining/TOWER.build:0;
@@ -229,5 +231,6 @@ export function outpost(scene,{x,z},players=2) {
     pole.rotation.z=-hit*.109;
     watch(site,progress,hit,inSight);
   };
-  return {animate,pick:modelPicker(root)};
+  const contains=modelPicker(root);
+  return {animate,pick:(...args)=>root.visible && contains(...args)};
 }

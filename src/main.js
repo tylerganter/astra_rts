@@ -96,7 +96,7 @@ class Game {
       let timer,inspected=false;
       card.onpointerdown=e=>{
         inspected=false;
-        if(e.pointerType==="touch") timer=setTimeout(()=>{
+        if(!this.tutorial && e.pointerType==="touch") timer=setTimeout(()=>{
           inspected=true;
           this.notify(card.dataset.tip,3400);
         },460);
@@ -115,7 +115,7 @@ class Game {
       el.addEventListener("pointerenter",e=>{
         if(e.pointerType!=="mouse") return;
         delay=setTimeout(()=>{
-          if(this.menu.open) return;
+          if(this.menu.open || this.tutorial) return;
           const r=el.getBoundingClientRect();
           tip.textContent=el.dataset.tip;
           tip.hidden=false;
@@ -195,6 +195,7 @@ class Game {
     this.draw(0);
   }
   notify(msg,ms=2000) {
+    if(this.tutorial) return;
     this.recruitNotice=null;
     const el=$("toast");
     this.overlay.groveHint=null;
@@ -254,7 +255,7 @@ class Game {
     this.orderUI();
   }
   recruit(type) {
-    if(this.blocked || this.b.winner!==null) return;
+    if(this.blocked || this.b.winner!==null || (this.tutorial && !this.tutorial.allows(type))) return;
     const {b}=this,side=b.player;
     if(ROSTER[type].hero && heroAction(this,type)) return;
     if(ROSTER[type].castle>b.upgrades[side].castle) return forge(this,"castle");
@@ -551,7 +552,7 @@ class Game {
         const description=site?.grove
           ? captured?t("Grove claimed","Bosco conquistato"):t("Grove lost","Bosco perso")
           : captured?t("Flag claimed","Bandiera presa"):t("Flag lost","Bandiera persa");
-        if(captured && !site?.grove && !this.aim) this.site.open(site);
+        if(captured && !site?.grove && !this.aim && !this.tutorial) this.site.open(site);
         else if(!this.tutorial) this.notify(description+" · "+(captured?"+":"−")+SITE_INCOME+t(" gold/s"," oro/s"));
       }
       if(e.kind==="built" && !this.tutorial) this.notify(t(

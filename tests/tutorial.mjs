@@ -11,7 +11,8 @@ const browser=await launchChrome(["--enable-unsafe-swiftshader"]);
 try {
   for(const [width,height,touch,lang] of [
     [1280,800,false,"en"],[768,1024,true,"en"],[390,844,true,"it"],
-    [844,390,true,"it"],[523,296,true,"en"],[523,296,true,"it"],[290,454,true,"it"]
+    [844,390,true,"it"],[523,296,true,"en"],[523,296,true,"it"],[290,454,true,"it"],
+    [320,365,true,"en"],[1024,768,false,"it"]
   ]) {
     const tag=width+"x"+height+"-"+lang;
     const page=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,reducedMotion:"reduce"});
@@ -41,19 +42,18 @@ async function play(page,touch,lang,tag,shot) {
   const capture=name=>process.env.SCREENSHOTS!=="0" && shot(name);
   const advance=(seconds,step)=>page.evaluate(({seconds,step})=>{
     // Game.frame caps elapsed time at 200 ms. Stop on the first frame of
-    // each objective so the bridge's temporary build panel stays open.
+    // each objective, including brief pauses for training or construction.
     for(let i=0;i<Math.ceil(seconds*5);i++) {
       game.frame(game.last+200);
-      if(game.menu.open || (step && document.getElementById("objective").dataset.step===step+"/8")) break;
+      if(game.menu.open || (step && document.getElementById("objective").dataset.step===step+"/16")) break;
     }
   },{seconds,step});
   const inspect=async name=>{
-    // A touch hold briefly shares the objective's space with a count.
     await page.locator("#objective").waitFor({state:"visible"});
     const {current,text,issues}=await page.evaluate(inspectObjective);
     assert.ok(text.trim(),tag+" empty objective at "+name);
-    const target={"step-3":"bow",save:"saveGroup",
-      "step-6":"buildTower",clear:"clear",recall:"group1","step-8":"attack"}[name];
+    const target={"step-3":"bow","step-5":"saveGroup","step-8":"buildTower","step-9":"clear",
+      "step-10":"group1","step-12":"horse","step-15":"all","step-16":"attack"}[name];
     if(target && !await page.isVisible("#"+target+".lessonTarget")) issues.push("Missing highlight on "+target);
     if(issues.length) errors.push([tag,name,...issues]);
     await capture(name);
@@ -62,8 +62,20 @@ async function play(page,touch,lang,tag,shot) {
   const step=async(n,timeout=1)=>{
     await advance(timeout,n);
     const {current,text}=await inspect("step-"+n);
-    assert.equal(current,n+"/8",tag+" expected step "+n+" while showing "+text);
-    if(n===4) assert.match(text,touch?/hold|tieni premuto/i:/shift|maiusc/i);
+    assert.equal(current,n+"/16",tag+" expected step "+n+" while showing "+text);
+    if(n===4) assert.match(text,touch?/hold|tieni premut/i:/shift|maiusc/i);
+    const {keep,marker,cards}=await page.evaluate(()=>{
+      const enemy=game.b.keeps[1];
+      const cards=[...document.querySelectorAll("#cards button")].filter(el=>{
+        if(!el.getClientRects().length || el.closest(":disabled,[hidden],[inert],[aria-disabled=true]")) return false;
+        const css=getComputedStyle(el);
+        return css.visibility==="visible" && css.pointerEvents!=="none";
+      }).map(el=>el.id);
+      return {keep:game.b.keepVisible(0,enemy),marker:game.overlay.markers.some(m=>m.u===enemy),cards};
+    });
+    assert.equal(keep,n>=15,tag+" enemy keep visibility at step "+n);
+    if(n<15) assert.ok(!marker,tag+" early enemy keep badge at step "+n);
+    assert.deepEqual(cards,n===3?["bow"]:n===12?["horse"]:[],tag+" active recruits at step "+n);
   };
   const checkButtons=async(...ids)=>{
     const clipped=await page.evaluate(ids=>{
@@ -93,10 +105,12 @@ async function play(page,touch,lang,tag,shot) {
   const field=async(name,position)=>{
     // Read the painted badge positions independently of the game's picker.
     const {point,hit,covered}=await page.evaluate(({name,position})=>{
-      const scout=name==="scout";
+      const scout=name==="scout" || name==="guard";
       const m=game.overlay.markers.find(m=>m.u.side===(scout?1:0) && m.u.type===(scout?"sword":name));
-      if(!position && !m) throw Error("No visible badge for "+name);
-      const [x,y]=(position?game.w.screen(...position):[m.x,m.by]).map(Math.round);
+      const pin=game.overlay.siteMarks.find(({site:s})=>name==="plus"
+        ? !s.grove && s.z<0 && s.side===0 : name==="grove" && s.grove && s.x<0);
+      if(!position && !pin && !m) throw Error("No visible badge for "+name);
+      const [x,y]=(pin?[pin.x,pin.y]:position?game.w.screen(...position):[m.x,m.by]).map(Math.round);
       const r=document.getElementById("objective").getBoundingClientRect();
       return {point:[x,y],hit:document.elementFromPoint(x,y)?.id,
         covered:x>=r.left && x<=r.right && y>=r.top && y<=r.bottom};
@@ -104,6 +118,9 @@ async function play(page,touch,lang,tag,shot) {
     assert.equal(hit,"field",tag+" inaccessible "+name+" at "+point);
     if(covered) errors.push([tag,"Objective covers "+name+" at "+point]);
     if(name==="bow") {
+      if(touch) await page.touchscreen.tap(...point);
+      else await page.mouse.click(...point);
+      assert.deepEqual(await selected(),["sword"],tag+" a short press replaced the group");
       if(touch) return holdArcher(page,point);
       await page.keyboard.down("Shift");
       try {await page.mouse.click(...point)} finally {await page.keyboard.up("Shift")}
@@ -136,46 +153,105 @@ async function play(page,touch,lang,tag,shot) {
   await press("#tutorialRestart");
   await fresh();
 
+  // Trying to recruit or issue an attack out of sequence must not start
+  // the clock, overwrite the selected squad, save a group or pan the map.
+  const camera=()=>page.evaluate(()=>[game.w.cx,game.w.cz,game.w.zoom]);
+  const wheel=()=>page.locator("#field").evaluate(canvas=>canvas.dispatchEvent(new WheelEvent("wheel",{
+    clientX:innerWidth/2,clientY:innerHeight/2,deltaY:-300,bubbles:true,cancelable:true
+  })));
+  const selected=()=>page.evaluate(()=>[...game.selected].map(u=>u.type));
+  const queued=()=>page.evaluate(()=>game.b.queues[game.b.player].map(q=>q.type));
+  const start=await camera();
+  await wheel();
+  await page.keyboard.press("Equal");
+  await page.keyboard.down("KeyD");
+  await advance(.4);
+  await page.keyboard.up("KeyD");
+  assert.deepEqual(await camera(),start,tag+" camera moved during lesson");
   await field("sword");
   await step(2);
+  await field("wrong bridge",[0,0,0]);
+  for(const key of ["KeyZ","KeyV","Digit1","Shift+Digit2","KeyF","KeyR","KeyG"]) await page.keyboard.press(key);
+  await advance(.2);
+  assert.deepEqual(await selected(),["sword"]);
+  assert.deepEqual(await queued(),[]);
+  assert.deepEqual(await page.evaluate(()=>game.groups.slots),[[],[],[],[]]);
+  assert.ok(await page.evaluate(()=>!game.b.started && !game.aim && !game.menu.open && !game.b.army(0)[0].order));
   const [grove,portrait]=await page.evaluate(()=>[
     game.b.towers.find(s=>s.grove && !s.hidden && s.x<0),game.w.portrait]);
   await field("grove",[...siteAnchor(grove,portrait),FRUIT_HEIGHT]);
   await step(3,12);
   assert.ok(await page.evaluate(()=>game.b.towers.some(s=>s.grove && s.x<0 && s.side===0)));
-  await press("#bow");
-  await advance(ROSTER.bow.build);
-  await step(4);
+  await page.keyboard.press("KeyV");
+  assert.deepEqual(await queued(),[]);
+  if(touch) await press("#bow"); else await page.keyboard.press("KeyC");
+  await page.keyboard.press("KeyC");
+  await advance(.2);
+  assert.deepEqual(await queued(),["bow"],tag+" only one archer squad should train");
+  await step(4,ROSTER.bow.build+1);
   assert.deepEqual(await page.evaluate(()=>game.b.army(0).map(u=>u.type)),["sword","bow"]);
   await field("bow");
-  await advance(.2);
-  assert.equal(await page.evaluate(()=>game.selected.size),2);
-  await inspect("save");
-  await press("#saveGroup");
   await step(5);
-  assert.equal(await page.evaluate(()=>game.groups.slots[0].length),2);
+  assert.deepEqual(await selected(),["sword","bow"]);
+  if(touch) await press("#saveGroup"); else await page.keyboard.press("Shift+Digit1");
+  await step(6);
+  assert.deepEqual(await page.evaluate(()=>game.groups.slots.map(ids=>ids.length)),[2,0,0,0]);
   await field("flag",[0,-11.6,.24]);
-  await step(6,16);
+  await step(7,16);
+  assert.ok(await page.evaluate(()=>game.b.towers.some(s=>!s.grove && s.z<0 && s.side===0 && !s.built)));
+  assert.ok(await page.isHidden("#sitePanel"));
+  await field("plus");
+  await step(8);
+  if(!touch) await advance(11);
   await press("#buildTower");
-  await advance(.2);
+  await step(9);
   assert.ok(await page.evaluate(()=>game.b.towers.some(s=>!s.grove && s.z<0 && s.remaining>0)));
-  await inspect("clear");
   await press("#clear");
-  await advance(.2);
-  await inspect("recall");
-  await press("#group1");
-  assert.equal(await page.evaluate(()=>game.selected.size),2);
-  await step(7,12);
+  await step(10);
+  assert.deepEqual(await selected(),[]);
+  if(touch) await press("#group1"); else await page.keyboard.press("Digit1");
+  assert.deepEqual(await selected(),["sword","bow"]);
+  await step(11,12);
   assert.ok(await page.evaluate(()=>game.b.towers.some(s=>!s.grove && s.z<0 && s.built)));
   await field("scout");
   assert.ok(await page.evaluate(()=>{
     const [scout]=game.b.army(1);
     return scout && game.b.army(0).some(u=>u.order?.target===scout);
   }));
-  await step(8,18);
+  await step(12,18);
   assert.equal(await page.evaluate(()=>game.b.army(1).length),0);
-  await press("#attack");
-  assert.ok(await page.evaluate(()=>game.b.army(0).some(u=>u.order?.target===game.b.keeps[1])));
+  if(touch) await press("#horse"); else await page.keyboard.press("KeyV");
+  await page.keyboard.press("KeyV");
+  await advance(.2);
+  assert.deepEqual(await queued(),["horse"],tag+" only one cavalry squad should train");
+  await step(13,ROSTER.horse.build+1);
+  if(!touch) await page.keyboard.down("Shift");
+  try {await field("horse")} finally {if(!touch) await page.keyboard.up("Shift")}
+  await step(14);
+  assert.deepEqual(await selected(),["horse"]);
+  // Tapping the guard would cause a direct attack instead of a ride-through.
+  await field("guard");
+  await advance(.2);
+  assert.ok(await page.evaluate(()=>{
+    const [rider]=game.selected;
+    return rider?.type==="horse" && (!rider.order || rider.order.rally);
+  }),tag+" accepted direct attack in the charge lesson");
+  await field("beyond the guard",[0,0,0]);
+  const crossed=await page.evaluate(()=>{
+    const rider=game.b.army(0).find(u=>u.type==="horse"),[guard]=game.b.army(1);
+    for(let i=0;i<50;i++) {
+      game.frame(game.last+100);
+      if(rider.x>guard.x && guard.knockdown>0 && guard.hp>0 && guard.hp<guard.max) return true;
+    }
+    return false;
+  });
+  assert.ok(crossed,tag+" cavalry should pass a fallen, surviving guard");
+  await step(15,6);
+  if(touch) await press("#all"); else await page.keyboard.press("KeyG");
+  await step(16);
+  assert.deepEqual(await selected(),["sword","bow","horse"]);
+  if(touch) await press("#attack"); else await page.keyboard.press("KeyF");
+  assert.ok(await page.evaluate(()=>game.b.army(0).every(u=>u.order?.target===game.b.keeps[1])));
   await advance(24);
   assert.equal(await page.evaluate(()=>game.b.winner),0);
   assert.ok(await page.isVisible("#menu[open] #tutorialExit"));
@@ -202,6 +278,21 @@ async function play(page,touch,lang,tag,shot) {
     const {b}=game;
     return [b.mapId,b.player,b.factions,b.difficulty,b.bots,b.started,b.army(0).length];
   }),[4,1,[2,3],2,[0],false,1]);
+  await press("#pause");
+  assert.ok(await page.isHidden("#tutorialRestart"));
+  await press("#resume");
+  const normal=await camera();
+  await wheel();
+  await advance(.2);
+  assert.ok((await camera())[2]>normal[2],tag+" wheel zoom still blocked after tutorial");
+  await page.keyboard.press("KeyG");
+  await page.keyboard.press("Shift+Digit2");
+  await page.keyboard.press("KeyG");
+  assert.deepEqual(await selected(),[]);
+  await page.keyboard.press("Digit2");
+  assert.deepEqual(await selected(),["sword"],tag+" groups still blocked after tutorial");
+  await page.keyboard.press("KeyZ");
+  assert.deepEqual(await queued(),["sword"],tag+" recruitment still blocked after tutorial");
 }
 
 async function holdArcher(page,[x,y]) {

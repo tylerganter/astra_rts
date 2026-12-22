@@ -60,7 +60,7 @@ export class ControlGroups {
     let origin;
     const cancel=()=>{clearTimeout(this.timer);origin=null};
     button.onpointerdown=e=>{
-      if(!e.isPrimary || e.button!==0) return;
+      if(!e.isPrimary || e.button!==0 || this.game.tutorial) return;
       origin=e;
       this.timer=setTimeout(()=>{
         this.held=true;
@@ -106,7 +106,7 @@ export class ControlGroups {
     return army.filter(u=>this.game.selected.has(u)).map(u=>u.id);
   }
   save(i,hold=false) {
-    if(this.blocked()) return;
+    if(this.blocked() || (this.game.tutorial && (i!==0 || hold || !this.game.tutorial.allows("saveGroup")))) return;
     const {b}=this.game, ids=this.selection(b.army(b.player));
     const clear=!ids.length || (hold && same(ids,this.slots[i]));
     if(clear && !this.slots[i].length) return;

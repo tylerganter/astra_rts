@@ -59,7 +59,7 @@ export class SitePanel {
     const {b,now}=this.game;
     if(!site || site.side!==b.player) return;
     this.index=b.towers.indexOf(site);
-    this.until=now+10;
+    this.until=this.game.tutorial?Infinity:now+10;
     this.game.overlay.rangeSite=site;
     this.panel.hidden=false;
     this.refresh();
