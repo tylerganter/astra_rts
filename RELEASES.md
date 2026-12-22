@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V5.5.1 · The last rank
+
+The rollback points are game `7811f801ccf103a5afb743961399cd3c26f8793b` (v5.5.0) and blog `7a5760eedb8f6dc37c7c072db864eaa2af762fc5`.
+
+Fighters lost to a charge finish falling as the riders pass through. Defeated squads immediately stop fighting and disappear from selection. Survivors can still receive orders while down and act on them when they stand up. Online matches show the fall only if the player saw that formation before impact.
+
 ## V5.5.0 · Cavalry breakthroughs
 
 The rollback points are game `46da2111a6dd0902168c5afad16a57adde4c7ffa` (v5.4.0) and blog `dea38f073f1b1adc9611e8902a45de73c19dbc5d`.

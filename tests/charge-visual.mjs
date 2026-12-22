@@ -13,11 +13,12 @@ const sword=creature(0,"sword",0),horse=creature(1,"horse",1);
 const vertices=geometry=>geometry.attributes.position.count;
 const rig={head:vertices(sword.head),blade:vertices(sword.weapon),mount:vertices(horse.body)};
 
-function stage({charge,rig}) {
-  const b=new game.b.constructor(0,1,true,{map:3,layout:0,factions:[0,1]});
+function stage({charge,rig,lethal=false}) {
+  const b=new game.b.constructor(lethal?1:0,1,true,{map:3,layout:0,factions:[0,1]});
   const {w,overlay}=game,keep=b.keeps[1];
   b.units.length=0;
-  if(charge) b.upgrades[0].armor=2;
+  if(lethal) b.upgrades[1].weapon=2;
+  else if(charge) b.upgrades[0].armor=2;
   // The camera turns 90 degrees on phones. Approach the keep side-on in
   // both views and let the riders cross one flank so the fallen remain visible.
   const [x,z]=w.portrait?[keep.x-2.35,-3.94]:[keep.x-4.1,2.09];
@@ -31,7 +32,7 @@ function stage({charge,rig}) {
     b.command([squad],keep,keep);
   }
   game.reset(b);
-  game.select([squad]);
+  if(!lethal) game.select([squad]);
   if(w.portrait) w.focus(squad.x+(charge?.55:1),squad.z+(charge?-.45:.6),3.35);
   else w.focus(squad.x,squad.z-1.2,3.35);
   game.draw(0);
@@ -42,7 +43,7 @@ function stage({charge,rig}) {
     return found[0];
   }
   const head=batch("head"),blade=batch("blade"),mount=charge && batch("mount");
-  const rings=batches.find(m=>m.geometry.type==="RingGeometry");
+  const rings=w.actors.children.find(m=>m.isInstancedMesh && m.geometry.type==="RingGeometry");
   const at=(mesh,i,k)=>mesh.instanceMatrix.array[16*i+k];
   const people=u=>overlay.markers.find(m=>m.u===u).people;
   const point=p=>w.screen(p.renderX??p.x,p.renderZ,p.height);
@@ -53,8 +54,12 @@ function stage({charge,rig}) {
       game.frame(game.last+n*1000/30+.00001);
       ticks-=n;
     }
+    if(lethal) return {hp:squad.hp,heads:head.count,blades:blade.count,rings:rings.count,
+      high:Math.max(0,...Array.from({length:head.count},(_,j)=>at(head,j,13))),
+      targeted:overlay.markers.some(m=>m.u===squad) || b.units.includes(squad)};
     const line=people(squad);
-    if(!line.length || [head,blade,rings].some(m=>!m.visible || m.count!==line.length))
+    if(!line.length || [head,blade,rings].some(m=>!m.visible) || head.count!==blade.count ||
+        head.count<line.length || rings.count!==line.length)
       throw Error("Missing live swordsman, blade or selection ring");
     const troops=line.map((p,j)=>{
       const [x,y]=point(p);
@@ -70,7 +75,7 @@ function stage({charge,rig}) {
       if(document.elementFromPoint(...point(p))!==overlay.canvas) throw Error("HUD covers a rider");
       return at(mount,j,12)-squad.x;
     });
-    return {troops,mounts,down:squad.knockdown,hp:squad.hp,run:riders?.run,
+    return {troops,mounts,heads:head.count,down:squad.knockdown,hp:squad.hp,run:riders?.run,
       healthy:charge && riders.hp===riders.max,keepHit:keep.hp<keep.max};
   };
 }
@@ -110,6 +115,7 @@ try {
     const dropping=(await sample(4)).troops.map(p=>p.fall);
     assert.ok(Math.max(...dropping)-Math.min(...dropping)>.2,"The rows should fall in sequence");
     const fallen=await sample(5);
+    assert.ok(fallen.heads===6 && fallen.troops.length<fallen.heads,"Casualties should finish falling");
     assert.ok(fallen.troops.every((p,j)=>p.fall>.8 && p.head<before.troops[j].head-.45),
       "The surviving infantry must physically fall");
     await capture("fallen");
@@ -123,8 +129,22 @@ try {
     const recovered=await sample(15);
     assert.ok(!recovered.down && recovered.mounts.every(x=>x< -2));
     assert.equal(recovered.troops.length,fallen.troops.length);
+    assert.equal(recovered.heads,recovered.troops.length);
     assert.ok(recovered.troops.every((p,j)=>p.fall===0 && p.head>fallen.troops[j].head+.45 && p.picked));
     await capture("recovered");
+
+    await page.evaluate(stage,{charge:true,rig,lethal:true});
+    const lethalStep=n=>page.evaluate(n=>window.sample(n),n);
+    const standing=await lethalStep(26);
+    assert.ok(standing.hp>0 && standing.heads===6 && standing.targeted);
+    let impact=standing;
+    for(let i=0;i<22 && impact.hp;i++) impact=await lethalStep(1);
+    assert.ok(!impact.hp && !impact.targeted && !impact.rings && impact.heads===6);
+    const down=await lethalStep(10);
+    assert.ok(!down.targeted && down.heads===6 && down.blades===6 && down.high<standing.high-.45);
+    await capture("lethal");
+    const clear=await lethalStep(13);
+    assert.ok(!clear.targeted && !clear.heads && !clear.blades && !clear.rings);
 
     await page.evaluate(stage,{charge:false,rig});
     const rest=await sample(0),frames=[];

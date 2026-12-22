@@ -429,6 +429,8 @@ export function troops(scene,world) {
   const material=creaturePaint();
   const groups=SEAT_COLORS.map(()=>({})),factions=[],meshes=new Set(),people=new Map();
   const {shadows,rings}=groundMarks(scene);
+  const falling=[];
+  let currentBattle;
   // Allocate only the squads this match actually sees. Discard cached
   // geometry when a player changes faction, preserving other-side batches.
   function assemble(side,type,faction) {
@@ -446,6 +448,11 @@ export function troops(scene,world) {
     return group;
   }
   return function update(battle,time,dt,selection,portrait=false) {
+    if(currentBattle!==battle) {
+      currentBattle=battle;
+      people.clear();
+      falling.length=0;
+    }
     material.uniforms.time.value=time;
     for(let side=0;side<groups.length;side++) {
       const faction=battle.factions[side];
@@ -458,7 +465,25 @@ export function troops(scene,world) {
     for(const mesh of meshes) mesh.count=0;
     rings.count=shadows.count=0;
     const active=new Set();
-    for(const u of battle.units) {
+    // The simulation removes casualties on impact. Let the last visible
+    // fighters finish falling, even when no one in the squad survived.
+    // These poses have no orders, selection rings, sight or hit targets.
+    for(const [u,record] of people) {
+      if(!u.knockdown || u.knockdown<KNOCKDOWN-.32) continue;
+      const first=members(u);
+      if(first>=record.points.length) continue;
+      const {id,side,type,x,z,angle,walk,knockAngle,weapon,arrow,armor}=u;
+      falling.push({id,side,type,x,z,angle,walk,knockAngle,weapon,arrow,armor,
+        lastPose:{...record,first,points:record.points.slice()},start:time-(KNOCKDOWN-u.knockdown)});
+    }
+    for(let i=falling.length-1;i>=0;i--) {
+      const u=falling[i],age=time-u.start;
+      if(age>=.63 || !battle.visible(battle.player,u)) { falling.splice(i,1);continue; }
+      u.knockdown=KNOCKDOWN-age;
+      u.hit=Math.max(0,.19-age);
+    }
+    // Fill the fixed-size batches with living troops first.
+    for(const u of falling.length?battle.units.concat(falling):battle.units) {
       if(world && !world.inFrame(u)) continue;
       if(!battle.visible(battle.player,u)) continue;
       const {type,side}=u;
@@ -474,11 +499,11 @@ export function troops(scene,world) {
       tint.setRGB(clamp(u.hit/.19,0,1)*.74,weapon,hero||type==="bow"?0:u.armor??upgrades?.armor??0);
       const faction=factions[side],g=groups[side][type]??assemble(side,type,faction);
       const mounted=type==="horse";
-      const poses=hero?solo:layouts[type], n=members(u);
+      const poses=hero?solo:layouts[type], n=u.lastPose?.points.length??members(u);
       const moving=u.moving?1:0;
       // Rest side-on so a portrait camera can see the hero's face and
       // weapon. The first order or threat turns them back into the fight.
-      let heading=u.angle,record=people.get(u);
+      let heading=u.angle,record=u.lastPose??people.get(u);
       if(hero && !moving && !u.target && !u.order && u.attack<=0 && u.stun<=0 && time>=(record?.idleAt??0)) {
         const camera=portrait?-Math.PI/2:0,diff=heading-camera;
         heading=camera+clamp(Math.atan2(Math.sin(diff),Math.cos(diff)),-1.14,1.14);
@@ -495,7 +520,7 @@ export function troops(scene,world) {
       record.walk+=(u.walk-record.walk)*Math.min(1,dt*13);
       record.drive+=(moving-record.drive)*Math.min(1,dt*14);
       record.points.length=n;
-      active.add(u);
+      if(!u.lastPose) active.add(u);
       const delta=heading-record.angle;
       const turn=Math.atan2(Math.sin(delta),Math.cos(delta));
       record.angle+=turn*Math.min(1,dt*(flying?7:11));
@@ -508,7 +533,8 @@ export function troops(scene,world) {
       const tight=1-clamp((.75-margin)*.59,0,.233);
       // Leave room for shields and shoulder guards along the banks.
       const room=1+.074*tint.b*clamp(margin/2,0,1);
-      for(let j=0;j<n;j++) {
+      for(let j=u.lastPose?.first??0;j<n;j++) {
+        if(u.lastPose && (g.body.count>=g.body.instanceMatrix.count || shadows.count>=shadows.instanceMatrix.count)) break;
         const [w,l]=poses[j];
         const x=u.x+(w*a*tight+l*b)*room, z=u.z+(-w*b*tight+l*a)*room;
         const prev=record.points[j]??={x,z};
@@ -529,7 +555,9 @@ export function troops(scene,world) {
         const strike=prev.strike=swing(u,j,battle.time);
         const lean=u.knockdown>0?0:u.stun>0?-.274:u.moving?.089:0;
         const facingAngle=angle+.032*Math.sin(idle*.412);
-        const size=hero?1.075:amount[type];
+        const vanish=u.lastPose?ease((time-u.start-.33-.09*fraction(j*.618034))/.21):0;
+        if(vanish>=1) continue;
+        const size=(hero?1.075:amount[type])*(1-vanish);
         pose(null,px,y,pz,facingAngle,0,0,size,base);
         pose(base,.069,.073,-.06).scale(scale.set(r*2.25,1,r*(mounted?3.5:2.62)));
         shadows.setMatrixAt(shadows.count++,tmp);
@@ -558,7 +586,7 @@ export function troops(scene,world) {
           const tilt=fall*(1.286+.065*offset);
           const shift=-.25*fall,side=.36*spread*fall;
           const bx=px+shift*dx+side*dz,bz=pz+shift*dz-side*dx;
-          pose(null,bx,y+.36*fall+hop,bz,axis,tilt,0,size,base);
+          pose(null,bx,y+(.36*fall+hop)*(1-vanish),bz,axis,tilt,0,size,base);
           // Even a flank hit ends on the back, weapon arm uppermost. Start
           // the twist before landing and unwind it as the feet take weight.
           const relative=facingAngle-axis-Math.PI;

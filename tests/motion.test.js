@@ -63,3 +63,41 @@ test("falling swords and archers keep weapons, cloth and bodies above ground fro
     }
   }
 });
+
+test("a battlefield of casualties leaves no targets or invalid poses and gives new troops priority",()=>{
+  const scene=new T.Scene(),draw=troops(scene);
+  const b=new Battle(0,1,true,{map:7,factions:[0,1,2,3]});
+  b.visible=()=>true;
+  b.units=[];
+  const fill=()=>{
+    for(const side of b.seats) for(let j=0;j<MAX_SQUADS;j++) {
+      const u=b.spawn(side,side%2?"bow":"sword",side*7-10,j-3);
+      u.moving=true;
+      u.walk=j+.2;
+      u.armor=u.weapon=u.arrow=2;
+    }
+  };
+  const sample=time=>{
+    const live=draw(b,time,1/30,new Set(b.units.filter(u=>!u.side)));
+    assert.equal(live.size,b.units.length);
+    assert.ok(b.units.every(u=>live.has(u)));
+    let bodies=0;
+    for(const mesh of scene.children) {
+      assert.ok(mesh.count<=mesh.instanceMatrix.count);
+      assert.ok(mesh.instanceMatrix.array.subarray(0,16*mesh.count).every(Number.isFinite));
+      if(mesh.geometry.type==="PlaneGeometry") bodies+=mesh.count;
+      if(mesh.geometry.type==="RingGeometry") assert.equal(mesh.count,b.units.length?6*MAX_SQUADS:0);
+    }
+    return bodies;
+  };
+  fill();
+  const size=22*MAX_SQUADS;
+  assert.equal(sample(0),size);
+  for(const u of b.units) Object.assign(u,{hp:0,knockdown:KNOCKDOWN,knockAngle:Math.PI/2});
+  b.units=[];
+  for(const t of [.03,.15,.28,.36]) assert.equal(sample(t),size);
+  fill();
+  assert.equal(sample(.4),size);
+  b.units=[];
+  assert.equal(sample(.74),0);
+});

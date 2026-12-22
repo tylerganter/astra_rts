@@ -108,6 +108,11 @@ function validEvent(e,side,f) {
     && typeof e.upgrade==="string" && Object.prototype.hasOwnProperty.call(UPGRADES,e.upgrade)
     && rank(e.level) && e.level>0;
   if (e.kind==="hit") return validSource(f,e.side,e.source) && (e.arrow===undefined || rank(e.arrow));
+  if (e.kind==="fall" && e.trampled!==undefined) {
+    return validSeat(e.side,f.map) && validRally(e.x,e.z,f.map) &&
+      Number.isSafeInteger(e.trampled) && e.trampled>0 && !f.units.some(row=>row[0]===e.trampled) &&
+      Number.isFinite(e.angle) && Math.abs(e.angle)<=3.142;
+  }
   if (["capture","lost","build","built","discover"].includes(e.kind))
     return validSeat(e.side,f.map) && (e.kind!=="lost" || typeof e.built==="boolean")
       && (e.kind!=="discover" || side===undefined || side===e.side)
@@ -306,6 +311,7 @@ export class CommanderView {
     this.side=side;
     this.ids=new WeakMap();
     this.nextId=1;
+    this.previous=[];
   }
   discover(u) {
     if (!this.ids.has(u)) this.ids.set(u,this.nextId++);
@@ -324,6 +330,8 @@ export function frame(b,countdown,view) {
   const {side}=view;
   const shown=point=>b.visible(side,point);
   const units=b.units.filter(u=>u.hp>0 && shown(u));
+  const previous=view.previous;
+  view.previous=units;
   const jellies=b.jellies.filter(shown);
   for (const u of units) view.discover(u);
   for (const j of jellies) view.discover(j);
@@ -334,6 +342,12 @@ export function frame(b,countdown,view) {
   const cds=b.cooldownsBySide[side],levels=b.upgrades[side],project=b.research[side];
   const shots=b.shots.filter(s=>showShot(b,s,side));
   const events=b.events.filter(e=>showEvent(b,e,side)).map(e=>{
+    // A fatal charge has no surviving unit row to carry the fall. Only
+    // annotate a visible death the client can match to its previous frame.
+    if(e.kind==="fall") {
+      const u=previous.find(u=>!u.hp && u.knockdown>0 && u.side===e.side && u.x===e.x && u.z===e.z);
+      if(u && Number.isFinite(u.knockAngle)) return {...e,trampled:view.id(u),angle:round(u.knockAngle)};
+    }
     if (e.kind==="power" || e.kind==="unlock" || e.kind==="learn") {
       const {kind,x,z,side,name,tier}=e;
       return {kind,x,z,side,name,tier};
@@ -439,7 +453,13 @@ export function applyFrame(b,f) {
     existing.delete(id);
     return u;
   });
-  for (const u of existing.values()) u.hp=0;
+  for (const u of existing.values()) {
+    u.hp=0;
+    const e=f.events.find(e=>e.kind==="fall" && e.trampled===u.id && e.side===u.side);
+    if(e && (u.type==="sword" || u.type==="bow"))
+      Object.assign(u,{x:e.x,z:e.z,knockdown:u.knockdown||KNOCKDOWN,knockAngle:e.angle});
+    else u.knockdown=0;
+  }
   if(f.knockdowns) for(const [id,knockdown,knockAngle] of f.knockdowns)
     Object.assign(targets.get(id),{knockdown,knockAngle});
   for (const j of b.jellies) j.hp=0;

@@ -100,6 +100,7 @@ test("three and four seat observers see only discovered knockdowns, including on
     assert.ok(!validState({...hidden,knockdowns:partial.knockdowns},2));
     applyFrame(local,hidden);
     assert.equal(old.hp,0);
+    assert.equal(old.knockdown,0,"leaving sight should not animate a kill");
     assert.ok(!find(local,view.id(bow)));
     scout.z=10;
     const both=snapshot(b,view);
@@ -124,6 +125,39 @@ test("three and four seat observers see only discovered knockdowns, including on
     assert.ok(local.spectating);
     assert.equal(find(local,view.id(sword)).knockdown,KNOCKDOWN);
   }
+});
+
+test("a fatal trample identifies only the last visible formation and leaves no combat target",()=>{
+  const b=new Battle(0,1,true);
+  b.units=[];
+  b.upgrades[0].weapon=2;
+  const horse=b.spawn(0,"horse",-2.5,0),sword=b.spawn(1,"sword",0,0);
+  const views=b.seats.map(side=>new CommanderView(side));
+  const local=views.map(v=>startView(v.side,snapshot(b,v)));
+  horse.run=5;
+  b.attack(horse,sword);
+  assert.equal(sword.hp,0);
+  for(const v of views) {
+    const f=snapshot(b,v),id=v.id(sword),victim=find(local[v.side],id);
+    const fall=f.events.find(e=>e.kind==="fall");
+    assert.notEqual(id,sword.id);
+    assert.equal(fall.trampled,id);
+    assert.equal(fall.angle,1.571);
+    for(const patch of [{trampled:0},{trampled:"2"},{angle:7},{angle:null},{x:500}]) {
+      assert.ok(!validState({...f,events:[{...fall,...patch}]},v.side));
+    }
+    // The victim's seat just lost its only scout and can no longer see
+    // the rider. Only an alias still in this frame can be ruled out here.
+    if(v.side===0) assert.ok(!validState({...f,events:[{...fall,trampled:v.id(horse)}]},v.side));
+    else assert.equal(f.units.length,0);
+    applyFrame(local[v.side],f);
+    assert.equal(find(local[v.side],id),undefined);
+    assert.equal(victim.hp,0);
+    assert.equal(victim.knockAngle,1.571);
+    assert.equal(victim.knockdown,KNOCKDOWN);
+  }
+  const late=snapshot(b,new CommanderView(0));
+  assert.ok(late.events.every(e=>e.trampled===undefined),"no new alias for unseen casualties");
 });
 
 test("a stampede projects falls for swords and bows while a struck pike keeps its ordinary stun",()=>{
