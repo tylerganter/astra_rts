@@ -1,9 +1,9 @@
 import {icon} from "./icons.js";
 import {getLanguage,t} from "./i18n.js";
 
-const digits=["8","9","0"];
+export const groupKeys=["8","9","0"];
 const same=(a,b)=>a.length===b.length && a.every(id=>b.includes(id));
-const saveLabel=i=>t("Save group ","Salva gruppo ")+digits[i];
+const saveLabel=i=>t("Save group ","Salva gruppo ")+groupKeys[i];
 
 // Groups belong to this commander and this battle. Resolve IDs against the
 // live army on every recall, including after a fresh multiplayer snapshot.
@@ -22,7 +22,7 @@ export class ControlGroups {
         e.stopPropagation();
       }
     },true);
-    this.buttons=digits.map((digit,i)=>{
+    this.buttons=groupKeys.map((digit,i)=>{
       const button=this.button("group"+digit);
       button.setAttribute("aria-keyshortcuts",digit+" Shift+"+digit);
       button.innerHTML="<b>"+digit+"</b><span></span>";
@@ -47,7 +47,7 @@ export class ControlGroups {
   }
   reset() {
     clearTimeout(this.timer);
-    this.slots=digits.map(()=>[]);
+    this.slots=groupKeys.map(()=>[]);
     this.bar.hidden=true;
     this.stamp=null;
   }
@@ -83,7 +83,7 @@ export class ControlGroups {
     button.onclick=()=>this.recall(i);
   }
   key(e) {
-    const i=digits.indexOf(e.code.slice(5));
+    const i=groupKeys.indexOf(e.code.slice(5));
     if(i<0 || e.repeat || this.blocked()) return;
     e.preventDefault();
     if(e.shiftKey) this.save(i);
@@ -93,10 +93,12 @@ export class ControlGroups {
     if(this.blocked()) return;
     const {b}=this.game;
     const units=b.army(b.player).filter(u=>this.slots[i].includes(u.id));
-    if(units.length) this.game.select(units);
-    else {
+    if(units.length) {
+      this.game.select(units);
+      this.game.tutorial?.recall(units);
+    } else {
       this.update();
-      this.game.notify(t("Select squads and press Shift+","Seleziona le squadre e premi Maiusc+")+digits[i],1800);
+      this.game.notify(t("Select squads and press Shift+","Seleziona le squadre e premi Maiusc+")+groupKeys[i],1800);
     }
   }
   selection(army) {
@@ -109,7 +111,8 @@ export class ControlGroups {
     if(clear && !this.slots[i].length) return;
     this.slots[i]=clear?[]:ids;
     this.update();
-    const key=digits[i];
+    if(this.game.tutorial && !clear && ids.length>1) return;
+    const key=groupKeys[i];
     this.game.notify(clear?t("Group "+key+" cleared","Gruppo "+key+" rimosso"):
       t("Group "+key+" saved · Hold to replace or clear",
         "Gruppo "+key+" salvato · Tieni premuto per sostituirlo o rimuoverlo"),2400);
@@ -137,7 +140,7 @@ export class ControlGroups {
       const active=same(this.slots[i],chosen);
       const type=units.every(u=>u.type===units[0].type)?units[0].type:"people";
       const count=n===1?t("1 squad","1 squadra"):n+t(" squads"," squadre");
-      const label=t("Select group ","Seleziona gruppo ")+digits[i]+" · "+count;
+      const label=t("Select group ","Seleziona gruppo ")+groupKeys[i]+" · "+count;
       const edit=active || !chosen.length
         ? t("Hold or right-click to clear","Tieni premuto o fai clic destro per rimuoverlo")
         : t("Hold or right-click to replace with selected squads","Tieni premuto o fai clic destro per sostituirlo con le squadre selezionate");
@@ -151,8 +154,8 @@ export class ControlGroups {
     this.add.hidden=!chosen.length || free===-1 || this.slots.some(ids=>same(ids,chosen));
     if(!this.add.hidden) {
       this.add.setAttribute("aria-label",saveLabel(free));
-      this.add.setAttribute("aria-keyshortcuts","Shift+"+digits[free]);
-      this.add.dataset.tip=saveLabel(free)+t(" · Shift+"," · Maiusc+")+digits[free];
+      this.add.setAttribute("aria-keyshortcuts","Shift+"+groupKeys[free]);
+      this.add.dataset.tip=saveLabel(free)+t(" · Shift+"," · Maiusc+")+groupKeys[free];
     }
     this.bar.hidden=this.add.hidden && groups.every(group=>!group.length);
   }

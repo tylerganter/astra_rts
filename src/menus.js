@@ -7,6 +7,7 @@ import {drawLayout,mapFor} from "./maps.js";
 import {SEAT_COLORS} from "./team-colors.js";
 import {guideBody} from "./guide.js";
 import {fullscreenButton} from "./fullscreen.js";
+import {Tutorial} from "./tutorial.js";
 
 const $=id=>document.getElementById(id);
 const dismiss=id=>`<button class="dismiss round" id="${id}" aria-label="${id==="back"?t("Back","Indietro"):t("Close","Chiudi")}">${icon("close")}</button>`;
@@ -129,6 +130,11 @@ export function battleSetup(game) {
     draft.faction=id;
     preview();
   },onMap:selectMap}));
+  if(opening) {
+    const header=$("setupChoices").querySelector("h3");
+    header.insertAdjacentHTML("beforeend",standard("tutorial",icon("flag")+"Tutorial"));
+    $("tutorial").onclick=()=>startTutorial(game,{battle:b,draft});
+  }
   selectMap(draft.map);
   function choose(id,sel,fn) {
     const items=[...$(id).children];
@@ -160,6 +166,20 @@ export function battleSetup(game) {
   };
 }
 
+function startTutorial(game,setup) {
+  const lesson=new Tutorial(setup);
+  game.reset(lesson.battle,null,null,lesson);
+}
+
+function tutorialActions(game) {
+  const {setup}=game.tutorial;
+  $("tutorialRestart").onclick=()=>startTutorial(game,setup);
+  $("tutorialExit").onclick=()=>{
+    game.reset(setup.battle,null,setup.draft);
+    battleSetup(game);
+  };
+}
+
 function soundControls(game) {
   const sound=$("toggle"),music=$("music");
   const refresh=()=>{
@@ -176,7 +196,7 @@ function soundControls(game) {
 }
 
 export function paused(game,discovered=game.luce.enabled) {
-  const {b,session,opening}=game;
+  const {b,session,opening,tutorial}=game;
   const ended=b.winner!==null;
   const ffa=b.factions.length>2,leave=ffa?t("Leave match","Abbandona la partita"):t("Leave duel","Esci dal duello");
   const close=()=>opening?battleSetup(game):ended?finished(game,$("clock").textContent):game.menu.close();
@@ -184,7 +204,7 @@ export function paused(game,discovered=game.luce.enabled) {
     session&&ffa?t("Free-for-all · Battle continues","Tutti contro tutti · Senza pausa"):
     session?t("Live duel · Battle continues","Duello in corso · Senza pausa"):
     t("Battle paused","Partita in pausa");
-  const soloInfo=session?"":" · "+REALMS[b.factions[b.player]]+" · "+difficulties()[b.difficulty];
+  const soloInfo=session?"":tutorial?" · Tutorial":" · "+REALMS[b.factions[b.player]]+" · "+difficulties()[b.difficulty];
   const again=()=>paused(game,discovered);
   show(game,`<section id="preferences" aria-labelledby="prefTitle">
     <h2 id="prefTitle">${t("Settings","Impostazioni")}</h2>
@@ -207,8 +227,8 @@ export function paused(game,discovered=game.luce.enabled) {
     </div>
     <div class="settingsActions">
       ${standard("help",icon("book")+t("Field guide","Guida"))}
-      ${opening?"":session?standard("leave",leave):standard("new",icon("sword")+t("New battle","Nuova battaglia"))}
-      ${!session&&__DUELS__?standard("friend",icon("qr")+friends(opening?.map??b.mapId)):""}
+      ${opening?"":tutorial?standard("tutorialRestart",t("Restart","Ricomincia")):session?standard("leave",leave):standard("new",icon("sword")+t("New battle","Nuova battaglia"))}
+      ${tutorial?standard("tutorialExit",t("Exit tutorial","Esci dal tutorial")):!session&&__DUELS__?standard("friend",icon("qr")+friends(opening?.map??b.mapId)):""}
       <a id="blogLink" class="action" href="https://tylerganter.com/blog/" target="_blank" rel="noopener noreferrer"
         aria-label="${t("Tyler’s blog (opens in a new tab)","Blog di Tyler (si apre in una nuova scheda)")}"><i aria-hidden="true"></i>${t("Tyler’s blog","Blog di Tyler")}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10l8-8M3 2h7v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       ${standard("resume",opening?t("Back","Indietro"):icon(ended?"flag":"play")+(ended?t("Results","Risultati"):t("Resume","Riprendi")),true)}
@@ -235,7 +255,8 @@ export function paused(game,discovered=game.luce.enabled) {
     $("luce").setAttribute("aria-pressed",game.luce.enabled);
     game.draw(0);
   };
-  if(session) $("leave").onclick=()=>{
+  if(tutorial) tutorialActions(game);
+  else if(session) $("leave").onclick=()=>{
     const question=ffa?t("Leave match?","Abbandonare la partita?"):t("Leave duel?","Uscire dal duello?");
     const warning=ffa?t("This ends the battle for everyone.","La battaglia terminerà per tutti.")
       :t("This ends the battle for both players.","La battaglia terminerà per entrambi i giocatori.");
@@ -252,6 +273,19 @@ export function paused(game,discovered=game.luce.enabled) {
 
 export function finished(game,time) {
   const {b,session}=game;
+  if(game.tutorial) {
+    const won=b.winner===b.player;
+    const result=won?t("The crossing is lit!","Il passaggio brilla!"):t("Try again","Riprova");
+    show(game,`<div class="round medallion">${crest(0)}</div>
+      <h2>${result}</h2>
+      <p>Tutorial · ${time}</p>
+      <p class="dim">${t("In a real battle, your rival recruits too. Claim the groves early and defend the bridge to keep the gold coming.",
+        "In battaglia anche il nemico recluta truppe. Conquista subito i boschi e difendi il ponte per continuare a guadagnare oro.")}</p>
+      ${standard("tutorialExit",icon("sword")+t("Choose a battle","Scegli la battaglia"),true)}
+      ${standard("tutorialRestart",t("Replay tutorial","Ripeti tutorial"))}`);
+    tutorialActions(game);
+    return;
+  }
   const defeated=b.kills[b.player];
   const tally=defeated===1 ? t("1 enemy squad defeated","1 squadra nemica sconfitta")
     : defeated+" "+t("enemy squads defeated","squadre nemiche sconfitte");

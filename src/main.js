@@ -140,7 +140,10 @@ class Game {
       this.last=performance.now();
     });
   }
-  reset(battle,session=null,opening=null) {
+  reset(battle,session=null,opening=null,tutorial=null) {
+    this.tutorial?.close();
+    this.tutorial=tutorial;
+    document.body.classList.toggle("tutorial",!!tutorial);
     this.opening=opening;
     document.body.classList.toggle("opening",!!opening);
     this.w.actors.visible=!opening;
@@ -376,7 +379,7 @@ class Game {
       else set.add(hit);
       this.select([...set]);
       this.lastTap={id:hit.id,t:performance.now()};
-      if(touch && set.size && !this.dragHintShown) {
+      if(touch && set.size && !this.dragHintShown && !this.tutorial) {
         this.dragHintShown=true;
         this.notify(t("Tap an enemy badge to attack or the ground to move",
           "Tocca un’icona nemica per attaccare o il terreno per muoverti"),3100);
@@ -398,7 +401,7 @@ class Game {
     }
     if(!this.selected.size) {
       if(hit?.type==="keep") this.notify(stageName(b.factions[hit.side])+"  ·  "+Math.ceil(hit.hp)+" / "+hit.max+t(" HP"," PV"));
-      else if(hit && touch && !this.attackHintShown && b.army(b.player).length) {
+      else if(hit && touch && !this.attackHintShown && !this.tutorial && b.army(b.player).length) {
         this.attackHintShown=true;
         this.notify(unitName(hit.type)+" · "+Math.ceil(hit.hp)+t(" HP"," PV")+" · "+
           t("Tap your squad, then this enemy to attack",
@@ -466,7 +469,7 @@ class Game {
     if($("treasure").getAttribute("aria-label")!==goldLabel) $("treasure").setAttribute("aria-label",goldLabel);
     // Narrow screens hide the recruiting caption. Offer the same cue once
     // if the player is still looking around and hasn't issued a command.
-    if(!this.introShown && !this.session && !b.started && this.now>this.introAt) {
+    if(!this.introShown && !this.tutorial && !this.session && !b.started && this.now>this.introAt) {
       this.introShown=true;
       if(!this.selected.size && !this.aim && $("sitePanel").hidden && !$("caption").offsetHeight &&
          !$("toast").classList.contains("show")) this.notify(startHint(),3200);
@@ -513,7 +516,8 @@ class Game {
     }
     refreshPowers(this);
     this.orderUI();
-    this.suggestGrove();
+    if(this.tutorial) this.tutorial.update(this);
+    else this.suggestGrove();
   }
   processEvents() {
     const {b}=this;
@@ -541,14 +545,14 @@ class Game {
       if(e.kind==="capture" || e.kind==="lost") {
         const site=b.towers.find(s=>s.x===e.x && s.z===e.z);
         const captured=e.kind==="capture";
-        if(captured) this.groveHintShown=true;
+        if(captured && !this.tutorial) this.groveHintShown=true;
         const description=site?.grove
           ? captured?t("Grove claimed","Bosco conquistato"):t("Grove lost","Bosco perso")
           : captured?t("Flag claimed","Bandiera presa"):t("Flag lost","Bandiera persa");
         if(captured && !site?.grove && !this.aim) this.site.open(site);
-        else this.notify(description+" · "+(captured?"+":"−")+SITE_INCOME+t(" gold/s"," oro/s"));
+        else if(!this.tutorial) this.notify(description+" · "+(captured?"+":"−")+SITE_INCOME+t(" gold/s"," oro/s"));
       }
-      if(e.kind==="built") this.notify(t(
+      if(e.kind==="built" && !this.tutorial) this.notify(t(
         `Watchtower ready · Rest here for +${TOWER.heal} HP/s`,
         `Torre pronta · Riposa qui per +${TOWER.heal} PV/s`),3200);
     }
@@ -586,6 +590,7 @@ class Game {
     this.luce.draw(b,this.now,dt);
     this.w.render(this.now,b);
     this.overlay.draw(b,this.now,this.selected,this.aim,this.cursor,this.box,people,this.gesture);
+    this.tutorial?.draw(this);
   }
   frame(timestamp) {
     requestAnimationFrame(time=>this.frame(time));

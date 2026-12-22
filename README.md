@@ -53,6 +53,8 @@ Tap card **7** again to center your hero and see their health. A broken heart on
 
 ## Play
 
+Choose **Tutorial** beside the faction heading for a short Bloom mission. Follow the gold highlights to capture a grove, train reinforcements, save a group, build a watchtower and attack the practice gate. The scout waits for you. From Settings, restart the lesson or return to your original map and faction choices.
+
 - Tap a squad and then tap the ground to move, or tap a visible enemy’s badge to attack. A red crosshair marks the target. Tapping an already selected squad on a touch screen keeps the selection. Use × to clear it, then tap an enemy to inspect it.
 - **Select several squads** by tapping the first one and holding each additional squad for about half a second. Hold a member again to drop it. Double-tap a squad to select all of its type or tap **Select all** for the whole army. Desktop also supports drag selection and Shift-click.
 - **Save a group** with the **+** above the small squad symbol. Tap its number to select the survivors anywhere on the map. Hold the number with a different selection to replace it, or with nothing selected to clear it. Each battle has three group slots.
@@ -149,6 +151,7 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:reinforcements` | Rally orders, targeted refunds, troop timers and reset |
 | `npm run test:settings` | Language switching, audio controls, QR navigation, preferences, Luce and denied storage |
 | `npm run test:groups` | Save, select, replace and remove groups on desktop and touch screens |
+| `npm run test:tutorial` | Play the guided mission from setup to victory, replay and return to a normal battle |
 | `npm run test:fullscreen` | Enter and exit fullscreen in setup and play using an isolated Firefox profile. Set `FIREFOX_BIN` for a custom installation |
 | `npm run test:visibility` | Shrouded castles and scouting, including zoom, minimap and mobile |
 | `npm run test:layout` | Mobile, embedded and desktop controls |

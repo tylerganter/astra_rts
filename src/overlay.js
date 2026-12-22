@@ -179,7 +179,7 @@ export class Overlay {
     // These controls can change width with language, income and research.
     // Cache their rectangles so badge placement never queries layout in
     // the inner search loop.
-    this.panels=document.querySelectorAll("#resources, #upgrades, nav, #sitePanel, #atlas, #zoom, #spells, #powers, #controlGroups");
+    this.panels=document.querySelectorAll("#resources, #upgrades, nav, #sitePanel, #atlas, #zoom, #spells, #powers, #controlGroups, #objective");
     const observer=new ResizeObserver(()=>this.measureControls());
     for(const el of this.panels) observer.observe(el);
     this.resize();

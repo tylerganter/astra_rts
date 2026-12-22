@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V5.4.0 · Light the crossing
+
+The rollback points are game `306c390957f5feef6b596aea3b3fc9a7830f7802` (v5.3.0) and blog `cc1964c1a7cf4711fcc3c74ea1382b6dca9dc472`.
+
+Tutorial opens a short practice mission from the battlefield picker. Claim gold, recruit a second squad, save a group, light the bridge tower, hunt a scout and storm the practice gate. The mission uses the real battle controls and preserves the map and faction you picked for your next match.
+
 ## V5.3.0 · Control groups
 
 The rollback points are game `dc175a4262187cfc3820b033008ca78daf3b3bd5` (v5.2.3) and blog `c3929a58924c9b8dfb2e10103924e73f407965e4`.
