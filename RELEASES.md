@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V5.9.1 · More room to expand on Normal
+
+The rollback points are game `a3dda8ef3b0b23e459290e90966a1e4837d5c0e6` (v5.9.0) and blog `1fac78c0b7c65bd95b47ddfc6506841384df202b`.
+
+Normal waits one extra second between regular recruitment orders and four more seconds between standard assaults. On large maps its patrols set off at most once every twelve seconds. Easy, Hard and the costs and strength of every unit stay the same. Tide's Watch Jelly has a clear glass bell and keeps the vision badge beside its health bar.
+
 ## V5.9.0 · Faster reinforcements
 
 The rollback points are game `e5f0b228c4b53a08ab6f16661d750d142c33911d` (v5.8.1) and blog `99aac7e617d4ebade173dcc84372ca419e0025df`.

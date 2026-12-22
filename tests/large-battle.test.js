@@ -106,6 +106,26 @@ test("a bot with distant patrols recruits local defenders when attacked",()=>{
   }
 });
 
+test("Normal's first minute of income on large maps is closer to Easy than to Hard",()=>{
+  for(const map of large) {
+    // Compare the same uncontested minute across both layouts and starting
+    // sides. Gold spent on troops shouldn't hide how fast the map was claimed.
+    const [easy,normal,hard]=[0,1,2].map(level=>{
+      let earned=0;
+      for(let layout=0;layout<mapLayouts(map);layout++) for(const side of [0,1]) {
+        const b=new Battle(side,level,false,{map,layout});
+        b.started=true;
+        for(let frame=0;frame<60*30;frame++) {
+          earned+=b.income(b.enemy)*dt;
+          b.step(dt);
+        }
+      }
+      return earned;
+    });
+    assert.ok(easy<normal && normal-easy<hard-normal,map.name+" · "+[easy,normal,hard].map(Math.round));
+  }
+});
+
 test("all bot levels claim territory and finish a siege against an idle player",()=>{
   for(const map of large) for(let layout=0;layout<mapLayouts(map);layout++) {
     for(const difficulty of [0,1,2]) {

@@ -29,7 +29,6 @@ function watchJelly(scene,slot) {
   lamps.pen=0;
   lamps.ring(aqua,0,.014,0,1.21,.044,Math.PI/2,0,0,28);
   lamps.ring(rose,0,.104,0,1.19,.026,Math.PI/2,0,0,28);
-  fabric.eye(0,.485,.774,.512,"#70fdec");
   lamps.ring(SEAT_COLORS[slot],0,-.143,0,1.32,.079,Math.PI/2,0,0,28);
   for(let j=0;j<10;j++) {
     const angle=j*TAU/10, cs=Math.cos(angle),sn=Math.sin(angle);

@@ -1367,9 +1367,9 @@ export class Battle {
       scout.order={...goal,explore:true};
     } else if (site) this.scoutSite(scout,site);
     else return;
-    // A patrol comes out of the same army as the assault. Normal contests
-    // a second route before its next wave, easing early pressure at the gate.
-    plan.nextScout=this.time+[36,6,5][this.difficulty];
+    // Routes on the bigger maps take longer to contest. Space Normal's
+    // patrols out so it can't claim several sites before the first fight.
+    plan.nextScout=this.time+[36,this.map.scale>1?12:6,5][this.difficulty];
   }
   provision(units,rivals,underAttack,breach=false,side=this.enemy,plan=this) {
     const upgrades=this.upgrades[side], level=this.difficulty;
@@ -1466,7 +1466,7 @@ export class Battle {
       // Give Easy enough time to deploy a third squad before the first
       // wave. Normal still leaves a window to counterattack between buys.
       const opening=this.recruited[side]<3;
-      plan.nextBuy=this.time+(opening ? [15,large?8:10,3][level] : [19,large?12:14,6][level]);
+      plan.nextBuy=this.time+(opening ? [15,large?9:11,3][level] : [19,large?13:15,6][level]);
     }
   }
   chooseFront(side,plan,units) {
@@ -1573,7 +1573,7 @@ export class Battle {
         plan.wave++;
       }
       const easyInterval=this.points[side]>=POWER_TIERS.at(-1) ? 25 : 39;
-      plan.nextWave=this.time+(regroup?3:late?10:[easyInterval,20,16][this.difficulty]);
+      plan.nextWave=this.time+(regroup?3:late?10:[easyInterval,24,16][this.difficulty]);
       // Two identical bots in opposite corners of the Basin can mirror
       // every assault. Alternate who leads by a second, without giving
       // either a permanently shorter wave interval.
