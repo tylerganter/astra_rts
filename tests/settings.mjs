@@ -61,6 +61,13 @@ try {
   assert.equal(await p.locator("#luce,#toggle,#music,#friend,#help").count(),0);
   await tap("#pause");
   await inspect(p,"prefs-en");
+  // A browser can advertise fullscreen and still reject a request.
+  await p.evaluate(()=>{
+    document.documentElement.requestFullscreen=()=>Promise.reject(new TypeError("Blocked"));
+  });
+  await tap("#fullscreen");
+  assert.match(await p.innerText(".fullscreenError[role=status]"),/Fullscreen blocked/);
+  assert.equal(await p.getAttribute("#fullscreen","aria-pressed"),"false");
   assert.equal(await label(p,"blogLink"),"Tyler’s blog");
   assert.equal(await p.getAttribute("#blogLink","href"),"https://tylerganter.com/blog/");
   assert.equal(await p.getAttribute("#blogLink","target"),"_blank");
@@ -178,8 +185,13 @@ try {
   // A privacy setting or restricted embed may deny access to all persistent storage.
   const d=await b.newPage({viewport:{width:1366,height:768}});
   await d.addInitScript(()=>Object.defineProperty(window,"localStorage",{get(){throw new DOMException("No storage","SecurityError")}}));
+  await d.addInitScript(()=>Object.defineProperty(document,"fullscreenEnabled",{value:false}));
   await watch(d);
   await d.keyboard.press("Space");
+  assert.equal(await d.locator("#fullscreen").count(),0);
+  await d.click("#new");
+  assert.equal(await d.locator("#fullscreen").count(),0);
+  await d.click("#back");
   await d.click("[data-lang=it]");
   await d.click("#tracks");
   await d.click("#luce");

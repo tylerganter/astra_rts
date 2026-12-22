@@ -15,6 +15,7 @@ import {icon} from "./icons.js";
 import {Sound} from "./sound.js";
 import {showEvent} from "./visibility.js";
 import {controls} from "./input.js";
+import {installFullscreen} from "./fullscreen.js";
 import {t} from "./i18n.js";
 import {unitName,unitHint,stageName,magicName,recruitMessage} from "./terms.js";
 import {cardTip,fieldText,aimLabel,economyTip,goldBreakdown,startHint} from "./field-text.js";
@@ -51,6 +52,7 @@ class Game {
     requestAnimationFrame(t=>this.frame(t));
   }
   setup() {
+    installFullscreen(this.menu);
     for(const el of document.querySelectorAll("[data-icon]")) el.outerHTML=icon(el.dataset.icon);
     $("upgrades").onclick=()=>forge(this);
     $("supply").onclick=()=>reinforcements(this);

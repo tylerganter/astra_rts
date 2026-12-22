@@ -18,6 +18,8 @@ export const weapons={
   keep:"M2 4h3v3h2V4h3v7h4V4h3v3h2V4h3v7l-1 1v9h-7v-5a2 2 0 00-4 0v5H3v-9l-1-1z"
 };
 const paths={
+  expand:'<path d="M2 2h8v3H5v5H2zm12 0h8v8h-3V5h-5zM2 14h3v5h5v3H2zm17 0h3v8h-8v-3h5z"/>',
+  contract:'<path d="M7 2h3v8H2V7h5zm7 0h3v5h5v3h-8zM2 14h8v8H7v-5H2zm12 0h8v3h-5v5h-3z"/>',
   gear:'<path fill-rule="evenodd" d="M10 1h4l.68 2.96 1.85.78 2.6-1.61 2.76 2.78-1.61 2.61.77 1.82L24 11v3.6l-3.01.61-.82 1.73 1.39 2.26-2.73 2.69-2.54-1.7-1.73.68L14 23.6h-4l-.63-2.79-1.76-.73-2.48 1.6-2.75-2.75 1.57-2.46-.77-1.79L.4 14v-3.94l2.8-.65.77-1.83-1.59-2.46 2.75-2.69 2.5 1.61L9.36 3.4z M16.5 12a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0"/>',
   paw:'<g transform="rotate(-18 12 12)"><ellipse cx="4" cy="9.3" rx="2.1" ry="3"/><ellipse cx="9.3" cy="5" rx="2.3" ry="3.3"/><ellipse cx="15.3" cy="5.1" rx="2.3" ry="3.3"/><ellipse cx="20.3" cy="9.8" rx="2.1" ry="3"/><path d="M5 15Q12 3 19 15C23 21 17 23 14 21Q12 20 10 21C7 23 1 21 5 15Z"/></g>', 
   music:'<path d="M8 4l13-3v15a4 4 0 1 1-3-3.87V7l-7 1.62V19a4 4 0 1 1-3-3.87z"/>',

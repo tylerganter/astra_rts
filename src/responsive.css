@@ -239,6 +239,11 @@ dialog .forgeActions,.rallyOrders,.armyStatus {display:flex;align-items:center;g
   #language button {padding:0 .69em}
   :lang(it) dialog[data-forge] h2 {font-size:18px}
 }
+@media(max-width:484px) and (max-height:510px) {
+  #menu:has(#preferences #fullscreen) {padding-block:10px}
+  #preferences:has(#fullscreen) {--gap:6px;gap:8px}
+  #preferences:has(#fullscreen) .switch {height:39px}
+}
 @media(min-width:485px) and (max-height:460px) {
   #menu:has(#preferences) {width:min(698px,96vw);padding:14px 16px 16px}
   #preferences {display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;align-items:center}
@@ -246,11 +251,13 @@ dialog .forgeActions,.rallyOrders,.armyStatus {display:flex;align-items:center;g
   #preferences .gameState {margin:0}
   #preferences .settingsActions {grid-template-columns:1fr 1fr}
   #preferences .action {font-size:15px}
-  #preferences .switches {grid-template-columns:1fr}
+  #preferences:not(:has(#fullscreen)) .switches {grid-template-columns:1fr}
+  #preferences:has(#fullscreen) .switches .switch {padding-inline:7px;gap:4px;font-size:14px}
   #preferences .switch {height:39px}
   #language button {padding:0 .65em}
 }
 @media(min-width:485px) and (max-width:644px) and (max-height:460px) {
+  #preferences:has(#fullscreen) .switches .icon {display:none}
   #preferences .action {font-size:14px;gap:3px}
   #preferences .action:not(#resume,#friend) .icon {display:none}
   .languageLine {font-size:13px}

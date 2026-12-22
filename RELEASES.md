@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V5.2.2 · Fullscreen
+
+The rollback points are game `04b7e8fa5ea36229ae1ebefe1faedb8e69c2fd02` (v5.2.1) and blog `f1427923338746d42609a1e124a6b6abca6eaa11`.
+
+Use the expand icon in battle setup or the Fullscreen switch in Settings to hide browser tabs and toolbars. The controls follow the browser when it exits fullscreen and appear only where page fullscreen is available. Changing display mode leaves the current battle and setup choices intact.
+
 ## V5.2.1 · Reinforcements during construction
 
 The rollback points are game `49d9bfcd6a709e1581e48bddb3ba2b304fe358ff` (v5.2.0) and blog `c105c816b6ac01fb52f5d703f236609c060c3dd9`.

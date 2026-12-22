@@ -69,6 +69,7 @@ Tap card **7** again to center your hero and see their health. A broken heart on
 - Idle squads under fire pursue nearby shooters, fight back against hostile towers and evade fliers they can't hit. Hold keeps a squad on its spot. Archers need to enter castle bolt range to attack the walls.
 - Earn points from direct squad attacks. Wounding an enemy earns up to half its training cost, and finishing it earns the other half. The losing side gets a quarter of those points. Healing cannot refill the reward.
 - At 200, 500, 1,000 and 1,600 points choose one of two new powers for the rest of the match. Each tier also adds 40% of base damage to your squads’ attacks against the castle. Send in an army while its defenses are weak. The clock never damages a castle. If the last castles fall in one combat step, the match ends in a draw.
+- To hide the browser tabs and address bar, use the expand icon at the top left of battle setup or choose **Settings → Fullscreen**. Use the same control to exit. These controls appear when the browser allows page fullscreen.
 - The paw print in Settings reveals a local option to let Luce roam. She appears only within sight. She has no effect on combat, scouting, flags or other players.
 
 | Shortcut | Action |
@@ -144,6 +145,7 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:upgrade` | Capture, construction, paid research, all four factions and their champions |
 | `npm run test:reinforcements` | Rally orders, targeted refunds, troop timers and reset |
 | `npm run test:settings` | Language switching, audio controls, QR navigation, preferences, Luce and denied storage |
+| `npm run test:fullscreen` | Enter and exit fullscreen in setup and play using an isolated Firefox profile. Set `FIREFOX_BIN` for a custom installation |
 | `npm run test:visibility` | Shrouded castles and scouting, including zoom, minimap and mobile |
 | `npm run test:layout` | Mobile, embedded and desktop controls |
 | `npm run test:blog -- /path/to/blog/_site` | Both screenshots, deferred game loading and both play links on the built Jekyll post |

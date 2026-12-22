@@ -6,6 +6,7 @@ import {choicePanel,crestClass,mapName,startName,friends,playerCards} from "./pi
 import {drawLayout,mapFor} from "./maps.js";
 import {SEAT_COLORS} from "./team-colors.js";
 import {guideBody} from "./guide.js";
+import {fullscreenButton} from "./fullscreen.js";
 
 const $=id=>document.getElementById(id);
 const dismiss=id=>`<button class="dismiss round" id="${id}" aria-label="${id==="back"?t("Back","Indietro"):t("Close","Chiudi")}">${icon("close")}</button>`;
@@ -66,7 +67,8 @@ export function battleSetup(game) {
   const heading=opening?document.title:t("New battle","Nuova battaglia");
   show(game,`<section id="soloSetup" aria-labelledby="setupTitle">
     <h2 id="setupTitle" tabindex="-1">${heading}</h2>
-    ${opening?`<button class="round" id="setupSettings" aria-label="${t("Settings","Impostazioni")}">${icon("gear")}</button>`:""}
+    ${fullscreenButton(true)}
+    ${opening?`<button class="round setupCorner" id="setupSettings" aria-label="${t("Settings","Impostazioni")}">${icon("gear")}</button>`:""}
     <div class="setupScroll">
       <div id="setupChoices"></div>
       <div class="enemySetup">
@@ -197,6 +199,7 @@ export function paused(game,discovered=game.luce.enabled) {
         <button class="switch" id="toggle"></button>
         <button class="switch" id="music"></button>
       </div>
+      ${fullscreenButton()}
       <button id="tracks" aria-expanded="${discovered}" aria-label="${t("Paw print","Impronta di zampa")}" aria-controls="luce">${icon("paw")}</button>
        <button class="switch" id="luce" aria-pressed="${game.luce.enabled}" ${discovered?"":"hidden"}>${icon("paw")}${t("Let Luce roam","Lascia Luce libera")}</button>
     </div>

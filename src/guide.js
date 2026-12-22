@@ -155,6 +155,8 @@ function settings(session,multi) {
   return heading("Settings","Impostazioni")+
     paragraph("Use the gear in the top right to change language, sound or music. Menus pause solo battles. Multiplayer battles keep going.",
       "Usa l’ingranaggio in alto a destra per cambiare lingua, audio o musica. I menu mettono in pausa la partita in solitaria. Le partite multigiocatore continuano.")+
+    paragraph("To hide browser tabs and toolbars, choose <strong>Fullscreen</strong> in Settings or use the top-left button on the setup screen. Available on supported browsers.",
+      "Per nascondere le schede e le barre del browser, attiva <strong>Schermo intero</strong> nelle impostazioni o usa il pulsante in alto a sinistra prima della partita. Disponibile nei browser compatibili.")+
     (invite && lan?paragraph("For a local duel, use the game server on the same Wi-Fi network.",
       "Per un duello in rete locale, usate il server di gioco sulla stessa rete Wi-Fi."):"")+
     (invite && multi?paragraph(
