@@ -63,7 +63,7 @@ test("both factions start with one sword squad near the castle and can train all
     equip(b,side,"castle",2);
     for (const type of [...rosterFor(side),"pike","bow","horse"]) {
       const before=b.gold[side], item=b.recruit(side,type);
-      assert.deepEqual(item,{id:b.queues[side].length,type,remaining:ROSTER[type].build});
+      assert.deepEqual(item,{id:b.queues[side].length,type,remaining:b.buildTime(side,type)});
       assert.equal(b.gold[side],before-ROSTER[type].cost);
     }
     assert.equal(b.army(side).length,1);
@@ -315,16 +315,28 @@ test("a full queue rallies in two files along any bridge without blocking later 
 });
 
 test("an off-center bridge rally keeps slow reinforcements clear of the opposing bank",()=>{
-  const b=field();
-  equip(b,0,"castle");
-  b.gold[0]=2000;
-  assert.ok(b.setRally(0,{x:1.76,z:-.38}));
-  for(const type of ["sword","horse","sage","bow","pike","horse","bow","horse","sage","sage"]) {
-    assert.ok(b.recruit(0,type));
+  for(const side of [0,1]) for(const lane of LANES) for(const rank of [1,2]) for(const x of [1.76,-1.76]) {
+    const b=field(),sign=side?-1:1;
+    b.factions[side]=0; // Mirror the same mix of fast cavalry and slow sages.
+    equip(b,side,"castle",rank);
+    b.gold[side]=2000;
+    const point={x:sign*x,z:lane-sign*.38};
+    assert.ok(b.setRally(side,point));
+    for(const type of ["sword","horse","sage","bow","pike","horse","bow","horse","sage","sage"]) {
+      assert.ok(b.recruit(side,type));
+    }
+    advance(b,3);
+    assert.deepEqual(b.army(side)[0].order,{...point,rally:true});
+    advance(b,69);
+    const army=b.army(side);
+    assert.equal(army.length,MAX_SQUADS);
+    assert.ok(b.units.every(u=>!u.order && Math.abs(u.x)<6.3 && Math.abs(u.z-lane)<1.5),
+      `side ${side}, marker ${point.x},${point.z}, castle ${rank}`);
+    for(const a of army) for(const c of army) if(a!==c) assert.ok(distance(a,c)>1.5);
+    b.command(army,{x:sign*9,z:lane});
+    advance(b,20);
+    assert.ok(army.every(u=>!u.order && Math.sign(u.x)===sign));
   }
-  advance(b,72);
-  assert.equal(b.army(0).length,MAX_SQUADS);
-  assert.ok(b.units.every(u=>!u.order && Math.abs(u.x)<6.3 && Math.abs(u.z)<1.5));
 });
 
 test("swords are the cheapest scouts and the weakest melee troops outside their counter",()=>{
@@ -871,7 +883,9 @@ test("saving from the opening unlocks one champion per army after both castle pr
     assert.equal(b.recruit(side,beast),null);
     assert.match(b.recruitError(side,beast),/training/);
     assert.equal(b.gold[side],800);
-    advance(b,ROSTER[beast].build-dt);
+    const duration=b.buildTime(side,beast);
+    assert.equal(duration,ROSTER[beast].build*80/100);
+    advance(b,duration-dt);
     assert.ok(!b.army(side).some(u=>u.type===beast));
     b.step(dt);
     const unit=b.army(side).find(u=>u.type===beast);
@@ -1521,7 +1535,7 @@ test("Hard regroups after a failed raid and saves enough gold to launch a champi
     b.gold[enemy]=ROSTER[beast].cost;
     b.time=53;
     b.think();
-    assert.deepEqual(b.queues[enemy],[{id:1,type:beast,remaining:ROSTER[beast].build}]);
+    assert.deepEqual(b.queues[enemy],[{id:1,type:beast,remaining:b.buildTime(enemy,beast)}]);
     assert.ok(b.army(enemy).some(u=>u.order?.target===b.keeps[side]));
     assert.equal(b.gold[enemy],0);
   }

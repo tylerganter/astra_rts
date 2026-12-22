@@ -87,8 +87,6 @@ class Game {
       const card=document.createElement("button");
       card.className=s.hero?"card heroCard":"card";
       card.id=type;
-      card.dataset.tip=cardTip(type);
-      card.setAttribute("aria-label",t("Recruit ","Recluta ")+unitName(type)+t(" for "," per ")+s.cost+t(" gold, "," oro, ")+s.build+t(" seconds"," secondi"));
       card.setAttribute("aria-keyshortcuts",recruitKeys[i]);
       card.innerHTML=`<div class="portrait ${type}Art"></div><kbd>${recruitKeys[i]}</kbd>
         ${s.castle||s.hero?'<i class="lock">'+icon("lock")+'</i>':""}<span class="queueTag"></span><div class="meter"><span></span></div>
@@ -108,24 +106,22 @@ class Game {
       this.hint(card);
     }
   }
-  hint(el) {
+  showHint(el) {
+    if(this.menu.open || this.tutorial || !el.isConnected) return;
     const tip=$("tip");
-    {
-      let delay;
-      el.addEventListener("pointerenter",e=>{
-        if(e.pointerType!=="mouse") return;
-        delay=setTimeout(()=>{
-          if(this.menu.open || this.tutorial) return;
-          const r=el.getBoundingClientRect();
-          tip.textContent=el.dataset.tip;
-          tip.hidden=false;
-          const x=clamp(r.x+(r.width-tip.offsetWidth)*.5,8,innerWidth-tip.offsetWidth-8);
-          const y=r.y>innerHeight/2 ? r.y-tip.offsetHeight-12 : r.bottom+12;
-          tip.style.left=x+"px";tip.style.top=y+"px";
-        },470);
-      });
-      for(const event of ["pointerleave","pointerdown"]) el.addEventListener(event,()=>{clearTimeout(delay);tip.hidden=true});
-    }
+    const r=el.getBoundingClientRect();
+    tip.textContent=el.dataset.tip;
+    tip.hidden=false;
+    const x=clamp(r.x+(r.width-tip.offsetWidth)*.5,8,innerWidth-tip.offsetWidth-8);
+    const y=r.y>innerHeight/2 ? r.y-tip.offsetHeight-12 : r.bottom+12;
+    tip.style.left=x+"px";tip.style.top=y+"px";
+  }
+  hint(el) {
+    let delay;
+    el.addEventListener("pointerenter",e=>{
+      if(e.pointerType==="mouse") delay=setTimeout(()=>this.showHint(el),470);
+    });
+    for(const event of ["pointerleave","pointerdown"]) el.addEventListener(event,()=>{clearTimeout(delay);$("tip").hidden=true});
   }
   observeVisibility() {
     if(window.self!==window.top && "IntersectionObserver" in window) {
@@ -511,10 +507,11 @@ class Game {
       card.classList.toggle("locked",!!lock);
       card.classList.toggle("poor",!lock && !present && !!b.recruitError(side,id));
       if(hero) refreshHero(this,card,present,pos>=0);
-      if(ROSTER[id].castle && card.dataset.locked!==String(lock)) {
-        card.dataset.locked=lock;
-        card.dataset.tip=cardTip(id,lock);
-        card.setAttribute("aria-label",card.dataset.tip);
+      else if(card.dataset.castle!==String(b.upgrades[side].castle)) {
+        card.dataset.castle=b.upgrades[side].castle;
+        card.dataset.tip=cardTip(id,lock,b.buildTime(side,id));
+        card.setAttribute("aria-label",(lock?"":t("Recruit ","Recluta "))+card.dataset.tip);
+        if(!$("tip").hidden && card.matches(":hover")) this.showHint(card);
       }
     }
     refreshPowers(this);

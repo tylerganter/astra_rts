@@ -42,6 +42,15 @@ try {
       return route.abort();
     });
     await p.goto(postURL);
+    const source=p.getByRole("link",{name:"Source on GitHub"});
+    assert.equal(await source.getAttribute("href"),"https://github.com/tylerganter/astra_rts");
+    assert.ok(await source.evaluate(el=>el.getBoundingClientRect().right<=innerWidth+1));
+    if(site) {
+      assert.equal(await p.locator("h1.post-title").innerText(),"An RTS in a Few Prompts?");
+      const intro=await p.locator(".post-content").innerText();
+      const size=(game.length/1e6).toFixed(1)+" MB HTML file";
+      for(const term of ["Three.js","Web Audio","WebRTC",size]) assert.ok(intro.includes(term),term);
+    }
     const play=p.locator("a.bloom-play");
     await play.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
     assert.deepEqual(await play.evaluate(el=>[el.href,el.innerText.trim(),getComputedStyle(el).backgroundColor,

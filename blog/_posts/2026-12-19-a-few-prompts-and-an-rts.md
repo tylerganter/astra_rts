@@ -1,14 +1,19 @@
 ---
-title: "A Few Prompts and an RTS"
+title: "An RTS in a Few Prompts?"
 date: 2026-12-19
 tags: [games, ai]
-description: "I tried GPT-6.3 Astra in Persistent mode. Here’s the strategy game the agents built."
+description: "A few prompts got me a prototype. Many more got me a four-player forest rave in a single HTML file."
 ---
 
-I gave a few agents a handful of short prompts, mostly to test GPT-6.3 Astra in Persistent mode. This is the game they built.
+“Using HTML and Three.js, build me a mobile-friendly RTS game…”
+
+I tried that with GPT-6.3 Astra in Persistent mode. A few prompts got me *Battle of Dawnford*. Many playtests and many more prompts turned it into a forest rave with four factions and eight maps.
+
+My favorite part? It all fits in **one 3.6 MB HTML file**. Three.js renders the battlefield, Web Audio generates the music and effects, and WebRTC connects up to four players online. Save the file to play solo offline.
 
 <div class="bloom-links">
 <a class="bloom-play" href="{{ '/assets/bloom-vs-gloam.html' | relative_url }}"><svg aria-hidden="true" width="19" height="20" viewBox="0 0 19 20"><path fill="currentColor" d="M2 2a1.5 1.5 0 0 1 2.3-1.3l13 8a1.5 1.5 0 0 1 0 2.6l-13 8A1.5 1.5 0 0 1 2 18Z"/></svg>Play the full game</a>
+<a href="https://github.com/tylerganter/astra_rts">Source on GitHub</a>
 </div>
 
 <style>

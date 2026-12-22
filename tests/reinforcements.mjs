@@ -6,6 +6,7 @@ import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 import {launchChrome} from "./peer-browser.mjs";
 import {BASE_INCOME,ROSTER,SITE_INCOME} from "../src/battle.js";
+import {SEAT_COLORS} from "../src/team-colors.js";
 
 const url=pathToFileURL(resolve(process.env.FILE||"index.html")).href;
 const output=process.env.SCREENSHOTS;
@@ -60,15 +61,16 @@ async function check(mobile) {
     assert.ok(await page.locator("#aim").isHidden());
     assert.equal(await page.locator("#supply.rallied").count(),1);
   }
-  // Look for the opaque golden flag itself after the temporary order cue fades.
-  const flag=point=>page.locator("#field").evaluate((canvas,[x,y])=>{
+  // Look for the player's opaque rally flag after the temporary order cue fades.
+  const tint=SEAT_COLORS[0].slice(1).match(/../g).map(hex=>parseInt(hex,16));
+  const flag=point=>page.locator("#field").evaluate((canvas,[[x,y],rgb])=>{
     const pixels=canvas.getContext("2d").getImageData(x-4,y-36,34,40).data;
-    let gold=0;
+    let matches=0;
     for(let i=0;i<pixels.length;i+=4) {
-      if(pixels[i]>245 && pixels[i+1]>185 && pixels[i+2]<140 && pixels[i+3]>230) gold++;
+      if(pixels[i+3]>230 && rgb.every((v,k)=>Math.abs(pixels[i+k]-v)<5)) matches++;
     }
-    return gold>20;
-  },point);
+    return matches>20;
+  },[point,tint]);
   await page.goto(url);
   await startSolo(page);
   await page.locator("#sword").waitFor();

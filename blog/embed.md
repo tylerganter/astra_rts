@@ -1,5 +1,6 @@
 <div class="bloom-links">
 <a class="bloom-play" href="{{ '/assets/bloom-vs-gloam.html' | relative_url }}"><svg aria-hidden="true" width="19" height="20" viewBox="0 0 19 20"><path fill="currentColor" d="M2 2a1.5 1.5 0 0 1 2.3-1.3l13 8a1.5 1.5 0 0 1 0 2.6l-13 8A1.5 1.5 0 0 1 2 18Z"/></svg>Play the full game</a>
+<a href="https://github.com/tylerganter/astra_rts">Source on GitHub</a>
 </div>
 
 <style>

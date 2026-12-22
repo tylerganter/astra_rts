@@ -126,7 +126,7 @@ test("commander frames retain selections, upgrade stats, targets and spells",()=
   assert.equal(selected.slow,.85);
   assert.equal(seen.target,null,"enemy targets stay private");
   assert.deepEqual(guest.army(1).map(u=>u.type),["sword"]);
-  assert.deepEqual(guest.queues[1],[{type:"spore",remaining:ROSTER.spore.build,id:1}]);
+  assert.deepEqual(guest.queues[1],[{type:"spore",remaining:ROSTER.spore.build*9/10,id:1}]);
   assert.equal(guest.army(1).at(-1).max,b.army(1).at(-1).max);
   assert.equal(guest.upgrades[1].armor,1);
   assert.equal(guest.upgrades[1].castle,1);
@@ -330,7 +330,8 @@ test("both commanders can buy their own creatures and improvements",()=>{
     assert.equal(recruit(mine[5]).type,mine[5]);
     assert.ok(!recruit(mine[5]),"one flying beast at a time");
     const queued=wire(b,view);
-    assert.deepEqual(queued.queue,mine.slice(4).map((type,i)=>[type,ROSTER[type].build,i+1]));
+    const times=mine.slice(4).map(type=>ROSTER[type].build*8/10);
+    assert.deepEqual(queued.queue,mine.slice(4).map((type,i)=>[type,times[i],i+1]));
     applyFrame(local,queued);
     assert.equal(local.army(side).length,1);
     assert.deepEqual(local.queues[side],b.queues[side]);
@@ -339,14 +340,15 @@ test("both commanders can buy their own creatures and improvements",()=>{
     const step=n=>{for(let i=0;i<n;i++) b.step(1/30);};
     step(30);
     applyFrame(local,wire(b,view));
-    assert.ok(Math.abs(local.queues[side][0].remaining-(ROSTER[mine[4]].build-1))<.011);
-    assert.equal(local.queues[side][1].remaining,ROSTER[mine[5]].build);
-    step(30*(ROSTER[mine[4]].build-1)+1);
+    assert.equal(local.queues[side][0].remaining,times[0]-1);
+    assert.equal(local.queues[side][1].remaining,times[1]);
+    step(Math.round(30*(times[0]-1)));
     applyFrame(local,wire(b,view));
     assert.equal(local.recruited[side],1);
     assert.equal(local.army(side).at(-1).type,mine[4]);
     assert.equal(local.events.some(e=>e.kind==="spawn"),true);
-    step(30*ROSTER[mine[5]].build+1);
+    assert.equal(local.queues[side][0].remaining,times[1]);
+    step(Math.round(30*times[1]));
     applyFrame(local,wire(b,view));
     const flying=b.army(side).at(-1);
     assert.equal(flying.type,mine[5]);

@@ -39,14 +39,20 @@ export const DRAW=-1;
 export const BASE_INCOME=6, SITE_INCOME=2;
 export const GROVES=[{x:-9,z:-8},{x:9,z:8}];
 export const DUNE_FURY=25;
-export const BUFF={weapon:35,armor:30,arrow:25,acid:6,acidDuration:3,castle:450,bolt:6,reach:1};
+export const BUFF={weapon:35,armor:30,arrow:25,acid:6,acidDuration:3,castle:450,bolt:6,reach:1,training:10};
+// A locked card previews its time at the first rank that can train it.
+// Both upgrades save a share of the original time, without compounding.
+export function squadTrainingTime(type,castle=0) {
+  const unit=ROSTER[type],level=Math.max(castle,unit.castle??0);
+  return unit.build*(100-BUFF.training*level)/100;
+}
 // One forge, independent of recruitment. Early specialization is affordable.
 // Eight projects need 6m24s even with every site generating income.
 export const UPGRADES = {
   weapon:{name:"Melee", costs:[360,700], times:[24,68], hint:`Melee squads except heroes deal ${BUFF.weapon}% more damage per level.`},
   arrow:{name:"Arrows", costs:[340,680], times:[24,68], hint:`Spark arrows deal ${BUFF.arrow}% more damage. Acid arrows deal ${2*BUFF.arrow}% more and corrode troops for ${BUFF.acidDuration} seconds.`},
   armor:{name:"Armor", costs:[360,700], times:[24,68], hint:`All squads except archers and heroes gain ${BUFF.armor}% more health per level.`},
-  castle:{name:"Castle", costs:[440,820], times:[30,78], hint:`Add catapults and unlock your specialist, then raise a lookout and unlock your champion. Each level adds ${BUFF.castle} health, sight and stronger defensive fire.`}
+  castle:{name:"Castle", costs:[440,820], times:[30,78], hint:`Add catapults and unlock your specialist, then raise a lookout and unlock your champion. Each level cuts squad training time by ${BUFF.training}% of its base time and adds ${BUFF.castle} health, sight and stronger defensive fire.`}
 };
 export const CATAPULT={radius:2.75,splash:.32};
 export const TOWER = {
@@ -234,7 +240,10 @@ export class Battle {
   heroType(side) { return HERO_TYPES[this.factions[side]]; }
   availableType(side,type) { return this.roster(side).includes(type) || this.heroType(side)===type; }
   price(side,type) { return ROSTER[type].hero && this.heroes[side].fallen?REVIVAL_COST:ROSTER[type].cost; }
-  buildTime(side,type) { return ROSTER[type].hero && this.heroes[side].fallen?REVIVAL_TIME:ROSTER[type].build; }
+  buildTime(side,type) {
+    if(ROSTER[type].hero) return this.heroes[side].fallen?REVIVAL_TIME:ROSTER[type].build;
+    return squadTrainingTime(type,this.upgrades[side].castle);
+  }
   choices(side) { return powerChoices(this.factions[side]); }
   canHit(u,t) {
     const target=ROSTER[t.type], attacker=ROSTER[u.type];
@@ -343,6 +352,12 @@ export class Battle {
     if (kind==="castle") {
       keep.max+=BUFF.castle;
       keep.hp+=BUFF.castle;
+      // Preserve the progress of the active squad and the order and IDs
+      // of all waiting squads. Heroes run on a separate summon clock.
+      for(const item of this.queues[side]) if(!isSummon(item)) {
+        const fraction=item.remaining/squadTrainingTime(item.type,level-1);
+        item.remaining=fraction*this.buildTime(side,item.type);
+      }
     }
     if (kind==="armor") for (const u of this.army(side)) {
       if (u.type==="bow" || ROSTER[u.type].hero) continue;
@@ -1108,6 +1123,14 @@ export class Battle {
         const az=a.z,bz=b.z;
         // Friendly squads can pass a stationary guard or an oncoming column.
         if (a.moving!==b.moving || (a.moving && a.headingX*b.headingX+a.headingZ*b.headingZ<-.4)) {
+          // The normal passing gap is wider than half a bridge. Let a
+          // reinforcement thread between the two files at its rally point
+          // without shoving idle allies off the end of the deck.
+          if (a.moving!==b.moving && !a.hold && !b.hold && !a.target && !b.target) {
+            const mover=a.moving?a:b, guard=a.moving?b:a;
+            const lane=mover.order?.rally && this.nav.laneAt(mover.order);
+            if (lane && this.nav.laneAt(guard)===lane) size=Math.min(size,lane.half);
+          }
           size*=slipPast(a,dx,dz,dt)*slipPast(b,-dx,-dz,dt);
         }
         const force=Math.max(0,size-d)*.52;

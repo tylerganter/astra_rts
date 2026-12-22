@@ -87,15 +87,23 @@ test("static host uses the LAN rules for countdown, rosters and per-side fog",()
       assert.deepEqual(c.zones,[]);
       assert.equal(c.army(c.player).length,1);
       const type=c.player?"moth":"dragon";
-      assert.deepEqual(c.queues[c.player],[{type,remaining:ROSTER[type].build,id:1}]);
+      assert.deepEqual(c.queues[c.player],[{type,remaining:ROSTER[type].build*8/10,id:1}]);
       assert.deepEqual(c.queues[c.enemy],[]);
       assert.equal(c.recruited[c.player],0);
       assert.equal(c.events.some(e=>e.kind==="spawn"),false);
     }
     for(let i=0;i<150;i++) match.advance();
     update();
-    for(const c of clients)assert.equal(c.queues[c.player][0].remaining,ROSTER[c.player?"moth":"dragon"].build-5);
-    for(let i=0;i<151;i++) match.advance();
+    const bloom=clients.find(c=>c.player===0),gloam=clients.find(c=>c.player===1);
+    assert.equal(bloom.queues[0][0].remaining,3);
+    assert.equal(gloam.queues[1][0].remaining,1.4);
+    // On the 6.4-second tick the moth deploys while the dragon keeps training.
+    for(let i=0;i<42;i++) match.advance();
+    update();
+    assert.deepEqual(gloam.queues[1],[]);
+    assert.equal(gloam.army(1).at(-1).type,"moth");
+    assert.equal(bloom.queues[0][0].remaining,1.6);
+    for(let i=0;i<48;i++) match.advance();
     update();
     for(const c of clients) {
       assert.equal(c.army(c.player).length,2);

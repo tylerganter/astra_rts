@@ -26,7 +26,8 @@ try {
     });
     const post=await p.goto(url,{waitUntil:"domcontentloaded"});
     assert.equal(post.status(),200);
-    assert.equal(await p.locator("h1.post-title").innerText(),"A Few Prompts and an RTS");
+    assert.equal(await p.locator("h1.post-title").innerText(),"An RTS in a Few Prompts?");
+    assert.equal(await p.getByRole("link",{name:"Source on GitHub"}).getAttribute("href"),"https://github.com/tylerganter/astra_rts");
     const play=p.locator("a.bloom-play");
     await p.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
     assert.deepEqual(await play.evaluate(el=>[el.href,el.innerText.trim(),getComputedStyle(el).backgroundColor,

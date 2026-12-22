@@ -1,7 +1,7 @@
 import {HERO_TYPES,HEROES,REVIVAL_COST,REVIVAL_TIME} from "./heroes.js";
-import {SIEGE_BONUS,POWER_TIERS,SITE_INCOME,BASE_INCOME,REALMS,CASTLE_SIGHT,TYPES,ROSTER,rosterFor,MAGIC,MAX_SQUADS,UPGRADES,TOWER,BUFF} from "./battle.js";
+import {SIEGE_BONUS,POWER_TIERS,SITE_INCOME,BASE_INCOME,REALMS,CASTLE_SIGHT,TYPES,ROSTER,rosterFor,squadTrainingTime,MAGIC,MAX_SQUADS,UPGRADES,TOWER,BUFF} from "./battle.js";
 import {t} from "./i18n.js";
-import {colorName,unitName,unitHint,stageName,magicName,upgradeName} from "./terms.js";
+import {colorName,seconds,unitName,unitHint,stageName,magicName,upgradeName} from "./terms.js";
 import {mapName,trait} from "./picker.js";
 import {techName} from "./upgrade.js";
 import {powerKeys,recruitKeys} from "./shortcuts.js";
@@ -10,10 +10,9 @@ const signature=faction=>rosterFor(faction).slice(TYPES.length);
 const strong=text=>`<strong>${text}</strong>`;
 const heading=(en,it=en)=>`<h3>${t(en,it)}</h3>`;
 const paragraph=(en,it=en)=>`<p>${t(en,it)}</p>`;
-const seconds=value=>t(value+"s",String(value).replace(".",",")+" s");
 
-function troopRow(type,faction) {
-  const {cost,build}=ROSTER[type];
+function troopRow(type,faction,castle=0) {
+  const {cost}=ROSTER[type],build=squadTrainingTime(type,castle);
   return `<div class="row"><div class="portrait ${type}Art" data-faction="${faction}" aria-hidden="true"></div>
     <span>${strong(unitName(type))} · ${cost} ${t("gold","oro")} · ${seconds(build)}<br>${unitHint(type)}</span></div>`;
 }
@@ -142,6 +141,8 @@ function upgrades(player) {
       `Le ${spark} aumentano del ${BUFF.arrow}% i danni degli arcieri. Le ${acid} portano il bonus al ${2*BUFF.arrow}% e infliggono alle truppe ${BUFF.acid} danni extra al secondo per ${BUFF.acidDuration} secondi. Ogni colpo rinnova l’effetto.`)+
     paragraph(`${castle} adds ${BUFF.castle} health, ${BUFF.bolt} damage and ${BUFF.reach} range per level. The first level adds twin catapults that hit nearby ground troops. The second raises a lookout. Sight increases at both levels (${sight}).`,
       `Ogni livello di ${castle} aggiunge ${BUFF.castle} punti vita, ${BUFF.bolt} danni per colpo e ${BUFF.reach} di gittata. Il primo aggiunge due catapulte che colpiscono anche i nemici a terra vicini. Il secondo innalza una torre di vedetta. La visuale aumenta a ogni livello (${sight}).`)+
+    paragraph(`${first} cuts squad training time by ${BUFF.training}%. ${second} cuts it by ${2*BUFF.training}% in total. Queued squads get the bonus immediately and keep their progress. Hero summons and revivals take the same time as before.`,
+      `${first} riduce del ${BUFF.training}% i tempi di addestramento delle squadre. Con ${second} la riduzione totale è del ${2*BUFF.training}%. Le squadre in coda mantengono i progressi e ricevono subito il bonus. I tempi di reclutamento e richiamo degli eroi restano invariati.`)+
     paragraph(`${first} (${cost} gold) unlocks ${expert} for ${ROSTER[special].cost} gold. ${second} (${finalCost} gold) unlocks ${beast} for ${price} gold. You can field one champion at a time.`,
       `${first} (${cost} oro) sblocca ${expert} per ${ROSTER[special].cost} oro. ${second} (altri ${finalCost} oro) sblocca ${beast} per ${price} oro. Puoi schierare un solo campione alla volta.`);
 }
@@ -200,10 +201,14 @@ function shortcuts() {
 export function guideBody(game) {
   const b=game.b,player=b.factions[b.player],enemy=b.factions[b.enemy];
   const touch=matchMedia("(pointer:coarse)").matches;
-  const specialists=id=>signature(id).map(type=>troopRow(type,id)).join("");
+  const castle=b.upgrades[b.player].castle;
+  const specialists=id=>signature(id).map(type=>troopRow(type,id,id===player?castle:0)).join("");
   const opponents=[...new Set(b.factions)].filter(id=>id!==player);
   const label=!b.multi && player===enemy?t("Both armies","Entrambi gli eserciti"):t("Your army","Il tuo esercito");
-  const troops=heading("All factions","Tutte le fazioni")+TYPES.map(type=>troopRow(type,player)).join("")+
+  const troops=heading("All factions","Tutte le fazioni")+
+    paragraph("Times reflect your castle level. Locked troops and rival specialists show their time at unlock.",
+      "I tempi dipendono dal livello del tuo castello. Per le truppe bloccate e gli specialisti avversari vedi il tempo al momento dello sblocco.")+
+    TYPES.map(type=>troopRow(type,player,castle)).join("")+
     heading(REALMS[player]+" · "+label)+specialists(player)+
     opponents.map(id=>heading(REALMS[id]+t(" · Opponent"," · Avversario"))+paragraph(trait(id))+specialists(id)).join("");
   return introduction(game)+orders(touch,b.map.scale>1)+groups(touch)+training(touch)+charge(touch)+heroes(player,opponents)+troops+upgrades(player)+towersAndSpells(touch,b.factions.includes(2))+

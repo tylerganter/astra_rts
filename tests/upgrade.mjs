@@ -1,13 +1,14 @@
 // Exercise the single-file build as a player. Run "node tests/upgrade.mjs"
 // after building. Set SCREENSHOTS to an output directory for visual checks.
 import {HERO_TYPES} from "../src/heroes.js";
+import {SEAT_COLORS} from "../src/team-colors.js";
 import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 import {launchChrome} from "./peer-browser.mjs";
-import {UPGRADES,ROSTER,TOWER,BASE_INCOME,SITE_INCOME,POWER_TIERS} from "../src/battle.js";
+import {UPGRADES,ROSTER,TOWER,BASE_INCOME,SITE_INCOME,POWER_TIERS,squadTrainingTime} from "../src/battle.js";
 
 const file=pathToFileURL(resolve(process.env.FILE || "index.html")).href;
 const output=process.env.SCREENSHOTS;
@@ -132,6 +133,7 @@ async function buy(p,id,tier,mobile=false) {
   assert.ok(Math.abs(preview.x-(preview.faction*2+tier-1)*100/7)<.001,"Wrong faction or tier");
   assert.ok(Math.abs(preview.y-["weapon","arrow","armor","castle"].indexOf(id)*100/3)<.001,"Wrong equipment row");
   assert.equal(await row.locator(".full").count(),tier-1);
+  if(id==="castle") assert.ok((await row.innerText()).includes("Squad training time −"+tier*10+"%"));
   assert.match(await select.getAttribute("aria-label"),new RegExp(cost+" gold in "+duration+" seconds"));
   assert.equal(await select.locator("small").innerText(),duration+"s");
   if(mobile) await select.tap();
@@ -189,6 +191,8 @@ async function champion(p,faction,mobile=false) {
   await advance(p,1.2);
   assert.ok(await p.locator("#"+support+" > .lock").isHidden());
   assert.ok((await text(p,"toast")).includes(ROSTER[support].name+" unlocked!"));
+  assert.match(await p.locator("#horse").getAttribute("data-tip"),/5\.4s to train/);
+  assert.match(await text(p,"toast"),/−10%/);
   assert.ok(await p.locator("#"+beast+" > .lock").isVisible());
   await save(p,UPGRADES.castle.costs[1]);
   await press(beast);
@@ -200,6 +204,8 @@ async function champion(p,faction,mobile=false) {
   assert.ok(await p.locator("#"+beast+" > .lock").isHidden());
   assert.equal(await p.locator("#upgrades").getAttribute("data-job"),"idle");
   assert.ok((await text(p,"toast")).includes(unit+" unlocked!"));
+  assert.match(await p.locator("#horse").getAttribute("aria-label"),/4\.8s to train/);
+  assert.match(await text(p,"toast"),/−20% total/);
   await save(p,ROSTER[beast].cost);
   const wallet=await amount(p);
   if(mobile) await press(beast);
@@ -210,7 +216,7 @@ async function champion(p,faction,mobile=false) {
   assert.ok(await p.locator("#"+beast+" .meter").isVisible());
   await press(beast);
   assert.match(await text(p,"toast"),/already training/i);
-  await advance(p,ROSTER[beast].build-1);
+  await advance(p,squadTrainingTime(beast,2)-1);
   await training(p,null,beast);
   await shot(p,beast+(mobile?"-training-touch":"-training"));
   await advance(p,1.2);
@@ -291,11 +297,11 @@ async function upgrades(p,faction) {
   const research=await p.locator("#upgrades").evaluate(el=>parseFloat(el.style.getPropertyValue("--done")));
   const trainingProgress=await p.locator("#"+support+" .meter span").evaluate(el=>new DOMMatrix(el.style.transform).a);
   assert.ok(Math.abs(research-300/UPGRADES.weapon.times[0])<1);
-  assert.ok(Math.abs(trainingProgress-3/ROSTER[support].build)<.01);
+  assert.ok(Math.abs(trainingProgress-3/squadTrainingTime(support,1))<.01);
   await button(p,"upgrades");
   await checkBusy(p,"weapon");
   await shot(p,support+"-parallel");
-  await advance(p,Math.max(UPGRADES.weapon.times[0],ROSTER[support].build)-3+.2);
+  await advance(p,Math.max(UPGRADES.weapon.times[0],squadTrainingTime(support,1))-3+.2);
   await training(p,null);
   assert.equal(await p.locator("#upgrades").getAttribute("data-job"),"idle");
   await save(p,UPGRADES.armor.costs[0]);
@@ -381,11 +387,11 @@ async function orders(p,faction) {
 
 // Only the friendly swords are in sight at the start. Measure the spacing
 // of their marker and the friendly castle bar on the rendered overlay.
-async function friendlySpan(p,side) {
-  return p.locator("#field").evaluate((canvas,team)=>{
+async function friendlySpan(p,faction) {
+  const rgb=SEAT_COLORS[faction].slice(1).match(/../g).map(hex=>parseInt(hex,16));
+  return p.locator("#field").evaluate((canvas,[r,g,b])=>{
     const {width,height}=canvas;
     const pixels=canvas.getContext("2d").getImageData(0,0,width,height).data;
-    const [r,g,b]=team?[255,93,159]:[53,239,206];
     let top=height,bottom=-1;
     for(let i=0;i<pixels.length;i+=4) {
       if(pixels[i]!==r || pixels[i+1]!==g || pixels[i+2]!==b) continue;
@@ -394,7 +400,7 @@ async function friendlySpan(p,side) {
       bottom=Math.max(bottom,y);
     }
     return bottom-top;
-  },side);
+  },rgb);
 }
 
 async function touch(p,faction) {
@@ -411,7 +417,7 @@ async function touch(p,faction) {
   assert.equal(await amount(p),180);
   await shot(p,support+"-inspect");
 
-  const before=await friendlySpan(p,faction%2);
+  const before=await friendlySpan(p,faction);
   assert.ok(before>50,"Friendly keep and starting squad are both visible");
   const y=faction%2?192:520;
   const fingers=d=>[{x:195-d,y,id:1},{x:195+d,y,id:2}];
@@ -419,7 +425,7 @@ async function touch(p,faction) {
   for(const d of [46,54,67,80,95,109]) await gesture("touchMove",fingers(d));
   await gesture("touchEnd");
   await advance(p,.4);
-  const after=await friendlySpan(p,faction%2);
+  const after=await friendlySpan(p,faction);
   assert.ok(after>before*1.5,"Pinch expands the friendly side ("+before+" to "+after+")");
   assert.equal(await text(p,"clock"),"00:00");
   await shot(p,beast+"-pinch");

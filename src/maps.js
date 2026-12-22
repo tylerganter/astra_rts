@@ -293,13 +293,18 @@ export function navigation(map,roster) {
       return Math.max(0,spacing-Math.min(...occupied.map(a=>distance(a,p))));
     };
     if(!crowding(point)) return point;
+    // A lone scout goes to the marker. Once it fills, center both files
+    // on the deck so later arrivals don't shove a rank around the far end.
+    // A marker at the bridgehead can still spill onto its chosen bank.
+    const bridgehead=c && Math.abs(point.x-c.x)>2.5;
+    const center=c && !bridgehead?{x:c.x,z:lane.z}:point;
     const spots=[point];
     if(c) {
-      const x=clamp(point.x,c.x-c.edge+2*gap+.1,c.x+c.edge-2*gap-.1);
+      const x=clamp(center.x,c.x-c.edge+2*gap+.1,c.x+c.edge-2*gap-.1);
       for(const row of [0,1,-1,2,-2]) for(const file of [-1,1]) {
         spots.push({x:x+row*gap*sign,z:lane.z+file*sign*lane.half*.87});
       }
-      if(Math.abs(point.x-c.x)>2.5) for(const file of [0,-1,1]) {
+      if(bridgehead) for(const file of [0,-1,1]) {
         spots.push(groundPoint(c.x+Math.sign(point.x-c.x)*(c.edge+2.65),lane.z+file*sign*3.15));
       }
     } else {
@@ -308,7 +313,7 @@ export function navigation(map,roster) {
         if(!channels.some(ch=>(p.x-ch.x)*(point.x-ch.x)<0) && !channelAt(p.x)) spots.push(p);
       }
     }
-    return closest(spots,p=>distance(point,p)+8*crowding(p));
+    return closest(spots,p=>distance(center,p)+8*crowding(p));
   }
   return {onMap:bound,groundPoint,waypoint,rallySpot,constrain,laneAt,inWater,margin,fileSize};
 }

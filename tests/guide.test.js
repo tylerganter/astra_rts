@@ -1,7 +1,7 @@
 import {paletteSlots} from "../src/team-colors.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {Battle,BUFF,CASTLE_SIGHT,POWER_TIERS,MAX_SQUADS,REALMS,ROSTER,TOWER,UPGRADES,TYPES,rosterFor} from "../src/battle.js";
+import {Battle,BUFF,CASTLE_SIGHT,POWER_TIERS,MAX_SQUADS,REALMS,ROSTER,TOWER,UPGRADES,TYPES,rosterFor,squadTrainingTime} from "../src/battle.js";
 import {guideBody} from "../src/guide.js";
 import {getLanguage,setLanguage} from "../src/i18n.js";
 import {magicName,stageName,unitHint,unitName,upgradeName} from "../src/terms.js";
@@ -30,6 +30,26 @@ for(const language of ["it","en"]) for(const side of [0,1]) for(const touch of [
     }
   });
 }
+
+test("training times follow your own castle but never reveal an enemy upgrade",ctx=>{
+  setup(ctx,"en",false);
+  const b=new Battle(1,1,false,{factions:[0,3]});
+  const guide=()=>guideBody({b});
+  assert.match(guide(),/6s<br>/);
+  b.upgrades[1].castle=1;
+  assert.match(guide(),/5\.4s<br>/);
+  assert.match(guide(),/5\.85s<br>/);
+  b.upgrades[1].castle=2;
+  const max=guide();
+  assert.match(max,/4\.8s<br>/);
+  assert.match(max,/5\.2s<br>/);
+  assert.match(max,/10%.*20% in total/);
+  b.upgrades[0].castle=2;
+  assert.equal(guide(),max);
+  setLanguage("it");
+  assert.match(guide(),/4,8 s<br>/);
+  assert.match(guide(),/5,2 s<br>/);
+});
 
 function checkGuide(b,player,enemy,map,touch,it) {
   const html=guideBody({b});
@@ -73,7 +93,7 @@ function checkGuide(b,player,enemy,map,touch,it) {
   const order=[...rosterFor(player),...(player===enemy?[]:rosterFor(enemy).slice(TYPES.length))];
   assert.equal(rows.length,order.length);
   for(const [i,type] of order.entries()) {
-    const {cost,build}=ROSTER[type];
+    const {cost}=ROSTER[type],build=squadTrainingTime(type);
     assert.ok(rows[i][0].includes(type+'Art" data-faction="'+(i<6?player:enemy)+'"'));
     assert.ok(rows[i][1].includes(unitName(type)));
     assert.ok(rows[i][1].includes(unitHint(type)));

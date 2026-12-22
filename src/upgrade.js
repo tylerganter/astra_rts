@@ -9,6 +9,8 @@ const symbols={weapon:"sword",arrow:"bow",armor:"shield",castle:"keep"};
 const levels=["","I","II"];
 const steps=(level,working)=>[1,2].map(n=>'<i class="'+(level>=n?"full":working && n===level+1?"pending":"")+'"></i>').join("");
 const unlock=(side,level)=>unitName(rosterFor(side)[3+level]);
+const trainingBonus=level=>t("Squad training time","Tempi di addestramento")+" −"+level*BUFF.training+"%"+
+  (level===2?t(" total"," in totale"):"");
 export const techName=(id,level)=>id==="arrow"
   ? level===1?t("Spark arrows","Frecce scintillanti"):t("Acid arrows","Frecce acide")
   : upgradeName(id)+" "+levels[level];
@@ -24,7 +26,7 @@ function describe(id,side,level) {
         "% danni totali. L’acido infligge "+BUFF.acid+" danni/s per "+BUFF.acidDuration+"s.");
     case "castle": return (level===1?t("Catapults","Catapulte"):t("Lookout","Vedetta"))+
       " + "+unlock(side,level)+". "+
-      "+"+level*BUFF.castle+t(total+" HP, sight "," PV"+total+", visuale ")+CASTLE_SIGHT[level]+".";
+      "+"+level*BUFF.castle+t(total+" HP, sight "," PV"+total+", visuale ")+CASTLE_SIGHT[level]+". "+trainingBonus(level)+".";
   }
 }
 
@@ -59,8 +61,8 @@ export function upgradeComplete(game,event) {
   const {upgrade:id,level}=event,side=game.b.factions[event.side];
   const label=techName(id,level);
   const result=id!=="castle"?t(" equipped!"," · Potenziamento attivo!"):
-    t(" · "+unlock(side,level)+" unlocked!"," · Ora puoi reclutare "+unlock(side,level)+"!");
-  game.notify(label+result,2300);
+    t(" · "+unlock(side,level)+" unlocked!"," · Ora puoi reclutare "+unlock(side,level)+"!")+" "+trainingBonus(level);
+  game.notify(label+result,id==="castle"?3200:2300);
 }
 
 export function forgeUI(game) {

@@ -1,6 +1,6 @@
 import {BASE_INCOME,ROSTER,SITE_INCOME} from "./battle.js";
 import {t} from "./i18n.js";
-import {magicName,unitHint,unitName} from "./terms.js";
+import {magicName,seconds,unitHint,unitName} from "./terms.js";
 
 const $=id=>document.getElementById(id);
 const label=(id,text,tip)=>{
@@ -23,10 +23,10 @@ export function goldBreakdown(b) {
     `. Respingi gli assalitori per recuperare ${blocked} oro/s.`);
   return base+t(`. Each new site adds ${SITE_INCOME} gold/s.`,`. Ogni nuovo sito rende ${SITE_INCOME} oro/s in più.`);
 }
-export function cardTip(type,locked=false) {
+export function cardTip(type,locked,build) {
   const s=ROSTER[type],rank=s.castle===2?"II":"I";
   const requirement=locked?t("Requires Castle ","Richiede Castello ")+rank+" · ":"";
-  return unitName(type)+" · "+requirement+s.cost+t(" gold · "," oro · ")+s.build+t("s to train · ","s di addestramento · ")+unitHint(type);
+  return unitName(type)+" · "+requirement+s.cost+t(" gold · "," oro · ")+seconds(build)+t(" to train · "," di addestramento · ")+unitHint(type);
 }
 export function aimLabel(aim) {
   const rally=aim==="rally";

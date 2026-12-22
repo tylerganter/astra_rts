@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V5.9.0 · Faster reinforcements
+
+The rollback points are game `e5f0b228c4b53a08ab6f16661d750d142c33911d` (v5.8.1) and blog `99aac7e617d4ebade173dcc84372ca419e0025df`.
+
+Castle I and II reduce squad training time by 10% and 20% respectively. Upgrades carry over work already done, refresh timers in both languages and leave hero recruitment and revival at 36 and 28 seconds. Reinforcements arriving at crowded bridge flags form up on the deck. Refresh both games and create a fresh invite when switching from an older multiplayer build.
+
 ## V5.8.1 · Quieter menus
 
 The rollback points are game `021d0fa3bf8a63f21b8600698d6b99719f090eac` (v5.8.0) and blog `bc6c7bce4e395b9579aa1bc90faa1ca43e14e86e`.

@@ -2,6 +2,8 @@ import {paletteSlots} from "./team-colors.js";
 import {MAGIC,MAX_SQUADS,ROSTER,STAGES,UPGRADES} from "./battle.js";
 import {isItalian,t} from "./i18n.js";
 
+export const seconds=value=>t(value+"s",String(value).replace(".",",")+" s");
+
 // Keep the simulation and duel protocol language independent. Resolve labels
 // when drawing the UI so a language change never requires restarting a match.
 const units={
