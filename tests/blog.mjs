@@ -1,4 +1,4 @@
-import {checkPreview,enterGame} from "./game-link.mjs";
+import {checkAttribution,checkPreview,enterGame} from "./game-link.mjs";
 import assert from "node:assert/strict";
 import {launchChrome} from "./peer-browser.mjs";
 import {readFile,mkdir} from "node:fs/promises";
@@ -46,6 +46,7 @@ try {
     assert.equal(await source.getAttribute("href"),"https://github.com/tylerganter/astra_rts");
     assert.ok(await source.evaluate(el=>el.getBoundingClientRect().right<=innerWidth+1));
     if(site) {
+      await checkAttribution(p);
       assert.equal(await p.locator("h1.post-title").innerText(),"An RTS in a Few Prompts?");
       const intro=await p.locator(".post-content").innerText();
       const size=(game.length/1e6).toFixed(1)+" MB HTML file";

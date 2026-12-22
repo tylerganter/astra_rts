@@ -2,14 +2,22 @@
 title: "An RTS in a Few Prompts?"
 date: 2026-12-19
 tags: [games, ai]
-description: "A few prompts got me a prototype. A lot more got me a four-player RTS in one HTML file."
+description: "From a quick prototype to a four-player strategy game that fits in one 3.6 MB HTML file."
+---
+
+*🤖 Disclaimer: This post was AI-generated. <span style="color: #b8d4b2;">Text that is predominantly AI-written will appear in this color.</span>*
+
 ---
 
 “Using HTML and Three.js, build me a mobile-friendly RTS game…”
 
-I tried that with GPT-6.3 Astra in Persistent mode. A few prompts got me *Battle of Dawnford*. Then I started playtesting. Many, many prompts later, you can lead one of four factions across eight maps.
+<div class="bloom-copy" style="color: #b8d4b2;" markdown="1">
 
-My favorite part? It all fits in **one 3.6 MB HTML file**. Three.js renders the battlefield, Web Audio generates the music and effects, and WebRTC connects up to four players online. Save the file to play solo offline.
+A few prompts in GPT-6.3 Astra’s Persistent mode produced *Battle of Dawnford*. Many more prompts and playtests later, the game has four factions, eight maps and cavalry that can plow through a line of archers.
+
+The whole game fits in **one 3.6 MB HTML file**. Three.js renders the battlefield, Web Audio generates the music and effects, and WebRTC connects up to four players online. Save the file to play solo offline.
+
+</div>
 
 <div class="bloom-links">
 <a class="bloom-play" href="{{ '/assets/bloom-vs-gloam.html' | relative_url }}"><svg aria-hidden="true" width="19" height="20" viewBox="0 0 19 20"><path fill="currentColor" d="M2 2a1.5 1.5 0 0 1 2.3-1.3l13 8a1.5 1.5 0 0 1 0 2.6l-13 8A1.5 1.5 0 0 1 2 18Z"/></svg>Play the full game</a>
@@ -17,6 +25,8 @@ My favorite part? It all fits in **one 3.6 MB HTML file**. Three.js renders the 
 </div>
 
 <style>
+  .bloom-copy p + p { margin-top: 1.25rem; }
+  .bloom-copy strong, .bloom-copy em { color: inherit; }
   .bloom-links { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem 1rem; margin: 1rem 0 1.3rem; }
   a.bloom-play, a.bloom-play:hover, a.bloom-play:visited {
     display: inline-flex; align-items: center; justify-content: center; gap: .55em;

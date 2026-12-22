@@ -1,5 +1,21 @@
 import assert from "node:assert/strict";
 
+// The prompt is the author's. Preserve the blog's AI disclosure and text
+// color even when the site theme overrides emphasis and bold text.
+export async function checkAttribution(page) {
+  const article=page.locator(".post-content");
+  const disclaimer=article.locator("> p:first-child em");
+  assert.match(await disclaimer.innerText(),/Disclaimer: This post was AI-generated\./);
+  const color=await disclaimer.locator("span").evaluate(el=>getComputedStyle(el).color);
+  assert.equal(color,"rgb(184, 212, 178)");
+  const quote=article.locator("> p").filter({hasText:"Using HTML and Three.js"});
+  assert.notEqual(await quote.evaluate(el=>getComputedStyle(el).color),color);
+  const copy=article.locator(".bloom-copy");
+  assert.doesNotMatch(await copy.innerText(),/\b(I|me|my|mine|we|our)\b/i);
+  assert.ok(await copy.locator("p, em, strong").evaluateAll((els,c)=>
+    els.length>=2 && els.every(el=>getComputedStyle(el).color===c),color));
+}
+
 // The post must stay a light, static article until the reader decides to play.
 export async function checkPreview(page,game,width,label) {
   const preview=page.locator("a.bloom-preview"),shot=preview.locator("img");

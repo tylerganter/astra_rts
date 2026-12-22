@@ -1,7 +1,7 @@
 // Smoke-test the published post and the standalone game in a fresh browser.
 // No multiplayer actions here. Only request first-party site assets.
 import {HERO_TYPES} from "../src/heroes.js";
-import {checkPreview,enterGame} from "./game-link.mjs";
+import {checkAttribution,checkPreview,enterGame} from "./game-link.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {launchChrome} from "./peer-browser.mjs";
@@ -26,6 +26,7 @@ try {
     });
     const post=await p.goto(url,{waitUntil:"domcontentloaded"});
     assert.equal(post.status(),200);
+    await checkAttribution(p);
     assert.equal(await p.locator("h1.post-title").innerText(),"An RTS in a Few Prompts?");
     assert.equal(await p.getByRole("link",{name:"Source on GitHub"}).getAttribute("href"),"https://github.com/tylerganter/astra_rts");
     const play=p.locator("a.bloom-play");
