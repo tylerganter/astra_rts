@@ -6,12 +6,19 @@ import {gameFixture} from "./game-fixture.mjs";
 import {launchChrome} from "./peer-browser.mjs";
 import {REALMS} from "../src/battle.js";
 import {MAPS} from "../src/maps.js";
+import {SEAT_COLORS,teamColors} from "../src/team-colors.js";
 
 const html=await gameFixture({duels:true}),out="test-output/first-order";
 const sizes=[[290,454],[523,296],[320,568],[568,320],[390,844],[844,390],[360,640],[667,375],[675,450]];
 const viewports=[[290,454],[523,296],[360,675],[672,366],[345,534],[622,351],[675,450],[672,448],[330,512],[595,336],[1280,720],[1440,900],[1024,768],[430,932],[375,667],[320,568],[360,740],[640,335],[568,320],[360,711],[768,1024],[1024,690]];
 const browser=await launchChrome(["--enable-unsafe-swiftshader"]);
 const errors=[];
+// Count the actual visible geometry, including any upgrade-only walls or spires.
+const castleSizes=()=>game.w.keeps.children.map(keep=>{
+  let vertices=0;
+  keep.traverseVisible(m=>{if(m.isMesh) vertices+=m.geometry.attributes.position.count});
+  return vertices;
+});
 await mkdir(out,{recursive:true});
 try {
   for(const lang of ["en","it"]) {
@@ -65,14 +72,27 @@ try {
         assert.equal(await page.inputValue("#rival"),String(court));
         assert.ok(await page.locator("#level button:nth-child(3).chosen").isVisible());
         await shot("opponent");
+        // The landscape picker redraws the backdrop for both sides. These
+        // mirror matches exercise all four faction models before and after Start.
+        const preview=width>height && await page.evaluate(castleSizes);
+        const tints=await page.evaluate(()=>{
+          const setup=document.querySelector("#soloSetup"),map=setup.querySelector("#mapChoices .chosen");
+          return ["--accent","--start-0","--start-1"].map(name=>getComputedStyle(map).getPropertyValue(name).trim());
+        });
+        assert.deepEqual(tints,[SEAT_COLORS[court],...teamColors({factions:[court,court]})]);
         await page.tap("#start");
         await page.waitForFunction(()=>!game.menu.open);
         const spawn=await page.evaluate(()=>{
           const b=game.b,u=b.army(b.player)[0],mark=game.overlay.markers.find(m=>m.u===u);
-          return {factions:b.factions,map:b.mapId,difficulty:b.difficulty,started:b.started,
+          return {factions:b.factions,color:document.body.style.getPropertyValue('--accent'),map:b.mapId,difficulty:b.difficulty,started:b.started,
             badge:[mark.x,mark.by].map(Math.round),target:game.w.screen(0,0).map(Math.round)};
         });
         assert.deepEqual(spawn.factions,[court,court]);
+        assert.equal(spawn.color,SEAT_COLORS[court],"Solo mirrors keep the local player's faction color");
+        if(preview) {
+          const base=(await page.evaluate(castleSizes)).find(Boolean);
+          assert.deepEqual(preview,[base,base],REALMS[court]+" should preview two starting keeps");
+        }
         assert.deepEqual([spawn.map,spawn.difficulty,spawn.started],[map,2,false]);
         await shot("spawn");
         await page.touchscreen.tap(...spawn.badge);

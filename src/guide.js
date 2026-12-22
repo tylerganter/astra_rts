@@ -1,7 +1,7 @@
 import {HERO_TYPES,HEROES,REVIVAL_COST,REVIVAL_TIME} from "./heroes.js";
 import {SIEGE_BONUS,POWER_TIERS,SITE_INCOME,BASE_INCOME,REALMS,CASTLE_SIGHT,TYPES,ROSTER,rosterFor,MAGIC,MAX_SQUADS,UPGRADES,TOWER,BUFF} from "./battle.js";
 import {t} from "./i18n.js";
-import {unitName,unitHint,stageName,magicName,upgradeName} from "./terms.js";
+import {colorName,unitName,unitHint,stageName,magicName,upgradeName} from "./terms.js";
 import {mapName,trait} from "./picker.js";
 import {techName} from "./upgrade.js";
 import {powerKeys,recruitKeys} from "./shortcuts.js";
@@ -24,7 +24,7 @@ function introduction({b,session}) {
   const count=b.map.sites.length;
   const sites=count===6?t("six","sei"):count===8?t("eight","otto"):count;
   const castle=faction=>strong(stageName(faction));
-  const color=side=>strong([t("mint","verde acqua"),t("pink","rosa"),t("amber","ambra"),t("violet","viola")][side]);
+  const color=side=>strong(colorName(b,side));
   const scouting=strong(magicName(player===2?"watch":"scout"));
   const hidden=b.map.sites.filter(g=>g.hidden).length;
   const yours=color(b.player),theirs=color(b.enemy);

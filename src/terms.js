@@ -1,3 +1,4 @@
+import {paletteSlots} from "./team-colors.js";
 import {MAGIC,MAX_SQUADS,ROSTER,STAGES,UPGRADES} from "./battle.js";
 import {isItalian,t} from "./i18n.js";
 
@@ -47,6 +48,7 @@ const spells={
 };
 const upgrades={weapon:"Corpo a corpo",arrow:"Frecce",armor:"Armatura",castle:"Castello"};
 
+export const colorName=(b,side)=>[t("green","verde"),t("pink","rosa"),t("blue","blu"),t("yellow","giallo")][paletteSlots(b.factions)[side]];
 export const unitName=type=>t(ROSTER[type].name,units[type][0]);
 export const unitHint=type=>t(ROSTER[type].hint,units[type][1]);
 export const stageName=side=>t(STAGES[side],stages[side]);

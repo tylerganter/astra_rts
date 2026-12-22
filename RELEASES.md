@@ -1,5 +1,13 @@
 # Bloom vs Gloam releases
 
+## V5.8.0 · Prism watchtowers
+
+The rollback points are game `318bc4c89c30a9298d616aaea1c669ecbb1394eb` (v5.7.0) and blog `0d7734d2b6fea0f4929858ed532b24e75ce1ca24`.
+
+Bloom, Gloam, Tide and Dune wear neon green, pink, blue and yellow. The map previews, armies, flags, badges and minimap follow those colors across starting positions. Mirror opponents take unused colors. The opening scene shows each castle before its first upgrade.
+
+Three faceted lanterns rise above a captured bridge as the tower goes up. They fire bolts in their owner's color and break into glass when the tower falls. Mirror balls and curling streamers hang in the trees. The floating lookout appears only when Tide casts Watch Jelly.
+
 ## V5.7.0 · Ride through the line
 
 The rollback points are game `45f287a6043f6be7f8df3a4f9f4d5feedd394179` (v5.6.0) and blog `d149e18ee2d515b2a50d0eeeaf1c5cb89b3d2645`.

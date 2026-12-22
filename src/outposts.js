@@ -1,6 +1,7 @@
-import {SEAT_COLORS} from "./team-colors.js";
+import {SEAT_COLORS,SEAT_SHADES,SEAT_LIGHTS} from "./team-colors.js";
+import {bloom} from "./stages.js";
 import * as T from "three";
-import {Ink,arc,ink,plum,cream,mint,pop} from "./ink.js";
+import {Ink,arc,ink,plum,cream,mint} from "./ink.js";
 import {postZ} from "./sites.js";
 import {TOWER} from "./battle.js";
 import {modelPicker} from "./keep-picking.js";
@@ -29,9 +30,9 @@ function standard(parent,tint) {
   return flag.finish(parent);
 }
 // Only recolor the enamel, and only when ownership changes. One copy of
-// the stonework and launcher per bridge keeps four-player maps compact.
-function enamel(model,colors) {
-  const key=new T.Color(mint);
+// each model keeps four-player maps compact.
+export function enamel(model,colors,swatch=mint) {
+  const key=new T.Color(swatch);
   const color=model.children[0].geometry.attributes.color;
   const palette=colors.map(c=>new T.Color(c));
   const marks=[];
@@ -109,14 +110,14 @@ export function ward(root,colors,grove=false) {
   const flash=f.finish(root);
   // Only attach sparks after the static tap targets have been indexed.
   root.remove(flash);
-  return (site,inSight)=>{
+  return (site,inSight,slot=site.side)=>{
     const {side,hp,max}=site;
     const known=inSight && hp>0 && max>0 && side!==null;
     const fraction=known?hp/max:1;
     const impact=known&&site.hit>0?Math.min(1,site.hit/.19):0;
     wall.visible=side!==null;
     if(wall.visible){
-      paint(side);
+      paint(slot);
       wall.children[0].geometry.setDrawRange(0,fraction<=.32?broken:fraction<=.67?chipped:whole);
     }
     flash.visible=!!impact;
@@ -130,64 +131,108 @@ export function ward(root,colors,grove=false) {
   };
 }
 
+// Four swept fabric sails stretched between the tips of a blacklight
+// lantern. Split the face at the ridge so each pane catches its own light.
+// The central fold carries the owner's color.
+const glow="#cdf7ef", shadow="#107476";
+function jewel(k,wide,tall,open=false) {
+  const face=new T.BufferGeometry();
+  function pane(color,a,b,c) {
+    if((b[0]-a[0])*(c[1]-a[1])<(b[1]-a[1])*(c[0]-a[0])) [b,c]=[c,b];
+    face.setAttribute("position",new T.Float32BufferAttribute([...a,...b,...c],3));
+    face.computeVertexNormals();
+    k.add(face,color,0,0,0,1,1,1);
+  }
+  const radius=wide*.41;
+  for(const i of [-1,1]) for(const j of [-1,1]) {
+    const x=i*wide,y=j*tall;
+    const tip=[0,y,0],elbow=[x,0,0],hip=[x*.48,y*(open?.54:.39),radius*.39];
+    const foot=[x*.7,0,radius*.73],neck=[x*.244,y*.455,radius*.84];
+    const center=[0,0,radius*1.28],rim=[x*.29,0,radius*1.23];
+    // Candy-colored border around dark glazing, bright seams down the middle.
+    pane(i*j>0?"#ff508d":"#62e7ff",tip,hip,neck);
+    pane(i*j>0?"#ff985b":"#785bff",hip,elbow,foot);
+    pane(i*j>0?"#e4359d":"#5230a2",hip,neck,foot);
+    pane(open?ink:i===j?shadow:mint,tip,neck,center);
+    pane(open?dark:i===j?mint:glow,neck,rim,center);
+    pane(j===1?mint:shadow,neck,foot,rim);
+    if(!open) pane(i===j?mint:glow,tip,[0,0,radius*1.38],[x*.153,0,radius*1.27]);
+    k.pen=.037;
+    k.stem(ink,[tip,hip,elbow],.072,.059,6,4);
+    k.stem(j===1?cap:mint,[[0,y,.069],[hip[0],hip[1],hip[2]+.079],[x,0,.072]],.033,.036,5,4);
+  }
+  face.dispose();
+  k.pen=.028;
+  for(const dir of [-1,1]) {
+    k.stem(ink,[[dir*wide,0,.034],[dir*wide*.57,0,radius*.96],[0,0,radius*1.32]],.047,.042,6,4);
+    k.orb(cap,dir*wide,0,.023,.083,.088,.086,0,0,0,7);
+  }
+  k.stem(open?mint:cream,[[0,-tall,.014],[0,0,radius*1.41],[0,tall,.014]],open?.059:.03,.024,6,6);
+  diamond(k,cream,0,0,radius*1.44,.188);
+}
+
+// Each tier unfolds from its lower joint. Pitch the spine toward the
+// camera to expose all three silhouettes even in the higher portrait view.
 function makeTower(parent,tints) {
   const k=new Ink();
-  k.pen=.064;
-  k.drum(dark,0,.82,0,.74,1.13,1.25,8);
-  k.drum(mint,0,1.22,0,.85,.88,.22,8);
-  k.drum(rock,0,1.86,0,.74,.81,1.31,8);
-  arc(6,t=>k.group(0,0,0,t,()=>{
-    k.box(ink,0,1.84,.748,.241,.731,.18);
-    k.box(amber,0,1.94,.819,.135,.41,.104);
-    k.box(brass,0,1.57,.806,.346,.117,.231);
-    k.box(mint,.43,2.22,.699,.147,.423,.232,.25,.51);
-  }));
-  k.drum(dark,0,2.53,0,1.15,.79,.54,10);
-  k.drum(brass,0,2.74,0,1.21,1.14,.153,10);
-  k.drum(mint,0,2.883,0,1.17,1.23,.2,10);
-  k.drum(ink,0,3.017,0,1.02,1.1,.1,10);
-  arc(6,t=>k.group(0,0,0,t,()=>{
-    k.box(rock,0,3.13,.95,.507,.456,.272);
-    k.box("#d88859",0,3.34,.95,.561,.12,.305);
-  }));
-  k.drum(brass,0,3.19,0,.49,.65,.419,8);
-  k.drum(dark,0,3.416,0,.42,.45,.164,8);
+  k.pen=.061;
+  k.drum(dark,0,.82,0,.79,1.11,1.05,8);
+  k.drum(mint,0,1.2,0,.948,1.01,.28,8);
+  k.drum(brass,0,1.39,0,1.04,.99,.11,8);
+  k.drum(ink,0,1.48,0,.88,1.05,.16,8);
+  k.ring(mint,0,1.59,0,.76,.076,Math.PI/2);
+  for(const i of [-1,1]) {
+    k.stem(dark,[[.79*i,1.13,.13],[1.05*i,1.75,.34],[1.14*i,2.44,.29]],.217,.063,7,7);
+    k.stem(mint,[[.79*i,1.3,.32],[1.009*i,1.86,.49],[1.14*i,2.44,.36]],.094,.035,6,7);
+    k.orb(cap,i*1.14,2.4,.28,.114);
+  }
   const body=k.finish(parent),paint=enamel(body,tints);
   body.name="watchtower";
-  const bow=new Ink();
-  bow.pen=.056;
-  bow.group(0,0,0,0,()=>{
-    for(const s of [-1,1]) {
-      bow.stem(brass,[[0,.31,.04],[s*.64,.28,.036],[s*1.16,.033,.016],[s*1.52,-.31,0]],.228,.078,7,6);
-      bow.stem(mint,[[s*.16,.29,.18],[s*.81,.18,.166],[s*1.23,-.12,.116],[s*1.57,-.21,.069]],.166,.045,7,6);
-      bow.stem(cream,[[s*1.52,-.31,.03],[0,-.79,.04]],.042,.042,5,1);
-      bow.orb(cap,s*1.52,-.31,.026,.12,.149,.103,0,0,0,6);
-      bow.drum(brass,s*.493,.24,.258,.176,.199,.15,8,Math.PI/2);
-      bow.drum(ink,s*.493,.24,.344,.069,.09,.08,6,Math.PI/2);
-    }
-    bow.box(dark,0,-.072,0,.41,1.948,.259);
-    bow.box(cap,0,-.061,.181,.209,1.88,.169);
-    bow.box(mint,0,-.262,.299,.091,1.516,.095);
-    bow.drum(cream,0,.924,.215,.008,.333,.804,4);
-    bow.drum(cap,0,.807,.315,.008,.145,.498,4);
-    bow.box(brass,0,.505,.202,.553,.136,.331);
-    diamond(bow,mint,0,-.837,.264,.352);
-  },1,-.91);
-  const launcher=bow.finish(body),colorBow=enamel(launcher,tints);
-  return (site,progress,hit,inSight)=>{
-    body.visible=site.side!==null && progress>0;
+  const mast=new T.Group();
+  body.add(mast);
+  mast.position.y=3.48;
+  mast.rotation.x=-.61;
+  const tiers=[
+    [-1.737,.658,.463,false],
+    [0,1.01,1.286,false],
+    [1.807,.669,.525,true]
+  ].map(([y,width,height,open])=>{
+    const lamp=new Ink();
+    jewel(lamp,width,height,open);
+    lamp.drum(brass,0,height,0,.083,.11,.164,7);
+    lamp.orb(cream,0,height+.074,0,.091);
+    const gem=lamp.finish(mast);
+    const tint=enamel(gem,tints),shine=enamel(gem,SEAT_LIGHTS,glow),depth=enamel(gem,SEAT_SHADES,shadow);
+    return {gem,tint,shine,depth,y,height};
+  });
+  const light=bloom(mast,0,0,-.32,4.91,"#ffffff");
+  const core=bloom(mast,0,0,.71,2.24,"#ffffff");
+  return (site,progress,hit,inSight,slot,time)=>{
+    body.visible=slot!==null && progress>0;
     if(!body.visible) return;
-    paint(site.side);
-    colorBow(site.side);
+    paint(slot);
     const rise=calm.matches&&!site.built?.36:progress;
-    body.position.y=(rise-1)*3.38;
-    launcher.visible=site.built||rise>.77;
-    launcher.scale.x=site.built?1:Math.max(.05,(rise-.77)/.23);
+    body.scale.y=Math.min(1,.3+rise*3.5);
     const recoil=site.recoil??Math.max(0,(site.cooldown||0)-(TOWER.period-.24));
     const kick=!calm.matches&&inSight&&site.hp>0?Math.min(1,recoil/.24):0;
-    launcher.position.set(0,3.53-.17*kick,.31*kick);
-    launcher.rotation.y=(site.side%2?1:-1)*.615;
-    launcher.rotation.z=hit*.083;
+    const wave=calm.matches?0:Math.sin(time*1.46+(site.z||0));
+    mast.rotation.z=hit*.078;
+    for(const [i,{gem,tint,shine,depth,y,height}] of tiers.entries()) {
+      const unfold=Math.min(1,Math.max(0,(rise-.16-i*.265)/.31));
+      gem.visible=unfold>0;
+      if(!gem.visible) continue;
+      tint(slot);shine(slot);depth(slot);
+      const h=unfold*unfold*(3-2*unfold);
+      gem.position.y=y-height*(1-h)+wave*.039-kick*.11;
+      gem.rotation.y=wave*(i===1?.126:-.14);
+      gem.scale.set(.45+.55*h+.138*kick,Math.max(.01,h)-kick*h*.073,1);
+    }
+    light.material.color.set(tints[slot]);
+    light.material.opacity=(.65+wave*.055+kick*.25)*rise;
+    core.material.color.copy(light.material.color);
+    core.material.opacity=(.55+wave*.103+kick*.39)*rise;
+    core.position.y=wave*.039-kick*.11;
+    core.visible=tiers[1].gem.visible;
   };
 }
 
@@ -205,8 +250,8 @@ export function outpost(scene,{x,z},players=2) {
   staff.stem(cream,[[-.12,.75,0],[-.43,2,0],[-.46,3.22,0]],.097,.059);
   staff.orb(amber,-.46,3.26,0,.171,.245,.17);
   const pole=staff.finish(root);
-  const tints=players>2?SEAT_COLORS.slice(0,players):[mint,pop];
-  const flags=[players>2?cream:amber,...tints].map(color=>standard(pole,color));
+  const tints=SEAT_COLORS;
+  const flag=standard(pole,mint),flagColor=enamel(flag,["#e8d7ff",...tints]);
   const protect=ward(root,tints),watch=makeTower(root,tints);
   const frame=new Ink();
   arc(4,t=>{
@@ -216,7 +261,7 @@ export function outpost(scene,{x,z},players=2) {
   });
   frame.ring("#ffce71",0,2.12,0,1.12,.086,Math.PI/2);
   const scaffold=frame.finish(root);
-  const animate=(time,site,portrait,known=true,inSight=true)=>{
+  const animate=(time,site,portrait,known=true,inSight=true,slot=site.side)=>{
     root.visible=known;
     if(!known) return;
     root.position.set(x,0,postZ(z,portrait));
@@ -224,12 +269,12 @@ export function outpost(scene,{x,z},players=2) {
     const progress=site.built?1:site.remaining?1-site.remaining/TOWER.build:0;
     pole.visible=!(site.built||site.remaining);
     scaffold.visible=site.remaining>0;
-    const idx=site.side===null?0:site.side+1;
-    flags.forEach((flag,i)=>flag.visible=i===idx);
-    flags[idx].rotation.y=calm.matches?0:.154*Math.sin(2.02*time+z);
-    const hit=protect(site,inSight);
+    const idx=slot===null?0:slot+1;
+    flagColor(idx);
+    flag.rotation.y=calm.matches?0:.154*Math.sin(2.02*time+z);
+    const hit=protect(site,inSight,slot);
     pole.rotation.z=-hit*.109;
-    watch(site,progress,hit,inSight);
+    watch(site,progress,hit,inSight,slot,time);
   };
   const contains=modelPicker(root);
   return {animate,pick:(...args)=>root.visible && contains(...args)};

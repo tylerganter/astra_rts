@@ -11,7 +11,7 @@ export function jelly({body:b,thread},pal) {
   b.ball(sea,0,.057,0,1.041,.708,.956,0,0,0,.046);
   b.ball(sky,0,.134,0,1.017,.698,.928);
   b.ball(pal.base,0,.323,-.024,.922,.566,.829,.068);
-  b.ball("#65acff",-.073,.469,-.03,.78,.453,.762,.075);
+  b.ball(pal.light,-.073,.469,-.03,.78,.453,.762,.075);
   // Butter-yellow speckles race around the high-water mark of the bell.
   for(let j=0;j<9;j++) {
     const a=TAU*(j+.4)/9;
@@ -36,11 +36,11 @@ export function jelly({body:b,thread},pal) {
       if(j>1 && j<11) {
         b.ball(milk,0,.147,.112,.28,.272,.167,.37,0,0,.023);
         b.ball(foam,0,.229,.117,.28,.243,.177,.37);
-        b.ball(sky,0,.311,.109,.28,.231,.176,.37);
-        b.ball("#6185ff",0,.396,.073,.28,.182,.179,.37);
+        b.ball(pal.base,0,.311,.109,.28,.231,.176,.37);
+        b.ball(pal.shade,0,.396,.073,.28,.182,.179,.37);
         b.ball(milk,0,.512,.243,.073,.097,.052);
         b.jewel(pal.steel,0,.307,.203,.303,.398,.211,.311,0,0,.022,A1);
-        b.jewel(pal.enamel,0,.334,.267,.233,.29,.201,.31,0,0,.017,A1);
+        b.jewel(pal.base,0,.334,.267,.233,.29,.201,.31,0,0,.017,A1);
         if(j%2===0) {
           b.jewel(gold,0,.712,.091,.212,.659,.192,-.481,0,0,.029,A2);
           b.jewel(pal.gem,0,.726,.139,.144,.528,.171,-.47,0,0,.019,A2);
@@ -138,15 +138,15 @@ export function leviathan({body:b,head:h,wingL,wingR,tail,fin,jaw,wave},pal) {
     const fan=i===1?wingR:wingL;
     for(let j=0;j<4;j++) {
       const z=.412-j*.311,y=.051-j*.028,x=2.018-j*.211;
-      fan.sweep([[.15*i,0,0,.197,crimson],[.811*i,y,z*.784,.371,hot],
-        [1.183*i,y+.094,z-.181,.389,j%2?pal.base:reef],
+      fan.sweep([[.15*i,0,0,.197,pal.enamel],[.811*i,y,z*.784,.371,pal.shade],
+        [1.183*i,y+.094,z-.181,.389,pal.base],
         [(x-.251)*i,y+.086,z-.467,.263,j%2?foam:gold],
         [x*i,y+.089,z-.562,.116,milk],[(x+.023)*i,y+.09,z-.779,.013,mango]],[0,1,0],.405,.039,0,4);
       fan.sweep([[.468*i,.135,z*.526,.044,milk],[.922*i,.195,z*.94,.103,sun],
         [1.187*i,.252,z-.134,.09,milk],[(x-.207)*i,.229,z-.432,.015,gold]],[0,1,0],.471,0,0,3);
     }
     fan.jewel(pal.steel,1.083*i,.218,.206,.29,.204,1.087,-.071,i*1.381,0,.035,A1);
-    fan.jewel(pal.enamel,1.109*i,.299,.22,.213,.177,.914,-.067,i*1.38,0,.021,A1);
+    fan.jewel(pal.base,1.109*i,.299,.22,.213,.177,.914,-.067,i*1.38,0,.021,A1);
     fan.jewel(gold,1.587*i,.295,.249,.261,.173,.986,-.047,i*1.409,0,.027,A2);
     b.jewel(pal.steel,.658*i,.245,.507,.298,.576,.636,-.41,0,0,.03,A1);
     b.jewel(pal.enamel,.695*i,.261,.544,.283,.477,.611,-.42,0,0,.024,A1);
@@ -166,8 +166,8 @@ export function leviathan({body:b,head:h,wingL,wingR,tail,fin,jaw,wave},pal) {
     tail.ball(ice,.487*i,.116,.187,.073,.059,.095);
     for(let j=0;j<3;j++) {
       const x=.197+.31*j,z=-1.43-.148*j;
-      fin.sweep([[0,0,.127,.163,sea],[x*.476*i,.027,-.514,.296,hot],
-        [x*i,.071,-1.181,.251,j===1?pal.base:reef],[1.33*x*i,.06,z,.207,j===1?foam:gold],
+      fin.sweep([[0,0,.127,.163,sea],[x*.476*i,.027,-.514,.296,pal.shade],
+        [x*i,.071,-1.181,.251,pal.base],[1.33*x*i,.06,z,.207,j===1?foam:gold],
         [1.45*x*i,.174,z-.29,.147,milk],[1.314*x*i,.247,z-.55,.017,gold]],[0,1,0],.663,.026,0,4);
     }
   }
@@ -198,9 +198,9 @@ export function leviathan({body:b,head:h,wingL,wingR,tail,fin,jaw,wave},pal) {
       [1.29*i,-.823,.834,.01,milk]],[0,1,0],1,.019);
     for(let j=0;j<4;j++) {
       const y=.602-j*.31,x=.363+.168*j,z=-1.815+.164*j;
-      h.sweep([[x*.74*i,y*.54,.327,.173,crimson],[x*i,y,-.079,.319,j%2?gold:hot],
-        [(x+.211)*i,y+.19,-.532,.289,j%2?sun:reef],
-        [(x+.286)*i,y+.14,-.882,.263,j%2?mango:hot],
+      h.sweep([[x*.74*i,y*.54,.327,.173,crimson],[x*i,y,-.079,.319,j%2?gold:pal.shade],
+        [(x+.211)*i,y+.19,-.532,.289,j%2?sun:pal.base],
+        [(x+.286)*i,y+.14,-.882,.263,j%2?mango:pal.base],
         [(x+.371)*i,y+.287,z+.279,.181,j%2?gold:reef],
         [(x+.422)*i,y+.447,z,.093,j%2?sun:coral],
         [(x+.443)*i,y+.311,z-.206,.014,j%2?milk:hot]],[1,0,0],.91,.032,0,4);

@@ -1,22 +1,20 @@
 // The models are assembled in local coordinates, facing +Z. Every articulated
 // part bakes down to one indexed geometry, including its reversed ink shell.
-import {SEAT_COLORS} from "./team-colors.js";
+import {SEAT_COLORS,SEAT_LIGHTS,SEAT_SHADES} from "./team-colors.js";
 import * as T from "three";
 import {mergeVertices} from "three/addons/utils/BufferGeometryUtils.js";
 
 const PI=Math.PI, TAU=2*PI, sides=[-1,1];
 const dark="#301039",ink="#481239", violet="#8647bb", milk="#ffefc7",
       sun="#fff554", mango="#ff9537", jade="#28f2c8",hot="#ff618e";
+// Cloth shares the badge's three tones. Dark enamel under luminous stones
+// keeps the insignia visible on bright armor, including the yellow army.
 const palettes=[
-  {base:"#28f2cb", shade:"#058cb4", light:"#a2ffe0", accent:"#f6f056", edge:"#ba70f7",
-   enamel:"#115491",steel:"#9dfcff",silk:"#4f3bd3",gem:"#a9ff34",glow:"#38ffeb"},
-  {base:"#ff5e9f", shade:"#b72774", light:"#ffb69c", accent:"#ff9f35", edge:"#9865ec",
-   enamel:"#681376",steel:"#ffc2ff",silk:"#b21d6d",gem:"#ff8232",glow:"#ff4a92"},
-  {base:SEAT_COLORS[2], shade:"#d55c22", light:"#fff2a6", accent:"#ec5435", edge:"#f87851",
-   enamel:"#963044",steel:"#ffdfa1",silk:"#c1481e",gem:"#ffeb41",glow:"#ffc244"},
-  {base:SEAT_COLORS[3], shade:"#7546d7", light:"#ece5ff", accent:"#4ebdff", edge:"#896aff",
-   enamel:"#362684",steel:"#ddceff",silk:"#6732a5",gem:"#90aaff",glow:"#b390ff"}
-];
+  {accent:"#ffed57",edge:"#20da91",enamel:"#045650",steel:"#a1ffdf",silk:"#09975b",gem:"#c6ff47"},
+  {accent:"#ffae46",edge:"#fe67c9",enamel:"#730e68",steel:"#ffc5e4",silk:"#c01586",gem:"#ff94de"},
+  {accent:"#73ffe2",edge:"#4797ff",enamel:"#15317c",steel:"#b5eeff",silk:"#264fc1",gem:"#5cfff7"},
+  {accent:"#ff8942",edge:"#ffbc29",enamel:"#853437",steel:"#fff2bc",silk:"#d97320",gem:"#fff9a4"}
+].map((trim,i)=>({...trim,base:SEAT_COLORS[i],glow:SEAT_COLORS[i],shade:SEAT_SHADES[i],light:SEAT_LIGHTS[i]}));
 // The stone and woven cloth of Dune use the same palette on either team.
 // Keep the player color on coats, banners and the metal edge of upgrades.
 export const dune={
@@ -240,7 +238,7 @@ function shoes(leg,pal) {
 
 function overcoat(f,pal,armor=true) {
   f.sweep([[0,.209,-.071,.329,pal.shade],[0,.261,-.056,.357,pal.silk],
-    [0,.469,-.048,.263,pal.shade],[0,.682,.02,.356,pal.base],
+    [0,.469,-.048,.263,pal.base],[0,.682,.02,.356,pal.base],
     [0,.781,.027,.335,pal.base],[0,.856,.032,.174,pal.shade],
     [0,.961,.056,.151,pal.shade]],[0,0,1],.826,.023);
   f.line(sun,[0,.431,-.016],[0,.497,-.01],.301,.302,.012);
@@ -249,7 +247,7 @@ function overcoat(f,pal,armor=true) {
   for(const i of sides) {
     // Open the long edge of the tunic over each leg for a split stride.
     frond(f,[i*.133,.474,-.093],[i*.293,.288,-.072],[i*.392,.112,-.24],
-      .147,pal.silk,pal.edge,[i,.22,1],.014);
+      .147,pal.silk,pal.base,[i,.22,1],.014);
     frond(f,[.083*i,.583,.258],[.233*i,.721,.241],[.376*i,.778,.082],
       .065,pal.shade,pal.light,[0,0,1],.009);
   }

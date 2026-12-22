@@ -2,7 +2,7 @@ import {heroEffect} from "./hero-fx.js";
 import {towerHealEffects} from "./tower-heal-fx.js";
 import {breach} from "./breach.js";
 import {nativeScale} from "./resolution.js";
-import {teamColors} from "./team-colors.js";
+import {teamColors,teamLights,teamShades} from "./team-colors.js";
 import {bodyHeight,pickMarker} from "./targeting.js";
 import {atlasX,atlasZ,projection,viewWindow} from "./atlas.js";
 import {siteAnchor,FRUIT_HEIGHT,groveName} from "./sites.js";
@@ -26,8 +26,8 @@ paths.flag=new Path2D("M3 1h2v21H3z M6 3Q10 1 14 3T23 3L19 9L23 15Q18 17 14 15T6
 paths.watch=new Path2D("M0 12Q12 -4 24 12Q12 28 0 12ZM4 12Q12 22 20 12Q12 2 4 12ZM16 12A4 4 0 1 0 8 12A4 4 0 1 0 16 12Z");
 paths.gem=new Path2D("M12 0L20 12L12 24L4 12Z");
 paths.star=new Path2D("M12 0Q13 10 23 12Q13 14 12 24Q11 14 1 12Q11 10 12 0Z");
-const deep=["#0f9185","#bc285e","#ad5b12","#6434bc"];
-const hi=["#acfff4","#ffafc9","#ffe9a4","#e1d3ff"];
+// Keep selection and neutral territory legible even beside Dune's yellow.
+const selection="#ffffff",neutral="#d9cbee";
 const liveKeep=(b,k)=>!b.eliminated?.[k.side] && showKeep(b,k);
 const gold="#ffd46b";
 const fine="#fff3c8";
@@ -60,7 +60,7 @@ function dialStar(c,x,y,r) {
 }
 const ink="#200e3c";
 function groveCoin(c,site,x,y,r,team) {
-  const tint=site.side===null?fine:team[site.side];
+  const tint=site.side===null?neutral:team[site.side];
   circle(c,x,y,r+1,tint,ink,2);
   circle(c,x,y,r*.72,site.contested?ink:gold,ink,1.6);
   if(site.contested) {
@@ -85,7 +85,7 @@ function actionLabel(c,w,x,y,label,color) {
 }
 function bar(c,x,y,w,h,u,selected,team) {
   x=Math.round(x-w/2);y=Math.round(y);h=Math.max(3,Math.round(h));
-  if(selected) pill(c,x-3.5,y-3.5,w+7,h+7,"#fff784");
+  if(selected) pill(c,x-3.5,y-3.5,w+7,h+7,selection);
   pill(c,x-2,y-2,w+4,h+4,ink);
   pill(c,x,y,w,h,"#4e285d");
   pill(c,x,y,w*u.hp/u.max,h,u.hit>0?"#fff":team[u.side]);
@@ -106,7 +106,7 @@ function crosshair(c,x,y,r) {
   c.restore();
 }
 function badge(c,type,side,x,y,r,selected,team,medal,level) {
-  if(selected) circle(c,x,y,r+3.8,"#fffc6b",ink,1.5);
+  if(selected) circle(c,x,y,r+3.8,selection,ink,1.5);
   if(medal) {
     c.save();c.translate(x,y);c.scale(r,r);
     c.strokeStyle=ink;c.lineWidth=.255;c.lineJoin="round";c.stroke(coronet);
@@ -252,8 +252,8 @@ export class Overlay {
     c.drawImage(mask,0,0);
   }
   minimap(b,selected,time) {
-    const team=teamColors(b.map);
     if (!this.map.offsetWidth) return;
+    const team=teamColors(b),hi=teamLights(b),deep=teamShades(b);
     if(this.backdrop!==this.w.map) this.paintMap();
     const w=this.w,large=b.map.scale>1;
     const mini=projection(w),{sx,sy,point,rotated,width,height}=mini;
@@ -295,15 +295,15 @@ export class Overlay {
         c.ellipse(x,y,MAGIC.watch.radius*(rotated?sy:sx),MAGIC.watch.radius*(rotated?sx:sy),0,0,TAU);
         c.strokeStyle=hi[j.side];c.lineWidth=2;c.stroke();
       }
-      circle(c,x,y,10,deep[j.side],ink,2);
+      circle(c,x,y,10,deep[j.side],team[j.side],2);
       sprite(c,"watch",x,y,17,fine);
     }
     for(const k of b.keeps) {
       if(!liveKeep(b,k)) continue;
       const [x,y]=point(k.x,k.z);
-      const multi=b.map.players>2;
-      if(multi && k.side===b.player) circle(c,x,y,21.5,null,fine,2);
-      circle(c,x,y,large?18:23,deep[k.side],multi?team[k.side]:"#ffe1a8",multi?4:2.5);
+      const r=large?18:23;
+      if(k.side===b.player) circle(c,x,y,r+4,ink,selection,2);
+      circle(c,x,y,r,deep[k.side],team[k.side],4);
       sprite(c,"keep",x,y-1,large?25:30,"#fff0bf");
       if(large && k.side===b.player && k.hit>0) ping(x,y);
     }
@@ -334,8 +334,10 @@ export class Overlay {
         continue;
       }
       c.save();c.translate(x,y);c.rotate(Math.PI/4);
-      c.fillStyle=s.side===null?(b.map.players>2?fine:gold):team[s.side];c.fillRect(-7,-7,14,14);
-      c.strokeStyle="#352516";c.lineWidth=2;c.strokeRect(-7,-7,14,14);c.restore();
+      c.fillStyle=s.side===null?neutral:team[s.side];c.fillRect(-7,-7,14,14);
+      c.strokeStyle=ink;c.lineWidth=2;c.strokeRect(-7,-7,14,14);
+      if(s.side===null) {c.fillStyle=ink;c.fillRect(-3,-3,6,6)}
+      c.restore();
     }
     if(large) {
       // Plot only issued orders. Never expose a moving enemy through fog.
@@ -346,14 +348,16 @@ export class Overlay {
         c.beginPath();c.moveTo(...point(u.x,u.z));c.lineTo(...point(u.order.x,u.order.z));c.stroke();
       }
       c.restore();
-      const rally=b.rallies[b.player];
-      if(rally) sprite(c,"flag",...point(rally.x,rally.z),21,hi[b.player]);
     }
+    const rally=b.rallies[b.player];
+    if(rally) sprite(c,"flag",...point(rally.x,rally.z),21,team[b.player]);
     for(const u of b.units) {
       if(!b.visible(b.player,u)) continue;
       const [x,y]=point(u.x,u.z);
       if(large && u.side===b.player && u.hit>0) ping(x,y);
-      circle(c,x,y,large?6.6:7.6,team[u.side],selected.has(u)?"#fff5a1":"#101729",selected.has(u)?3:2);
+      const r=large?6.6:7.6;
+      if(selected.has(u)) circle(c,x,y,r+2,ink,selection,2.5);
+      circle(c,x,y,r,team[u.side],ink,2);
     }
     if(large) {
       const rect=viewWindow(w,mini);
@@ -367,7 +371,7 @@ export class Overlay {
     c.restore();
   }
   makeMarkers(b,selected,time=0,people) {
-    const team=teamColors(b.map);
+    const team=teamColors(b);
     this.battle=b;
     const w=this.w,c=this.c, list=[];
     const s=clamp(w.ppu/22,this.compact?.64:.8,1.3);
@@ -449,12 +453,12 @@ export class Overlay {
       if(m.hero && m.u.hold) m.guard={x:m.x-r*1.208,y:m.by,r:r*.61};
       if(Math.abs(m.x-m.anchor)>r || Math.abs(m.by-by)>r) {
         c.beginPath();c.moveTo(m.x,m.by);c.lineTo(m.anchor,m.y);
-        c.strokeStyle=m.selected?"#fff785bc":team[m.u.side]+"86";
+        c.strokeStyle=m.selected?selection+"bc":team[m.u.side]+"86";
         c.lineWidth=1.4;c.stroke();
       }
     }
     for(const {u,x,r,by,bar:hp,selected,targeted,medal,guard} of list) {
-      if(selected) glow(c,x,by,r*2.1,"#fff7ab");
+      if(selected) glow(c,x,by,r*2.1,selection);
       if(targeted) crosshair(c,x,by,r);
       badge(c,u.type,u.side,x,by,r,selected,team,medal,u.level);
       if(u.hold) {
@@ -557,14 +561,14 @@ export class Overlay {
     this.hovered=target;
   }
   hover(b,selected,time) {
-    const team=teamColors(b.map);
+    const team=teamColors(b);
     // An army can run under a stationary mouse. Resolve against this
     // frame's badges and models, not the last point that fired mousemove.
     this.updateHover(selected,time);
     const u=this.hovered;
     if(!u) return;
     const c=this.c,w=this.w,side=u.type==="site"?b.siteOwner(u):u.side,own=side===b.player;
-    const color=own?"#fff780":side===null?gold:b.map.players>2?team[side]:"#ffb7a4";
+    const color=own?selection:side===null?neutral:team[side];
     if(u.type!=="site") {
       const m=this.markers.find(m=>m.u===u);
       if(!m) return;
@@ -608,7 +612,7 @@ export class Overlay {
     if(ROSTER[u.type].shot) {
       const r=ROSTER[u.type].reach*w.ppu;
       c.beginPath();c.ellipse(x,y,r,r*w.sine,0,0,TAU);
-      c.fillStyle=hi[u.side]+"12";c.fill();
+      c.fillStyle=teamLights(b)[u.side]+"12";c.fill();
       c.strokeStyle="#10223966";c.lineWidth=3;c.stroke();
       c.setLineDash([7,5]);c.strokeStyle="#fcfadbcc";c.lineWidth=1.6;c.stroke();
     }
@@ -682,7 +686,7 @@ export class Overlay {
     return null;
   }
   sites(b,aim) {
-    const team=teamColors(b.map);
+    const team=teamColors(b),hi=teamLights(b);
     const w=this.w,c=this.c;
     this.siteMarks=[];
     this.siteBars=[];
@@ -718,11 +722,13 @@ export class Overlay {
         const width=clamp(w.ppu*(built?2.55:1.82),built?40:30,built?77:50);
         const ht=clamp(w.ppu*.18,3,6);
         let [bx,by]=pin||[fx,fy];
-        const lift=built?Math.max(2*r,1.9*w.ppu*w.cosine+r):r+8;
+        // Allow the top prism and the leaves to clear their own bars at
+        // every zoom. Both models are pitched toward the camera.
+        const lift=built?2.66*w.ppu+4:site.grove?2.01*w.ppu+4:r+8;
         bx=clamp(bx,width/2+6,w.width-width/2-6);
         by-=lift+ht;
         if(by<6 || this.controls.some(h=>bx+width/2>h.left && bx-width/2<h.right && by+ht>h.top && by<h.bottom))
-          by=(pin?.[1]??fy)+r+6;
+          by=(pin?.[1]??fy)+(built?3.38*w.ppu:site.grove?2.78*w.ppu:r)+6;
         bar(c,bx,by,width,ht,site,false,team);
         this.siteBars.push({x:bx,y:by+ht*.5,w:width,h:ht,site});
         this.postMarks.push({x:bx,y:by,r:width*.42});
@@ -732,7 +738,10 @@ export class Overlay {
         const extent=w.ppu*TOWER.radius;
         c.beginPath();c.ellipse(x,y,extent,extent*w.sine,0,0,TAU);
         c.strokeStyle=ink;c.lineWidth=5;c.stroke();
-        const claiming=b.map.players>2?team[site.claimant??side]??fine:hi[+(progress<0)];
+        // Duel snapshots encode the claimant in the sign of progress.
+        // Four-player captures require the explicit seat instead.
+        const claimant=site.claimant??side??(b.map.players===2?+(progress<0):null);
+        const claiming=team[claimant]??neutral;
         c.strokeStyle=contested?"#ffb074":claiming;c.lineWidth=3;
         c.beginPath();c.ellipse(x,y,extent,extent*w.sine,0,-Math.PI/2,TAU*(turning?Math.abs(progress):1)-Math.PI/2);
         c.stroke();
@@ -796,7 +805,7 @@ export class Overlay {
         // covers the post. Empty bridges keep their unobstructed artwork.
         const size=clamp(.86*w.ppu,w.portrait?9.5:11,16);
         const [mx,my]=this.siteMark(site,fx,fy-(built?1.2:.36)*w.cosine*w.ppu,size);
-        const tint=side===null?(b.map.players>2?fine:gold):team[side];
+        const tint=side===null?neutral:team[side];
         circle(c,mx,my,size+1.4,ink,ink,2);
         circle(c,mx,my,size-1,ink,tint,2);
         sprite(c,built?"keep":"flag",mx,my,size*1.34,tint);
@@ -804,7 +813,7 @@ export class Overlay {
     }
   }
   draw(b,time,selected,aim,cursor,box,people,gesture) {
-    const team=teamColors(b.map);
+    const team=teamColors(b);
     const c=this.c,w=this.w;
     c.clearRect(0,0,w.width,w.height);
     this.drawFog(b);
@@ -821,7 +830,7 @@ export class Overlay {
       c.fillStyle=ink;c.fill();c.strokeStyle=team[b.player];c.stroke();
       c.scale(size/24,size/24);c.translate(-4,-22);
       c.strokeStyle=ink;c.lineWidth=3.4;c.lineJoin="round";
-      c.stroke(paths.flag);c.fillStyle=gold;c.fill(paths.flag);
+      c.stroke(paths.flag);c.fillStyle=team[b.player];c.fill(paths.flag);
       c.restore();
     }
     this.sites(b,aim);
@@ -838,7 +847,7 @@ export class Overlay {
     this.effects(time,b);
     if (aim==="rally" && cursor) {
       const [x,y]=w.screen(cursor.x,cursor.z,.3);
-      sprite(c,"flag",x+8,y-10,25,fine);
+      sprite(c,"flag",x+8,y-10,25,team[b.player]);
     } else if (aim && cursor) aura(c,w,cursor,MAGIC[aim].radius,friendlyPowers.has(aim)?"#83ffd4":"#ffae6c");
     this.makeMarkers(b,selected,time,people);
     if(this.pointer && !aim && !gesture && !box) this.hover(b,selected,time);
@@ -884,7 +893,7 @@ export class Overlay {
   equipment(b,event,f) {
     const {upgrade:id,side,level}=event,c=this.c,w=this.w;
     if(side!==b.player || w.reduceMotion.matches) return;
-    const color=id==="armor"?hi[side]:id==="arrow" && level===2?"#caff43":"#fff56b";
+    const color=id==="armor"?teamLights(b)[side]:id==="arrow" && level===2?"#caff43":"#fff56b";
     c.save();
     for(const u of b.units) {
       if(u.side!==side || u.hp<=0) continue;
@@ -955,7 +964,7 @@ export class Overlay {
         // Show the scouting ring sweeping out to its new radius.
         const r=CASTLE_SIGHT[e.level]*w.ppu*(1-Math.pow(1-f,3));
         c.beginPath();c.ellipse(x,y,r,r*w.sine,0,0,TAU);
-        c.lineWidth=2;c.strokeStyle=hi[e.side];c.globalAlpha=(1-f)*.82;c.stroke();
+        c.lineWidth=2;c.strokeStyle=teamLights(b)[e.side];c.globalAlpha=(1-f)*.82;c.stroke();
       } else if(e.kind==="upgrade") {
         this.equipment(b,e,f);
       } else if(e.kind==="float" || e.kind==="trample" || e.kind==="impale" || e.kind==="hammer") {
@@ -980,7 +989,7 @@ export class Overlay {
       } else {
         const blast=e.kind==="meteor", heal=e.kind==="heal"||e.kind==="pulse";
         const large=blast||heal, radius=(large?MAGIC[heal?"heal":"meteor"].radius:1)*w.ppu;
-        const color=blast?"#ff9c33":heal?"#7bffc0":e.kind==="spawn"?"#bcffff":"#ffe599";
+        const color=blast?"#ff9c33":heal?"#7bffc0":e.kind==="spawn"?teamLights(b)[e.side]??fine:"#ffe599";
         glow(c,x,y,radius*(large?1.37:.76),color);
         if(large) aura(c,w,e,radius/w.ppu*(.4+f*.7),color);
         for(let i=0;i<(large?32:6);i++) {

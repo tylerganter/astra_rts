@@ -1,6 +1,6 @@
 // The rim is the exact radius used by Battle. Its bright segment counts down
 // in simulation time, including during a paused game or a network catch-up.
-import {SEAT_COLORS} from "./team-colors.js";
+import {teamColors} from "./team-colors.js";
 import {MAGIC,clamp,direction} from "./battle.js";
 import {showZone} from "./visibility.js";
 
@@ -36,7 +36,7 @@ function circle(c,w,b,z,motion) {
   const spec=MAGIC[z.name],r=w.ppu*spec.radius;
   const age=Math.max(0,b.time-z.start),f=clamp(age/spec.duration,0,1);
   const [color,shine]=palette[z.name];
-  const team=b.map?.players>2?SEAT_COLORS[z.side]:z.side?"#ff7da8":"#46ffd8";
+  const team=teamColors(b)[z.side]??shine;
   const phase=motion?age:0;
   c.save();c.translate(x,y);c.scale(1,w.sine);
   c.lineCap="round"; c.lineJoin="round";

@@ -1,3 +1,4 @@
+import {paletteSlots} from "../src/team-colors.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Battle,BUFF,CASTLE_SIGHT,POWER_TIERS,MAX_SQUADS,REALMS,ROSTER,TOWER,UPGRADES,TYPES,rosterFor} from "../src/battle.js";
@@ -33,7 +34,7 @@ for(const language of ["it","en"]) for(const side of [0,1]) for(const touch of [
 function checkGuide(b,player,enemy,map,touch,it) {
   const html=guideBody({b});
   assert.ok(html.startsWith(it?"<h2>Guida</h2>":"<h2>Field guide</h2>"));
-  const colors=it?["verde acqua","rosa"]:["mint","pink"];
+  const colors=paletteSlots(b.factions).map(i=>(it?["verde","rosa","blu","giallo"]:["green","pink","blue","yellow"])[i]);
   const strong=text=>"<strong>"+text+"</strong>";
   const yours=strong(colors[b.player]),theirs=strong(colors[b.enemy]);
   const own=strong(stageName(player)),rival=strong(stageName(enemy));

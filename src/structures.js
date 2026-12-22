@@ -1,3 +1,4 @@
+import {paletteSlots} from "./team-colors.js";
 import {showKeep} from "./visibility.js";
 import * as T from "three";
 import {stage} from "./stages.js";
@@ -20,8 +21,9 @@ function castle(scene,side,faction,map) {
     keep=battle.keeps[side];
     keepGroup.visible=showcase || showKeep(battle,keep);
     if(!keepGroup.visible) return;
-    const level=showcase?2:Math.round((keep.max-KEEP_HP)/BUFF.castle);
-    const job=battle.research[side];
+    // The start screen previews both keeps before any upgrades.
+    const level=showcase?0:Math.round((keep.max-KEEP_HP)/BUFF.castle);
+    const job=showcase?null:battle.research[side];
     const work=side===battle.player && job?.type==="castle" ? 1-job.remaining/job.duration : 0;
     root.rotation.y=portrait?-Math.PI/2+direction(side)*.195:direction(side)*.257;
     // The near keep projects into its own garrison in the rotated view.
@@ -85,12 +87,15 @@ export function crossings(scene,map,shade) {
   if(map.scale===1) k.finish(scene);
   return {
     animate(time,battle,portrait){
+      const slots=paletteSlots(battle.factions);
       towers.forEach((tower,i)=>{
         const site=battle.towers[i];
         // A grove out of sight stays marked, without its owner's colour,
         // production pulse or progress. An undiscovered one has no model.
         const visible=battle.siteVisible(battle.player,site);
-        tower.animate(time,visible?site:{side:null,x:site.x,z:site.z},portrait,battle.knownSite(site),battle.siteInSight(battle.player,site));
+        const slot=visible && site.side!==null?slots[site.side]:null;
+        tower.animate(time,visible?site:{side:null,x:site.x,z:site.z},portrait,
+          battle.knownSite(site),battle.siteInSight(battle.player,site),slot);
       });
     },
     pickPost:(world,x,y,touch)=>towers.findIndex(tower=>tower.pick(world,x,y,touch))

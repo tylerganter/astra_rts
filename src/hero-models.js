@@ -78,7 +78,7 @@ function sleeve(f,coat,trim,skin) {
 
 function briar({head:h,body:b,leg,weapon:s,arm},pal,w) {
   legs(leg,mint,kelp,gold);
-  sleeve(arm,meadow,gold,mint);
+  sleeve(arm,pal.base,gold,mint);
   cap(b,[[0,.271,-.123,.472,ink],[0,.44,-.068,.481,kelp],[0,.488,-.044,.491,gold],
     [0,.56,-.044,.471,mango],[0,.615,-.034,.422,kelp],[0,1.087,.018,.562,pal.base],
     [0,1.324,.033,.337,meadow],[0,1.486,.068,.232,mint]],.833,.025);
@@ -108,7 +108,7 @@ function briar({head:h,body:b,leg,weapon:s,arm},pal,w) {
     // Laminated bark guards, with a second crest as the crown matures.
     for(let j=0;j<2;j++) {
       frond(b,[.29*i,1.108,.168],[.613*i,1.233,.135-.216*j],
-        [i*(.987+.181*j),1.337+.16*j,-.255-.114*j],.213,kelp,lime,[0,.6,1],.02);
+        [i*(.987+.181*j),1.337+.16*j,-.255-.114*j],.213,pal.silk,pal.base,[0,.6,1],.02);
       frond(b,[.49*i,1.177,.134],[.805*i,1.28,-.044],
         [i*(1.062+.316*j),1.404+.218*j,-.124],.089,amber,sun,[0,.6,1],.012,fifth);
     }
@@ -120,17 +120,17 @@ function briar({head:h,body:b,leg,weapon:s,arm},pal,w) {
     const train=Math.max(0,-z);
     frond(b,[x*.341,1.111,z*.341],[x*.629,.801,z*.638],
       [x*(.687+.53*train),.336+.182*q-.616*train,z*(.604+.589*train)],
-      .24,j%3?kelp:meadow,j%3?meadow:lime,[x,.572,z],.024);
+      .24,j%3?pal.base:kelp,j%3?pal.light:pal.base,[x,.572,z],.024);
     frond(b,[x*.281,1.181,z*.281],[x*.687,1.163,z*.645],
       [x*.951,.859,z*.921],.241,rose,j%2?pink:petal,[x,.613,z],.021);
     if(j%2) frond(b,[x*.311,1.127,z*.311],[x*.776,1.287,z*.767],
-      [x*1.076,1.416,z*1.018],.179,mango,sun,[x,.45,z],.02,third);
+      [x*1.076,1.416,z*1.018],.179,pal.base,sun,[x,.45,z],.02,third);
   }
   b.line(kelp,[0,1.147,0],[0,1.336,.017],.43,.346,.023);
   b.line(amber,[0,1.194,.022],[0,1.232,.028],.411,.416);
   setting(b,0,1.042,.751,.161,pal.base);
   b.jewel(gold,0,.703,.637,.069,.218,.056,0,0,0,.011);
-  b.sweep([[-.466*w,1.108,.065,.192,kelp],[-.731*w,.788,.11,.176,meadow],
+  b.sweep([[-.466*w,1.108,.065,.192,pal.shade],[-.731*w,.788,.11,.176,pal.base],
     [-.699*w,.705,.325,.181,gold],[-.618*w,.721,.56,.144,mango]], [0,1,0],.97,.02);
   b.ball(mint,-w*.557,.749,.649,.169,.177,.163,0,0,0,.021);
   // A winding flowering branch doubles back on itself at the tip.
@@ -148,7 +148,7 @@ function briar({head:h,body:b,leg,weapon:s,arm},pal,w) {
   }
   flower(s,-.11,1.471,0,.218);
   flower(s,.145,.839,.031,.196);
-  star(s,0,1.809,-.051,.319,sun,.1,fifth);
+  star(s,0,1.809,-.051,.319,pal.base,.1,fifth);
 }
 
 function fletching(b,i) {
@@ -177,7 +177,7 @@ function royalEye(h,i,x,y,z,angle) {
 
 // The cat has two little matched blades. The jackal carries a longer
 // khopesh with a striking edge on the outside of the crescent.
-function sickle(f,prince) {
+function sickle(f,prince,pal) {
   const scale=prince?1.219:.927;
   f.line(prince?amber:purple,[0,-.339,0],[0,.411,0],.063,.082,.021);
   f.ball(prince?iris:dusk,0,.019,0,.17,.191,.163,0,0,0,.021);
@@ -191,17 +191,17 @@ function sickle(f,prince) {
   const edge=hook.slice(6,14).concat([[.552,.914],[.443,1.173],[.281,1.401],[.027,1.523]]);
   blade(f,edge.map(([z,y])=>[z*scale,y*scale]),.153,milk,0,0);
   for(const i of sides) {
-    f.group(.073*i,.313,0,i*PI*.5,0,0,()=>setting(f,0,0,0,.114,jade));
-    f.jewel(prince?jade:candy,.081*i,.969*scale,.449*scale,.049,.308,.098,-.058,0,0,.01,third);
+    f.group(.073*i,.313,0,i*PI*.5,0,0,()=>setting(f,0,0,0,.114,pal.base));
+    f.jewel(pal.base,.081*i,.969*scale,.449*scale,.049,.308,.098,-.058,0,0,.01,third);
     f.group(i*.102,1.257*scale,.372*scale,i*PI*.5,0,0,()=>star(f,0,0,0,.112,pearl,.112,third));
   }
   const flourish=[[-.042,.314],[-.11,.69],[-.26,.843],[.012,.791],[.113,.506],[.072,.372]];
-  blade(f,flourish,.113,prince?jade:orchid,.023,fifth);
+  blade(f,flourish,.113,pal.base,.023,fifth);
 }
 
 function vesper({head:h,body:b,leg,weapon:s,tail,arm},pal) {
   legs(leg,purple,iris,amber);
-  sleeve(arm,dusk,amber,purple);
+  sleeve(arm,pal.silk,amber,purple);
   h.round(plum,0,.046,-.078,.722,.658,.621,0,0,0,.044);
   h.round(dusk,0,-.06,.103,.647,.557,.523);
   h.ball(violet,0,-.198,.389,.419,.31,.274);
@@ -233,21 +233,21 @@ function vesper({head:h,body:b,leg,weapon:s,tail,arm},pal) {
   }
   h.jewel(pink,0,-.05,.723,.091,.071,.062,0,0,0,.013);
   star(h,0,.863,.318,.187,milk,0,fifth);
-  star(h,0,.863,.364,.121,candy,0,fifth);
+  star(h,0,.863,.364,.121,pal.base,0,fifth);
   cap(b,[[0,.273,-.172,.049,iris],[0,.324,-.14,.524,iris],[0,.386,-.11,.56,orchid],
     [0,.429,-.116,.54,dusk],[0,.689,-.068,.421,plum],[0,.737,-.051,.464,gold],
-    [0,.794,-.051,.447,iris],[0,1.194,0,.496,dusk],[0,1.505,0,.27,iris]],.874,.027);
+    [0,.794,-.051,.447,pal.shade],[0,1.194,0,.496,pal.base],[0,1.505,0,.27,iris]],.874,.027);
   for(const i of sides) {
     // Split tails leave the legs free to pivot under the star mantle.
     b.sweep([[.231*i,.873,-.123,.12,dusk],[.411*i,.624,-.209,.233,iris],
-      [.618*i,.311,-.419,.286,dusk],[.777*i,.009,-.61,.202,purple],
-      [.918*i,-.198,-.716,.009,orchid]], [i*.517,.291,1],.271,.023);
+      [.618*i,.311,-.419,.286,pal.silk],[.777*i,.009,-.61,.202,pal.base],
+      [.918*i,-.198,-.716,.009,pal.light]], [i*.517,.291,1],.271,.023);
     frond(b,[.267*i,.682,.088],[.479*i,.437,.178],[.655*i,.169,.176],
       .162,purple,orchid,[i,.022,1],.018);
     b.curve(gold,[[.309*i,.649,.194],[.513*i,.477,.205],[.677*i,.188,.194]],.028,0,0,4);
     star(b,.661*i,.097,-.532,.084,sun,0,third);
     b.sweep([[.095*i,1.141,.434,.087,dusk],[.304*i,1.294,.227,.205,purple],
-      [.593*i,1.412,-.037,.211,dusk],[.883*i,1.46,-.143,.142,orchid],
+      [.593*i,1.412,-.037,.211,pal.base],[.883*i,1.46,-.143,.142,pal.light],
       [1.086*i,1.504,-.287,.013,gold]],[0,1,1],1.031,.027);
     frond(b,[.126*i,1.162,.412],[.549*i,1.519,.096],[1.079*i,1.523,-.28],.039,
       amber,sun,[0,0,1],.012);
@@ -259,7 +259,7 @@ function vesper({head:h,body:b,leg,weapon:s,tail,arm},pal) {
     frond(b,[.366*i,1.16,.018],[.671*i,1.376,-.038],[1.174*i,1.728,-.266],
       .091,amber,sun,[0,0,1],.013,fifth);
     b.sweep([[.367*i,1.252,-.098,.089,iris],[.581*i,.988,-.322,.219,dusk],
-      [.862*i,.642,-.611,.343,purple],[1.016*i,.513,-.91,.354,orchid],
+      [.862*i,.642,-.611,.343,pal.silk],[1.016*i,.513,-.91,.354,pal.base],
       [1.238*i,.478,-1.203,.114,gold]],[i,.5,0],.423,.026,third);
     for(let j=0;j<3;j++) {
       const a=.228*j;
@@ -277,7 +277,7 @@ function vesper({head:h,body:b,leg,weapon:s,tail,arm},pal) {
   }
   setting(b,0,1.161,.571,.153,pal.base);
   b.jewel(gold,0,.838,.427,.073,.217,.088,0,0,0,.01);
-  sickle(s,false);
+  sickle(s,false,pal);
 }
 
 function sunDisk(h) {
@@ -292,7 +292,7 @@ function sunDisk(h) {
     });
   }
 }
-function stripedHood(h,i) {
+function stripedHood(h,i,pal) {
   // Broad bands over each temple. The inner flaps curl forwards and
   // narrow before the shoulder so the head and breastplate can turn.
   for(const [width,run] of [[.371,.085],[.175,.389]]) {
@@ -303,7 +303,7 @@ function stripedHood(h,i) {
       const u=j/8,x=i*(base+.147*u+.038*Math.sin(u*PI)),y=.452-1.138*u,
         z=run-.292*u+.049*Math.sin(u*PI);
       const radius=width*(.457+.585*Math.sqrt(u));
-      const color=j===0||j===8?gold:j%2?purple:narrow?jade:lapis;
+      const color=j===0||j===8?gold:j%2?pal.base:narrow?jade:lapis;
       rings.push([x,y,z,radius,color]);
       if(j>0 && j<8) rings.push([x+.004*i,y-.114,z-.029,radius,color]);
     }
@@ -316,7 +316,7 @@ function stripedHood(h,i) {
 
 function khepri({head:h,body:b,leg,weapon:s,arm},pal,w) {
   legs(leg,lapis,iris,gold);
-  sleeve(arm,iris,amber,lapis);
+  sleeve(arm,pal.base,amber,lapis);
   cap(b,[[0,.303,-.121,.101,plum],[0,.277,-.163,.694,plum],
     [0,.362,-.107,.723,amber],[0,.416,-.107,.689,sand],[0,.442,-.107,.66,violet],
     [0,.911,-.056,.429,purple],[0,1.194,0,.521,lapis],[0,1.397,.04,.226,iris]],.864,.031);
@@ -334,10 +334,10 @@ function khepri({head:h,body:b,leg,weapon:s,arm},pal,w) {
   // Sun guard and a ceremonial linen panel over the kilt.
   b.jewel(amber,-w*.698,.934,.56,.361,.471,.159,-.136,-w*.347,0,.023);
   b.jewel(lapis,-w*.736,.934,.654,.294,.409,.118,-.136,-w*.347,0,.017);
-  b.jewel(jade,-w*.771,.934,.765,.202,.306,.071,-.136,-w*.347);
+  b.jewel(pal.base,-w*.771,.934,.765,.202,.306,.071,-.136,-w*.347);
   b.jewel(sun,-w*.794,.927,.81,.09,.194,.05,-.136,-w*.347);
   b.sweep([[0,.962,.435,.151,sand],[0,.663,.493,.167,milk],[0,.243,.56,.249,sand],
-    [0,.179,.577,.234,lapis],[0,.115,.588,.219,jade],[0,-.032,.613,.016,gold]],
+    [0,.179,.577,.234,lapis],[0,.115,.588,.219,pal.base],[0,-.032,.613,.016,gold]],
     [0,.119,1],.162,.018);
   b.jewel(lapis,0,.503,.581,.086,.245,.039,-.126);
   setting(b,0,1.063,.691,.197,rose);
@@ -357,7 +357,7 @@ function khepri({head:h,body:b,leg,weapon:s,arm},pal,w) {
       [.621*i,1.119,-.196,.012,pink]],[0,0,1],.609,.011);
     royalEye(h,i,.304,.104,.42,.503);
     h.curve(plum,[[.309*i,-.219,.492],[.249*i,-.163,.693],[.162*i,-.184,.911]],.024,0,0,5);
-    stripedHood(h,i);
+    stripedHood(h,i,pal);
     h.sweep([[.068*i,.261,.526,.023,sun],[.281*i,.379,.459,.032,gold],
       [.499*i,.379,.352,.042,amber],[.538*i,.354,.325,.016,sun]],[0,0,1],.714,.009,0,5);
     // Ceremonial white linen opens into lapis, turquoise and gold wings.
@@ -366,14 +366,14 @@ function khepri({head:h,body:b,leg,weapon:s,arm},pal,w) {
       frond(b,[(.316+k)*i,1.126,.011-.085*j],[(.514+k)*i,.812,.006-k],
         [(.603+k)*i,.221-.104*j,-.266-k],.171,milk,j===2?sand:pearl,[i,.223,.78],.019);
       frond(b,[.369*i,1.151,.084],[.847*i,1.309-k,.109],
-        [(1.366-.048*j)*i,1.477-1.433*k,.05],.147,amber,j===1?jade:gold,[.238*i,.314,1],.02,third);
+        [(1.366-.048*j)*i,1.477-1.433*k,.05],.147,j===1?jade:pal.base,gold,[.238*i,.314,1],.02,third);
       frond(h,[.316*i,.741,-.427],[.729*i,.748+k,-.388],
-        [(1.287-.163*j)*i,.731+1.486*k,-.426],.136,j===2?gold:lapis,j===1?jade:gold,
+        [(1.287-.163*j)*i,.731+1.486*k,-.426],.136,j===2?gold:lapis,j===1?pal.base:gold,
         [0,0,1],.019,fifth);
     }
     setting(b,.667*i,1.138,.27,.103,pal.base);
     frond(b,[.359*i,1.239,.189],[.711*i,1.313,.064],[1.015*i,1.401,-.063],
-      .244,lapis,jade,[0,.617,1],.016);
+      .244,lapis,pal.base,[0,.617,1],.016);
     frond(b,[.387*i,1.249,.251],[.751*i,1.331,.19],[1.083*i,1.452,-.065],
       .108,amber,sun,[0,.617,1],.012);
     frond(b,[.259*i,1.31,-.23],[.491*i,.924,-.783],[.716*i,.303,-1.046],
@@ -381,7 +381,7 @@ function khepri({head:h,body:b,leg,weapon:s,arm},pal,w) {
   }
   sunDisk(h);
   star(h,0,1.301,.038,.173,milk,0,fifth);
-  sickle(s,true);
+  sickle(s,true,pal);
 }
 
 function seaPearl(f,x,y,z,r,tier=0) {
@@ -444,7 +444,7 @@ function marina({head:h,body:b,tentacle:t,weapon:s,arm},pal,w) {
     h.ball(milk,.319*Math.sin(a),.763+.311*Math.cos(a),.383,.056,.056,.058,0,0,0,.009,fifth);
   }
   star(h,0,1.278,.137,.246,milk,.027,fifth);
-  star(h,0,1.272,.179,.153,jade,.027,fifth);
+  star(h,0,1.272,.179,.153,pal.base,.027,fifth);
 
   // A fan of nacre and an abalone gorget above the swimming rig.
   b.round(purple,0,.788,-.037,.692,.557,.638,0,0,0,.032);
@@ -453,7 +453,7 @@ function marina({head:h,body:b,tentacle:t,weapon:s,arm},pal,w) {
     for(let j=0;j<3;j++) {
       const d=j*.157;
       frond(b,[.214*i,1.032,-.11],[.591*i,1.363-d,-.272],[i*(.791+d),1.914-d*1.69,-.51],
-        .196,lapis,j===1?mint:orchid,[0,.237,1],.017);
+        .196,pal.enamel,j===1?mint:pal.base,[0,.237,1],.017);
     }
     frond(b,[.071*i,1.123,.681],[.379*i,1.246,.523],[.666*i,1.438,.163],
       .148,purple,pink,[0,.315,1],.017);
@@ -467,12 +467,12 @@ function marina({head:h,body:b,tentacle:t,weapon:s,arm},pal,w) {
   for(let j=0;j<11;j++) {
     const a=j*TAU/11,x=Math.sin(a),z=Math.cos(a);
     frond(b,[x*.414,.941,z*.414],[x*.676,.779,z*.691],
-      [x*.811,.578,z*.79],.26,purple,j%2?pink:orchid,[x,.374,z],.017);
+      [x*.811,.578,z*.79],.26,pal.silk,j%2?pal.light:pal.base,[x,.374,z],.017);
     frond(b,[x*.392,1.139,z*.392],[x*.663,1.067,z*.674],
-      [x*.786,.891,z*.779],.203,orchid,j%2?milk:petal,[x,.382,z],.015);
+      [x*.786,.891,z*.779],.203,pal.base,j%2?milk:pal.light,[x,.382,z],.015);
     b.ball(j===0?gold:milk,x*.594,1.131+.127*Math.abs(x),z*.652,.083,.083,.079,0,0,0,.011);
     if(j>1 && j<10) frond(b,[x*.468,1.089,z*.468],[x*.907,1.227,z*.908],
-      [x*1.339,1.479,z*1.327],.248,hot,pearl,[x,.6,z],.024,third);
+      [x*1.339,1.479,z*1.327],.248,pal.base,pearl,[x,.6,z],.024,third);
   }
   // One tentacle loops over her wand. The other curls in the opposite hand.
   b.sweep([[-.403*w,1.049,.319,.193,rose],[-.773*w,.963,.432,.199,hot],

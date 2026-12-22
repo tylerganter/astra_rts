@@ -1,6 +1,6 @@
 // All distances in the field layer are world units projected onto the ground.
 // Raise the small, inked symbols in screen space so they stay legible on phones.
-import {SEAT_COLORS} from "./team-colors.js";
+import {teamColors} from "./team-colors.js";
 
 const tau=2*Math.PI,ink="#31153f",gold="#ffce43",ivory="#fffbd5",pink="#ff639f";
 const hues={briar:"#ff86b9",vesper:"#c68eff",marina:"#58f4ff",khepri:"#ffb342"};
@@ -182,7 +182,7 @@ export function heroEffect(c,w,e,f){
   if(x+r+60<0 || x-r-60>w.width || y+r+60<0 || y-r-ppu*7-60>w.height)return;
   const still=w.reduceMotion.matches,phase=still?.47:f;
   const pulse=1-(1-phase)**3;
-  const main=hues[e.name],team=SEAT_COLORS[e.side]||ivory;
+  const main=hues[e.name],team=teamColors(w)[e.side]||ivory;
   const size=Math.max(5.2,Math.min(ppu*.46,14));
   c.save();c.translate(x,y);c.lineCap="round";c.lineJoin="round";
   c.globalAlpha*=Math.min(1,f*12,(1-f)*4.8);

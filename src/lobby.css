@@ -18,7 +18,7 @@
 }
 #lobby [data-seat] {min-width:76px;border:2px solid #a876d5;border-radius:20px;padding:0 12px;
   color:var(--ivory);background:#3b1955;font:inherit}
-#lobby [data-seat][aria-pressed="true"] {color:#210e35;background:var(--gold);border-color:var(--gold)}
+#lobby [data-seat][aria-pressed="true"] {color:#210e35;background:var(--seat);border-color:var(--seat)}
 #lobby .seatChoice.ffa [data-seat] {min-width:42px;min-height:42px;padding:0;border-color:var(--seat);color:var(--seat);font:400 18px var(--serif)}
 #lobby .seatChoice.ffa [aria-pressed="true"] {background:var(--seat);color:var(--ink);box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--gold)}
 #lobby:has(#startBots) > .action {display:inline-flex;vertical-align:middle;width:48%;font-size:16px;padding-inline:3px;margin:6px .5% 0}

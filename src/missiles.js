@@ -1,4 +1,4 @@
-import {SEAT_COLORS} from "./team-colors.js";
+import {teamColors} from "./team-colors.js";
 import {bodyHeight} from "./targeting.js";
 import {postZ} from "./sites.js";
 import {clamp, ROSTER} from "./battle.js";
@@ -14,6 +14,7 @@ const peony="#ff619e",petal="#ffb5d1",opal="#7af6ff";
 const glyph={
   spark:new Path2D("M0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Q-1-1 0-9Z"),
   dart:new Path2D("M6 0L-3 3.5L-1 0L-3-3.5Z"),
+  prism:new Path2D("M9 0L0-5.5-10 0 0 5.5Z"),
   leaf:new Path2D("M1 0Q-6-8-17-5Q-11 3 1 0Z"),
   bud:new Path2D("M0-5C3-10 8-6 6-2C11 0 8 6 4 5C4 10-4 10-4 5C-8 6-11 0-6-2C-8-6-3-10 0-5Z"),
   petal:new Path2D("M-5 0Q-1-8 5-5Q10-1 6 0Q10 4 5 5Q0 7-5 0Z"),
@@ -72,7 +73,7 @@ function arrow(c,rank,phase,center) {
   }
 }
 
-const shotTint=(w,side)=>w.terrain?.players>2?SEAT_COLORS[side??0]:side?pink:mint;
+const shotTint=(w,side)=>teamColors(w)[side??0]??ivory;
 function bolt(c,tint) {
   streak(c,36,4.8,tint);
   icon(c,glyph.bolt,0,0,1,tint,ink);
@@ -245,8 +246,13 @@ export function projectile(c,w,s,progress,time,target=s.to) {
         c.restore();
       }
     }
-  } else if(kind==="tower") {c.scale(.78,.78);bolt(c,shotTint(w,s.side))}
-  else if(kind==="stone") {
+  } else if(kind==="tower") {
+    const tint=shotTint(w,s.side);
+    streak(c,29,3.75,tint);
+    shine(c,0,0,14,tint);
+    icon(c,glyph.prism,0,0,1,tint,ink);
+    icon(c,glyph.prism,1,0,.5,ivory);
+  } else if(kind==="stone") {
     const tint=shotTint(w,s.side);
     streak(c,26,5.5,tint);
     shine(c,0,0,15,tint);
@@ -276,7 +282,7 @@ const impacts={
   acid:[leaf,acid,glyph.drop,4], moon:[blue,pink,glyph.crescent,4],
   breath:[ember,fire,glyph.fire,5], spores:[pink,lilac,null,6],
   sting:[mint,ivory,glyph.sting,4], surge:[blue,mint,glyph.drop,7], flare:[fire,gold,glyph.feather,5],
-  sage:[mint,ivory,glyph.spark,4], bolt:[ivory,null,glyph.bolt,3], tower:[ivory,null,glyph.bolt,2], stone:[amber,null,glyph.spark,8]
+  sage:[mint,ivory,glyph.spark,4], bolt:[ivory,null,glyph.bolt,3], tower:[ivory,null,glyph.prism,3], stone:[amber,null,glyph.spark,8]
 };
 export function impact(c,w,e,x,y,f,rank) {
   const kind=e.source==="arrows" && rank ? rank===2?"acid":"spark" : e.source;

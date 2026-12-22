@@ -19,7 +19,7 @@ import {recruitKeys} from "./shortcuts.js";
 import {ControlGroups} from "./control-groups.js";
 import {installFullscreen} from "./fullscreen.js";
 import {t} from "./i18n.js";
-import {unitName,unitHint,stageName,magicName,recruitMessage} from "./terms.js";
+import {colorName,unitName,unitHint,stageName,magicName,recruitMessage} from "./terms.js";
 import {cardTip,fieldText,aimLabel,economyTip,goldBreakdown,startHint} from "./field-text.js";
 import {crestClass} from "./picker.js";
 import {paused,finished,multiplayer,battleSetup,nextLayout,sides} from "./menus.js";
@@ -411,8 +411,8 @@ class Game {
             "Per attaccare, tocca la tua squadra e poi il nemico"),3100);
       } else if(hit) this.notify(t("Enemy "+unitName(hit.type).toLowerCase(),"Nemico · "+unitName(hit.type))+"  ·  "+unitHint(hit.type));
       else if(b.multi) this.notify(t("Select one of your squads or use Select all","Scegli una delle tue squadre o premi Seleziona tutto"));
-      else this.notify(t("Select a "+(b.player?"pink":"mint")+" squad or use Select all",
-        "Scegli una squadra "+(b.player?"rosa":"verde acqua")+" o premi Seleziona tutto"));
+      else this.notify(t("Select a "+colorName(b,b.player)+" squad or use Select all",
+        "Scegli una squadra in "+colorName(b,b.player)+" o premi Seleziona tutto"));
       return;
     }
     const {point,target}=this.orderAt(x,y,{hit,site});

@@ -1,4 +1,4 @@
-import {SEAT_COLORS} from "./team-colors.js";
+import {SEAT_COLORS,paletteSlots} from "./team-colors.js";
 import * as T from "three";
 import {bodyHeight} from "./targeting.js";
 import {floorAt} from "./land.js";
@@ -430,12 +430,11 @@ export function troops(scene,world) {
   const groups=SEAT_COLORS.map(()=>({})),factions=[],meshes=new Set(),people=new Map();
   const {shadows,rings}=groundMarks(scene);
   const falling=[];
-  let currentBattle;
-  // Allocate only the squads this match actually sees. Discard cached
-  // geometry when a player changes faction, preserving other-side batches.
+  let currentBattle,slots=[];
+  // Allocate only the squads this match actually sees.
   function assemble(side,type,faction) {
     const group=groups[side][type]={};
-    for(const [part,geo] of Object.entries(creature(side,type,faction))) {
+    for(const [part,geo] of Object.entries(creature(side,type,faction,slots[side]))) {
       const capacity=MAX_SQUADS*ROSTER[type].count*copies(type,part,faction);
       const mesh=group[part]=new T.InstancedMesh(geo,material,capacity);
       mesh.count=0;mesh.frustumCulled=false;
@@ -454,13 +453,19 @@ export function troops(scene,world) {
       falling.length=0;
     }
     material.uniforms.time.value=time;
-    for(let side=0;side<groups.length;side++) {
-      const faction=battle.factions[side];
-      if(factions[side]===faction) continue;
-      for(const group of Object.values(groups[side])) for(const mesh of Object.values(group)) {
-        scene.remove(mesh);meshes.delete(mesh);mesh.geometry.dispose();mesh.dispose();
+    // A rival changing faction can reassign a mirror player's uniform.
+    // Keep a separate copy of the lineup to catch in-place changes, too.
+    if(groups.some((_,i)=>factions[i]!==battle.factions[i])) {
+      const next=paletteSlots(battle.factions);
+      for(let side=0;side<groups.length;side++) {
+        const faction=battle.factions[side];
+        if(factions[side]===faction && slots[side]===next[side]) continue;
+        for(const group of Object.values(groups[side])) for(const mesh of Object.values(group)) {
+          scene.remove(mesh);meshes.delete(mesh);mesh.geometry.dispose();mesh.dispose();
+        }
+        groups[side]={};factions[side]=faction;
       }
-      groups[side]={};factions[side]=faction;
+      slots=next;
     }
     for(const mesh of meshes) mesh.count=0;
     rings.count=shadows.count=0;

@@ -195,7 +195,7 @@ function leafArcher(model,pal,w) {
     s.line(milk,[0,.664*i,-.162],[0,0,-.385],.019);
     s.ball(pal.light,0,.688*i,-.174,.079,.071,.071,0,0,0,.017);
   }
-  const finish=pal.faction===3?"#21ead7":pal.faction===1||w<0?hot:pal.accent;
+  const finish=pal.base;
   s.curve(finish,[[0,-.693,-.18],[0,-.428,.089],[0,0,.152],[0,.446,.087],[0,.697,-.18]],.061,.025);
   if(pal.faction===1 || pal.faction===3) for(const i of sides) {
     s.sweep([[0,.623*i,-.117,.063,finish],[0,.734*i,-.212,.073],
@@ -212,12 +212,12 @@ function leafArcher(model,pal,w) {
   s.ball(pal.light,0,0,-.386,.088,.101,.102,0,0,0,.016);
   for(const [tier,edge,fill] of [[W1ONLY,gold,sun],[W2,poison,acid]]) {
     b.line(edge,[-w*.388,.681,-.411],[-w*.541,.955,-.637],.224,.246,.016,tier);
-    b.line(fill,[-w*.509,.936,-.62],[-w*.62,1.13,-.771],.284,.281,.022,tier);
+    b.line(pal.base,[-w*.509,.936,-.62],[-w*.62,1.13,-.771],.284,.281,.022,tier);
     const plume=tier===W2?[[-.29,.211],[-.331,.574],[-.656,.933],[-.659,.821],
       [-1.106,1.116],[-.92,.682],[-.762,.678],[-.899,.51],[-.482,.486]]:
       [[-.298,.222],[-.422,.641],[-.689,.877],[-1.02,.957],[-.914,.602],[-.616,.337]];
     blade(h,plume,.147,edge,.036,tier);
-    blade(h,plume.map(([z,y])=>[z*.948,y*.897]),.171,fill,.012,tier);
+    blade(h,plume.map(([z,y])=>[z*.948,y*.897]),.171,pal.base,.012,tier);
     for(const i of sides) {
       const x=-w*(.693+i*.089),z=-.913+i*.119;
       b.line(milk,[-w*.554,1.011,-.612],[x,1.427,z],.049,.044,.013,tier);
@@ -230,7 +230,7 @@ function leafArcher(model,pal,w) {
          [.397,1.079],[-.037,.812],[-.312,.839],[-.594,1.236],[-.595,.841],[-.269,.467]]:
          [[.164,.131],[.403,.201],[.654,.746],[.207,.576],[.221,.917],[-.15,.723],[-.396,.792],[-.031,.342]];
       blade(s,limb.map(([z,t])=>[z*.768,i*t*.882]),.158,edge,.033,tier);
-      blade(s,limb.map(([z,t])=>[z*.615,i*t*.789]),.191,fill,.012,tier);
+      blade(s,limb.map(([z,t])=>[z*.615,i*t*.789]),.191,pal.base,.012,tier);
       s.jewel(pearl,i*.087,i*.372,.287,.062,.379,.092,-i*.199,0,0,0,tier);
       s.jewel(fill,0,i*.899,-.601,.142,.247,.155,.21*i,0,0,.021,tier);
     }
@@ -369,9 +369,8 @@ function cavalry(model,pal,w) {
   fabric.bezierCurveTo(.764,-.542,.408,.042,0,-.206);
   fabric.closePath();
   const ribbon=new T.ExtrudeGeometry(fabric,{depth:.059,bevelEnabled:false,curveSegments:6});
-  const ridingSilk=pal.faction===3?rose:pal.faction===1?"#da67c6":pal.base;
-  scarf.add(ribbon,matrix(-.03,0,0,1,1,1,quat(0,PI/2,0)),ridingSilk,.031);
-  scarf.curve(pal.faction===3?hot:pal.accent,[[0,-.061,0],[0,.031,-.32],[0,-.083,-.782],[0,-.068,-1.27]],.059);
+  scarf.add(ribbon,matrix(-.03,0,0,1,1,1,quat(0,PI/2,0)),pal.base,.031);
+  scarf.curve(pal.light,[[0,-.061,0],[0,.031,-.32],[0,-.083,-.782],[0,-.068,-1.27]],.059);
   scarf.add(ribbon,matrix(-.074,-.064,-.053,1.186,1.394,1,quat(-.154,PI/2,0)),pal.enamel,.035,A1);
   scarf.add(ribbon,matrix(.022,-.04,-.095,1.249,1.413,.866,quat(.258,PI/2,0)),pal.gem,.037,A2);
   b.ball(pal.base,w*.327,1.493,.033,.183,.114,.293,.28);
@@ -598,14 +597,14 @@ function dragon(model,pal) {
       frond(f,[.276*i,.153,-.13],[x*.568,y+.153,z*.552],[x*.838,y+.134,z*.823-.093],
         .211,stack[(j+2)%8],stack[(j+1)%8],[0,1,0],.023);
       frond(f,[.256*i,.31,-.05],[x*.359,y+.279,z*.371],[x*.612,y+.226,z*.613-.108],
-        .165,j%2?hot:pal.base,j%2?mango:jade,[0,1,0],.021);
+        .165,pal.base,j%2?pal.light:pal.base,[0,1,0],.021);
     }
     f.curve(pal.base,[[0,.074,0],[.826*i,.259,.479],[1.341*i,.325,.737],[2.211*i,.206,1.269]],.127,.038);
     f.curve(alloy,[[.112*i,.113,.11],[.826*i,.313,.483],[1.498*i,.338,.868],[2.286*i,.261,1.266]],.229,.031,A1,6);
     for(let j=0;j<3;j++) {
       const x=(.577+j*.466)*i,z=.221+j*.282;
-      f.jewel("#115491",x,.502,z,.351,.177,.617,.077,.627*i,0,.043,A1);
-      f.jewel(jade,x,.601,z,.288,.149,.529,.082,.629*i,0,.017,A1);
+      f.jewel(pal.enamel,x,.502,z,.351,.177,.617,.077,.627*i,0,.043,A1);
+      f.jewel(pal.base,x,.601,z,.288,.149,.529,.082,.629*i,0,.017,A1);
       f.jewel(gold,x,.564,z+.415,.189,.186,.685,-.271,.392*i,0,.047,A2);
       f.jewel(sun,x,.669,z+.438,.136,.163,.618,-.266,.418*i,0,.019,A2);
     }
@@ -681,7 +680,7 @@ function moth(model,pal) {
       f.ball(pal.enamel,x,y-.06,z,1.081,.146,length*1.186,0,a,0,.066,A1);
       f.ball(pal.steel,x,y-.033,z,1.011,.142,length*1.098,0,a,0,.038,A1);
       f.jewel(gold,x*1.443,y+.062,z*1.696,.531,.169,1.215,.047,a,0,.036,A2);
-      f.jewel(hot,x*1.446,y+.172,z*1.696,.372,.092,1.048,.057,a,0,.014,A2);
+      f.jewel(pal.base,x*1.446,y+.172,z*1.696,.372,.092,1.048,.057,a,0,.014,A2);
       // One curved membrane with painted rings replaces a pile of
       // overlapping spheres. Its hem is scalloped like a velvet cloak.
       f.group(x,y,z,a,0,0,()=>{
@@ -706,8 +705,12 @@ function moth(model,pal) {
 }
 
 
-export function creature(side,type,faction=side) {
-  const model={body:new Form()},pal={...palettes[side],faction,side:side&1};
+// Side controls handedness. Faction controls anatomy. Mirror opponents can
+// share both the mount and the uniform cut, but fly different colors.
+// Side sets the weapon hand. Faction sets the body, and its assigned
+// palette distinguishes two armies fielding the same creatures.
+export function creature(side,type,faction=side,slot=faction) {
+  const model={body:new Form()},pal={...palettes[slot],faction};
   const make=(...parts)=>parts.forEach(k=>model[k]=new Form());
   if(heroModels[type]) {
     make("head","weapon","arm");

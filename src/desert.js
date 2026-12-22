@@ -17,16 +17,16 @@ function amulet(f,x,y,z,r,gem=teal) {
 }
 
 function mantle(b,pal,owl) {
-  const wrap=owl?teal:rose;
+  const wrap=pal.base;
   for(const i of sides) {
     b.sweep([[0,.636,.352,.074,wrap],[i*.243,.684,.261,.115,wrap],
-      [i*.364,.724,.01,.133,owl?aqua:pink],[i*.365,.726,-.223,.108,wrap],
+      [i*.364,.724,.01,.133,pal.light],[i*.365,.726,-.223,.108,wrap],
       [i*.291,.749,-.327,.06,lapis]],[0,1,0],.834,.018,0,5);
     frond(b,[i*.243,.692,-.126],[i*.452,.554,-.251],[i*.491,.427,-.425],
       .129,pal.base,cream,[i,.5,0]);
   }
-  if(!owl) b.sweep([[-.107,.674,-.241,.101,rose],[-.287,.744,-.416,.156,hot],
-    [-.366,.655,-.683,.126,rose],[-.456,.743,-.91,.1,pink],[-.49,.721,-1.019,.062,brass]],
+  if(!owl) b.sweep([[-.107,.674,-.241,.101,pal.shade],[-.287,.744,-.416,.156,wrap],
+    [-.366,.655,-.683,.126,wrap],[-.456,.743,-.91,.1,pal.light],[-.49,.721,-1.019,.062,brass]],
     [1,0,0],.498,.016,0,4);
   amulet(b,0,.658,.406,.113);
 }
@@ -116,8 +116,8 @@ function nomad(h,pal) {
     [0,.592,-.715,.137,hot],[0,.488,-.839,.081,rose],[0,.395,-.852,.022,hot]],
     [1,0,0],1.09,.024);
   h.group(0,.099,-.019,0,-.055,-.166,()=>{
-    cap(h,[[0,-.071,0,.127,rose],[0,-.023,0,.47,rose],[0,.053,0,.535,pink],
-      [0,.157,0,.523,hot],[0,.188,0,.483,rose],[0,.225,0,.516,rose],
+    cap(h,[[0,-.071,0,.127,pal.enamel],[0,-.023,0,.47,pal.shade],[0,.053,0,.535,pal.base],
+      [0,.157,0,.523,pal.base],[0,.188,0,.483,pal.shade],[0,.225,0,.516,rose],
       [0,.315,0,.469,hot],[0,.387,0,.396,pink],[0,.416,0,.289,sand],
       [0,.451,0,.006,cream]],.943,.02);
     h.sweep([[-.368,.116,.14,.087,cream],[0,.189,.381,.086,sand],
@@ -127,14 +127,14 @@ function nomad(h,pal) {
   for(const i of sides) {
     h.round(light,.146*i,-.007,.489,.063,.114,.053,.065,.12*i,-.071*i);
     h.ball(pearl,.146*i,.044,.536,.021);
-    h.sweep([[.018*i,-.231,.366,.124,hot],[.261*i,-.177,.292,.156,rose],
-      [.433*i,-.116,.069,.158,pink],[.466*i,.118,-.127,.134,hot],
-      [.383*i,.329,-.218,.089,rose]],[0,0,1],.867,.017);
+    h.sweep([[.018*i,-.231,.366,.124,pal.base],[.261*i,-.177,.292,.156,pal.shade],
+      [.433*i,-.116,.069,.158,pal.light],[.466*i,.118,-.127,.134,pal.base],
+      [.383*i,.329,-.218,.089,pal.shade]],[0,0,1],.867,.017);
     h.ball(brass,.361*i,-.189,.23,.066,.07,.047);
     h.jewel(pal.base,.385*i,-.279,.224,.046,.09,.041,0,0,0,.01);
   }
-  h.sweep([[-.389,-.181,.186,.061,rose],[-.203,-.264,.353,.132,hot],[.019,-.244,.414,.131,pink],
-    [.289,-.157,.327,.124,hot],[.435,-.05,.162,.054,rose]],[0,0,1],.651,.022);
+  h.sweep([[-.389,-.181,.186,.061,pal.shade],[-.203,-.264,.353,.132,pal.base],[.019,-.244,.414,.131,pal.light],
+    [.289,-.157,.327,.124,pal.base],[.435,-.05,.162,.054,pal.shade]],[0,0,1],.651,.022);
 }
 
 function owl({head:h,body:b}) {
@@ -232,7 +232,7 @@ function glyph(f,x,y,z,r,dir,hue,tier=0) {
 }
 
 export function smith({body:b,head:h,leg,weapon:s},pal) {
-  // Broad stepped pauldrons supporting a pectoral of polished turquoise.
+  // Broad stepped sandstone pauldrons with bands of glazed tile.
   block(b,0,.864,-.089,.624,.538,.486,ochre);
   block(b,0,.534,.039,.596,.196,.49,stone);
   block(b,0,.748,.142,.614,.093,.432,teal,0,0,.012);
@@ -240,7 +240,7 @@ export function smith({body:b,head:h,leg,weapon:s},pal) {
   block(b,0,1.227,-.088,.644,.164,.438,stone);
   b.jewel(brass,0,.983,.592,.464,.388,.131,0,0,0,.024);
   b.jewel(blue,0,.974,.689,.287,.281,.093);
-  b.jewel(aqua,0,.991,.736,.236,.245,.093);
+  b.jewel(pal.base,0,.991,.736,.236,.245,.093);
   b.jewel(pearl,-.051,1.053,.812,.066,.102,.034);
   block(b,0,.974,-.544,.446,.418,.131,limestone);
   for(const i of sides) {
@@ -249,14 +249,14 @@ export function smith({body:b,head:h,leg,weapon:s},pal) {
     b.jewel(pal.base,.462*i,.786,.61,.114,.239,.073,0,0,-.257*i,.011);
     block(b,.769*i,.821,-.054,.329,.443,.396,ochre,-i*.196);
     block(b,.827*i,.668,.257,.353,.255,.293,limestone,-i*.281);
-    block(b,.832*i,1.09,.007,.42,.271,.458,stone,-i*.186);
+    block(b,.832*i,1.09,.007,.42,.271,.458,pal.base,-i*.186);
     block(b,.794*i,1.306,-.064,.358,.147,.409,limestone,-i*.18);
-    glyph(b,.856*i,1.073,.476,.218,i,umber);
-    b.group(1.221*i,1.038,0,i*PI*.5,0,0,()=>glyph(b,0,0,0,.222,i,teal));
+    glyph(b,.856*i,1.073,.476,.218,i,pal.enamel);
+    b.group(1.221*i,1.038,0,i*PI*.5,0,0,()=>glyph(b,0,0,0,.222,i,pal.enamel));
     b.jewel(teal,1.146*i,.829,.174,.105,.136,.101,0,0,0,.015);
     // Enamel bands, then carved winged shoulder arches at full armor.
     block(b,.846*i,1.207,.002,.431,.122,.517,pal.enamel,-i*.203,A1);
-    block(b,.824*i,1.349,-.094,.387,.143,.435,pal.steel,-i*.176,A1);
+    block(b,.824*i,1.349,-.094,.387,.143,.435,pal.base,-i*.176,A1);
     b.jewel(pal.base,.87*i,1.249,.493,.204,.16,.085,0,0,0,.019,A1);
     for(let k=0;k<2;k++) {
       const x=(.879+.167*k)*i,y=1.498-.184*k;
@@ -293,7 +293,7 @@ export function smith({body:b,head:h,leg,weapon:s},pal) {
   for(let k=-1;k<=1;k++) block(h,.286*k,-.296,.602,.143,.166,.142,
     k===0?limestone:sand,-.107*k,0,.011);
   h.jewel(cream,0,.445,.507,.331,.391,.209,0,0,0,.016);
-  amulet(h,0,.469,.718,.212,teal);
+  amulet(h,0,.469,.718,.212,pal.base);
   largeHelm(h,pal,.632,.001,.718);
 
   s.line(ochre,[0,.017,-.58],[0,0,0],.228,.212,.028);
@@ -308,14 +308,14 @@ export function smith({body:b,head:h,leg,weapon:s},pal) {
     s.group(0,y+.341*r,0,PI*.5,-PI*.5,0,()=>{
       for(const d of sides) glyph(s,d*.307*r,0,0,.138*r,d,tier===W0?ochre:lapis,tier);
       s.jewel(blue,0,0,.014,.172*r,.24*r,.069,0,0,0,.009,tier);
-      s.jewel(tier===W0?aqua:pal.glow,0,0,.043,.123*r,.187*r,.056,0,0,0,0,tier);
+      s.jewel(pal.glow,0,0,.043,.123*r,.187*r,.056,0,0,0,0,tier);
     });
     for(const i of sides) {
       block(s,0,y,.545*i*r,.343*r,.36*r,.097*r,tier===W0?stone:gold,0,tier);
       s.group(i*.325*r,y,0,i*PI*.5,0,0,()=>{
         for(const d of sides) glyph(s,d*.297*r,0,0,.14*r,d,tier===W0?ochre:lapis,tier);
         s.jewel(blue,0,0,.01,.172*r,.261*r,.082,0,0,0,.012,tier);
-        s.jewel(tier===W0?aqua:pal.glow,0,0,.049,.137*r,.212*r,.077,0,0,0,0,tier);
+        s.jewel(pal.glow,0,0,.049,.137*r,.212*r,.077,0,0,0,0,tier);
       });
     }
   }
@@ -349,11 +349,11 @@ export function phoenix({body:b,head:h,wingL,wingR,tail},pal) {
         [(x+.24*u)*i,y-.094,z-.255,.103,lapis],[(x+.316*u)*i,y-.112,z-.383,.015,indigo]],
         [0,1,0],.533,.021,0,4);
       frond(wing,[root*i,.329,front],[(x*.681+.036)*i,y+.229,z*.323+.203],
-        [(x*.847+.024)*i,y+.129,z*.698],.304,j%2?teal:blue,j%2?aqua:teal,[0,1,0],.019);
+        [(x*.847+.024)*i,y+.129,z*.698],.304,pal.base,j%2?pal.light:pal.base,[0,1,0],.019);
       if(j<6) {
         const a=.173+j*.316;
         frond(wing,[a*i,.396,front],[(a+.218)*i,.633,front-.094],
-          [(a+.39)*i,.568,front-.574],.197,aqua,j%2?teal:cream,[0,1,0],.012);
+          [(a+.39)*i,.568,front-.574],.197,pal.silk,j%2?pal.base:cream,[0,1,0],.012);
       }
     }
     wing.sweep([[.023*i,.183,.037,.154,brass],[.463*i,.44,.303,.209,cream],

@@ -3,7 +3,7 @@ import {routes} from "./trails.js";
 import {REALMS,rosterFor,DUNE_FURY} from "./battle.js";
 import {unitName,stageName} from "./terms.js";
 import {t} from "./i18n.js";
-import {SEAT_COLORS} from "./team-colors.js";
+import {SEAT_COLORS,teamColors} from "./team-colors.js";
 import {icon} from "./icons.js";
 import {HERO_TYPES} from "./heroes.js";
 
@@ -68,11 +68,12 @@ function thumbnail(m) {
     add("M"+x+" "+(z-2)+"l1.6 2 -1.6 2 -1.6 -2z","#ffed65","#321541",.55);
   }
   m.starts.forEach((p,i)=>{
+    const tint="var(--start-"+i+",#deccff)";
     svg+='<g transform="translate('+p.x/scale+' '+p.z/scale+')">';
     if(m.players>2) {
-      add("M-4 4v-8h2v1.6H-1v-2.2h2v2.2h1V-4h2v8z",SEAT_COLORS[i],"#24123b",.85);
+      add("M-4 4v-8h2v1.6H-1v-2.2h2v2.2h1V-4h2v8z",tint,"#24123b",.85);
       svg+='<text x="0" y="3" font-size="5.8" font-weight="700" fill="#211037" text-anchor="middle">'+(i+1)+'</text>';
-    } else add("M-3 3v-6h1.7v2h.65v-3h1.4v3h.65v-2H3v6z",SEAT_COLORS[i],"#24123b",.85);
+    } else add("M-3 3v-6h1.7v2h.65v-3h1.4v3h.65v-2H3v6z",tint,"#24123b",.85);
     svg+='</g>';
   });
   return svg+"</g></svg>";
@@ -84,7 +85,8 @@ const players=n=>n+t(" players"," giocatori");
 export const friends=map=>mapFor(map).players>2?t("Invite friends","Sfida gli amici"):t("Play a friend","Sfida un amico");
 export const startName=({x,z},i)=>(i+1)+" · "+(z<0?"N":"S")+(x===0?"":x>0?"E":t("W","O"));
 export function playerCards(factions,local,status) {
-  return factions.map((id,i)=>`<li style="--seat:${SEAT_COLORS[i]}" ${i===local?'aria-current="true"':""}>
+  const team=teamColors({factions});
+  return factions.map((id,i)=>`<li style="--seat:${id===null?"#deccff":team[i]}" ${i===local?'aria-current="true"':""}>
     <div class="seatCrest">${id===null?"":'<i class="'+crestClass(id)+'"></i>'}<b>${i+1}</b></div>
     <strong>${id===null?t("Open","Libero"):factionName(id)}</strong>
     <small>${status(i)}</small>
@@ -108,7 +110,7 @@ export function choicePanel({faction=0,map=0,onFaction,onMap}) {
   const panel=document.createElement("div");
   panel.className="choicePanel";
   panel.innerHTML='<h3>'+t("Your faction","La tua fazione")+'</h3><div class="choices" id="realms">'+REALMS.map((name,id)=>
-    '<button type="button" data-faction="'+id+'"><span><i class="'+crestClass(id)+'"></i></span><strong>'+name+'</strong></button>').join("")+
+    '<button type="button" data-faction="'+id+'" style="--faction:'+SEAT_COLORS[id]+'"><span><i class="'+crestClass(id)+'"></i></span><strong>'+name+'</strong></button>').join("")+
     '</div><div id="stageInfo" aria-live="polite"></div>'+
     mapMarkup(map,onMap);
   function wire(selector,initial,render,callback) {

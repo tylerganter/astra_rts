@@ -4,7 +4,7 @@ import {openLobby} from "./lobby.js";
 import {getLanguage,setLanguage,t} from "./i18n.js";
 import {choicePanel,crestClass,mapName,startName,friends,playerCards} from "./picker.js";
 import {drawLayout,mapFor} from "./maps.js";
-import {SEAT_COLORS} from "./team-colors.js";
+import {teamColors} from "./team-colors.js";
 import {guideBody} from "./guide.js";
 import {fullscreenButton} from "./fullscreen.js";
 import {Tutorial} from "./tutorial.js";
@@ -43,12 +43,14 @@ export function nextLayout(map,b) {
   return b.started ? drawLayout(map,b.layout) : b.layout;
 }
 function startSeat(draft,map) {
-  return map.players===2?draft.faction%2:draft.side<map.players?draft.side:0;
+  // First seat keeps the faction's default color in a mirror duel.
+  if(map.players===2) return draft.faction===draft.opponent?0:draft.faction%2;
+  return draft.side<map.players?draft.side:0;
 }
 
 export function sides(draft,map=draft.map) {
   const {faction,opponent}=draft,m=mapFor(map);
-  if(m.players===2) return faction%2?[opponent,faction]:[faction,opponent];
+  if(m.players===2) return startSeat(draft,m)?[opponent,faction]:[faction,opponent];
   const opponents=(draft.order??[...REALMS.keys()]).filter(id=>id!==faction);
   opponents.splice(startSeat(draft,m),0,faction);
   return opponents.slice(0,m.players);
@@ -93,6 +95,14 @@ export function battleSetup(game) {
   }
   const rival=$("rival");
   const preview=()=>{
+    const map=mapFor(draft.map),player=startSeat(draft,map);
+    const colors=teamColors({factions:sides(draft)});
+    $("soloSetup").style.setProperty("--accent",colors[player]);
+    rival.style.color=colors[map.players>2?player:1-player];
+    for(const button of $("setupChoices").querySelectorAll("[data-map]")) {
+      const factions=sides(draft,+button.dataset.map);
+      teamColors({factions}).forEach((color,i)=>button.style.setProperty("--start-"+i,color));
+    }
     if(opening && !game.w.portrait) game.draw(0);
   };
   function selectMap(id) {
@@ -111,14 +121,13 @@ export function battleSetup(game) {
     const options=ffa?m.starts.map(startName):REALMS;
     rival.replaceChildren(...options.map((label,i)=>new Option(label,i)));
     rival.value=ffa?draft.side:draft.opponent;
-    rival.style.color=ffa?SEAT_COLORS[draft.side]:"";
+    preview();
     if($("setupFriend")) $("setupFriend").innerHTML=icon("qr")+friends(id);
     describe();
   }
   rival.onchange=()=>{
     if(mapFor(draft.map).players>2) {
       draft.side=+rival.value;
-      rival.style.color=SEAT_COLORS[draft.side];
     } else draft.opponent=+rival.value;
     preview();
   };

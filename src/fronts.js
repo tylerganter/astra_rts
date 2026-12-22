@@ -1,6 +1,6 @@
 import {REALMS} from "./battle.js";
 import {t,getLanguage} from "./i18n.js";
-import {SEAT_COLORS} from "./team-colors.js";
+import {teamColors} from "./team-colors.js";
 import {crestClass,startName} from "./picker.js";
 import {icon} from "./icons.js";
 
@@ -8,7 +8,7 @@ const $=id=>document.getElementById(id);
 
 // Seat and crest disambiguate mirror matches. All starts are public
 // objectives. The buttons do not advertise health or unseen upgrades.
-const choice=(b,i)=>`<button class="frontChoice" data-front="${i}" style="--seat:${SEAT_COLORS[i]}">
+const choice=(b,i)=>`<button class="frontChoice" data-front="${i}" style="--seat:${teamColors(b)[i]}">
   <span class="round"><i class="${crestClass(b.factions[i])}"></i></span>
   <strong>${REALMS[b.factions[i]]}</strong><b>${startName(b.map.starts[i],i)}</b></button>`;
 
@@ -27,7 +27,7 @@ export class Fronts {
     this.spectator.hidden=true;
     this.stamp=null;
     document.body.classList.remove("spectating");
-    document.body.style.setProperty("--accent",b.multi?SEAT_COLORS[b.player]:"");
+    document.body.style.setProperty("--accent",teamColors(b)[b.player]);
   }
   choose() {
     const {menu,b}=this.game;

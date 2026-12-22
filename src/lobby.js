@@ -1,7 +1,7 @@
 import {icon} from "./icons.js";
 import {choicePanel,crestClass,mapName,factionName,friends,startName,playerCards} from "./picker.js";
 import {mapFor} from "./maps.js";
-import {SEAT_COLORS} from "./team-colors.js";
+import {SEAT_COLORS,teamColors} from "./team-colors.js";
 import {connectMatch, DUEL_VERSION, isServer, joinCode, probeServer, validMap, versionMessage} from "./network.js";
 import {t} from "./i18n.js";
 
@@ -126,6 +126,7 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
     const list=find("#roster"),button=find("#startBots");
     if(!list) return; // A host may get the roster before the QR code.
     const {factions,connected,side,host}=next;
+    find("#lobby").style.setProperty("--accent",teamColors(next)[side]);
     const total=factions.length,joined=connected.filter(Boolean).length,open=factions.filter(f=>f===null).length;
     list.innerHTML=playerCards(factions,side,i=>factions[i]===null?""
       :!connected[i]?t("Offline","Assente")
@@ -314,26 +315,40 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
       `<div id="lobbySetup"></div>${seatChoice}${notice}`,invite?playSolo():back(),
       icon("sword")+" "+(invite?joinBattle():t("Create room","Crea stanza")),connect);
     find("#lobbySetup").append(choicePanel({
-      faction,map,onFaction:id=>{faction=id;},onMap:invite?undefined:selectMap
+      faction,map,onFaction:id=>{faction=id;preview()},onMap:invite?undefined:selectMap
     }));
+    function preview() {
+      find("#lobby").style.setProperty("--accent",SEAT_COLORS[faction]);
+      if(invite) return;
+      for(const button of menu.querySelectorAll("[data-seat]")) {
+        const active=+button.dataset.seat===side;
+        button.setAttribute("aria-pressed",String(active));
+        button.style.setProperty("--seat",active?SEAT_COLORS[faction]:"#deccff");
+      }
+      for(const card of menu.querySelectorAll("#mapChoices [data-map]")) {
+        const players=mapFor(+card.dataset.map).players;
+        for(let i=0;i<players;i++) card.style.setProperty("--start-"+i,i===(side<players?side:0)?SEAT_COLORS[faction]:"#deccff");
+      }
+    }
     function selectMap(id) {
       map=id;
       const m=mapFor(map),group=find(".seatChoice");
       find("h2").textContent=friends(map);
       group.classList.toggle("ffa",m.players>2);
       group.innerHTML=`<span>${t("Start on","Partenza")}</span>`+(m.players>2?
-        m.starts.map((p,i)=>`<button type="button" data-seat="${i}" style="--seat:${SEAT_COLORS[i]}" aria-label="${startName(p,i)}">${i+1}</button>`).join(""):
+        m.starts.map((p,i)=>`<button type="button" data-seat="${i}" aria-label="${startName(p,i)}">${i+1}</button>`).join(""):
         `<button type="button" data-seat="0"><span>${t("Left","Sinistra")}</span><span>${t("Bottom","In basso")}</span></button>
         <button type="button" data-seat="1"><span>${t("Right","Destra")}</span><span>${t("Top","In alto")}</span></button>`);
       const seats=menu.querySelectorAll("[data-seat]");
       function selectSeat(id) {
         side=id;
-        for (const button of seats) button.setAttribute("aria-pressed",String(+button.dataset.seat===side));
+        preview();
       }
       for (const button of seats) button.onclick=()=>selectSeat(+button.dataset.seat);
       selectSeat(side<m.players?side:0);
     }
-    if(!invite) selectMap(map);
+    if(invite) preview();
+    else selectMap(map);
   }
   // A local index.html opened from disk has no LAN server. Explain how to
   // start one before asking for a map and faction it cannot host.
