@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V5.2.3 · A wider field guide
+
+The rollback points are game `86880b1e3f0f5310ac48b0043dd06df9f9e5f5e3` (v5.2.2) and blog `0993ad7e4d2283073df637924b63175f985e0e27`.
+
+The field guide expands up to 704 pixels on larger screens. The heading and close button stay in reach as you scroll. Other menus keep their original sizes.
+
 ## V5.2.2 · Fullscreen
 
 The rollback points are game `04b7e8fa5ea36229ae1ebefe1faedb8e69c2fd02` (v5.2.1) and blog `f1427923338746d42609a1e124a6b6abca6eaa11`.

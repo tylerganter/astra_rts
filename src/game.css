@@ -147,6 +147,32 @@ dialog .dismiss {position:absolute;top:8px;right:8px;border:none;background:#000
 dialog .row {display:flex;gap:12px;align-items:center;text-align:left;line-height:1.36;font-size:14px;color:#eee0f4;margin:10px 0}
 dialog .row strong {color:var(--gold);font-size:15px}
 dialog .row .portrait {width:52px;height:52px;flex:none;border-radius:14px;border:2px solid var(--ink)}
+/* Keep the title and close button within reach while reading a long guide. */
+#menu[open]:has(#fieldGuide) {
+  display:grid;grid-template-rows:minmax(0,1fr);width:min(704px,94vw);padding:0;overflow:hidden;
+}
+#menu:has(#fieldGuide) #back {z-index:2}
+#fieldGuide {
+  --gutter:clamp(14px,4vw,36px);overflow:auto;overscroll-behavior:contain;text-align:left;
+  padding:0 var(--gutter) 22px;scroll-padding-top:66px;scrollbar-color:#8856a6 transparent;
+}
+#fieldGuide:focus-visible {outline:2px solid var(--accent);outline-offset:-3px;border-radius:22px}
+#fieldGuide h2 {
+  position:sticky;top:0;z-index:1;margin:0 calc(-1 * var(--gutter)) 12px;padding:15px 46px;
+  text-align:center;background:linear-gradient(#502166,#34154e);border-bottom:1px solid #8b55a5;
+}
+#fieldGuide h2+.dim {text-align:center}
+#fieldGuide h3 {display:flex;align-items:center;gap:12px;margin-top:22px}
+#fieldGuide h3::after {content:"";flex:1;height:1px;background:linear-gradient(90deg,#8e59aa,transparent)}
+#fieldGuide p {line-height:1.5}
+@media(min-width:600px) {
+  #fieldGuide p,#fieldGuide .row strong {font-size:16px}
+  #fieldGuide .row {font-size:15px}
+}
+@media(max-height:450px) {
+  #fieldGuide h2 {padding-block:10px;font-size:20px}
+  #menu:has(#fieldGuide) #back {top:3px}
+}
 .choices {display:flex;gap:8px}
 .choices button {flex:1;background:#25123e;color:#f4dafa;border-radius:16px;min-height:42px;font-size:16px;font-weight:700}
 .choices button.chosen {color:var(--ivory);background:#603184;border-color:var(--gold)}

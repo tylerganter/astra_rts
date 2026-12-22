@@ -29,7 +29,9 @@ function show(game,markup,close,closeId="dismiss") {
 function guide(game) {
   const back=()=>paused(game);
   const current=game.opening?{b:soloBattle(game.opening,game.b)}:game;
-  show(game,guideBody(current)+standard("guideReturn",t("Back","Indietro"),true),back,"back");
+  show(game,`<article id="fieldGuide" tabindex="0">${guideBody(current)}
+    ${standard("guideReturn",t("Back","Indietro"),true)}</article>`,back,"back");
+  $("fieldGuide").focus({preventScroll:true});
   $("guideReturn").onclick=back;
 }
 

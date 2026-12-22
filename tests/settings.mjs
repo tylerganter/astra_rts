@@ -123,6 +123,19 @@ try {
   await tap('[data-lang="it"]');
   await tap("#help");
   await inspect(p,"guide-it");
+  const checkGuide=async(width,height)=>{
+    await p.setViewportSize({width,height});
+    const guide=await p.evaluate(()=>{
+      const dialog=document.querySelector("#menu"),article=document.querySelector("#fieldGuide");
+      article.scrollTop=article.scrollHeight;
+      const {top,bottom}=article.querySelector("h2").getBoundingClientRect();
+      const back=document.querySelector("#back"),r=back.getBoundingClientRect();
+      return [dialog.offsetWidth,article.scrollWidth<=article.clientWidth,article.scrollTop>0,
+        top>=0 && bottom<=innerHeight,back.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))];
+    });
+    assert.deepEqual(guide,[Math.round(Math.min(704,.94*width)),true,true,true,true]);
+  };
+  for(const size of [[320,568],[844,390],[1024,768],[1440,900],[390,844]]) await checkGuide(...size);
   await tap("#back");
   await tap("#new");
   assert.equal(await p.getAttribute('#soloSetup button[data-faction="0"]',"aria-pressed"),"true");
