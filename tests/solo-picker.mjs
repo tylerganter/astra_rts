@@ -41,7 +41,7 @@ try {
         await page.keyboard.press("Escape");
         await page.keyboard.press("z");
         assert.ok(await page.isVisible("#menu[open] #soloSetup"));
-        assert.deepEqual(await page.evaluate(()=>[game.b.started,game.b.time,game.b.gold[0],game.b.units.length]),[false,0,180,2]);
+        assert.deepEqual(await page.evaluate(()=>[game.b.started,game.b.time,game.b.gold[0],game.b.units.length]),[false,0,0,2]);
         assert.equal(await page.getAttribute('#realms [data-faction="0"]',"aria-pressed"),"true");
         assert.equal(await page.getAttribute('#mapChoices [data-map="0"]',"aria-pressed"),"true");
         const court=[3,2,1,0,2,3,0,1,3][i],map=[1,2,0][i%3];
@@ -95,6 +95,10 @@ try {
         }
         assert.deepEqual([spawn.map,spawn.difficulty,spawn.started],[map,2,false]);
         await shot("spawn");
+        await page.tap("#sword");
+        assert.match(await page.innerText("#toast.show"),lang==="it"?/70 monete.*Muovi la squadra per guadagnare oro/:/Need 70 more gold.*Move your squad to earn gold/);
+        assert.equal(await page.textContent("#reserved"),"");
+        assert.equal(await page.textContent("#goldCount"),"0");
         await page.touchscreen.tap(...spawn.badge);
         assert.deepEqual(await page.evaluate(()=>[game.selected.size,game.b.started]),[1,false],"first tap should select only");
         assert.ok(await page.isVisible("#powers"));
@@ -102,6 +106,7 @@ try {
         await shot("selected");
         await page.touchscreen.tap(...spawn.target);
         await page.waitForFunction(()=>game.b.started && game.b.army(game.b.player)[0].moving,null,{timeout:1800});
+        await page.waitForFunction(()=>Number(document.getElementById("goldCount").textContent)>0);
         await page.tap("#pause");
         const resume=await page.locator("#resume").evaluate(el=>getComputedStyle(el).backgroundColor);
         assert.equal(resume,"rgb(102, 255, 207)","Settings keep their mint accent for every army");
@@ -128,9 +133,10 @@ try {
           faction.click();
           for(const size of menu.querySelectorAll("#mapSizes button")) {
             size.click();
-            const buttons=menu.querySelectorAll("button,select");
             for(const map of menu.querySelectorAll("#mapChoices button")) {
               map.click();
+              // Echo Basin adds the team selector. Other maps remove it.
+              const buttons=menu.querySelectorAll("button,select");
               for(const level of menu.querySelectorAll("#level button")) {
                 level.click();
                 if(scroll.scrollHeight>scroll.clientHeight+1) clips.add("map "+map.dataset.map+" vertical overflow "+(scroll.scrollHeight-scroll.clientHeight));

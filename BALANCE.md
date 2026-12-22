@@ -1,5 +1,21 @@
 # Battle balance and controls
 
+## V5.11 · Opening tempo and 2v2
+
+Each commander gets a sword squad and zero gold. Castle income alone buys the next sword squad at 11.7 seconds and a second one at 23.3 seconds, before training time. Send the starter to a grove to accelerate that schedule. Team members have separate treasuries.
+
+We compared 0, 40, 70 and 180 starting gold over 432 simulated duels on Normal. For each budget we used the same six scripted openings on all six duel maps with three runs per combination. The median time to the bot’s first capture rose from 11 seconds at 180 gold to about 26 seconds at zero. That gives the starting squad a longer scouting window without reducing later income.
+
+Run `npm run balance:teams` for 384 bot matches at 30 Hz on Echo Basin. Each difficulty runs 64 lineups on both layouts, including 24 distinct assignments and 40 with duplicate factions. The full sample finished with 193 wins for the west bank and 191 for the east. The breakdown by difficulty shows more variation than that near-even total.
+
+| Difficulty | West wins | East wins | Median time to first fight | Median duration |
+| --- | ---: | ---: | ---: | ---: |
+| Easy | 55 | 73 | 43 s | 10m 17s |
+| Normal | 73 | 55 | 41 s | 8m 38s |
+| Hard | 65 | 63 | 37 s | 8m 08s |
+
+The table uses the runner’s upper middle value. Across all 384 games the two middle durations were 9m 00s and 9m 02s. Three games passed 20 minutes, all with duplicate factions. The longest took 51m 26s. All games finished within the one-hour simulation limit. Human co-op pacing still needs playtesting.
+
 ## V5.10 · Gold income
 
 A castle still earns 6 gold per second. Each uncontested site adds 1.5. Two sites now give 9 gold per second including the castle, and four give 12. A watchtower improves sight and defense at a bridge and earns the same income as its flag.

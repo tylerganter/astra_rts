@@ -91,7 +91,8 @@ test("training uses each side's own FIFO and only the front recruit counts down"
     assert.deepEqual(list.map(id=>ROSTER[id].build),[3,4,6,5,...signature]);
   }
   const sword=b.recruit(0,"sword"),horse=b.recruit(0,"horse");
-  b.recruit(1,"pike");
+  b.gold[1]=ROSTER.pike.cost;
+  assert.ok(b.recruit(1,"pike"));
   assert.ok(b.started);
   assert.deepEqual(b.recruited,[0,0]);
   assert.equal(b.events.length,0);
@@ -158,6 +159,7 @@ test("canceling a queued or partly trained squad refunds its full cost and prese
 
 test("training IDs are independent and neither canceled nor deployed IDs are reused",()=>{
   const b=field();
+  b.gold.fill(2*ROSTER.sword.cost);
   const first=b.recruit(0,"sword");
   assert.equal(first.id,1);
   assert.ok(b.cancelTraining(0,0,first.id));
@@ -255,7 +257,8 @@ test("rallying archers fire at threats on the way, resume marching and accept ma
     const point={x:-sign*6,z:0},foe=b.spawn(1-side,"sword",0,0);
     b.command([foe],null,null,true);
     b.setRally(side,point);
-    b.recruit(side,"bow");
+    b.gold[side]=ROSTER.bow.cost;
+    assert.ok(b.recruit(side,"bow"));
     advance(b,10);
     const squad=b.army(side)[0];
     assert.ok(foe.hp<foe.max && foe.hp>0);
@@ -592,6 +595,7 @@ test("a threatened site blocks construction, pauses a paid project and cancels i
     return foe;
   }
   const guard=contest();
+  b.gold[0]=TOWER.cost;
   assert.equal(b.buildTower(0,0),false);
   b.hurt(guard,guard.hp);
   b.step(dt);
@@ -643,6 +647,7 @@ test("each bridge can build independently while troops train and equipment upgra
 
 test("built towers strike nearby foes every 1.8s, including fliers, and never allies",()=>{
   const b=field(),s=b.towers[1],ally=b.spawn(0,"pike",0,s.z);
+  b.gold[0]=TOWER.cost;
   b.command([ally],null,null,true);
   advance(b,3);
   assert.ok(b.buildTower(0,1));
@@ -725,6 +730,7 @@ test("the bot counters visible cavalry but cannot see horses hidden in fog",()=>
   for (const visible of [true,false]) {
     const b=new Battle(1,2);
     const horses=[-3,0,3].map(z=>b.spawn(1,"horse",visible?-5:16,z));
+    b.gold[0]=ROSTER.bow.cost;
     b.command(horses,null,null,true);
     b.step(dt);
     assert.equal(b.queues[0][0].type,visible?"pike":"bow");
@@ -737,38 +743,50 @@ test("the bot counters visible cavalry but cannot see horses hidden in fog",()=>
   }
 });
 
-test("the bot starts training immediately and can defend an opening attack before its first raid",()=>{
+test("bots fund their own defenders and repel an opening attack before their first raid",()=>{
   for (const level of [0,1,2]) {
     const b=new Battle(0,level), sword=b.army(0)[0];
     b.command([sword],null,b.keeps[1]);
-    b.step(dt);
+    advance(b,10);
+    assert.deepEqual(b.queues[1],[]);
+    assert.deepEqual(b.army(1).map(u=>u.type),["sword"]);
     const defender=level===2?"bow":"pike";
+    while(!b.queues[1].length && b.time<18) b.step(dt);
     assert.equal(b.queues[1][0].type,defender);
     assert.equal(b.army(1).length,1);
+    assert.ok(b.gold[1]>=0 && b.gold[1]<b.income(1),"bot pays for its first recruit as soon as it can");
     advance(b,ROSTER[defender].build-dt);
     assert.deepEqual(b.army(1).map(u=>u.type),["sword",defender]);
     advance(b,7);
     assert.equal(b.wave,0);
-    assert.ok(sword.hp<sword.max);
+    assert.equal(sword.hp,0);
+    assert.ok(b.keeps[1].hp>KEEP_HP*.9);
   }
 });
 
-test("unopposed bot pressure arrives earlier at each difficulty and defeats a passive keep",()=>{
+test("unopposed bot pressure increases with difficulty and defeats a passive keep on both layouts",()=>{
   for (const side of [0,1]) {
-    const times=[0,1,2].map(level=>{
-      const b=new Battle(side,level);
-      b.started=true;
-      let firstHit;
-      advance(b,90,()=>{if(b.keeps[side].hp<KEEP_HP) firstHit??=b.time});
-      const half=b.keeps[side].hp;
-      advance(b,90);
-      assert.equal(b.winner,1-side);
-      assert.equal(b.keeps[side].hp,0);
-      assert.ok(b.events.some(e=>e.kind==="capture" && e.side===1-side));
-      return {firstHit,half};
-    });
-    // A long hero summon can change the order of the final blow.
-    for(const metric of ["firstHit","half"]) assert.ok(times[0][metric]>times[1][metric] && times[1][metric]>times[2][metric]);
+    const hits=[0,0,0];
+    for (const layout of [0,1]) {
+      const hp=[0,1,2].map(level=>{
+        const b=new Battle(side,level,false,{layout});
+        b.started=true;
+        let firstHit;
+        advance(b,90,()=>{if(b.keeps[side].hp<KEEP_HP) firstHit??=b.time});
+        assert.ok(firstHit<60);
+        hits[level]+=firstHit;
+        const remaining=b.keeps[side].hp;
+        advance(b,135);
+        assert.equal(b.winner,1-side);
+        assert.equal(b.keeps[side].hp,0);
+        assert.ok(b.events.some(e=>e.kind==="capture" && e.side===1-side));
+        return remaining;
+      });
+      assert.ok(hp[0]>hp[1] && hp[1]>hp[2]);
+    }
+    // Hard scouts the two hidden clearings in sequence. Compare first hits
+    // across both routes, and sustained damage separately on each layout.
+    assert.ok(hits[0]>hits[1] && hits[1]>hits[2]);
   }
 });
 
@@ -778,7 +796,7 @@ test("all factions can scout both layouts, win a supported assault on Normal and
     const b=new Battle(side,1,false,{layout,factions});
     const [river,woods]=clearings(b.map).filter((_,i)=>i%2===side);
     const signature=b.choices(side)[0][0];
-    let next=0, patrol;
+    let next=0, patrol,patrolAt;
     b.command(b.army(side),b.towers[2+side]);
     for (let sec=0; sec<360 && b.winner===null; sec++) {
       // Save for a weapon upgrade before sending a full wave. A lone scout
@@ -791,12 +809,13 @@ test("all factions can scout both layouts, win a supported assault on Normal and
       while ((opening.length<limit || b.research[side] || b.upgrades[side].weapon) && b.recruit(side,order[next%order.length])) next++;
       // Wait until the opening squads assemble, then send reinforcements.
       const army=b.army(side), enemies=b.army(1-side).filter(u=>b.visible(side,u));
-      if (sec===5) {
+      if (!patrol && army.length>=2) {
         patrol=army[1];
+        patrolAt=sec;
         b.command([patrol],river);
       }
       // Both amber rings are public. Check the second when the first was empty.
-      if (sec===12 && !b.towers.some(s=>s.hidden && b.knownSite(s,side))) {
+      if (patrol && sec===patrolAt+7 && !b.towers.some(s=>s.hidden && b.knownSite(s,side))) {
         b.command([patrol],woods);
       }
       if (sec===7) b.command([army[0]],b.towers[side]);
@@ -829,17 +848,34 @@ test("all factions can scout both layouts, win a supported assault on Normal and
   }
 });
 
-test("180 starting gold can fund a mixed opening or be saved for technology",()=>{
+test("an empty treasury blocks the old opening rush until the castle earns each recruit",()=>{
   const b=new Battle(0,1,true);
-  assert.deepEqual(b.gold,[180,180]);
+  assert.deepEqual(b.gold,[0,0]);
   assert.deepEqual(b.research,[null,null]);
   for(const kind of Object.keys(UPGRADES)) assert.equal(b.upgrade(0,kind),false);
+  for(const type of ["sword","sword","bow","pike","horse"]) assert.equal(b.recruit(0,type),null);
   assert.equal(b.started,false);
-  assert.ok(b.recruit(0,"bow"));
-  assert.ok(b.recruit(0,"sword"));
-  assert.equal(b.gold[0],10);
+  b.command(b.army(0),{x:-12,z:0});
+  advance(b,5);
+  assert.deepEqual(b.gold,[30,30]);
+  for(const side of b.seats) for(const type of TYPES) assert.equal(b.recruit(side,type),null);
+  assert.deepEqual(b.queues,[[],[]]);
+  advance(b,70/6-5-dt);
   assert.equal(b.recruit(0,"sword"),null);
-  advance(b,20);
+  b.step(dt);
+  assert.deepEqual(b.gold,[70,70]);
+  assert.ok(b.recruit(0,"sword"));
+  assert.equal(b.recruit(0,"sword"),null);
+  advance(b,ROSTER.sword.build-dt);
+  assert.equal(b.army(0).length,1);
+  b.step(dt);
+  assert.equal(b.army(0).length,2);
+  advance(b,100/6-ROSTER.sword.build-dt);
+  assert.equal(b.recruit(0,"bow"),null);
+  b.step(dt);
+  assert.ok(b.recruit(0,"bow"));
+  assert.deepEqual(b.gold,[0,170]);
+  advance(b,130/6);
   assert.deepEqual(b.gold,[130,300]);
   assert.equal(b.army(0).length,3);
   assert.equal(b.upgrade(1,"weapon"),false);
@@ -984,6 +1020,8 @@ test("opening choices delay the first upgrade, with no prerequisite beyond its p
     for(const opener of [[],["bow","sword"]]) {
       const b=new Battle(0,1,true);
       b.command(b.army(0),null,null,true);
+      const cost=opener.reduce((total,id)=>total+ROSTER[id].cost,0);
+      advance(b,cost/b.income(0));
       for(const recruit of opener) assert.ok(b.recruit(0,recruit));
       const needed=UPGRADES[type].costs[0]-b.gold[0];
       const seconds=needed/b.income(0);
@@ -994,7 +1032,7 @@ test("opening choices delay the first upgrade, with no prerequisite beyond its p
       assert.equal(b.upgrade(0,type),true);
       advance(b,UPGRADES[type].times[0]);
       assert.equal(b.upgrades[0][type],1);
-      assert.ok(Math.abs(b.time-(ticks*dt+UPGRADES[type].times[0]))<1e-6);
+      assert.ok(Math.abs(b.time-(cost/b.income(0)+ticks*dt+UPGRADES[type].times[0]))<1e-6);
     }
   }
 });
@@ -1105,6 +1143,7 @@ test("spark and acid arrows keep their appearance and damage from launch through
 
 test("a queued archer uses the latest arrows and a volley survives its shooter's death",()=>{
   const b=field();
+  b.gold[0]=ROSTER.bow.cost;
   assert.ok(b.recruit(0,"bow"));
   equip(b,0,"arrow");
   equip(b,0,"arrow");
@@ -1358,6 +1397,7 @@ test("an enemy leaving sight during movement is dropped before the next frame",(
 
 test("a built tower resists an unsupported rush and must fall before the claim timer starts",()=>{
   const b=field(),tower=b.towers[1],spot={x:12,z:tower.z};
+  b.gold[0]=TOWER.cost;
   assert.equal(b.visible(0,spot),false);
   const squad=b.spawn(0,"pike",0,tower.z);
   b.command([squad],null,null,true);

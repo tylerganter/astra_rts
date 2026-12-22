@@ -10,7 +10,7 @@ test("every battlefield keeps both sides even until the first order",()=>{
       const b=new Battle(0,2,false,{map,layout,factions:[f,g]});
       for(let i=0;i<90;i++) b.step(dt);
       assert.equal(b.time,0);
-      assert.deepEqual(b.gold,b.seats.map(()=>180));
+      assert.deepEqual(b.gold,b.seats.map(()=>0));
       assert.equal(b.layout,layout);
       assert.deepEqual(b.units.map(u=>u.type),b.seats.map(()=>"sword"));
       assert.equal(b.units[0].x,-b.units[1].x);

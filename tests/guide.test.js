@@ -76,6 +76,8 @@ function checkGuide(b,player,enemy,map,touch,it) {
   assert.ok(html.includes(magicName(player===2?"watch":"scout")));
   assert.ok(html.includes(it?(touch?"Tocca il totale":"Fai clic sul totale"):(touch?"Tap your gold":"Click your gold")));
   assert.match(html,it?/primo ordine/:/first order/);
+  assert.match(html,it?/spadaccini e senza oro/:/swordsmen and no gold/);
+  assert.doesNotMatch(html,/order or recruit|ordine o reclutamento/);
   assert.match(html,it?/nebbia.*castello.*nascosto/:/castle.*fog.*hidden/);
   assert.match(html,it?/ingranaggio/:/gear/);
   assert.match(html,it?/Sfida un amico.*Crea stanza.*codice QR.*Entra in battaglia/:/Play a friend.*Create room.*QR code.*Join battle/);

@@ -13,7 +13,7 @@
     "playwright-core": "^1.56.1"
   },
   "name": "wildwave-rts",
-  "version": "5.10.1",
+  "version": "5.11.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
@@ -42,8 +42,10 @@
     "test:density": "node tests/density.mjs",
     "test:gates": "node tests/ffa-gates.mjs",
     "test:ffa": "node tests/ffa-play.mjs",
+    "test:teams": "node tests/team-play.mjs",
     "balance:bots": "node tests/balance-bots.mjs",
     "balance:ffa": "node tests/balance-ffa.mjs",
+    "balance:teams": "node tests/balance-ffa.mjs --teams",
     "test:rooms": "node tests/rooms.mjs",
     "test:colors": "node tests/ffa-colors.mjs",
     "test:camp": "node tests/field-camp.mjs",

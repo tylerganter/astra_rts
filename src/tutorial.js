@@ -15,6 +15,8 @@ class PracticeBattle extends Battle {
   constructor() {
     super(0,0,false,{map:0,layout:0,factions:[0,1]});
     this.bots=[];
+    // Fund the scripted archer and tower prompts even on a fast playthrough.
+    this.gold[0]=180;
     this.units=this.army(0);
     this.grove=this.towers.find(s=>s.grove && !s.hidden && s.x<0);
     this.flag=this.towers.find(s=>!s.grove && s.z<0);

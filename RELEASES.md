@@ -1,5 +1,14 @@
 # Bloom vs Gloam releases
 
+## V5.11.0 · Echo Basin teams and a slower opening
+
+The rollback points are game `8d8b2e20c68d147bcccedeff59397778ee003c7a` and blog `c3c6422255c69e069266a3f83033b87ea414aaab`.
+
+- Pick **2v2** on Echo Basin for solo or multiplayer. Guests can join either team. The host can fill open seats with bots. Free-for-all remains available.
+- Teammates share scouting, support effects and victory. Each commander has a separate army and economy. Tap the ally crest to check their castle, and look for the white diamond over allied squads. A fallen commander follows their teammate until the match ends.
+- Normal matches start with one sword squad and zero gold. Send your swords to claim a grove while the castle earns its first 70 gold. The tutorial keeps its scripted budget.
+- Room protocol 21 carries team assignments and shared sight. Reload the game and create a fresh invite when playing with someone on an older version.
+
 ## V5.10.1 · Deselect in fullscreen
 
 The rollback points are game `0ca100c48e96bd6a3531f7d86143ca9165fc5418` and blog `b92f61ba55c71eef18b77fd71c964b64205e6536`.

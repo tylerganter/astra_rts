@@ -31,10 +31,15 @@ function introduction({b,session}) {
     session && b.multi?t("The battle continues while you read.","La partita continua mentre leggi."):
     session?t("Your duel continues while you read.","Il duello continua mentre leggi."):
     started?t("Your solo battle is paused.","La partita in solitaria è in pausa."):
-    t("Your first order or recruit starts the battle.","La battaglia inizia al primo ordine o reclutamento.");
+    t("Select your swordsmen and send them to a grove. Your first order starts the battle and your castle begins earning gold.",
+      "Seleziona gli spadaccini e mandali in un bosco. Al primo ordine inizia la battaglia e il castello comincia a produrre oro.");
   return `<h2>${t("Field guide","Guida")}</h2>
     <p class="dim">${status}</p>`+
-    (b.multi?paragraph(`You command ${realm} in ${yours}. Protect ${castle(player)}. The last castle standing wins.`,
+    (b.teams?paragraph(`You command ${realm} in ${yours}. Your ally, ${strong(REALMS[b.factions[b.partner]])} in ${color(b.partner)}, has a white diamond. Tap the ally crest to visit their castle.`,
+      `Comandi ${realm} in ${yours}. Un rombo bianco indica il tuo alleato, ${strong(REALMS[b.factions[b.partner]])} in ${color(b.partner)}. Tocca il suo stemma per vedere il suo castello.`)+
+    paragraph("You share vision and victory. Each player controls their own squads, gold and upgrades. A captured site pays its owner. Destroy both enemy castles to win, even if one of yours has fallen.",
+      "Condividete visuale e vittoria. Ogni giocatore gestisce le proprie squadre, l’oro e i potenziamenti. Un sito paga chi lo conquista. Distruggete entrambi i castelli nemici per vincere, anche se uno dei vostri è caduto."):
+    b.multi?paragraph(`You command ${realm} in ${yours}. Protect ${castle(player)}. The last castle standing wins.`,
       `Comandi la fazione ${realm}, in ${yours}. Proteggi ${castle(player)}. Vince l’ultimo castello rimasto in piedi.`)+
     paragraph("Select squads and use <strong>Attack keep</strong> to choose a rival by crest, color and starting position. If your keep falls, tap a surviving crest to watch the rest of the battle.",
       "Seleziona le squadre e usa <strong>Attacca il castello</strong> per scegliere un rivale in base allo stemma, al colore e alla posizione iniziale. Se il tuo castello cade, tocca uno stemma rimasto per seguire la partita."):
@@ -89,8 +94,8 @@ function groups(touch) {
 
 function training(touch) {
   return heading("Recruit troops","Recluta truppe")+
-    paragraph("You start with one squad of swordsmen. All four factions can train all four basic troop types.",
-      "Inizi con una squadra di spadaccini. Tutte e quattro le fazioni possono reclutare tutti e quattro i tipi di truppe di base.")+
+    paragraph("You start with one squad of swordsmen and no gold. All four factions can train all four basic troop types.",
+      "Inizi con una squadra di spadaccini e senza oro. Tutte e quattro le fazioni possono reclutare tutti e quattro i tipi di truppe di base.")+
     (touch?paragraph("Tap a portrait to recruit a squad. Press and hold a portrait to see its strengths and training time.",
       "Tocca un ritratto per reclutare una squadra. Tieni premuto per leggere i punti di forza e il tempo di addestramento."):
     paragraph("Click a portrait to recruit a squad. Hover over it to see its strengths and training time.",
@@ -184,7 +189,9 @@ function settings(session,multi) {
       "Per nascondere le schede e le barre del browser, attiva <strong>Schermo intero</strong> nelle impostazioni o usa il pulsante in alto a sinistra prima della partita. Disponibile nei browser compatibili.")+
     (invite && lan?paragraph("For a local duel, use the game server on the same Wi-Fi network.",
       "Per un duello in rete locale, usate il server di gioco sulla stessa rete Wi-Fi."):"")+
-    (invite && multi?paragraph(
+    (invite && multi?paragraph("For 2v2, pick Echo Basin and choose 2v2. Guests can join the host’s team or the opposing team. Auto tries the host’s team first.",
+      "Per giocare 2v2, scegli Conca dell’eco e poi 2v2. Gli ospiti possono giocare con l’host o contro di lui. Auto prova prima la squadra dell’host.")+
+    paragraph(
       "Choose <strong>Invite friends</strong> and <strong>Create room</strong>. Friends can scan the same QR code, pick a faction and choose <strong>Join battle</strong>. A full room starts automatically. The host can fill empty places with bots.",
       "Scegli <strong>Sfida gli amici</strong> e <strong>Crea stanza</strong>. Gli amici possono inquadrare lo stesso codice QR, scegliere la fazione e premere <strong>Entra in battaglia</strong>. Quando la stanza è piena si parte. Chi crea la stanza può riempire i posti liberi con i bot."):
     invite?paragraph(
@@ -215,7 +222,12 @@ export function guideBody(game) {
       "I tempi dipendono dal livello del tuo castello. Per le truppe bloccate e gli specialisti avversari vedi il tempo al momento dello sblocco.")+
     TYPES.map(type=>troopRow(type,player,castle)).join("")+
     heading(REALMS[player]+" · "+label)+specialists(player)+
-    opponents.map(id=>heading(REALMS[id]+t(" · Opponent"," · Avversario"))+paragraph(trait(id))+specialists(id)).join("");
+    opponents.map(id=>{
+      const ally=b.teams && id===b.factions[b.partner];
+      const rival=!ally || b.factions.some((f,i)=>f===id && !b.allied(i,b.player));
+      const role=ally?(rival?t("Ally and opponent","Alleato e avversario"):t("Ally","Alleato")):t("Opponent","Avversario");
+      return heading(REALMS[id]+" · "+role)+paragraph(trait(id))+specialists(id);
+    }).join("");
   return introduction(game)+orders(touch,b.map.scale>1)+groups(touch)+training(touch)+charge(touch)+heroes(player,opponents)+troops+upgrades(player)+towersAndSpells(touch,b.factions.includes(2))+
     settings(game.session,b.multi)+(touch?"":shortcuts());
 }

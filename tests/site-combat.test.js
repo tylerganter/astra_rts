@@ -24,6 +24,7 @@ function claim(b,s,side,built=false) {
   assert.equal(s.hp,TOWER.wardHP);
   assert.equal(s.max,TOWER.wardHP);
   if (built) {
+    b.gold[side]=TOWER.cost;
     assert.ok(b.buildTower(side,b.towers.indexOf(s)));
     b.capture(TOWER.build);
     assert.equal(s.built,true);
@@ -130,6 +131,7 @@ test("a passing company can withdraw without being redirected into a tower",()=>
 test("unfinished garrisons pause under fire, keep damage, then repair out of combat",()=>{
   const b=field(),s=b.towers[0];
   claim(b,s,1);
+  b.gold[1]=TOWER.cost;
   assert.ok(b.buildTower(1,0));
   advance(b,TOWER.build-1);
   b.hurt(s,42,true,false,0);

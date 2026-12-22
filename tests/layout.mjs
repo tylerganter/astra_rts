@@ -1,6 +1,7 @@
 // Check touch targets across phones, split-screen windows and desktop.
-import {startSolo} from "./start-solo.mjs";
-import {launchChrome} from "./peer-browser.mjs";
+import {startSolo,holdStarter} from "./start-solo.mjs";
+import {launchChrome,save} from "./peer-browser.mjs";
+import {ROSTER} from "../src/battle.js";
 import {mkdir} from "node:fs/promises";
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
@@ -82,9 +83,12 @@ try {
   await p.tap("#supply");
   await p.tap("#setRally");
   await p.touchscreen.tap(0.5*p.viewportSize().width,0.4*p.viewportSize().height);
+  await holdStarter(p,"tap");
+  await save(p,ROSTER.bow.cost+ROSTER.sword.cost);
   await p.tap("#bow");
   await p.tap("#sword");
   await p.tap("#supply");
+  assert.equal(await p.locator("#trainingList [data-id]").count(),2);
   await sizesFor("training-menu");
   await p.tap("#armyBack");
   await p.tap("#upgrades");

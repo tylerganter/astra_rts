@@ -26,7 +26,7 @@ try {
     await p.evaluate(()=>document.fonts.ready);
     const act=touch?"tap":"click";
     await p.locator("#treasure")[act]();
-    assert.match(await p.textContent("#toast"),lang==="it"?/recluta per iniziare.*6 oro.*1,5 oro/:/recruit to start.*6 gold.*1\.5 gold/);
+    assert.match(await p.textContent("#toast"),lang==="it"?/Muovi la squadra per guadagnare oro.*6 oro.*1,5 oro/:/Move your squad to earn gold.*6 gold.*1\.5 gold/);
     assert.equal(await p.evaluate(()=>game.b.started),false,"Reading gold should not start a match");
     assert.equal(await p.textContent("#income"),"+"+BASE_INCOME+"/s");
     const session=touch?await p.context().newCDPSession(p):null;

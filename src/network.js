@@ -1,29 +1,50 @@
 // Both browsers read the same authoritative simulation. A local
 // Battle is kept only as a render model, preserving squad identities for taps.
-import { Battle, DRAW, REALMS, ROSTER, rosterFor, MAX_SQUADS, KEEP_HP, TOWER, CAMP, KNOCKDOWN, UPGRADES, MAGIC, POWER_TIERS, powerChoices } from "./battle.js";
+import { Battle, DRAW, REALMS, ROSTER, rosterFor, MAX_SQUADS, KEEP_HP, BUFF, TOWER, CAMP, KNOCKDOWN, UPGRADES, MAGIC, POWER_TIERS, powerChoices } from "./battle.js";
 import {HERO_TYPES,HERO_XP,REVIVAL_TIME,heroLevel,heroHealth} from "./heroes.js";
-import {MAPS,mapFor,mapLayouts,drawLayout as nextLayout} from "./maps.js";
+import {MAPS,mapFor,mapLayouts,partnerSeat,supportsTeams,drawLayout as nextLayout} from "./maps.js";
 import {t} from "./i18n.js";
 import {showEvent, showShot, showZone} from "./visibility.js";
 
 // Increment when a snapshot or order becomes incompatible. Public peer IDs
 // and same-tab invite channels also carry this version before a seat is taken.
-export const DUEL_VERSION=20;
+export const DUEL_VERSION=21;
 export const versionError="These games use different versions. Refresh both games and create a new invite.";
 export const versionMessage=()=>t(versionError,"Le versioni del gioco sono diverse. Ricaricate entrambe le pagine e create un nuovo invito.");
 export const validMap=id=>Number.isInteger(id) && id>=0 && id<MAPS.length;
 export const validFaction=id=>Number.isInteger(id) && id>=0 && id<REALMS.length;
 export const validSeat=(id,map=0)=>validMap(map) && Number.isInteger(id) && id>=0 && id<MAPS[map].players;
+export const validTeams=(teams,map)=>typeof teams==="boolean" && (!teams || supportsTeams(MAPS[map]));
+export const validPreference=(preference,teams)=>preference==="any" || (teams===true && (preference==="ally" || preference==="rival"));
+export const fitsPreference=(side,host,preference)=>preference==="any" ||
+  (side===partnerSeat(host)?preference==="ally":preference==="rival");
+export const modeError="This invite doesn’t match the room’s game mode. Ask the host for a new invite.";
+export const seatError=preference=>preference==="ally" ?
+  "The host’s team is full. Try joining as a rival." : "The rival team is full. Try joining the host’s team.";
 export {nextLayout};
 // The host's faction stays private until both players commit. The map is
 // shown to the guest and checked against the actual room before admission.
-export const invitationParams=(code,map)=>new URLSearchParams({join:code,v:DUEL_VERSION,map}).toString();
+export const invitationParams=(code,map,teams=false)=>new URLSearchParams({
+  join:code,v:DUEL_VERSION,map,...(teams?{teams:1}:{})
+}).toString();
+
+export function validRoster(msg,map,teams,faction,side,host) {
+  const n=MAPS[map].players;
+  return n>2 && msg.teams===teams && msg.side===side && msg.host===host &&
+    Array.isArray(msg.factions) && msg.factions.length===n && msg.factions[side]===faction &&
+    validFaction(msg.factions[host]) && msg.factions.every(f=>f===null || validFaction(f)) &&
+    Array.isArray(msg.connected) && msg.connected.length===n && msg.connected[side] &&
+    msg.connected.every((v,i)=>typeof v==="boolean" && (!v || msg.factions[i]!==null));
+}
 
 // LAN servers speak the same protocol to both players. Translate the existing
 // server messages on receipt so each player gets their own language.
-function serverMessage(message) {
+export function serverMessage(message) {
   if (message===versionError) return versionMessage();
   const italian={
+    [modeError]:"La modalità dell’invito non corrisponde a quella della stanza. Chiedi un nuovo invito a chi l’ha creata.",
+    [seatError("ally")]:"La squadra di chi ha creato la stanza è al completo. Prova a entrare come avversario.",
+    [seatError("rival")]:"La squadra avversaria è al completo. Prova a entrare come alleato.",
     "This server is full. Please try again later.":"Il server è pieno. Riprova più tardi.",
     "The invitation could not be generated.":"Impossibile creare l’invito.",
     "This invite has expired. Ask your friend for a new code.":"L’invito è scaduto. Chiedi un nuovo codice al tuo amico.",
@@ -70,6 +91,7 @@ const shotKinds=REALMS.map((_,faction)=>{
   return new Set(["tower","bolt","stone","meteor",...units.map(type=>ROSTER[type].shot).filter(Boolean)]);
 });
 const validSource=(f,side,kind)=>validSeat(side,f.map) && shotKinds[f.factions[side]].has(kind);
+const teammate=(f,side,other)=>f.teams && side!==undefined && partnerSeat(side)===other;
 
 const rank=n=>Number.isInteger(n) && n>=0 && n<=2;
 const timer=n=>Number.isFinite(n) && n>=0;
@@ -105,7 +127,7 @@ function validCamps(f,sites,side) {
 // arbitrary object keys supplied by the remote player.
 function validZone(name,caster,side,f) {
   if (name==="meteor" || name==="watch" || !validSeat(caster,f.map) || !spellSchools[f.factions[caster]].includes(name)) return false;
-  return side===undefined || (caster===side ? f.powers.includes(name) : name!=="scout");
+  return side===undefined || (caster===side ? f.powers.includes(name) : name!=="scout" || teammate(f,side,caster));
 }
 function validPowers(f,side) {
   if (!Number.isSafeInteger(f.points) || f.points<0 ||
@@ -143,8 +165,8 @@ function validEvent(e,side,f) {
     return validSeat(e.side,f.map) && (e.kind!=="lost" || typeof e.built==="boolean")
       && (e.kind!=="discover" || side===undefined || side===e.side)
       && mapFor(f.map,f.layout).sites.some(s=>s.x===e.x && s.z===e.z);
-  if (e.kind==="power" && e.name==="watch") return validSeat(e.side,f.map) && (side===undefined || e.side===side)
-    && f.factions[e.side]===2 && f.powers.includes("watch") && validRally(e.x,e.z,f.map);
+  if (e.kind==="power" && e.name==="watch") return validSeat(e.side,f.map) && f.factions[e.side]===2
+    && (side===undefined || teammate(f,side,e.side) || (e.side===side && f.powers.includes("watch"))) && validRally(e.x,e.z,f.map);
   if (e.kind==="power") return validZone(e.name,e.side,side,f) && validRally(e.x,e.z,f.map);
   if (e.kind!=="unlock" && e.kind!=="learn") return true;
   return (side===undefined || e.side===side) && Number.isInteger(e.tier) && e.tier>=1 &&
@@ -218,6 +240,25 @@ function validJellies(f,side) {
   }
   return true;
 }
+// A packet can reference visible units, keeps and known sites. Never accept
+// another commander's private order, or a target on the issuing unit's team.
+function validOrders(f,side) {
+  const owners=new Map();
+  f.keeps.forEach((_,i)=>owners.set(-1-i,i));
+  f.shrines.forEach((row,i)=>{if(row?.length) owners.set(-100-i,row[0]);});
+  for (const [id,owner] of f.units) owners.set(id,owner);
+  for (const [id,owner] of f.jellies) owners.set(id,owner);
+  for (const row of f.units) {
+    const owner=row[1],hold=row[12],target=row[13],order=row[14];
+    if (side!==undefined && owner!==side && (hold!==0 || target!==0 || order!==null)) return false;
+    for (const id of [target,Array.isArray(order) || order===null?0:order]) {
+      if (id===0) continue;
+      const other=owners.get(id);
+      if (other===undefined || owner===other || teammate(f,owner,other)) return false;
+    }
+  }
+  return true;
+}
 // Optional visual state, keyed by the observer's visible unit IDs. Old
 // clients can still use the normal stun timers and the same unit rows.
 function validKnockdowns(f) {
@@ -234,7 +275,7 @@ function validKnockdowns(f) {
   return true;
 }
 export function validState(f,side,battle,rematch=false) {
-  if (f?.kind!=="frame" || f.version!==DUEL_VERSION || !validMap(f.map) ||
+  if (f?.kind!=="frame" || f.version!==DUEL_VERSION || !validMap(f.map) || !validTeams(f.teams,f.map) ||
       !Number.isInteger(f.layout) || f.layout<0 || f.layout>=mapLayouts(f.map)) return false;
   const {sites,players}=mapFor(f.map,f.layout);
   if (side!==undefined && !validSeat(side,f.map)) return false;
@@ -242,17 +283,18 @@ export function validState(f,side,battle,rematch=false) {
   if (players>2) {
     if (!Array.isArray(f.eliminated) || f.eliminated.length!==players ||
         !f.eliminated.every(v=>typeof v==="boolean")) return false;
-    const left=f.eliminated.filter(v=>!v).length;
+    const first=f.eliminated.indexOf(false);
+    const contested=f.eliminated.some((out,i)=>!out && i!==first && !teammate(f,first,i));
     if (f.winner===null) {
-      if (left<2 || f.scores!==undefined) return false;
+      if (!contested || f.scores!==undefined) return false;
     } else {
-      if (left>1 || (left===0 ? f.winner!==DRAW : f.eliminated[f.winner]!==false)) return false;
+      if (contested || f.winner!==(first<0?DRAW:first)) return false;
       if (!Array.isArray(f.scores) || f.scores.length!==players || !f.scores.every(n=>Number.isSafeInteger(n) && n>=0)) return false;
     }
   }
   return Number.isFinite(f.time) && Number.isFinite(f.countdown)
     && Array.isArray(f.factions) && f.factions.length===players && f.factions.every(validFaction)
-    && (!battle || battle.player===side && battle.mapId===f.map && f.factions.every((id,i)=>battle.factions[i]===id)
+    && (!battle || battle.player===side && battle.mapId===f.map && battle.teams===f.teams && f.factions.every((id,i)=>battle.factions[i]===id)
       && f.layout===(rematch?nextLayout(f.map,battle.layout):battle.layout))
     && timer(f.gold) && timer(f.kills) && timer(f.recruited)
     && (f.winner===null || validSeat(f.winner,f.map) || f.winner===DRAW)
@@ -268,6 +310,7 @@ export function validState(f,side,battle,rematch=false) {
     && f.units.every((row,i)=>validUnit(row,f) && (!i || row[0]>f.units[i-1][0]))
     && validKnockdowns(f)
     && validJellies(f,side)
+    && validOrders(f,side)
     && Array.isArray(f.upgrades) && f.upgrades.length===4 && f.upgrades.every(rank)
     && validProject(f.research) && validReservation(f)
     && (f.rally===null || Array.isArray(f.rally) && f.rally.length===2 && validRally(...f.rally,f.map))
@@ -329,10 +372,10 @@ export function perform(b,side,action,view=null) {
   if (target!=null) {
     const post=b.towers.find(s=>s.id===target);
     if(post) {
-      if(post.side!==side && b.siteVisible(side,post)) b.command(group,null,post);
+      if(!b.allied(side,post.side) && b.siteVisible(side,post)) b.command(group,null,post);
       return;
     }
-    const enemy=[...b.rivals(side),...b.keeps,...b.jellies].find(u=>u.side!==side && b.active(u.side) && id(u)===target);
+    const enemy=[...b.rivals(side),...b.keeps,...b.jellies].find(u=>!b.allied(side,u.side) && b.active(u.side) && id(u)===target);
     // Attack Keep uses a fixed objective even when its walls are in fog.
     if (enemy && (enemy.type==="keep" || b.visible(side,enemy))) b.command(group,null,enemy);
   } else if (valid) b.command(group,{x:point.x,z:point.z});
@@ -370,7 +413,7 @@ export function frame(b,countdown,view) {
   for (const u of units) view.discover(u);
   for (const j of jellies) view.discover(j);
   const targets=new Set([...units,...jellies,...b.keeps,...b.towers.filter(s=>b.siteVisible(side,s))]);
-  const targetId=t=>targets.has(t)?view.id(t):0;
+  const targetId=t=>targets.has(t) && !b.allied(side,t.side)?view.id(t):0;
   const keepInSight=b.keeps.map(k=>b.keepVisible(side,k));
   const archers=new Set(units.filter(u=>u.type==="bow").map(u=>u.side));
   const cds=b.cooldownsBySide[side],levels=b.upgrades[side],project=b.research[side],next=b.queuedResearch[side];
@@ -396,7 +439,7 @@ export function frame(b,countdown,view) {
   });
   return {
     kind:"frame",version:DUEL_VERSION,countdown,time:round(b.time),winner:b.winner,
-    map:b.mapId,layout:b.layout,factions:[...b.factions],
+    map:b.mapId,layout:b.layout,teams:b.teams,factions:[...b.factions],
     ...(b.multi?{eliminated:[...b.eliminated]}:{}),
     ...(b.multi && b.winner!==null?{scores:[...b.kills]}:{}),
     ...(units.some(u=>u.knockdown>0)?{knockdowns:units.filter(u=>u.knockdown>0)
@@ -443,7 +486,7 @@ export function frame(b,countdown,view) {
 }
 
 export function applyFrame(b,f) {
-  if (b.mapId!==f.map || b.layout!==f.layout) throw new RangeError("Mismatched battlefield");
+  if (b.mapId!==f.map || b.layout!==f.layout || b.teams!==f.teams) throw new RangeError("Mismatched battlefield");
   b.time=f.time;
   b.started=f.countdown===0;
   b.winner=f.winner;
@@ -473,6 +516,10 @@ export function applyFrame(b,f) {
     // Forget previous sightings on retreat. Preserve a neutral, targetable
     // object for the attack button without retaining damage or castle levels.
     [b.keeps[side].hp,b.keeps[side].hit,b.keeps[side].max]=f.keeps[side]??[b.eliminated[side]?0:KEEP_HP,0,KEEP_HP];
+    // The visible walls already reveal this level. Mirror their sight radius
+    // without sending an ally's research queue or other upgrades.
+    if (side!==player && b.allied(player,side))
+      b.upgrades[side].castle=Math.max(0,Math.min(2,Math.round((b.keeps[side].max-KEEP_HP)/BUFF.castle)));
   }
   b.towers.forEach((s,index)=>{
     const row=f.shrines[index];
@@ -526,7 +573,7 @@ export function applyFrame(b,f) {
 }
 
 export function startView(side,state) {
-  const battle=new Battle(side,1,true,{map:state.map,layout:state.layout,factions:[...state.factions]});
+  const battle=new Battle(side,1,true,{map:state.map,layout:state.layout,teams:state.teams,factions:[...state.factions]});
   battle.units.length=0;
   for (const i of battle.seats) if (i!==side) battle.gold[i]=null;
   applyFrame(battle,state);
@@ -534,17 +581,18 @@ export function startView(side,state) {
 }
 
 export function connectMatch({
-  code="",side=0,map=0,faction=side,onRoom,onRoster,onStart,onFrame,onConnection,onRematch,onLeave,onError
+  code="",side=0,map=0,faction=side,teams=false,preference="any",
+  onRoom,onRoster,onStart,onFrame,onConnection,onRematch,onLeave,onError
 }={}) {
-  let socket,token,room,round=0,battle,closed=false,retryAt=0,delay,timeout;
+  let socket,token,room,host,round=0,battle,closed=false,waiting=false,retryAt=0,delay,timeout;
   const session={
     countdown:3,
     send(action) {
-      if (!battle || session.countdown || battle.winner!==null || retryAt) return false;
+      if (!battle || session.countdown || battle.winner!==null || !battle.active(side) || retryAt || waiting) return false;
       return write({kind:"action",action});
     },
-    rematch() { return write({kind:"rematch"}); },
-    startBots() { return !code && !battle && !!token && MAPS[map]?.players>2 && write({kind:"startBots"}); },
+    rematch() { return !!battle && battle.winner!==null && !retryAt && !waiting && write({kind:"rematch"}); },
+    startBots() { return !code && !battle && !!token && !retryAt && !waiting && MAPS[map]?.players>2 && write({kind:"startBots"}); },
     close() {
       if (closed) return;
       write({kind:"leave"});
@@ -579,33 +627,34 @@ export function connectMatch({
       case "leave": return end(serverMessage(msg.message));
       case "room":
       case "joined":
-        if (!validSeat(msg.side,map) || (token && msg.side!==side) || typeof msg.token!=="string" ||
+        if (token || msg.teams!==teams || !validSeat(msg.side,map) || !validSeat(msg.host,map) ||
+            (code ? msg.kind!=="joined" || msg.host===msg.side || !fitsPreference(msg.side,msg.host,preference) :
+              msg.kind!=="room" || msg.host!==side || msg.side!==side) || typeof msg.token!=="string" ||
             (msg.kind==="room" && (!Array.isArray(msg.links) || !msg.links.length))) return end(versionMessage());
         clearTimeout(timeout);
         token=msg.token;
         room=msg.code;
         side=msg.side;
-        if (msg.kind==="room") onRoom?.({code:room,side,links:msg.links,...msg.links[0]});
+        host=msg.host;
+        if (msg.kind==="room") onRoom?.({code:room,side,teams,links:msg.links,...msg.links[0]});
         break;
       case "roster": {
-        const n=MAPS[map]?.players;
-        if (!token || !n || n<=2 || battle || msg.side!==side || !validSeat(msg.host,map) ||
-            (code?msg.host===side:msg.host!==side) || !Array.isArray(msg.factions) ||
-            msg.factions.length!==n || msg.factions[side]!==faction || !validFaction(msg.factions[msg.host]) ||
-            !msg.factions.every(f=>f===null || validFaction(f)) || !Array.isArray(msg.connected) ||
-            msg.connected.length!==n || !msg.connected.every((v,i)=>typeof v==="boolean" && (!v || msg.factions[i]!==null)))
-          return end(versionMessage());
+        if (!token || battle || !validRoster(msg,map,teams,faction,side,host)) return end(versionMessage());
         retryAt=0;
+        waiting=msg.factions.some((f,i)=>f!==null && !msg.connected[i]);
         onRoster?.(msg);
         break;
       }
       case "connection":
+        if (!token || !["waiting","ready"].includes(msg.state)) return end(versionMessage());
         clearTimeout(timeout);
         retryAt=0;
+        waiting=msg.state==="waiting";
         onConnection?.(msg.state);
         break;
       case "start":
-        if (!validState(msg.state,side,battle,msg.round!==round) || msg.state.map!==map || msg.state.factions[side]!==faction ||
+        if (!token || !validState(msg.state,side,battle,msg.round!==round) || msg.state.teams!==teams ||
+            msg.state.map!==map || msg.state.factions[side]!==faction ||
             !Number.isSafeInteger(msg.round) || msg.round<Math.max(1,round) || msg.round>round+1) return end(versionMessage());
         if (msg.round!==round) {
           round=msg.round;
@@ -635,6 +684,8 @@ export function connectMatch({
   }
   function connect() {
     if (closed) return;
+    if (!validMap(map) || !validTeams(teams,map) || !validPreference(preference,teams) ||
+        (!code && !validSeat(side,map)) || !validFaction(faction)) return end(versionMessage());
     if (!isServer()) return end(t("Start the game server to invite a friend on Wi-Fi.","Avvia il server di gioco per invitare un amico sulla stessa rete Wi-Fi."));
     try {
       const url=new URL("/match",location.href);
@@ -646,7 +697,7 @@ export function connectMatch({
     socket.onopen=()=>{
       const hello=token?{kind:"resume",code:room,token}:
         code?{kind:"join",code:String(code).trim().toUpperCase(),map,faction}:{kind:"host",side,map,faction};
-      write({...hello,version:DUEL_VERSION});
+      write({...hello,version:DUEL_VERSION,teams,preference});
     };
     socket.onmessage=receive;
     socket.onclose=()=>{

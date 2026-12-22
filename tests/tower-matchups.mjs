@@ -23,6 +23,7 @@ function run(faction,types,post,offset,level) {
   const s=b.towers.find(t=>!t.grove);
   Object.assign(s,{side:1,hp:TOWER.wardHP,max:TOWER.wardHP});
   if(post!=="ward") {
+    b.gold[1]=TOWER.cost;
     assert.ok(b.buildTower(1,b.towers.indexOf(s)));
     b.capture(post==="ready"?TOWER.build:TOWER.build/2);
     assert.equal(s.built,post==="ready");

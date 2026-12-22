@@ -7,6 +7,7 @@ import {build} from "esbuild";
 import {launchChrome} from "./peer-browser.mjs";
 import {createGameServer} from "../server.mjs";
 import {DUEL_VERSION} from "../src/network.js";
+import {ROSTER,BASE_INCOME} from "../src/battle.js";
 
 const {outputFiles}=await build({write:false,bundle:true,format:"iife",stdin:{
   resolveDir:process.cwd(),
@@ -19,7 +20,10 @@ const {outputFiles}=await build({write:false,bundle:true,format:"iife",stdin:{
         onRoom:({url,qr})=>log.invite={url,qr:qr.startsWith("data:image/svg+xml;base64,")},
         onRoster:r=>log.roster=r,
         onStart:b=>{log.starts++;window.battle=b},
-        onConnection:s=>log.status.push(s),
+        onConnection:s=>{
+          log.status.push(s);
+          if (s==="waiting" && window.battle) log.sentWhileWaiting=session.send({kind:"order",ids:[],hold:true});
+        },
         onError:m=>log.errors.push(m),
         onLeave:m=>log.left=m
       });
@@ -33,6 +37,7 @@ try {
   server.listen(0,"127.0.0.1");
   await once(server,"listening");
   for (const mode of process.env.ROOM_MODE?[process.env.ROOM_MODE]:["tabs","rtc","lan"]) {
+    await exercise(mode,7,true);
     await exercise(mode,7);
     await exercise(mode,6);
   }
@@ -41,7 +46,7 @@ try {
   server.close();
 }
 
-async function exercise(mode,map) {
+async function exercise(mode,map,teams=false) {
   const lan=mode==="lan",tabs=mode==="tabs";
   const origin=lan?"http://127.0.0.1:"+server.address().port:"https://rooms.test";
   const sockets=new Map(),signals=[],errors=[],contexts=[];
@@ -95,8 +100,8 @@ async function exercise(mode,map) {
     return page;
   }
 
-  const full=map===7,side=full?(lan?3:2):1;
-  const host=await enter({side,map,faction:2});
+  const full=map===7,side=full?(lan && !teams?3:2):1;
+  const host=await enter({side,map,teams,faction:2});
   try {
     await host.waitForFunction(()=>log.invite && log.roster);
     const invite=await host.evaluate(()=>log.invite);
@@ -107,8 +112,10 @@ async function exercise(mode,map) {
     assert.ok(code);
     assert.equal(+params.get("map"),map);
     assert.equal(+params.get("v"),DUEL_VERSION);
+    assert.equal(params.get("teams"),teams?"1":null);
+    assert.equal(await host.evaluate(()=>log.roster.teams),teams);
     assert.deepEqual(await host.evaluate(()=>log.roster.factions),Array.from({length:full?4:3},(_,i)=>i===side?2:null));
-    const join=faction=>enter({code,map,faction});
+    const join=(faction,preference="any")=>enter({code,map,teams,faction,preference});
     const guest=await join(1);
     await guest.waitForFunction(()=>log.roster?.side===0);
     assert.equal(await guest.evaluate(()=>log.roster.host),side);
@@ -117,6 +124,22 @@ async function exercise(mode,map) {
     if (full) {
       const mismatch=await enter({code,map:6,faction:0});
       await mismatch.waitForFunction(()=>log.errors.length);
+      if (teams) {
+        const wrongMode=await enter({code,map,faction:0});
+        await wrongMode.waitForFunction(()=>log.errors.length);
+        assert.match(await wrongMode.evaluate(()=>log.errors[0]),/game mode/i);
+        const refused=await join(3,"ally");
+        await refused.waitForFunction(()=>log.errors.length);
+        assert.match(await refused.evaluate(()=>log.errors[0]),/host’s team is full/i);
+        if (!tabs) {
+          await guest.evaluate(()=>wires.find(w=>w.readyState==="open" || w.readyState===1).close());
+          await host.waitForFunction(()=>!log.roster.connected[0]);
+          assert.equal(await host.evaluate(()=>log.roster.factions[0]),1);
+          assert.equal(await host.evaluate(()=>session.startBots()),false);
+          await guest.waitForFunction(()=>log.status.at(-1)==="ready" && log.roster.side===0);
+          await host.waitForFunction(()=>log.roster.connected[0]);
+        }
+      }
       // Bypass the public command method and verify that the authority
       // checks the sender's seat even for a hand-written request.
       if (!tabs) await guest.evaluate(()=>wires.find(w=>w.readyState==="open" || w.readyState===1)
@@ -126,11 +149,11 @@ async function exercise(mode,map) {
       await cancel.evaluate(()=>session.close());
       await host.waitForFunction(()=>log.roster.factions[1]===null);
       assert.equal(await guest.evaluate(()=>log.starts),0);
-      const second=await join(2);
+      const second=await join(2,teams?"rival":"any");
       await second.waitForFunction(()=>log.roster?.side===1);
       pages[1]=second;
       pages[side]=host;
-      pages[side===2?3:2]=await join(3);
+      pages[side===2?3:2]=await join(3,teams?"rival":"any");
     } else {
       assert.ok(await host.evaluate(()=>session.startBots()));
       pages.push(host);
@@ -140,38 +163,53 @@ async function exercise(mode,map) {
     for (const [seat,page] of pages.entries()) {
       const first=await page.evaluate(()=>({
         sides:battle.units.map(u=>u.side),seat:battle.player,map:battle.mapId,
-        layout:battle.layout,factions:battle.factions,visibleGold:battle.gold.map(n=>n!==null)
+        teams:battle.teams,layout:battle.layout,factions:battle.factions,visibleGold:battle.gold.map(n=>n!==null)
       }));
       const factions=full?(side===2?[1,2,2,3]:[1,2,3,2]):[1,2,0];
-      assert.deepEqual(first,{sides:[seat],seat,map,layout,factions,visibleGold:factions.map((_,i)=>i===seat)});
+      const sides=teams?[seat,seat^2].sort():[seat];
+      assert.deepEqual(first,{sides,seat,map,teams,layout,factions,visibleGold:factions.map((_,i)=>i===seat)});
     }
     const late=await join(1);
     await late.waitForFunction(()=>log.errors.length);
     assert.match(await late.evaluate(()=>log.errors[0]),/full/i);
     await Promise.all(pages.map(p=>p.waitForFunction(()=>session.countdown===0)));
     const units=["horse","pike","bow","sword"];
+    await Promise.all(pages.map(p=>p.waitForFunction(cost=>battle.gold[battle.player]>=cost,
+      ROSTER.horse.cost,{timeout:12000+1000*Math.ceil(ROSTER.horse.cost/BASE_INCOME)})));
     await Promise.all(pages.map(async (p,i)=>{
       assert.ok(await p.evaluate(type=>session.send({kind:"recruit",type}),units[i]));
       await p.waitForFunction(type=>battle.queues[battle.player][0]?.type===type,units[i]);
       assert.equal(await p.evaluate(()=>battle.queues.flat().length),1);
     }));
     if (!tabs) {
-      // Break one real transport and retain the other players. No fresh
-      // countdown, duplicate seat or lost purchase on reconnection.
-      await guest.evaluate(()=>wires.find(w=>w.readyState==="open" || w.readyState===1).close());
-      await guest.waitForFunction(()=>log.status.includes("reconnecting") && log.status.at(-1)==="ready");
-      for (const p of pages.slice(1)) {
-        await p.waitForFunction(()=>log.status.includes("waiting") && log.status.at(-1)==="ready");
+      // Break two independent channels for a team room. The first one back
+      // must stay paused until the other rejoins, with both purchases intact.
+      await Promise.all(pages.map(p=>p.evaluate(()=>log.status=[])));
+      const dropped=pages.slice(0,teams?2:1);
+      for (const p of dropped)
+        await p.evaluate(()=>wires.find(w=>w.readyState==="open" || w.readyState===1).close());
+      for (const p of dropped) {
+        await p.waitForFunction(()=>log.status.includes("reconnecting") && log.status.at(-1)==="ready");
+        const resumed=await p.evaluate(()=>log.status.slice(log.status.indexOf("reconnecting")));
+        assert.ok(!resumed.slice(resumed.indexOf("ready")).includes("waiting"));
+        assert.equal(await p.evaluate(()=>log.starts),1);
       }
-      assert.equal(await guest.evaluate(()=>log.starts),1);
+      for (const p of pages.slice(dropped.length)) {
+        await p.waitForFunction(()=>log.status.includes("waiting") && log.status.at(-1)==="ready");
+        assert.equal(await p.evaluate(()=>log.sentWhileWaiting),false);
+      }
       await guest.waitForFunction(()=>battle.units.some(u=>u.side===0 && u.type==="horse"));
+      if (teams) {
+        await host.waitForFunction(()=>battle.army(0).some(u=>u.type==="horse"));
+        assert.equal(await host.evaluate(()=>battle.army(0).at(-1).order),null);
+      }
     }
     assert.equal(signals.length>0,mode==="rtc");
     if (!lan) assert.ok(signals.every(m=>!m.includes(code.slice(24))));
     await guest.evaluate(()=>session.close());
     await Promise.all(pages.slice(1).map(p=>p.waitForFunction(()=>log.left)));
     assert.deepEqual(errors,[]);
-    console.log(mode,map,full?"four humans, cancellation and re-entry":"two humans plus a bot","passed");
+    console.log(mode,map,teams?"2v2 team choice and shared vision":full?"four humans, cancellation and re-entry":"two humans plus a bot","passed");
   } catch (e) {
     // Keep invite tokens out of failure reports.
     for (const context of contexts) for (const page of context.pages()) {

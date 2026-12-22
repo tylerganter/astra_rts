@@ -8,6 +8,7 @@ function setup(difficulty=2) {
   b.units.length=0;
   const post=b.towers[0];
   Object.assign(post,{side:1,hp:TOWER.wardHP,max:TOWER.wardHP});
+  b.gold[1]=TOWER.cost;
   assert.ok(b.buildTower(1,0));
   b.capture(TOWER.build);
   // Keep this crossing quiet so the bot has no reinforcements to wait for.

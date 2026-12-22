@@ -119,7 +119,8 @@ async function verifyControls(browser,asset,width,height) {
     await button("music",true);
     await tap("resume");
     await check(true);
-    await tap("sword");
+    await tap("all");
+    await tap("hold");
     await page.waitForFunction(()=>document.querySelector("#clock").textContent!=="00:00");
     for(let i=0;i<5;i++) {
       await tap("pause");

@@ -5,7 +5,8 @@ import QRCode from "qrcode/lib/browser.js";
 import {MAPS} from "./maps.js";
 import {HostRoom,tick} from "./room.js";
 import {DUEL_VERSION, applyFrame, startView, validState, versionMessage,
-  validSeat, validMap, validFaction, invitationParams} from "./network.js";
+  validSeat, validMap, validFaction, invitationParams, validTeams, validPreference,
+  validRoster, fitsPreference, serverMessage, modeError, seatError} from "./network.js";
 import {t} from "./i18n.js";
 
 const options={secure:true,debug:0,config:{iceServers:[
@@ -21,27 +22,28 @@ const rtcHelp=()=>t(
 const expired=()=>t("This invite is no longer active. Refresh both games and ask your friend to open a new room.",
   "L’invito non è più valido. Ricaricate entrambi il gioco, poi chiedi al tuo amico di creare una nuova stanza.");
 
-async function makeInvite(code,side,map) {
+async function makeInvite(code,side,map,teams) {
   const link=new URL(location.pathname,location.origin);
-  link.hash=invitationParams(code,map);
+  link.hash=invitationParams(code,map,teams);
   const url=link.href;
   const svg=await QRCode.toString(url,{type:"svg",errorCorrectionLevel:"M",margin:4,width:320});
   const qr="data:image/svg+xml;base64,"+btoa(svg);
-  return {url,qr,side,links:[{url,qr}]};
+  return {url,qr,side,teams,links:[{url,qr}]};
 }
 
 export {createRound as createPeerRound} from "./room.js";
 export {validState} from "./network.js";
 
-export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onRoster,onStart,onFrame,onLeave,onConnection,onRematch,onError}) {
+export function connectPeer({code="",side=0,map=0,faction=code?1:side,teams=false,preference="any",
+  onRoom,onRoster,onStart,onFrame,onLeave,onConnection,onRematch,onError}) {
   // The random public ID and the private ticket are independent. Neither the
   // ticket nor the reconnect nonce goes into a PeerJS signaling message.
   const host=!code, ticket=code||randomId()+randomId();
   const roomId=roleId(ticket.slice(0,24)), secret=ticket.slice(24), nonce=randomId();
-  const hello={kind:"join",version:DUEL_VERSION,secret,nonce,map,faction};
-  const room=host && validMap(map)?new HostRoom(side,map):null;
+  const hello={kind:"join",version:DUEL_VERSION,secret,nonce,map,faction,teams,preference};
+  const room=host && validMap(map) && validTeams(teams,map)?new HostRoom(side,map,3,teams):null;
   const count=MAPS[map]?.players??0;
-  let peer,upstream,localBus,localGuest,battle,closed=false,published=false,admitted=false;
+  let peer,upstream,localBus,localGuest,battle,closed=false,published=false,hostSeat;
   let lastSim=0,budget=0,round=0,joining=false,pausedAt=0,waiting=false;
   let retry,timeout,connectDelay,heartbeat,loop,signalRetry;
   const pending=new Set();
@@ -53,7 +55,7 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onR
       return true;
     },
     send(action) {
-      if (closed || waiting || pausedAt || !battle || battle.winner!==null || session.countdown>0) return false;
+      if (closed || waiting || pausedAt || !battle || battle.winner!==null || !battle.active(side) || session.countdown>0) return false;
       if (host) room.match.order(side,action);
       else transmit(upstream,{kind:"order",action});
       return true;
@@ -114,7 +116,7 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onR
     const frames=match.frames(i=>start || match.complete || i===side || players[i].socket?.buffered()<65536);
     guests((c,i)=>{
       const state=frames[i];
-      if (start) transmit(c,{kind:"start",side:i,round:match.round,state,ready:match.ready});
+      if (start) transmit(c,{kind:"start",side:i,host:side,round:match.round,state,ready:match.ready});
       else if (state) transmit(c,state);
     });
     consume(frames[side],match.round);
@@ -178,7 +180,7 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onR
     } else if (upstream===c) {
       upstream=null;
       if (localGuest===c) localGuest=null;
-      pausedAt=Date.now();
+      pausedAt=Date.now();waiting=true;
       c.close();
       onConnection?.("reconnecting");
       clearTimeout(retry);retry=setTimeout(dial,750);
@@ -193,12 +195,14 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onR
     if (m.version!==DUEL_VERSION) return refuse("version");
     if (m.secret!==secret || typeof m.nonce!=="string" || !/^[a-f0-9]{24}$/.test(m.nonce) ||
         m.map!==map || !validFaction(m.faction)) return refuse("expired");
+    if (m.teams!==teams || !validPreference(m.preference,teams)) return refuse("mode");
     // A reconnect may beat the old channel's close event. Only the same
     // nonce can resume a seat, and it cannot change its faction.
     const returning=room.players.find(p=>p?.nonce===m.nonce);
-    if (returning && returning.faction!==m.faction) return refuse("expired");
-    const seat=returning?.side??room.openSeat;
-    if (seat<0) return refuse("busy");
+    if (returning && (returning.faction!==m.faction || !fitsPreference(returning.side,side,m.preference)))
+      return refuse("expired");
+    const seat=returning?.side??room.seatFor(m.preference);
+    if (seat<0) return refuse(room.openSeat<0?"busy":"seat");
     c.side=seat;
     room.players[seat]={side:seat,faction:m.faction,nonce:m.nonce,socket:c};
     returning?.socket?.close();
@@ -226,31 +230,35 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onR
   function guestMessage(c,m) {
     if (!upstream && pending.has(c)) {
       if (m.kind==="version") return fail(versionMessage());
+      if (m.kind==="mode") return fail(serverMessage(modeError));
+      if (m.kind==="seat") return fail(serverMessage(seatError(preference)));
       if (m.kind==="busy") return fail(count>2?t("This room is full.","La stanza è piena."):
         t("Two commanders are already playing here.","In questa stanza ci sono già due giocatori."));
       if (m.kind==="expired") return fail(expired());
       if (m.kind!=="start" && m.kind!=="roster") return;
-      if (!validSeat(m.side,map) || (admitted && m.side!==side)) return fail(versionMessage());
-      upstream=c;side=m.side;admitted=true;joining=false;
+      if (!validSeat(m.side,map) || !validSeat(m.host,map) || m.host===m.side || !fitsPreference(m.side,m.host,preference) ||
+          (hostSeat!==undefined && (m.side!==side || m.host!==hostSeat))) return fail(versionMessage());
+      upstream=c;side=m.side;hostSeat=m.host;joining=false;
       pending.delete(c);
       clearTimeout(timeout);clearTimeout(retry);clearTimeout(connectDelay);
-      if (pausedAt) {pausedAt=0;connection("ready");}
+      if (pausedAt) {
+        pausedAt=0;
+        // A resumed battle gets a separate host status after the snapshot.
+        // Another commander may still be offline.
+        if (!battle) connection("ready");
+      }
     }
     if (upstream!==c) return;
     if (m.kind==="leave") return left();
     if (m.kind==="connection" && ["waiting","ready"].includes(m.state)) return connection(m.state);
     if (m.kind==="roster") {
-      if (count<3 || battle || m.side!==side || !validSeat(m.host,map) || m.host===side ||
-          !Array.isArray(m.factions) || m.factions.length!==count || m.factions[side]!==faction ||
-          !validFaction(m.factions[m.host]) || !m.factions.every(v=>v===null || validFaction(v)) ||
-          !Array.isArray(m.connected) || m.connected.length!==count || !m.connected[side] ||
-          !m.connected.every((v,i)=>typeof v==="boolean" && (!v || m.factions[i]!==null))) return fail(versionMessage());
+      if (battle || !validRoster(m,map,teams,faction,side,hostSeat)) return fail(versionMessage());
       return onRoster?.(m);
     }
     if (m.kind==="start" || m.kind==="frame") {
       const start=m.kind==="start",state=start?m.state:m;
       if ((!start && !battle) || !validState(state,side,battle,start && m.round!==round) ||
-          state.map!==map || state.factions[side]!==faction || (start && (m.side!==side ||
+          state.map!==map || state.teams!==teams || state.factions[side]!==faction || (start && (m.side!==side || m.host!==hostSeat ||
             !Number.isSafeInteger(m.round) || m.round<Math.max(1,round) || m.round>round+1))) return fail(versionMessage());
       try {consume(state,start?m.round:round);}
       catch {return fail(t("The match update could not be read. Please refresh both tabs.","Impossibile leggere i dati della partita. Ricaricate entrambe le schede."));}
@@ -330,7 +338,7 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onR
         published=true;
         clearTimeout(timeout);
         try {
-          const invite=await makeInvite(ticket,side,map);
+          const invite=await makeInvite(ticket,side,map,teams);
           if (!closed) {onRoom?.(invite);lobby();}
         } catch {fail(t("Couldn’t draw the invitation. Try again.","Impossibile generare il codice QR. Riprova."));}
       });
@@ -383,7 +391,8 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onR
   }
   queueMicrotask(()=>{
     if (closed) return;
-    if (!validMap(map) || (host && !validSeat(side,map)) || !validFaction(faction)) return fail(versionMessage());
+    if (!validMap(map) || !validTeams(teams,map) || !validPreference(preference,teams) ||
+        (host && !validSeat(side,map)) || !validFaction(faction)) return fail(versionMessage());
     if (host) room.players[side]={side,faction,socket:session};
     if (!window.isSecureContext || !/^https?:$/.test(location.protocol)) {
       return fail(t("Open the hosted game over HTTPS to play a friend.","Apri il gioco online tramite HTTPS per sfidare un amico."));
@@ -397,7 +406,8 @@ export function connectPeer({code="",side=0,map=0,faction=code?1:side,onRoom,onR
         if (typeof m?.nonce!=="string" || !/^[a-f0-9]{24}$/.test(m.nonce) || pending.size>=4 ||
             !validMap(m.map) || !validFaction(m.faction) || !Number.isInteger(m.version) || m.secret!==secret) return;
         const c=localChannel(m.nonce);
-        message(c,JSON.stringify({kind:"join",version:m.version,secret,nonce:m.nonce,map:m.map,faction:m.faction}));
+        message(c,JSON.stringify({kind:"join",version:m.version,secret,nonce:m.nonce,map:m.map,faction:m.faction,
+          teams:typeof m.teams==="boolean"?m.teams:null,preference:validPreference(m.preference,true)?m.preference:null}));
       };
     } catch { /* Embedded browsers can disable same-origin tab messaging. */ }
     heartbeat=setInterval(watch,1200);

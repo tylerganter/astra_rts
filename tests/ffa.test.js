@@ -142,6 +142,7 @@ test("a third army must restart a partial claim even when both progress signs ma
   assert.equal(s.side,2);
   assert.equal(s.claimant,null);
   assert.equal(b.income(2),BASE_INCOME+SITE_INCOME);
+  b.gold[0]=b.gold[2]=TOWER.cost;
   assert.equal(b.buildTower(0,index),false);
   assert.equal(b.buildTower(2,index),true);
   leave(2);visit(3);visit(0);

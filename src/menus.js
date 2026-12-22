@@ -2,8 +2,8 @@ import {Battle, DRAW, REALMS} from "./battle.js";
 import {icon} from "./icons.js";
 import {openLobby} from "./lobby.js";
 import {getLanguage,setLanguage,t} from "./i18n.js";
-import {choicePanel,crestClass,mapName,startName,friends,playerCards} from "./picker.js";
-import {drawLayout,mapFor} from "./maps.js";
+import {choicePanel,crestClass,mapName,startName,friends,playerCards,teamName} from "./picker.js";
+import {drawLayout,mapFor,partnerSeat,supportsTeams} from "./maps.js";
 import {teamLights} from "./team-colors.js";
 import {guideBody} from "./guide.js";
 import {fullscreenButton} from "./fullscreen.js";
@@ -59,7 +59,7 @@ export function sides(draft,map=draft.map) {
 function soloBattle(draft,previous) {
   const {map,difficulty}=draft;
   const player=startSeat(draft,mapFor(map));
-  return new Battle(player,difficulty,false,{map,layout:nextLayout(map,previous),factions:sides(draft)});
+  return new Battle(player,difficulty,false,{map,teams:draft.teams,layout:nextLayout(map,previous),factions:sides(draft)});
 }
 
 export function battleSetup(game) {
@@ -68,7 +68,7 @@ export function battleSetup(game) {
   // Keep first-run choices across Settings and canceled invitations. New
   // battle in a running game uses a separate draft until Start is pressed.
   const draft=opening || {difficulty:b.difficulty,faction:b.factions[b.player],
-    opponent:b.factions[b.player===0?1:0],map:b.mapId,side:b.player};
+    opponent:b.factions[b.player===0?1:0],map:b.mapId,side:b.player,teams:b.teams};
   const heading=opening?document.title:t("New battle","Nuova battaglia");
   show(game,`<section id="soloSetup" aria-labelledby="setupTitle">
     <h2 id="setupTitle" tabindex="-1">${heading}</h2>
@@ -106,20 +106,20 @@ export function battleSetup(game) {
   };
   function selectMap(id) {
     draft.map=id;
-    const m=mapFor(id),ffa=m.players>2;
+    const m=mapFor(id),multi=m.players>2;
     // Keep one shuffled order per setup, including returns from Settings.
-    if(ffa && !draft.order) {
+    if(multi && !draft.order) {
       const order=draft.order=[...REALMS.keys()];
       for(let i=order.length-1;i>0;i--) {
         const j=Math.floor(Math.random()*(i+1));
         [order[i],order[j]]=[order[j],order[i]];
       }
     }
-    if(ffa) draft.side=startSeat(draft,m);
-    rival.labels[0].textContent=ffa?t("Start","Partenza"):t("Opponent","Avversario");
-    const options=ffa?m.starts.map(startName):REALMS;
+    if(multi) draft.side=startSeat(draft,m);
+    rival.labels[0].textContent=multi?t("Start","Partenza"):t("Opponent","Avversario");
+    const options=multi?m.starts.map(startName):REALMS;
     rival.replaceChildren(...options.map((label,i)=>new Option(label,i)));
-    rival.value=ffa?draft.side:draft.opponent;
+    rival.value=multi?draft.side:draft.opponent;
     preview();
     if($("setupFriend")) $("setupFriend").innerHTML=icon("qr")+friends(id);
     describe();
@@ -129,14 +129,17 @@ export function battleSetup(game) {
       draft.side=+rival.value;
     } else draft.opponent=+rival.value;
     preview();
+    describe();
   };
-  $("setupChoices").append(choicePanel({faction:draft.faction,map:draft.map,onFaction:id=>{
+  $("setupChoices").append(choicePanel({faction:draft.faction,map:draft.map,teams:draft.teams,
+    onTeams:value=>{draft.teams=value;describe()},onFaction:id=>{
     if(draft.opponent===id && draft.faction!==id) {
       draft.opponent=draft.faction;
       if(mapFor(draft.map).players===2) rival.value=draft.opponent;
     }
     draft.faction=id;
     preview();
+    describe();
   },onMap:selectMap}));
   if(opening) {
     const header=$("setupChoices").querySelector("h3");
@@ -155,6 +158,12 @@ export function battleSetup(game) {
   }
   function describe() {
     const n=mapFor(draft.map).players-1;
+    if(draft.teams && supportsTeams(mapFor(draft.map))) {
+      const mate=partnerSeat(draft.side), ally=REALMS[sides(draft)[mate]]+" ("+(mate+1)+")";
+      $("description").textContent=t(`You and ${ally} face two bots. Destroy both enemy castles.`,
+        `Tu e ${ally} contro due bot. Distruggi entrambi i castelli nemici.`);
+      return;
+    }
     $("description").textContent=n>1
       ? t(`Free-for-all against ${n} bots. Last castle wins.`,`Tutti contro tutti con ${n} bot. Vince l’ultimo castello.`)
       : [
@@ -206,10 +215,11 @@ function soundControls(game) {
 export function paused(game,discovered=game.luce.enabled) {
   const {b,session,opening,tutorial}=game;
   const ended=b.winner!==null;
-  const ffa=b.factions.length>2,leave=ffa?t("Leave match","Abbandona la partita"):t("Leave duel","Esci dal duello");
+  const multi=b.factions.length>2,leave=multi?t("Leave match","Abbandona la partita"):t("Leave duel","Esci dal duello");
   const close=()=>opening?battleSetup(game):ended?finished(game,$("clock").textContent):game.menu.close();
   const state=ended?t("Battle over","Battaglia conclusa"):
-    session&&ffa?t("Free-for-all · Battle continues","Tutti contro tutti · Senza pausa"):
+    b.teams?"2v2 · "+teamName(b.player)+(session?t(" · Battle continues"," · Senza pausa"):t(" · Paused"," · In pausa")):
+    session&&multi?t("Free-for-all · Battle continues","Tutti contro tutti · Senza pausa"):
     session?t("Live duel · Battle continues","Duello in corso · Senza pausa"):
     t("Battle paused","Partita in pausa");
   const soloInfo=session?"":tutorial?" · Tutorial":" · "+REALMS[b.factions[b.player]]+" · "+difficulties()[b.difficulty];
@@ -265,8 +275,8 @@ export function paused(game,discovered=game.luce.enabled) {
   };
   if(tutorial) tutorialActions(game);
   else if(session) $("leave").onclick=()=>{
-    const question=ffa?t("Leave match?","Abbandonare la partita?"):t("Leave duel?","Uscire dal duello?");
-    const warning=ffa?t("This ends the battle for everyone.","La battaglia terminerà per tutti.")
+    const question=multi?t("Leave match?","Abbandonare la partita?"):t("Leave duel?","Uscire dal duello?");
+    const warning=multi?t("This ends the battle for everyone.","La battaglia terminerà per tutti.")
       :t("This ends the battle for both players.","La battaglia terminerà per entrambi i giocatori.");
     show(game,`<h2>${question}</h2><p>${warning}</p>
       ${standard("resume",t("Keep playing","Continua a giocare"),true)}${standard("leave",leave)}`,again);
@@ -297,24 +307,25 @@ export function finished(game,time) {
   const defeated=b.kills[b.player];
   const tally=defeated===1 ? t("1 enemy squad defeated","1 squadra nemica sconfitta")
     : defeated+" "+t("enemy squads defeated","squadre nemiche sconfitte");
-  const tied=b.winner===DRAW, won=b.winner===b.player,ffa=b.factions.length>2;
+  const tied=b.winner===DRAW, won=!tied && b.allied(b.winner,b.player),multi=b.factions.length>2;
   const heading=tied?t("Draw","Pareggio"):won?t("Victory","Vittoria"):t("Defeat","Sconfitta");
   const winner=REALMS[b.factions[b.winner]];
-  const result=ffa
+  const result=multi
     ? tied?t("No castles left standing.","Nessun castello è rimasto in piedi.")
+      : b.teams?teamName(b.winner)+t(" wins at "," vince su ")+mapName(b.mapId)+"."
       : winner+" ("+(b.winner+1)+")"+t(" wins at "," vince su ")+mapName(b.mapId)+"."
     : tied?t("Both castles fell together.","I due castelli sono caduti insieme.")
       :winner+t(" controls the crossing."," controlla il guado.");
-  const board=ffa?`<ul class="commanders">${playerCards(b.factions,b.player,i=>
-    (i===b.player?t("You · ","Tu · "):"")+b.kills[i])}</ul>`:"";
+  const board=multi?`<ul class="commanders">${playerCards(b.factions,b.player,i=>
+    (i===b.player?t("You · ","Tu · "):"")+b.kills[i],b.teams)}</ul>`:"";
   show(game,`<div class="round medallion">${tied?icon("sword"):crest(b.factions[b.winner])}</div>
     <h2>${heading}</h2>
     <p>${result}</p>
-    <p class="dim">${time} &nbsp; · &nbsp; ${ffa?t("Enemy squads defeated","Squadre nemiche sconfitte"):tally}</p>
+    <p class="dim">${time} &nbsp; · &nbsp; ${multi?t("Enemy squads defeated","Squadre nemiche sconfitte"):tally}</p>
     ${board}
     ${standard("again",session?t("Rematch","Rivincita"):t("Play again","Gioca ancora"),true)}
-    ${session?standard("leave",ffa?t("Back to solo","Gioca da solo"):t("Back to solo","Torna alla partita in solitaria")):standard("settings",icon("gear")+t("Settings","Impostazioni"))}`);
-  $("again").onclick=()=>session?game.lobby.rematch():game.reset(new Battle(b.player,b.difficulty,false,{map:b.mapId,layout:nextLayout(b.mapId,b),factions:b.factions}));
+    ${session?standard("leave",multi?t("Back to solo","Gioca da solo"):t("Back to solo","Torna alla partita in solitaria")):standard("settings",icon("gear")+t("Settings","Impostazioni"))}`);
+  $("again").onclick=()=>session?game.lobby.rematch():game.reset(new Battle(b.player,b.difficulty,false,{map:b.mapId,teams:b.teams,layout:nextLayout(b.mapId,b),factions:b.factions}));
   if(session) $("leave").onclick=()=>game.lobby.leave();
   else $("settings").onclick=()=>paused(game);
 }
@@ -325,7 +336,7 @@ export function multiplayer(game,fromSettings=false) {
   $("tip").hidden=true;
   game.lobby=openLobby({
     side:opening && mapFor(opening.map).players>2 ? opening.side : solo.player,
-    faction:opening?.faction??solo.factions[solo.player],map:opening?.map??solo.mapId,
+    faction:opening?.faction??solo.factions[solo.player],map:opening?.map??solo.mapId,teams:opening?.teams??solo.teams,
     onStart:(battle,session)=>game.reset(battle,session),
     onStatus:status=>{game.networkState=status},
     onLeave:reason=>{

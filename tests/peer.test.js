@@ -27,6 +27,7 @@ test("static host uses the LAN rules for countdown, rosters and per-side fog",()
       assert.deepEqual(c.queues,[[],[]]);
       assert.ok(c.units.every(u=>c.visible(c.player,u)));
       assert.equal(c.gold[c.enemy],null);
+      assert.equal(c.gold[c.player],0);
       assert.equal(c.started,false);
     }
     for(let i=0;i<90;i++) {
@@ -125,7 +126,7 @@ test("private rally orders and precise training refunds use validated duel frame
   for(let i=0;i<90;i++)match.advance();
   const guest=action=>match.order(1,action);
   const point={x:10.5,z:5.25};
-  const [opponent,start]=match.states();
+  const [opponent,start]=until(match,(_,s)=>s.gold>=2*ROSTER.sword.cost,"two sword squads");
   guest({kind:"rally",point});
   guest({kind:"recruit",type:"sword"});
   guest({kind:"recruit",type:"sword"});
@@ -211,7 +212,7 @@ test("static guests can capture and build a tower from a real squad order",()=>{
   for(let i=0;i<90;i++) match.advance();
   const guest=startView(1,match.states()[1]),site=guest.towers[1];
   match.order(1,{kind:"order",ids:[guest.army(1)[0].id],point:{x:site.x,z:site.z}});
-  const capture=until(match,(a,b)=>b.shrines[1][0]===1,"southern tower capture");
+  const capture=until(match,(a,b)=>b.shrines[1][0]===1 && b.gold>=TOWER.cost,"southern tower capture and savings");
   assert.deepEqual(capture[0].shrines.slice(0,4),capture[1].shrines.slice(0,4));
   match.order(0,{kind:"tower",index:1});
   match.order(1,{kind:"tower",index:1});

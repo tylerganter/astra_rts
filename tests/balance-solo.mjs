@@ -132,7 +132,7 @@ function player(b,policy,seed) {
     if(!tick) {
       if(smart) b.setRally(side,bank);
       if(policy==="towers" || policy==="veteran") b.command(b.army(side),b.towers[flank]);
-      else if(firstBeast || policy==="idle") b.command(b.army(side),null,null,true);
+      else b.command(b.army(side),null,null,true);
     }
     if(tick>=nextBuy) {buy();nextBuy+=shopDelay(spec.buy)}
     if(tick>=nextSpell) {magic();nextSpell+=spellDelay(spec.spell)}

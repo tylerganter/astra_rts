@@ -177,7 +177,8 @@ test("orders, purchases, spells and effects behind fog leave no wire trace",()=>
         b.shots.push({kind:"arrows",start:0,end:1,side:enemy,from:hidden,to:friend});
         b.shots.push({kind:"arrows",start:0,end:1,side,from:friend,to:hidden});
       }
-      b.recruit(side,"sword");
+      b.gold[side]=ROSTER.sword.cost;
+      assert.ok(b.recruit(side,"sword"));
       b.spawn(side,"pike",b.keeps[side].x*.85,-9);
       return wire(b,view);
     };
@@ -438,6 +439,7 @@ test("both players see tower construction, contest, projectiles and loss without
     assert.equal(site.side,side);
     scout.x=home;scout.z=0;
     const build=(player,i)=>perform(b,player,{kind:"tower",index:i,cost:0,side});
+    b.gold.fill(TOWER.cost);
     assert.ok(!build(side,index),"countdown");
     b.started=true;
     const gold=[...b.gold];
@@ -496,6 +498,7 @@ test("both players see tower construction, contest, projectiles and loss without
 
 test("authoritative server accepts only legal orders from each commander",()=>{
   const b=new Battle(0,1,true),u=b.army(0)[0],v=b.army(1)[0],point={x:4,z:0};
+  b.gold.fill(2*ROSTER.pike.cost);
   const initial=b.gold[0];
   perform(b,1,{kind:"recruit",type:"sword"});
   perform(b,1,{kind:"upgrade",type:"castle"});

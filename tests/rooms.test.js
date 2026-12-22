@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {MAPS,mapLayouts} from "../src/maps.js";
+import {BASE_INCOME,ROSTER} from "../src/battle.js";
 import {HostRoom} from "../src/room.js";
 import {startView,validState} from "../src/network.js";
 
@@ -21,7 +22,7 @@ test("the host cannot fill a duel, take a disconnected player's seat, or start t
   assert.equal(party.openSeat,1);
   assert.equal(party.start(true),false);
   assert.deepEqual(party.roster(2),{
-    kind:"roster",side:2,host:2,factions:[0,null,0,null],connected:[false,false,true,false]
+    kind:"roster",side:2,host:2,teams:false,factions:[0,null,0,null],connected:[false,false,true,false]
   });
   party.players[0].socket={};
   assert.equal(party.start(),false);
@@ -64,8 +65,9 @@ for (const {id,name,players} of MAPS.filter(m=>m.players>2)) {
       }
       for (let i=0;i<90;i++) match.advance();
       assert.equal(match.countdown,0);
-      assert.ok(match.frames().every(state=>state.queue.length===0));
+      assert.ok(match.frames().every(state=>!state.queue.length && state.gold===0));
       const units=["sword","horse","pike","bow"];
+      for (let i=0;i<30*Math.ceil(ROSTER.horse.cost/BASE_INCOME);i++) match.advance();
       for (const side of seats) match.order(side,{kind:"recruit",type:units[side]});
       const masked=match.frames(i=>i!==host);
       assert.deepEqual(masked.map(Boolean),seats.map(i=>i!==host));

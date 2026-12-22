@@ -38,7 +38,7 @@ try {
           if(menu.scrollWidth>menu.clientWidth+1 || scroll.scrollWidth>scroll.clientWidth+1) issues.push("horizontal overflow");
           const requireFit=innerWidth>=480 || innerHeight>=568 || kind==="start";
           if(requireFit && scroll.scrollHeight>scroll.clientHeight+1) issues.push("vertical overflow "+(scroll.scrollHeight-scroll.clientHeight));
-          if(!!menu.querySelector(".mapHint").offsetWidth===wideEnough) issues.push("screen recommendation");
+          if(!menu.querySelector("#matchMode") && !!menu.querySelector(".mapHint").offsetWidth===wideEnough) issues.push("screen recommendation");
           for(const el of menu.querySelectorAll("button,select")) {
             const r=el.getBoundingClientRect(),label=el.id||el.innerText;
             if(el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1) issues.push(label+" clipped");
@@ -92,6 +92,15 @@ try {
     assert.equal(await page.locator("#mapChoices, #mapSizes").count(),0);
     assert.ok((await page.textContent(".mapReadout")).includes(lang==="it"?MAPS[3].it:MAPS[3].name));
     await inspect("guest");
+    await open(base);
+    await page.tap(sizeButton(3));
+    await page.tap(mapButton(7));
+    await page.tap('[data-teams="1"]');
+    await inspect("team-start");
+    await page.tap("#setupFriend");
+    await inspect("team-host");
+    await open(base+"invited/#join="+"a".repeat(48)+"&v="+DUEL_VERSION+"&map=7&teams=1");
+    await inspect("team-guest");
     await page.close();
   }
   assert.deepEqual(errors,[]);

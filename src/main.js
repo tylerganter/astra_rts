@@ -157,6 +157,7 @@ class Game {
     this.networkState="ready";$("duel").hidden=true;
     this.acc=0;this.endTime=null;this.shown=false;this.blocked=false;
     this.introAt=this.now+5;
+    this.introShown=false;
     this.w.home(battle);
     this.heroFallen=battle.heroes[battle.player].fallen;this.overlay.fx=[];this.overlay.groveHint=null;this.lastTap=null;this.lowKeep=false;this.damaged=false;this.box=this.gesture=null;
     this.campHintShown=false;
@@ -204,7 +205,13 @@ class Game {
       this.overlay.groveHint=null;
     },ms);
   }
-  pause() { if(this.b.winner===null && !this.menu.open) paused(this) }
+  pause() {
+    if(this.b.winner!==null || this.menu.open) return;
+    // Freeze the HUD on the actual simulation tick, including income since
+    // the last throttled refresh. Changing language must show the same gold.
+    if(!this.session) this.updateUI();
+    paused(this);
+  }
   select(arr) {
     this.lastTap=null;
     this.setAim(null);
@@ -251,6 +258,10 @@ class Game {
     refreshPowers(this);
     this.orderUI();
   }
+  recruitFeedback(error) {
+    const message=recruitMessage(error);
+    return this.b.started || this.session?message:message+". "+startHint();
+  }
   recruit(type) {
     if(this.blocked || this.b.winner!==null || (this.tutorial && !this.tutorial.allows(type))) return;
     const {b}=this,side=b.player;
@@ -259,7 +270,7 @@ class Game {
     const message=b.recruitError(side,type);
     if(message) {
       this.sound.play("deny");
-      this.notify(recruitMessage(message));
+      this.notify(this.recruitFeedback(message),b.started?2000:3500);
       this.recruitNotice=type;
       return;
     }
@@ -274,14 +285,14 @@ class Game {
   }
   activeTarget(hit) {
     const b=this.b;
-    if(hit.type==="site") return b.towers.includes(hit) && b.siteVisible(b.player,hit) && hit.side!==b.player;
+    if(hit.type==="site") return b.towers.includes(hit) && b.siteVisible(b.player,hit) && !b.allied(hit.side,b.player);
     const active=b.units.includes(hit) || b.keeps.includes(hit) || b.jellies.includes(hit);
     return !!hit.hp && active && b.visible(b.player,hit);
   }
   // Used only for deliberate orders. A normal press on friendly architecture
   // opens its controls, even when an army is already on the march.
   orderAt(x,y,{hit,site}) {
-    if(hit && hit.side!==this.b.player) return {kind:"attack",target:hit,point:{x:hit.x,z:hit.z}};
+    if(hit && !this.b.allied(hit.side,this.b.player)) return {kind:"attack",target:hit,point:{x:hit.x,z:hit.z}};
     if(hit?.type==="keep") {
       // Keep the regroup point the same distance from the gate on every map.
       const courtyard=KEEP_X-KEEP_X*.74;
@@ -290,11 +301,11 @@ class Game {
     }
     if(site) {
       const owner=this.b.siteOwner(site);
-      const hostile=owner!==null && owner!==this.b.player;
+      const hostile=owner!==null && !this.b.allied(owner,this.b.player);
       return {kind:hostile?"dismantle":owner===null?"capture":"move",point:{x:site.x,z:site.z},
         target:hostile?site:null};
     }
-    const p=this.w.at(x,y);
+    const p=hit && hit.side!==this.b.player?hit:this.w.at(x,y);
     const project=[...this.selected].every(u=>crossesWater(ROSTER[u.type]))?this.b.nav.onMap:this.b.nav.groundPoint;
     return {kind:"move",point:project(p.x,p.z)};
   }
@@ -311,6 +322,7 @@ class Game {
   command(point,target=null,hold=false) {
     this.lastTap=null;
     if(!this.selected.size) return;
+    if(target && this.b.allied(target.side,this.b.player)) return;
     if(target && [...this.selected].every(u=>!this.b.canHit(u,target))) {
       return this.notify(ROSTER[target.type]?.flying
         ? t("Use archers, pikes or magic against fliers.","Usa arcieri, picchieri o magia contro le creature volanti.")
@@ -352,9 +364,17 @@ class Game {
     const {hit,site}=pick??this.overlay.pick(x,y,touch);
     if(hit && !this.activeTarget(hit)) return;
     // A flag lost between press and release must not become a march order.
-    if(site && siteOwner===b.player && site.side!==b.player && button!==2) return;
+    if(site && b.allied(siteOwner,b.player) && !b.allied(site.side,b.player) && button!==2) return;
     this.site.close();
     const inspect=button!==2 || !this.selected.size;
+    const owner=site?b.siteOwner(site):hit?.side;
+    if(!this.selected.size && owner!==b.player && b.allied(owner,b.player)) {
+      const name=site?(site.grove?t("Grove","Bosco"):site.built?t("Tower","Torre"):t("Flag","Vessillo"))
+        :hit.type==="keep"?stageName(b.factions[owner]):hit.type==="watch"?magicName("watch"):unitName(hit.type);
+      const hp=(site || hit).hp;
+      return this.notify(t("Ally","Alleato")+" · "+REALMS[b.factions[owner]]+" · "+name+
+        (hp?" · "+Math.ceil(hp)+t(" HP"," PV"):""));
+    }
     if(hit?.type==="watch" && (hit.side===b.player || !this.selected.size)) {
       const tip=hit.side===b.player?t("Recast to replace","Rievocala per sostituirla"):
         t("Destroy it to cut off sight","Distruggila per togliere la visuale");
@@ -456,7 +476,7 @@ class Game {
     const gold=Math.floor(b.gold[side]), rate=b.income(side);
     if(this.recruitNotice) {
       const error=b.recruitError(side,this.recruitNotice);
-      if(error && $("toast").classList.contains("show")) put($("toast"),recruitMessage(error));
+      if(error && $("toast").classList.contains("show")) put($("toast"),this.recruitFeedback(error));
       else {
         this.recruitNotice=null;
         $("toast").classList.remove("show");
@@ -526,7 +546,7 @@ class Game {
       if(!showEvent(b,e)) continue;
       this.overlay.push(e,this.now);
       if(e.side===b.player || !["capture","lost","built","upgrade"].includes(e.kind)) this.sound.play(e.kind,e.name);
-      if(e.kind==="lost" && e.side!==b.player && b.visible(b.player,{x:e.x,z:e.z}))
+      if(e.kind==="lost" && !b.allied(e.side,b.player) && b.visible(b.player,{x:e.x,z:e.z}))
         this.sound.play("breach");
       if(e.kind==="hero" && e.side===b.player) {
         if(e.action==="rank") {
@@ -630,7 +650,7 @@ class Game {
     if(!this.nextUI || this.now>=this.nextUI) {this.updateUI();this.nextUI=this.now+.085}
     this.draw(dt);
     if(b.winner!==null && !this.shown) {
-      if(!this.endTime) {this.endTime=this.now+1.14;this.sound.play(b.winner===DRAW?"draw":b.winner===b.player?"victory":"defeat")}
+      if(!this.endTime) {this.endTime=this.now+1.14;this.sound.play(b.winner===DRAW?"draw":b.allied(b.winner,b.player)?"victory":"defeat")}
       if(this.now>=this.endTime) {this.shown=true;finished(this,clock(b.time))}
     }
   }

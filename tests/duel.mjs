@@ -1,10 +1,11 @@
 // Run after npm run build. Both browser contexts use an ephemeral loopback server.
 import assert from "node:assert/strict";
 import {once} from "node:events";
-import {launchChrome,research,setRallyAndRefund,clearRally,verifyLiveSettings,verifyLockedPowers,verifyCombatPowers,expectWelcome,cancelJoin} from "./peer-browser.mjs";
+import {launchChrome,research,save,setRallyAndRefund,clearRally,verifyLiveSettings,verifyLockedPowers,verifyCombatPowers,expectWelcome,cancelJoin} from "./peer-browser.mjs";
+import {holdStarter} from "./start-solo.mjs";
 import QRCode from "qrcode";
 import {createGameServer} from "../server.mjs";
-import {LANES} from "../src/battle.js";
+import {LANES,ROSTER,TOWER} from "../src/battle.js";
 import {DUEL_VERSION,invitationParams} from "../src/network.js";
 
 const server=createGameServer({countdown:1,tickMs:15});
@@ -243,6 +244,7 @@ try {
     assert.equal(await p.textContent("#reserved"),"");
   }));
   await guest.waitForSelector("#sitePanel #buildTower");
+  await save(guest,TOWER.cost);
   await guest.tap("#buildTower");
   await waitForFrame(guest,s=>s.latest.shrines[0][3]>0,"tower construction");
   assert.equal(host.observations.latest.shrines[0][0],1);
@@ -285,6 +287,9 @@ try {
     assert.equal(await p.locator("dialog[open]").count(),0);
     assert.equal(await p.textContent("#squadCount"),"1");
     assert.equal(await p.textContent("#clock"),"00:00");
+    assert.equal(await p.textContent("#goldCount"),"0");
+    await holdStarter(p,"tap");
+    await save(p,ROSTER.bow.cost);
     await p.tap("#bow");
     await p.waitForFunction(()=>document.querySelector("#squadCount").textContent==="2");
   }));

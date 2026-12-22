@@ -1,14 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {Battle,ROSTER} from "../src/battle.js";
+import {ROSTER} from "../src/battle.js";
+import {Tutorial} from "../src/tutorial.js";
 import {ChargeDrill} from "../src/charge-drill.js";
 
 // Walk the actual route so a new tower range, spawn point or bridge path
 // cannot silently let the archers or the keep kill the practice guard.
 function approach() {
-  const b=new Battle(0,0,false,{map:0,layout:0,factions:[0,1]});
-  b.bots=[];
-  b.units=b.army(0);
+  const b=new Tutorial({}).battle;
   const wait=seconds=>{
     for(let i=0;i<Math.round(seconds*30);i++) b.step(1/30);
   };
@@ -19,12 +18,12 @@ function approach() {
     }
     assert.fail("Did not reach "+condition);
   };
-  const grove=b.towers.find(s=>s.grove && !s.hidden && s.x<0);
-  const flag=b.towers.find(s=>!s.grove && s.z<0);
+  const {grove,flag}=b;
   b.command(b.army(0),grove);
   until(()=>grove.side===0);
   assert.ok(b.recruit(0,"bow"));
   until(()=>b.army(0).length===2);
+  b.showBridge=true;
   b.command(b.army(0),flag);
   until(()=>flag.side===0);
   assert.ok(b.buildTower(0,b.towers.indexOf(flag)));
@@ -69,7 +68,9 @@ for(const delay of [0,90]) test("practice charge with "+delay+"s at each prompt"
   assert.equal(guard.knockdown,0);
   assert.equal(guard.hp,after);
   assert.equal(b.events.filter(e=>e.kind==="trample").length,1);
+  b.finale=true;
   b.keeps[1].hp=60;
+  b.keeps[1].cooldown=1;
   b.command(b.army(0),b.keeps[1],b.keeps[1]);
   until(()=>b.winner===0);
 });

@@ -96,6 +96,7 @@ async function play(page,touch,lang,tag,shot) {
   }));
   const fresh=async()=>{
     await step(1);
+    assert.equal(await page.textContent("#goldCount"),"180");
     assert.deepEqual(await page.evaluate(()=>{
       const {b}=game;
       return [b.mapId,b.layout,b.player,b.factions,b.bots,b.army(0).map(u=>u.type),
@@ -291,6 +292,11 @@ async function play(page,touch,lang,tag,shot) {
   assert.deepEqual(await selected(),[]);
   await page.keyboard.press("Digit2");
   assert.deepEqual(await selected(),["sword"],tag+" groups still blocked after tutorial");
+  assert.equal(await page.textContent("#goldCount"),"0");
+  await page.keyboard.press("KeyZ");
+  assert.deepEqual(await queued(),[],tag+" tutorial funds carried over");
+  await page.keyboard.press("KeyH");
+  await advance(12);
   await page.keyboard.press("KeyZ");
   assert.deepEqual(await queued(),["sword"],tag+" recruitment still blocked after tutorial");
 }

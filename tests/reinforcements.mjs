@@ -1,5 +1,5 @@
 // Run after building. Test the standalone game through the same controls a player uses.
-import {startSolo} from "./start-solo.mjs";
+import {startSolo,holdStarter} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {resolve} from "node:path";
@@ -100,15 +100,19 @@ async function check(mobile) {
   assert.ok(!await flag(second));
   assert.equal(await page.locator("#supply.rallied").count(),0);
 
-  // Rally to the outer bridge opposite the bot's opening scout. Give no unit orders.
+  // Placing a rally by itself doesn't start the battle. The initial squad
+  // holds position while the castle funds both recruits.
   if(mobile) {await open();await press("#setRally")}
   else await page.keyboard.press("r");
   await place(mobile?[341,372]:[683,539]);
   assert.equal(await text("#clock"),"00:00");
-  assert.equal(await gold(),180);
+  assert.equal(await gold(),0);
+  await holdStarter(page,action);
+  await advance(30);
+  assert.equal(await gold(),30*BASE_INCOME);
   await press("#sword");
   await press("#bow");
-  const remaining=180-ROSTER.sword.cost-ROSTER.bow.cost;
+  const remaining=30*BASE_INCOME-ROSTER.sword.cost-ROSTER.bow.cost;
   assert.equal(await gold(),remaining);
   assert.equal(await text("#reserved"),"+2");
   await advance(1.2);
@@ -159,7 +163,7 @@ async function check(mobile) {
   for(const selector of ["#pause","#new","#start"]) await press(selector);
   await advance(1);
   assert.equal(await text("#clock"),"00:00");
-  assert.equal(await gold(),180);
+  assert.equal(await gold(),0);
   assert.equal(await text("#squadCount"),"1");
   assert.equal(await text("#reserved"),"");
   assert.equal(await page.locator("#supply.rallied").count(),0);
@@ -169,6 +173,8 @@ async function check(mobile) {
   // A shortfall notice follows the same displayed balance as the card.
   // Buy a 140-gold rider, then try to buy a 70-gold sword squad.
   await press("#armyBack");
+  await holdStarter(page,action);
+  await advance(30);
   await press("#horse");
   await press("#sword");
   assert.equal(await text("#toast"),"Need 30 more gold");

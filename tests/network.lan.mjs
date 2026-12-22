@@ -53,7 +53,10 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
     p.session=connectMatch({
       ...options,
       onRoom:invite=>p.invite=invite,
-      onStart:(battle,session)=>{p.b=battle;p.starts++;assert.equal(p.session,session);},
+      onStart:(battle,session)=>{
+        assert.equal(battle.gold[battle.player],0);
+        p.b=battle;p.starts++;assert.equal(p.session,session);
+      },
       onFrame:b=>{p.sawScout ||= b.zones.some(z=>z.name==="scout");},
       onLeave:message=>p.leave=message,
       onRematch:(me,them)=>p.vote=[me,them],
@@ -109,6 +112,7 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   const selected=guest.b.army(0)[0];
   const flag={x:-10.25,z:4.5};
   guest.session.send({kind:"rally",point:flag});
+  await until(()=>guest.b.gold[0]>=ROSTER.horse.cost,"first cavalry savings");
   guest.session.send({kind:"recruit",type:"horse"});
   await until(()=>guest.b.queues[0].length===1 && guest.b.rallies[0],"private rally and training");
   assert.deepEqual(guest.b.rallies,[flag,null]);
@@ -175,6 +179,8 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   assert.equal(guest.b.units[0],selected);
   sockets[2].terminate();
   await until(()=>host.status.includes("waiting") && guest.status.includes("reconnecting"),"loss of guest");
+  assert.equal(host.session.send({kind:"recruit",type:"sword"}),false);
+  assert.equal(guest.session.send({kind:"recruit",type:"sword"}),false);
   const frozen=host.b.time;
   const remaining=host.b.queues[1][0].remaining;
   const project=host.b.research[1].remaining;
@@ -275,7 +281,7 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   const site=guest.b.towers[0],unit=guest.b.army(0)[0];
   guest.session.send({kind:"order",ids:[unit.id],point:{x:site.x,z:site.z}});
   await until(()=>site.side===0 && host.b.towers[0].side===0,"both sides see capture");
-  assert.ok(guest.b.gold[0]>=TOWER.cost);
+  await until(()=>guest.b.gold[0]>=TOWER.cost,"tower savings");
   guest.session.send({kind:"tower",index:0});
   await until(()=>site.remaining>0 && host.b.towers[0].remaining>0,"tower building");
   guest.session.send({kind:"order",ids:[unit.id],point:{x:-14,z:0}});
@@ -314,8 +320,8 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   assert.equal(errors.length,2,"only invalid code and third player saw an error");
 });
 
-test("map and faction choices cannot be forged or switched on resume, and abandoned rooms expire",async t=>{
-  const server=createGameServer({reconnectMs:500});
+async function rawClients(t,options) {
+  const server=createGameServer(options);
   server.listen(0,"127.0.0.1");
   await once(server,"listening");
   const origin="http://127.0.0.1:"+server.address().port;
@@ -324,7 +330,7 @@ test("map and faction choices cannot be forged or switched on resume, and abando
     for (const socket of sockets) socket.terminate();
     server.close();
   });
-  async function enter(hello) {
+  return async function enter(hello) {
     const socket=new WebSocket(origin.replace("http:","ws:")+"/match",{origin});
     const inbox=[];
     sockets.push(socket);
@@ -332,8 +338,12 @@ test("map and faction choices cannot be forged or switched on resume, and abando
     await once(socket,"open");
     socket.send(JSON.stringify({version:DUEL_VERSION,...hello}));
     await until(()=>inbox.length,"room response");
-    return {socket,inbox};
-  }
+    return {socket,inbox,send:message=>socket.send(JSON.stringify(message))};
+  };
+}
+
+test("map and faction choices cannot be forged or switched on resume, and abandoned rooms expire",async t=>{
+  const enter=await rawClients(t,{reconnectMs:500});
   const options={kind:"host",side:1,map:2,faction:3};
   for(const invalid of [{side:2},{faction:"2"},{map:"1"},{map:MAPS.length},{map:null},{faction:4},{faction:{id:0}}]) {
     const rejected=await enter({...options,...invalid});
@@ -370,4 +380,108 @@ test("map and faction choices cannot be forged or switched on resume, and abando
   await until(()=>host.inbox.some(m=>m.kind==="leave"),"expired player");
   const newcomer=await enter({kind:"join",code});
   assert.equal(newcomer.inbox[0].kind,"error");
+});
+
+test("2v2 reserves seats through lobby loss and resumes only after both disconnected players return",async t=>{
+  const enter=await rawClients(t,{countdown:0,reconnectMs:5000});
+  const setup={kind:"host",map:7,teams:true,side:3,faction:2};
+  for (const invalid of [{map:0,side:0},{map:6,side:1},{teams:1},{teams:"true"},{teams:null}]) {
+    const rejected=await enter({...setup,...invalid});
+    assert.equal(rejected.inbox[0].kind,"error");
+  }
+  const host=await enter(setup),{code,links}=host.inbox[0];
+  assert.equal(new URL(links[0].url).searchParams.get("teams"),"1");
+  const join={kind:"join",code,map:7,teams:true,faction:2};
+  for (const invalid of [{teams:false},{teams:undefined},{teams:1},{preference:0},{preference:"other"}]) {
+    const rejected=await enter({...join,...invalid});
+    assert.equal(rejected.inbox[0].kind,"error");
+  }
+  const a=await enter({...join,preference:"rival",side:1});
+  const b=await enter({...join,preference:"rival",side:3});
+  assert.deepEqual([a.inbox[0].side,b.inbox[0].side],[0,2]);
+  const rival=await enter({...join,preference:"rival"});
+  assert.match(rival.inbox[0].message,/rival team is full/i);
+  const resume=p=>({kind:"resume",code,token:p.inbox[0].token,teams:true});
+  a.socket.terminate();
+  await until(()=>host.inbox.at(-1)?.factions?.[0]===2 && !host.inbox.at(-1).connected[0],"reserved rival");
+  host.send({kind:"startBots"});
+  const partner=await enter({...join,preference:"ally",side:0});
+  assert.equal(partner.inbox[0].side,1);
+  assert.equal(host.inbox.some(m=>m.kind==="start"),false);
+  for (const invalid of [{teams:false},{preference:"ally"}]) {
+    const forged=await enter({...resume(a),...invalid});
+    assert.equal(forged.inbox[0].kind,"error");
+  }
+  const returning=await enter({...resume(a),side:3,faction:0});
+  const state=p=>p.inbox.find(m=>m.kind==="start")?.state;
+  for (const [side,p] of [returning,partner,b,host].entries()) {
+    await until(()=>state(p),"start after reconnection");
+    assert.equal(state(p).teams,true);
+    assert.deepEqual(state(p).factions,[2,2,2,2]);
+    assert.deepEqual(state(p).units.map(row=>row[1]),[side%2,2+side%2]);
+    assert.equal(state(p).gold,0);
+  }
+  const mine=state(partner).units[0][0];
+  partner.send({kind:"action",action:{kind:"order",ids:[mine],hold:true}});
+  await until(()=>partner.inbox.at(-1)?.units?.[0][12]===1,"private hold order");
+  assert.ok(!host.inbox.some(m=>m.units?.[0][12]));
+  partner.socket.terminate();
+  b.socket.terminate();
+  await until(()=>host.inbox.filter(m=>m.state==="waiting").length===2,"two lost connections");
+  const frozen=host.inbox.findLast(m=>m.kind==="frame").time;
+  const first=await enter(resume(partner));
+  await until(()=>state(first),"partial resume");
+  assert.equal(first.inbox[0].state,"waiting");
+  assert.equal(state(first).time,frozen);
+  assert.equal(state(first).units[0][0],mine);
+  assert.equal(state(first).units[0][12],1);
+  await wait(100);
+  assert.equal(first.inbox.some(m=>m.kind==="frame"),false);
+  const second=await enter(resume(b));
+  await until(()=>second.inbox.some(m=>m.kind==="frame" && m.time>frozen),"both players resumed");
+  assert.equal(state(second).time,frozen);
+  assert.equal(state(second).layout,state(partner).layout);
+  assert.deepEqual(state(second).units.map(row=>row[1]),[0,2]);
+});
+
+test("allied LAN guests resume the final vote and keep their team against the same two bots",async t=>{
+  const enter=await rawClients(t,{countdown:0,tickMs:1});
+  const setup={map:7,teams:true,faction:0};
+  const host=await enter({...setup,kind:"host",side:3});
+  const {code}=host.inbox[0];
+  const ally=await enter({...setup,kind:"join",code,preference:"ally"});
+  const {side,token}=ally.inbox[0];
+  assert.equal(side,1);
+  host.send({kind:"startBots"});
+  await until(()=>ally.inbox.some(m=>m.kind==="start"),"bot fill");
+  const opening=ally.inbox.find(m=>m.kind==="start").state;
+  assert.equal(opening.teams,true);
+  assert.deepEqual(opening.units.map(row=>row[1]),[1,3]);
+  const ended=p=>p.inbox.at(-1)?.kind==="frame" && p.inbox.at(-1).winner!==null;
+  await until(()=>ended(host) && ended(ally),"bot siege",30000);
+  const result=ally.inbox.at(-1);
+  assert.deepEqual(result.scores,host.inbox.at(-1).scores);
+  assert.equal(result.eliminated[1] && result.eliminated[3],true);
+  host.send({kind:"rematch"});
+  await until(()=>ally.inbox.at(-1)?.kind==="rematch","host vote");
+  const ready=[true,false,true,true];
+  assert.deepEqual(ally.inbox.at(-1).ready,ready);
+  ally.socket.terminate();
+  await until(()=>host.inbox.at(-1)?.state==="waiting","paused vote");
+  const back=await enter({kind:"resume",code,token,teams:true,preference:"ally"});
+  await until(()=>back.inbox.at(-1)?.kind==="rematch","recovered vote");
+  assert.deepEqual(back.inbox.at(-1).ready,ready);
+  assert.equal(back.inbox.find(m=>m.kind==="start").state.winner,result.winner);
+  back.send({kind:"rematch"});
+  for (const p of [back,host]) {
+    const rematch=()=>p.inbox.find(m=>m.kind==="start" && m.round===2);
+    await until(rematch,"unanimous team rematch");
+    const {state}=rematch();
+    assert.equal(state.teams,true);
+    assert.equal(state.gold,0);
+    assert.equal(state.scores,undefined);
+    assert.equal(state.layout,1-opening.layout);
+    assert.deepEqual(state.factions,opening.factions);
+    assert.deepEqual(state.units.map(row=>row[1]),[1,3]);
+  }
 });

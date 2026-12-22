@@ -4,6 +4,7 @@ import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {gameFixture} from "./game-fixture.mjs";
+import {CAMP} from "../src/battle.js";
 import {launchChrome} from "./peer-browser.mjs";
 
 const html=await gameFixture(),out="test-output/site-controls";
@@ -80,8 +81,9 @@ try {
       await p.setViewportSize({width,height});
       await p.waitForFunction(([w,h])=>game.w.width===w&&game.w.height===h,[width,height],{polling:20});
       const name=lang+"-"+width+"x"+height;
-      const points=await p.evaluate(()=>{
+      const points=await p.evaluate(gold=>{
         const b=new game.b.constructor(0,1,true);
+        b.gold[0]=gold;
         Object.assign(b.towers[0],{side:0,progress:1});
         Object.assign(b.towers[1],{side:0,progress:1});
         Object.assign(b.towers[2],{side:0,progress:1});
@@ -93,7 +95,7 @@ try {
           const m=s.grove?game.overlay.postMarks[i]:game.overlay.siteMarks.find(m=>m.site===s);
           return [m.x,m.y].map(Math.round);
         });
-      });
+      },CAMP.cost);
       const frames=async()=>{
         await p.evaluate(()=>{game.draw(0);game.now+=.3;game.draw(0)});
       };
@@ -113,10 +115,10 @@ try {
         const state=await p.evaluate(()=>{
           const panel=document.querySelector("#sitePanel"),r=panel.getBoundingClientRect();
           return {index:game.site.index,holding:game.selected.size===1&&[...game.selected][0].hold,
-            spent:game.b.gold[0]<180,canBuild:!document.querySelector("#buildTower").hidden,
+            gold:game.b.gold[0],canBuild:!document.querySelector("#buildTower").hidden,
             fits:r.left>=0 && r.right<=innerWidth && panel.scrollWidth<=panel.clientWidth+1};
         });
-        if(state.index!==i || !state.holding || state.spent || !state.fits || state.canBuild!==(i<2)) errors.push([name,i,state]);
+        if(state.index!==i || !state.holding || state.gold!==CAMP.cost || !state.fits || state.canBuild!==(i<2)) errors.push([name,i,state]);
         if(i===0) await shot("-open");
       }
       // Switch from a friendly bridge to home with one press. Both centers

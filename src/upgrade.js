@@ -3,6 +3,7 @@ import {BUFF,CASTLE_SIGHT,UPGRADES,REALMS,rosterFor} from "./battle.js";
 import {icon} from "./icons.js";
 import {getLanguage,t} from "./i18n.js";
 import {goldNeeded,stageName,unitName,upgradeName} from "./terms.js";
+import {startHint} from "./field-text.js";
 
 const $=id=>document.getElementById(id);
 const symbols={weapon:"sword",arrow:"bow",armor:"shield",castle:"keep"};
@@ -152,7 +153,7 @@ export function forgeUI(game) {
     job?(game.session?"":t("Battle paused. ","Battaglia in pausa. "))+
     (next?t("Cancel before it starts for a full refund.","Annulla prima che inizi per il rimborso totale."):
       t("Queue one upgrade. Pay now, start automatically.","Metti in coda un potenziamento. Paga ora, partirà da solo.")):
-    !b.started?t("Move or recruit to start earning gold.","Muovi le truppe o recluta per guadagnare oro."):
+    !b.started && !game.session?startHint()+".":
     game.session?t("The duel continues while you choose.","Il duello continua mentre scegli."):
       t("Battle paused. Upgrades apply to current and future squads.","In pausa. I potenziamenti valgono per tutte le squadre.");
   const earn=!b.started?" "+help:game.session?"":t(" Resume battle to earn it."," Riprendi la battaglia per guadagnare oro.");

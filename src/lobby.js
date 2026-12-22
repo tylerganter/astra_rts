@@ -1,6 +1,6 @@
 import {icon} from "./icons.js";
 import {choicePanel,crestClass,mapName,factionName,friends,startName,playerCards} from "./picker.js";
-import {mapFor} from "./maps.js";
+import {mapFor,partnerSeat,supportsTeams} from "./maps.js";
 import {SEAT_LIGHTS} from "./team-colors.js";
 import {connectMatch, DUEL_VERSION, isServer, joinCode, probeServer, validMap, versionMessage} from "./network.js";
 import {t} from "./i18n.js";
@@ -20,7 +20,7 @@ function clearInvite() {
   if (!hasInvite()) return;
   const url=new URL(location.href);
   if (web) url.hash="";
-  else for(const key of ["join","v","map"]) url.searchParams.delete(key);
+  else for(const key of ["join","v","map","teams"]) url.searchParams.delete(key);
   history.replaceState(history.state,"",url);
 }
 
@@ -58,7 +58,7 @@ async function copyInvite(field,button,status) {
  * dialog again until it calls .rematch() or .leave(). onStart fires per round.
  * onStatus receives 'reconnecting', 'waiting' or 'ready' during a live match.
  */
-export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onStatus,onRematch}) {
+export function openLobby({side=0,faction=side,map=0,teams=false,onStart,onExit,onLeave,onStatus,onRematch}) {
   const menu=document.getElementById("menu");
   const invite=hasInvite(),code=web?invitation().get("join"):joinCode();
   const notice=typeof __STATIC__!=="undefined" && __STATIC__
@@ -67,8 +67,9 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
         "Il servizio pubblico di PeerJS e i server STUN di Cloudflare e Google usano il tuo indirizzo IP per collegare i dispositivi. I dati di gioco passano solo tra i giocatori. Condividi l’invito solo con gli amici."
       )}</p>`:"";
   let session, factions, roundStarted=false, disposed=false, attempt=0, rematching=false;
-  let pendingVote=false,roster;
-  const freeForAll=()=>mapFor(map).players>2;
+  let pendingVote=false,roster,preference="any";
+  const multiSeat=()=>mapFor(map).players>2;
+  const paired=()=>teams && supportsTeams(mapFor(map));
   const find=selector=>menu.querySelector(selector);
   const unbind=()=>{
     menu.removeEventListener("cancel",cancel,true);
@@ -111,14 +112,14 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
   function failure(reason) {
     disconnect();
     display(invite?t("Can’t join battle","Impossibile entrare in battaglia"):t("Room unavailable","Stanza non disponibile"),
-      `<p role="alert"></p>`,invite?playSolo():back(),t("Try again","Riprova"),connect);
+      `<p role="alert"></p>`,invite?playSolo():back(),t("Try again","Riprova"),invite && paired()?setup:connect);
     find('[role="alert"]').textContent=reason || t("Check your connection and try again.","Controlla la connessione e riprova.");
   }
   function showRoster(next) {
-    if(roundStarted || !freeForAll()) return;
+    if(roundStarted || !multiSeat()) return;
     roster=next;
     if(invite && !find("#roster")) {
-      display(mapName(map),`<p class="inviteStatus" role="status"></p>
+      display(mapName(map)+(paired()?" · 2v2":""),`<p class="inviteStatus" role="status"></p>
         <ul class="commanders" id="roster"></ul>
         <p class="dim">${t("The host can fill open seats with bots.","Chi ha creato la stanza può aggiungere bot nei posti liberi.")}</p>`,
         t("Leave room","Esci dalla stanza"));
@@ -129,7 +130,7 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
     const total=factions.length,joined=connected.filter(Boolean).length,open=factions.filter(f=>f===null).length;
     list.innerHTML=playerCards(factions,side,i=>factions[i]===null?""
       :!connected[i]?t("Offline","Assente")
-      :i===side?t("You","Tu"):i===host?t("Host","Host"):t("Joined","Presente"));
+      :i===side?t("You","Tu"):i===host?t("Host","Host"):t("Joined","Presente"),paired());
     const count=joined+"/"+total;
     find(".inviteStatus").textContent=t(`${count} joined · Auto-start when full`,`${count} presenti · Al completo si parte`);
     if(button) {
@@ -139,14 +140,14 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
   }
   function hostRoom({url,qr,links}) {
     const choices=links?.length?links:[{url,qr}];
-    const ffa=freeForAll();
-    display(friends(map),`
+    const multi=multiSeat();
+    display(friends(map)+(paired()?" · 2v2":""),`
       <div class="inviteBody">
         <div class="codeFrame"><img alt="${t("QR code to join your battle","Codice QR per entrare in battaglia")}" id="inviteQR"></div>
         <div class="inviteControls">
           <p class="scanHint"></p>
           <p class="inviteStatus" role="status">${waitForFriend()}</p>
-          ${ffa?'':`<p class="dim"><strong>${factionName(faction)}</strong> · ${mapName(map)}</p>`}
+          ${multi?'':`<p class="dim"><strong>${factionName(faction)}</strong> · ${mapName(map)}</p>`}
           <label class="networkChoice" hidden>${t("Network","Rete")} <select aria-label="${t("Network address","Indirizzo di rete")}"></select></label>
           <div class="copyInvite">
             <input id="inviteURL" type="text" aria-label="${t("Invite link","Link di invito")}" spellcheck="false" readonly>
@@ -155,9 +156,9 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
           <p class="dim inviteHelp" aria-live="polite"></p>
         </div>
       </div>
-      ${ffa?`<ul class="commanders" id="roster"></ul>
+      ${multi?`<ul class="commanders" id="roster"></ul>
         <button class="action primary" id="startBots" disabled></button>`:""}`,t("Close room","Chiudi stanza"));
-    if(ffa) {
+    if(multi) {
       const button=find("#startBots");
       button.onclick=()=>{
         button.disabled=true;
@@ -178,7 +179,7 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
       button.textContent=copyLink();
       const local=["localhost","127.0.0.1","[::1]"].includes(new URL(link.url).hostname);
       const join=`<strong>${joinBattle()}</strong>`;
-      find(".scanHint").innerHTML=ffa
+      find(".scanHint").innerHTML=multi
         ? `<strong>${mapName(map)}</strong> · `+(local
           ? t("Open the link in other tabs.","Apri il link in altre schede.")
           : web?t("Everyone scans the same code.","Tutti scansionano lo stesso codice.")
@@ -207,7 +208,7 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
     if (roundStarted && !rematching) return onStatus?.(status);
     if (status==="ready" && rematching && pendingVote) session.rematch();
     const line=find(".inviteStatus");
-    if(freeForAll() && line) {
+    if(multiSeat() && line) {
       if(status==="ready" && roster) {
         if(!rematching) showRoster(roster);
       } else if(status==="waiting") line.textContent=t("Waiting for players to reconnect","In attesa che i giocatori si riconnettano");
@@ -254,7 +255,7 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
         : connectMatch;
       if(token!==attempt) return;
       session=open({
-        code, side, faction, map, onRoom:guard(hostRoom),onRoster:guard(showRoster),
+        code, side, faction, map, teams:paired(), preference, onRoom:guard(hostRoom),onRoster:guard(showRoster),
         onStart:guard((battle,active)=>{
           factions=battle.factions;
           side=battle.player;
@@ -268,7 +269,7 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
         onConnection:guard(connection),
         onRematch:guard((local,other,ready)=>{
           if (local) pendingVote=false;
-          if(rematching && ready && freeForAll()) votes(ready);
+          if(rematching && ready && multiSeat()) votes(ready);
           onRematch?.(local,other,ready);
         }),
         onLeave:guard(reason=>{
@@ -284,44 +285,68 @@ export function openLobby({side=0,faction=side,map=0,onStart,onExit,onLeave,onSt
   function votes(ready) {
     const count=ready.filter(Boolean).length+"/"+ready.length;
     find(".inviteStatus").textContent=t(`${count} ready`,`${count} pronti`);
-    find("#roster").innerHTML=playerCards(factions,side,i=>ready[i]?t("Ready","Pronto"):t("Waiting","In attesa"));
+    find("#roster").innerHTML=playerCards(factions,side,i=>ready[i]?t("Ready","Pronto"):t("Waiting","In attesa"),paired());
   }
   function rematch() {
     if (!session || !roundStarted || rematching || disposed) return;
     rematching=pendingVote=true;
-    const waiting=freeForAll()?`<ul class="commanders" id="roster"></ul>
+    const waiting=multiSeat()?`<ul class="commanders" id="roster"></ul>
       <p role="status" class="inviteStatus">${t("Waiting for players","In attesa dei giocatori")}</p>`
       :`${crests(factions)}<p role="status" class="inviteStatus">${waitForFriend()}</p>`;
     display(t("Rematch","Rivincita"),waiting,t("Leave match","Abbandona la partita"));
-    if(freeForAll()) votes(factions.map((_,i)=>i===side || roster?.factions[i]===null));
+    if(multiSeat()) votes(factions.map((_,i)=>i===side || roster?.factions[i]===null));
     if (!session.rematch()) connection("reconnecting");
   }
   function setup() {
     if (invite) {
       const params=invitation(),raw=params.get("map");
       map=Number(raw);
+      teams=params.get("teams")==="1";
       const invalidCode=!(web?/^[a-f0-9]{48}$/:/^[A-Z0-9]{8}$/).test(code);
       const outdated=params.get("v")!==String(DUEL_VERSION);
-      if (invalidCode || outdated || String(map)!==raw || !validMap(map)) {
+      if (invalidCode || outdated || String(map)!==raw || !validMap(map) ||
+          (params.has("teams") && !paired())) {
         const hint=!invalidCode && outdated?versionMessage():t("Ask your friend to show a new QR code and scan it again.",
           "Chiedi al tuo amico di mostrarti un nuovo codice QR e inquadralo.");
         return display(t("Invalid invite","Invito non valido"),`<p role="alert">${hint}</p>`,playSolo());
       }
-      faction=1;
+      if(!attempt) faction=1;
     }
     const seatChoice=invite?"":`<div class="seatChoice" role="group" aria-label="${t("Starting position","Posizione iniziale")}"></div>`;
-    display(invite?t("Join the battle","Entra in battaglia"):friends(map),
-      `<div id="lobbySetup"></div>${seatChoice}${notice}`,invite?playSolo():back(),
+    const teamChoice=invite && paired()?`<div class="joinTeam">
+      <div id="teamPreference" role="group" aria-label="${t("Choose a team","Scegli una squadra")}">
+        <button type="button" data-preference="any">Auto</button>
+        <button type="button" data-preference="ally">${t("With host","Con l’host")}</button>
+        <button type="button" data-preference="rival">${t("Against host","Contro l’host")}</button>
+      </div>
+      <p class="dim" aria-live="polite"></p></div>`:"";
+    display(invite?t("Join the battle","Entra in battaglia")+(paired()?" · 2v2":""):friends(map),
+      `<div id="lobbySetup"></div>${seatChoice}${teamChoice}${notice}`,invite?playSolo():back(),
       icon("sword")+" "+(invite?joinBattle():t("Create room","Crea stanza")),connect);
     find("#lobbySetup").append(choicePanel({
-      faction,map,onFaction:id=>{faction=id;preview()},onMap:invite?undefined:selectMap
+      faction,map,teams,onTeams:value=>{teams=value;preview()},
+      onFaction:id=>{faction=id;preview()},onMap:invite?undefined:selectMap
     }));
+    if(teamChoice) {
+      const choices=menu.querySelectorAll("[data-preference]");
+      function chooseTeam(value) {
+        preference=value;
+        for(const button of choices) button.setAttribute("aria-pressed",button.dataset.preference===value);
+        find(".joinTeam p").textContent=value==="any"?t("Join the host’s team if there’s room.","Giochi con l’host se c’è posto.")
+          :value==="ally"?t("Share vision and victory with the host.","Condividi visuale e vittoria con l’host.")
+          :t("Join the team facing the host.","Entra nella squadra avversaria.");
+      }
+      for(const button of choices) button.onclick=()=>chooseTeam(button.dataset.preference);
+      chooseTeam(preference);
+    }
     function preview() {
       if(invite) return;
       for(const button of menu.querySelectorAll("[data-seat]")) {
         const active=+button.dataset.seat===side;
         button.setAttribute("aria-pressed",String(active));
-        button.style.setProperty("--seat",active?SEAT_LIGHTS[faction]:"#deccff");
+        const partner=paired() && +button.dataset.seat===partnerSeat(side);
+        button.classList.toggle("partner",partner);
+        button.style.setProperty("--seat",active?SEAT_LIGHTS[faction]:partner?"#93fff2":"#deccff");
       }
       for(const card of menu.querySelectorAll("#mapChoices [data-map]")) {
         const players=mapFor(+card.dataset.map).players;

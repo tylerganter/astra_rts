@@ -75,9 +75,10 @@ async function check(p,input,faction,width,touch) {
         u.order?.target?u.order.target.id:u.order?[u.order.x,u.order.z]:null]))
     };
   });
-  const points=await p.evaluate(({side,posts,faction})=>{
+  const points=await p.evaluate(({side,posts,faction,towerCost})=>{
     const {w,overlay}=game,sign=1-2*side;
     const b=new game.b.constructor(side,1,false,{factions:[faction-side,faction-side+1]});
+    b.gold[side]=towerCost;
     const own=b.units[side],enemy=b.units[1-side];
     Object.assign(enemy,{x:-sign,z:0});
     const bow=b.spawn(side,"bow",-8*sign,6);
@@ -109,7 +110,7 @@ async function check(p,input,faction,width,touch) {
       enemy:badge(enemy),enemyId:enemy.id,enemyKeep:hp(foe),keepId:foe.u.id,
       plus:[plus.x,plus.y].map(Math.round),flag:at(0,posts[0],2.5),tower:at(0,posts[0],1.6),
       neutral:at(0,posts[1],2.5),hostile:at(0,posts[1],3.5),site:b.towers[1].z};
-  },{side,faction,posts:flags.map(s=>postZ(s.z,touch))});
+  },{side,faction,towerCost:TOWER.cost,posts:flags.map(s=>postZ(s.z,touch))});
 
   async function field(xy) {
     const exposed=await p.evaluate(([x,y])=>document.elementFromPoint(x,y)===game.overlay.canvas,xy);

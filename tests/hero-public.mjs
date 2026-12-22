@@ -48,7 +48,7 @@ async function run({width,height,grove,flag,bridge,enemy}){
     await when("#briar.locked i.lock");
     assert.equal(await read("#clock"),"00:00");
     assert.equal(await read("#income"),"+6/s");
-    assert.equal(await read("#goldCount"),"180");
+    assert.equal(await read("#goldCount"),"0");
     assert.equal(await read("#squadCount"),"1");
     await callHero();
     assert.match(await read("#toast.show"),/Capture.*200/);
@@ -62,7 +62,7 @@ async function run({width,height,grove,flag,bridge,enemy}){
     await log("Grove secured, hero unlocked before combat");
     await land(flag);
     await press("#clear");
-    await when("#briar:not(.poor)",65000);
+    await when("#briar:not(.poor)",95000);
     await callHero();
     await when("#briar.training");
     assert.match(await read("#briar .queueTag"),/^\d+s/);
@@ -141,7 +141,7 @@ async function run({width,height,grove,flag,bridge,enemy}){
     await press("#again");
     await when("#briar.locked i.lock");
     assert.equal(await read("#clock"),"00:00");
-    assert.equal(await read("#goldCount"),"180");
+    assert.equal(await read("#goldCount"),"0");
     assert.equal(await read("#squadCount"),"1");
     assert.equal(await read("#income"),"+6/s");
     assert.equal(await read("#powerPoints"),"0/200");

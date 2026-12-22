@@ -1,7 +1,8 @@
-import {startSolo} from "./start-solo.mjs";
+import {startSolo,holdStarter} from "./start-solo.mjs";
 import assert from "node:assert/strict";
 import {mkdir,readFile} from "node:fs/promises";
-import {launchChrome} from "./peer-browser.mjs";
+import {launchChrome,save} from "./peer-browser.mjs";
+import {ROSTER} from "../src/battle.js";
 
 const dir="test-output", url="https://settings.test/play";
 const html=await readFile("blog/assets/bloom-vs-gloam.html","utf8");
@@ -100,6 +101,12 @@ try {
   await inspect(p,"luce-field-it");
   assert.equal(await label(p,"clock"),"00:00");
   assert.equal(await label(p,"squadCount"),"1");
+  assert.equal(await label(p,"goldCount"),"0");
+  await tap("#bow");
+  assert.match(await label(p,"toast"),/Ti mancano 100 monete.*Muovi la squadra/);
+  assert.equal(await label(p,"reserved"),"");
+  await holdStarter(p,"tap");
+  await save(p,ROSTER.bow.cost);
   await tap("#bow");
   await p.waitForSelector("#powers");
   assert.equal(await label(p,"reserved"),"+1");

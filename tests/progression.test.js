@@ -51,6 +51,8 @@ test("A first-tier investment is feasible early, and winning never requires a te
   const b=new Battle(0,1,true);
   b.started=true;
   advance(b,30);
+  assert.equal(b.upgrade(0,"weapon"),false);
+  advance(b,30);
   assert.equal(b.upgrade(0,"castle"),false);
   assert.ok(b.upgrade(0,"weapon"));
   assert.equal(b.gold[0],0);

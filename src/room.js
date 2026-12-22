@@ -1,8 +1,8 @@
 // The WebRTC host and the Wi-Fi server share the authoritative clock,
 // commander views and vote rules. Neither transport simulates a guest army.
 import {Battle,REALMS} from "./battle.js";
-import {MAPS} from "./maps.js";
-import {CommanderView,frame,perform,nextLayout} from "./network.js";
+import {MAPS,partnerSeat} from "./maps.js";
+import {CommanderView,frame,perform,nextLayout,validTeams,validPreference,fitsPreference} from "./network.js";
 
 export const tick=1/30;
 export function createRound(host,round=1,setup={},countdown=3) {
@@ -46,18 +46,28 @@ export function createRound(host,round=1,setup={},countdown=3) {
 }
 
 export class HostRoom {
-  constructor(host,map,countdown=3) {
+  constructor(host,map,countdown=3,teams=false) {
+    if (!validTeams(teams,map)) throw new RangeError("Invalid team game");
     this.host=host;
     this.map=map;
+    this.teams=teams;
     this.countdown=countdown;
     this.players=Array(MAPS[map].players).fill(null);
     this.match=null;
   }
   get multi() {return this.players.length>2}
-  get openSeat() {return this.match?-1:this.players.indexOf(null)}
+  get openSeat() {return this.seatFor()}
+  seatFor(preference="any") {
+    if (this.match || !validPreference(preference,this.teams)) return -1;
+    // Keep the first invite on the host's bank unless the guest opts out.
+    // A disconnected player still has a record and owns that seat.
+    const partner=partnerSeat(this.host);
+    if (this.teams && preference!=="rival" && this.players[partner]===null) return partner;
+    return this.players.findIndex((p,i)=>p===null && i!==this.host && fitsPreference(i,this.host,preference));
+  }
   get waiting() {return this.players.some(p=>p && !p.socket)}
   roster(side) {
-    return {kind:"roster",side,host:this.host,factions:this.players.map(p=>p?.faction??null),
+    return {kind:"roster",side,host:this.host,teams:this.teams,factions:this.players.map(p=>p?.faction??null),
       connected:this.players.map(p=>!!p?.socket)};
   }
   // Only a deliberate host action can fill the open seats. A human who is
@@ -70,7 +80,7 @@ export class HostRoom {
       bots.push(i);
       factions[i]=REALMS.findIndex((_,id)=>!factions.includes(id));
     }
-    this.setup={map:this.map,factions,bots};
+    this.setup={map:this.map,teams:this.teams,factions,bots};
     this.restart();
     return true;
   }

@@ -8,7 +8,8 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { WebSocketServer, WebSocket } from "ws";
 import QRCode from "qrcode";
 import { HostRoom } from "./src/room.js";
-import { DUEL_VERSION, perform, versionError, invitationParams, validMap, validFaction, validSeat } from "./src/network.js";
+import { DUEL_VERSION, perform, versionError, invitationParams, validMap, validFaction, validSeat,
+  validTeams, validPreference, fitsPreference, modeError, seatError } from "./src/network.js";
 export {perform};
 
 const letters="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -41,9 +42,9 @@ function localAddresses(server) {
   return sorted.length?sorted:["127.0.0.1"];
 }
 const addressURL=(ip,port)=>"http://"+(ip.includes(":")?"["+ip+"]":ip)+(port===80?"":":"+port);
-async function invitations(server,code,map) {
+async function invitations(server,code,map,teams) {
   return Promise.all(localAddresses(server).slice(0,5).map(async ip=>{
-    const url=addressURL(ip,server.address().port)+"/?"+invitationParams(code,map);
+    const url=addressURL(ip,server.address().port)+"/?"+invitationParams(code,map,teams);
     const svg=await QRCode.toString(url,{type:"svg",errorCorrectionLevel:"M",margin:4,width:320});
     return {url,qr:"data:image/svg+xml;base64,"+Buffer.from(svg).toString("base64")};
   }));
@@ -133,30 +134,36 @@ export function createGameServer({tickMs=1000*dt,countdown=3,reconnectMs=20000}=
   }
   async function handshake(ws,msg) {
     if (msg.version!==DUEL_VERSION) return fail(ws,versionError);
+    const {teams=false,preference="any"}=msg;
     if (msg.kind==="host") {
-      if (!validMap(msg.map) || !validSeat(msg.side,msg.map) || !validFaction(msg.faction)) return fail(ws,"Could not open this room.");
+      if (!validMap(msg.map) || !validSeat(msg.side,msg.map) || !validFaction(msg.faction) ||
+          !validTeams(teams,msg.map) || !validPreference(preference,teams)) return fail(ws,"Could not open this room.");
       if (rooms.size>=32) return fail(ws,"This server is full. Please try again later.");
       const code=codeFor(rooms);
-      const room=new HostRoom(msg.side,msg.map,countdown);
+      const room=new HostRoom(msg.side,msg.map,countdown,teams);
       room.code=code;
       rooms.set(code,room);
       const player=attach(ws,room,msg.side);
       player.faction=msg.faction;
       try {
-        const links=await invitations(server,code,room.map);
-        send(ws,{kind:"room",code,side:player.side,token:player.token,links});
+        const links=await invitations(server,code,room.map,teams);
+        send(ws,{kind:"room",code,side:player.side,host:room.host,teams,token:player.token,links});
         lobby(room);
       } catch { dispose(room,"The invitation could not be generated."); }
       return;
     }
     const room=rooms.get(msg.code);
     if (!room) return fail(ws,"This invite has expired. Ask your friend for a new code.");
+    if ((msg.kind!=="resume" || msg.teams!==undefined) && teams!==room.teams) return fail(ws,modeError);
+    if (!validPreference(preference,room.teams)) return fail(ws,"Could not open this room.");
     if (msg.kind==="join") {
       if (room.openSeat<0) return fail(ws,room.multi?"This room is full.":"Two commanders are already playing in this room.");
       if (msg.map!==room.map || !validFaction(msg.faction)) return fail(ws,"Could not open this room.");
-      const player=attach(ws,room,room.openSeat);
+      const seat=room.seatFor(preference);
+      if (seat<0) return fail(ws,seatError(preference));
+      const player=attach(ws,room,seat);
       player.faction=msg.faction;
-      send(ws,{kind:"joined",side:player.side,code:room.code,token:player.token});
+      send(ws,{kind:"joined",side:player.side,host:room.host,teams,code:room.code,token:player.token});
       lobby(room);
       if (room.waiting) send(ws,{kind:"connection",state:"waiting"});
       return;
@@ -164,6 +171,7 @@ export function createGameServer({tickMs=1000*dt,countdown=3,reconnectMs=20000}=
     if (msg.kind==="resume") {
       const player=room.players.find(p=>p && p.token===msg.token);
       if (!player) return fail(ws,"Your place in the room expired.");
+      if (player.side!==room.host && !fitsPreference(player.side,room.host,preference)) return fail(ws,modeError);
       attach(ws,room,player.side);
       const state=room.waiting?"waiting":"ready";
       broadcast(room,{kind:"connection",state});

@@ -92,7 +92,7 @@ async function newBattle(p,faction,mobile=false) {
   await p.locator("#start")[action]();
   assert.equal(await text(p,"clock"),"00:00");
   await training(p,1);
-  assert.equal(await amount(p),180);
+  assert.equal(await amount(p),0);
   assert.equal(await text(p,"income"),"+"+BASE_INCOME+"/s");
   assert.equal(await p.locator("body").getAttribute("data-faction"),String(faction));
   assert.deepEqual(await p.locator("#cards button").evaluateAll(cards=>cards.map(c=>c.id)),
@@ -227,10 +227,10 @@ async function champion(p,faction,mobile=false) {
   await press(beast);
   assert.equal(await p.locator('.upgradeRow.attention[data-row="castle"]').count(),1);
   assert.ok((await text(p,"menu")).includes(stage));
-  assert.equal(await text(p,"treasury"),"180");
+  assert.equal(await text(p,"treasury"),"0");
   await press("upgrade-castle");
-  assert.match(await text(p,"forgeMessage"),/need 260 more gold.*move or recruit/i);
-  assert.equal(await text(p,"treasury"),"180");
+  assert.match(await text(p,"forgeMessage"),/need 440 more gold.*move your squad to earn gold/i);
+  assert.equal(await text(p,"treasury"),"0");
   await shot(p,beast+(mobile?"-locked-touch":"-locked"));
   await press("forgeBack");
   await startSaving(p,mobile);
@@ -314,6 +314,7 @@ async function claimTower(p,faction) {
   assert.equal(await text(p,"income"),"+"+(BASE_INCOME+SITE_INCOME)+"/s");
   assert.match(await text(p,"siteName"),/flag claimed/i);
   assert.equal(await text(p,"towerPrice"),String(TOWER.cost));
+  await save(p,TOWER.cost);
   const before=await amount(p);
   await button(p,"buildTower");
   assert.ok(await p.locator("#sitePanel").isHidden());
@@ -400,7 +401,12 @@ async function upgrades(p,faction) {
 
 async function orders(p,faction) {
   await newBattle(p,faction);
-  await startSaving(p);
+  // Fund the entire keyboard queue from the quiet outer crossing. A squad
+  // holding the castle alone can fall to the first raid while saving.
+  await key(p,"g");
+  await p.mouse.click(683,faction%2?163:539);
+  await advance(p,12);
+  assert.equal(await text(p,"income"),"+"+(BASE_INCOME+SITE_INCOME)+"/s");
   const queue=["sword","pike","bow","horse"];
   await save(p,queue.reduce((sum,type)=>sum+ROSTER[type].cost,0));
   for(const letter of "zxcv") await key(p,letter);
@@ -472,7 +478,7 @@ async function touch(p,faction) {
   await p.locator("#toast.show").filter({hasText:hint}).waitFor();
   await gesture("touchEnd");
   await training(p,1);
-  assert.equal(await amount(p),180);
+  assert.equal(await amount(p),0);
   await shot(p,support+"-inspect");
 
   const before=await friendlySpan(p,faction);

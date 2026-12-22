@@ -1,4 +1,4 @@
-import {MAPS,mapFor} from "./maps.js";
+import {MAPS,mapFor,partnerSeat,supportsTeams} from "./maps.js";
 import {routes} from "./trails.js";
 import {REALMS,rosterFor,DUNE_FURY} from "./battle.js";
 import {unitName,stageName} from "./terms.js";
@@ -67,6 +67,11 @@ function thumbnail(m) {
     const x=site.x/scale,z=site.z/scale;
     add("M"+x+" "+(z-2)+"l1.6 2 -1.6 2 -1.6 -2z","#ffed65","#321541",.55);
   }
+  if(supportsTeams(m)) for(const i of [0,1]) {
+    const a=m.starts[i],b=m.starts[partnerSeat(i)];
+    svg+='<path class="teamLine" stroke="'+(i?"#ffafd6":"#93fff2")+'" stroke-width="1.25" stroke-dasharray="1.6 1" d="M'+
+      a.x/scale+' '+a.z/scale+'L'+b.x/scale+' '+b.z/scale+'"/>';
+  }
   m.starts.forEach((p,i)=>{
     const tint="var(--start-"+i+",#deccff)";
     svg+='<g transform="translate('+p.x/scale+' '+p.z/scale+')">';
@@ -84,13 +89,19 @@ const category=m=>m.players>2?3:m.scale;
 const players=n=>n+t(" players"," giocatori");
 export const friends=map=>mapFor(map).players>2?t("Invite friends","Sfida gli amici"):t("Play a friend","Sfida un amico");
 export const startName=({x,z},i)=>(i+1)+" · "+(z<0?"N":"S")+(x===0?"":x>0?"E":t("W","O"));
-export function playerCards(factions,local,status) {
+export const teamName=i=>t("Team ","Squadra ")+(i%2?"B":"A");
+export function playerCards(factions,local,status,teams=false) {
   const team=teamLights({factions});
-  return factions.map((id,i)=>`<li style="--seat:${id===null?"#deccff":team[i]}" ${i===local?'aria-current="true"':""}>
+  const seats=teams?[0,2,1,3]:[...factions.keys()];
+  return seats.map(i=>{
+    const id=factions[i];
+    return `<li style="--seat:${id===null?"#deccff":team[i]}" ${i===local?'aria-current="true"':""}>
+    ${teams?'<small class="teamName" data-team="'+(i%2)+'">'+teamName(i)+'</small>':""}
     <div class="seatCrest">${id===null?"":'<i class="'+crestClass(id)+'"></i>'}<b>${i+1}</b></div>
     <strong>${id===null?t("Open","Libero"):factionName(id)}</strong>
     <small>${status(i)}</small>
-  </li>`).join("");
+  </li>`;
+  }).join("");
 }
 const advisory=()=>'<span class="mapHint">'+t("Best on desktop or tablet.","Meglio su computer o tablet.")+'</span>';
 function mapMarkup(map,editable) {
@@ -103,10 +114,13 @@ function mapMarkup(map,editable) {
     '<button type="button" data-scale="2" aria-controls="mapChoices">'+largeName()+'</button>'+
     '<button type="button" data-scale="3" aria-controls="mapChoices">'+players("3–4")+'</button></div></div>'+
     '<div class="choices" id="mapChoices" role="group" aria-labelledby="mapHeading"></div>'+
-    '<p class="mapSummary dim" aria-live="polite"><span id="mapInfo"></span> '+advisory()+'</p>';
+    '<p class="mapSummary dim"><span id="matchMode" role="group" aria-label="'+t("Battle mode","Modalità di gioco")+'">'+
+      '<button type="button" data-teams="0">'+t("Free-for-all","Tutti contro tutti")+'</button>'+
+      '<button type="button" data-teams="1">2v2</button></span>'+
+      '<span id="mapInfo" aria-live="polite"></span> '+advisory()+'</p>';
 }
 
-export function choicePanel({faction=0,map=0,onFaction,onMap}) {
+export function choicePanel({faction=0,map=0,onFaction,onMap,teams=false,onTeams}) {
   const panel=document.createElement("div");
   panel.className="choicePanel";
   panel.innerHTML='<h3>'+t("Your faction","La tua fazione")+'</h3><div class="choices" id="realms">'+REALMS.map((name,id)=>
@@ -132,6 +146,22 @@ export function choicePanel({faction=0,map=0,onFaction,onMap}) {
       '</div><div><strong>'+stageName(id)+'</strong> · '+units.map(unitName).join(" + ")+'<p>'+trait(id)+'</p></div>';
   },onFaction);
   if(onMap) {
+    const mode=panel.querySelector("#matchMode"), info=panel.querySelector("#mapInfo");
+    let current;
+    function modePreview() {
+      if(supportsTeams(current)) info.before(mode);
+      else mode.remove();
+      for(const button of mode.children) button.setAttribute("aria-pressed",Boolean(+button.dataset.teams)===teams);
+      const paired=teams && supportsTeams(current);
+      panel.classList.toggle("paired",paired);
+      info.textContent=paired?t("1 + 3 vs 2 + 4 · Shared vision","1 + 3 contro 2 + 4 · Visuale condivisa")
+        :t(current.description,current.descriptionIt);
+    }
+    for(const button of mode.children) button.onclick=()=>{
+      teams=Boolean(+button.dataset.teams);
+      modePreview();
+      onTeams?.(teams);
+    };
     // Remember the last map in each group while browsing.
     const group=category(mapFor(map)),chosen=new Map([[group,map]]);
     wire("#mapSizes button",group-1,index=>{
@@ -148,7 +178,8 @@ export function choicePanel({faction=0,map=0,onFaction,onMap}) {
       wire("#mapChoices button",Math.max(0,maps.findIndex(m=>m.id===chosen.get(tab))),i=>{
         const m=maps[i];
         chosen.set(tab,m.id);
-        panel.querySelector("#mapInfo").textContent=t(m.description,m.descriptionIt);
+        current=m;
+        modePreview();
       },i=>onMap(maps[i].id));
     },index=>onMap(chosen.get(index+1)));
   }

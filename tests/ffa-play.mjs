@@ -64,6 +64,7 @@ try {
     await p.screenshot({path:out+"/choices-"+i+".png"});
     await p.tap('#fronts [data-front="1"]');
     await p.waitForFunction(()=>game.b.army(game.b.player)[0]?.order?.target?.side===1);
+    await p.waitForFunction(()=>game.b.gold[game.b.player]>=90,null,{timeout:40000});
     await p.tap("#pike");
     await p.waitForSelector("#pike.training");
   }

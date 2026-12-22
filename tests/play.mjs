@@ -1,10 +1,11 @@
 import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
-import {launchChrome} from "./peer-browser.mjs";
+import {launchChrome,save} from "./peer-browser.mjs";
 import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
 import {mkdir} from "node:fs/promises";
 import {ROSTER} from "../src/battle.js";
+import {SEAT_COLORS} from "../src/team-colors.js";
 
 const b=await launchChrome(["--enable-unsafe-swiftshader"]);
 const errors=[];
@@ -34,27 +35,27 @@ const waitForTime=(p,seconds)=>p.waitForFunction(target=>{
 // The transparent overlay contains the actual unit markers and keep bars.
 // Check it independently of the 3D scene, including the concealed keep.
 async function visibleTeams(p,expected) {
-  const visible=await p.locator("#field").evaluate(canvas=>{
+  const visible=await p.locator("#field").evaluate((canvas,palette)=>{
     const {width,height}=canvas;
     const pixels=canvas.getContext("2d").getImageData(0,0,width,height).data;
-    const teams=[0,0];
+    const colors=palette.map(hex=>parseInt(hex.slice(1),16)),teams=[0,0];
     for(let i=0;i<pixels.length;i+=4) {
       if(pixels[i+3]!==255) continue;
-      if(pixels[i]===53 && pixels[i+1]===239 && pixels[i+2]===206) teams[0]++;
-      if(pixels[i]===255 && pixels[i+1]===93 && pixels[i+2]===159) teams[1]++;
+      const team=colors.indexOf(pixels[i]<<16 | pixels[i+1]<<8 | pixels[i+2]);
+      if(team!==-1) teams[team]++;
     }
     return teams.map(n=>n>20);
-  });
+  },SEAT_COLORS.slice(0,2));
   assert.deepEqual(visible,expected,"Only teams in sight have markers");
 }
 async function openCastle(p,side) {
   await p.mouse.click(side?1159:207,325);
   await p.locator('.upgradeRow.attention[data-row="castle"]').waitFor();
-  assert.equal(await p.locator("#treasury").innerText(),"180");
+  assert.equal(await p.locator("#treasury").innerText(),"0");
   const buy=p.locator("#upgrade-castle");
   await buy.click();
   assert.match(await p.locator("#forgeMessage").innerText(),/Need \d+ more gold/);
-  assert.equal(await p.locator("#treasury").innerText(),"180");
+  assert.equal(await p.locator("#treasury").innerText(),"0");
   assert.equal(await p.locator('[data-row="castle"] strong').innerText(),"Castle I");
   assert.equal(await p.locator(".levels .full").count(),0);
   await p.locator("#forgeBack").click();
@@ -67,6 +68,11 @@ async function solo() {
   await waitForArmy(p,1);
   await visibleTeams(p,[true,false]);
   await openCastle(p,0);
+  assert.equal(await p.innerText("#caption"),"Move your squad to earn gold");
+  await p.keyboard.press("z");
+  assert.match(await val("toast"),/Need 70 more gold.*Move your squad/);
+  assert.equal(await val("reserved"),"");
+  assert.equal(await val("clock"),"00:00");
   await click("all");
   await p.waitForSelector("#orders");
   await p.mouse.click(679,353);
@@ -110,6 +116,7 @@ async function solo() {
   await click("all");
   await p.mouse.click(466,165);
   await click("clear");
+  await save(p,2*ROSTER.sword.cost);
   await click("sword");
   await p.keyboard.press("z");
   await waitForArmy(p,1,2);
@@ -122,7 +129,7 @@ async function solo() {
   await p.waitForFunction(()=>document.querySelector("#income").innerText==="+7.5/s",null,{timeout:4500});
   await click("all");await click("attack");
   await shot(p,"charge");
-  await p.waitForFunction(()=>+document.getElementById("goldCount").textContent>=100);
+  await save(p,ROSTER.bow.cost);
   await click("bow");
   await waitForTime(p,18);
   await visibleTeams(p,[true,true]);
@@ -144,25 +151,35 @@ async function solo() {
   console.log("Single-player controls ✓");
   if(process.env.FULL) {
     const start=Date.now();
-    let i=0;
+    // Regroup after the first push so fresh recruits can fight together.
+    const mix=["sword","bow","pike","sword"],powers=["heal","meteor","stampede","solar"];
+    let i=0,recruits=0,learned=0,marching=false;
     while(Date.now()-start<240000 && !await p.locator("dialog[open]").count()){
       console.log(await val("clock"),"squads",await val("squadCount"),"gold",await val("goldCount"));
       if(i===2) await shot(p,"full-battle");
       if(await p.locator("dialog[open]").count()) break;
-      if(+await val("goldCount")>=ROSTER.sword.cost) await p.keyboard.press("z");
-      if(await p.locator("#all span").textContent()==="Select all") await p.keyboard.press("g");
-      await p.keyboard.press("f");
+      const next=mix[recruits%mix.length];
+      if(+await val("goldCount")>=ROSTER[next].cost) {
+        await click(next);
+        recruits++;
+      }
+      const army=+await val("squadCount");
+      if(army>=7) marching=true;
+      if(army<=1) marching=false;
+      if(marching) {
+        if(await p.locator("#all span").textContent()==="Select all") await p.keyboard.press("g");
+        await p.keyboard.press("f");
+      }
       if(await p.locator("#powers.ready").count()) {
         await click("powers");
-        const choose=p.locator("[data-learn]:enabled").first();
-        if(await choose.count()) await choose.click();
-        else if (await p.locator("#powerBack").isVisible()) await click("powerBack");
+        await p.locator('[data-learn="'+powers[learned]+'"]').click();
+        learned++;
       }
-      if(await p.locator("#heal:not(.cooling)").count()) {
-        await p.keyboard.press("q");await p.mouse.click(1035,338);
-      }
-      if(await p.locator("#roots:not(.cooling)").count()) {
-        await p.keyboard.press("e");await p.mouse.click(1055,338);
+      for(const spell of powers.slice(0,learned)) {
+        if(await p.locator("#"+spell+":not(.cooling)").count()) {
+          await click(spell);
+          await p.mouse.click(1070,338);
+        }
       }
       i++;
       await p.waitForTimeout(3800);
@@ -175,7 +192,7 @@ async function solo() {
     assert.equal(await val("clock"),"00:00");
     await waitForArmy(p,1);
     await visibleTeams(p,[true,false]);
-    assert.equal(await val("goldCount"),"180");
+    assert.equal(await val("goldCount"),"0");
     assert.equal(await p.locator(".queued").count(),0);
     assert.equal(await p.locator("#spells button").count(),0);
     assert.equal(await val("powerPoints"),"0/200");
@@ -193,6 +210,7 @@ async function touch() {
   await p.touchscreen.tap(44,372);
   await tap("hold");
   await tap("clear");
+  await save(p,ROSTER.bow.cost+ROSTER.sword.cost);
   await tap("bow");
   await tap("sword");
   await waitForArmy(p,1,2);

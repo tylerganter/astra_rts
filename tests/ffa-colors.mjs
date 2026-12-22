@@ -94,7 +94,7 @@ try {
       const visible=(p,u)=>!u.hidden;
       const b={map,player:seats.at(-1),keeps:[],units:[],jellies:[],towers:[],rallies:[],zones:[],
         shots:[],time:3,nav:navigation(map,ROSTER),factions,upgrades:seats.map(()=>({})),
-        knownSite:s=>!s.hidden,siteVisible:visible,keepVisible:visible,visible,eliminated:[],
+        allied:(a,b)=>a===b,knownSite:s=>!s.hidden,siteVisible:visible,keepVisible:visible,visible,eliminated:[],
         vision:p=>[{...b.keeps[p],r:13},...b.units.filter(u=>u.side===p).map(u=>({...u,r:10}))]};
       const unit=(type,side,x,z,id=side)=>({type,side,x,z,id,hp:80,max:80,hit:0,angle:0,walk:0,attack:0});
       const slots=paletteSlots(factions),colors=teamColors(b),shades=teamShades(b);

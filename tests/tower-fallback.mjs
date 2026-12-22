@@ -23,6 +23,7 @@ export function defendBridge({guard,health,lead,attack},healing=true) {
   b.units.length=0;
   const site=b.towers[0];
   Object.assign(site,{side:1,hp:TOWER.wardHP,max:TOWER.wardHP});
+  b.gold[1]=TOWER.cost;
   assert.ok(b.buildTower(1,0));
   b.capture(TOWER.build);
   assert.ok(site.built);

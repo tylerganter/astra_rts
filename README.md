@@ -2,7 +2,7 @@
 
 [Play the published game](https://tylerganter.com/blog/assets/bloom-vs-gloam.html) · [Read the post and see the original](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/)
 
-An original real-time strategy game built with Three.js. Lead one of four factions and be the last commander with a castle standing. Pick your faction, battlefield, opponent and difficulty on the opening screen, then press **Start battle**. Recruiting or issuing your first order starts the clock. For a different matchup, open **Settings → New battle**.
+An original real-time strategy game built with Three.js. Lead one of four factions in a duel, free-for-all or 2v2 battle. Pick your faction, battlefield, opponent and difficulty on the opening screen, then press **Start battle**. In solo play, send your starting swords to a grove to start the clock and earn gold. For a different matchup, open **Settings → New battle**.
 
 Choose **Play a friend** on the opening screen to bring your map and faction into the QR lobby. The host picks the map. Each player picks their own faction, including mirror matches. Share a single invite with up to three friends. The room starts when full. On a larger battlefield the host can also fill empty seats with bots. A QR invite opens the join screen directly. Backing out returns you to your previous choices.
 
@@ -31,12 +31,16 @@ Choose **Battlefield → Large · 4×** for four times the playable area at the 
 - **Amber Crown** has an island with two gold groves and staggered crossings. Reinforcements can approach from either end.
 - **Starfall Rift** has three rivers. Hold a central pass or loop around the other one.
 
-Choose **3–4 players** for a free-for-all. In solo play the computer takes every other seat. Choose your starting position and use the minimap to find the other gates. Select troops and press **F** or **Attack castle** to pick a rival. When a castle falls, its troops and towers disappear and its sites become neutral. Defeated players can follow the remaining armies by tapping a crest. All human players must agree to a rematch.
+Choose **3–4 players** for free-for-all or team battles. In solo play the computer takes every other seat. Choose your starting position and use the minimap to find the other gates. Select troops and press **F** or **Attack keep** to pick a rival. When a castle falls, its troops and towers disappear and its sites become neutral. In a free-for-all, defeated players can follow the remaining armies by tapping a crest. All human players must agree to a rematch.
 
 - **Sunspire Delta** seats three. Two southern banks face a northern island. Eight bridges lead to flanking paths, shared groves and two buildable tower sites.
-- **Echo Basin** seats four. Five bridges divide the two banks. Choose between taking the near bank and cutting off a rival at the middle bridge.
+- **Echo Basin** seats four. Five bridges divide the two banks. Choose **Free-for-all** or **2v2**. Positions 1 and 3 team up against 2 and 4.
 
-All sites start neutral. Classic maps have two bridge flags, two public groves and two hidden groves. Large duels add two public groves. Free-for-all maps have a nearby grove and a hidden grove per seat plus shared land. Search rings of amber mushrooms with a scout or Lantern Sight. After the scout leaves, the map remembers the location and hides changes in ownership until you return. Rematches rotate the hidden sites except on Moonlit Isle, where the groves stay at opposite ends of the island.
+To play **2v2 with friends**, select **Echo Basin → 2v2 → Invite friends → Create room**. Share one link or QR code. Guests choose **With host**, **Against host** or **Auto**. Auto fills the host’s team first. Start with two bots for co-op, or bring three friends for a full game. To play solo with a bot ally, use **Start battle** instead of opening a room.
+
+A white diamond marks your ally. Tap their crest to focus their castle. You share vision, healing and victory. Each player gives orders to their own squads, buys their own upgrades and earns gold from their own claims. Taking a position together lets the first commander finish the claim. If your castle falls, you can watch through your ally’s vision. The team wins when both enemy castles fall.
+
+All sites start neutral. Classic maps have two bridge flags, two public groves and two hidden groves. Large duels add two public groves. Three- and four-player maps have a nearby grove and a hidden grove per seat plus shared land. Search rings of amber mushrooms with a scout or Lantern Sight. After the scout leaves, the map remembers the location and hides changes in ownership until you return. Rematches rotate the hidden sites except on Moonlit Isle, where the groves stay at opposite ends of the island.
 
 ## Heroes
 
@@ -64,7 +68,7 @@ Choose **Tutorial** beside the faction heading for a guided Bloom mission. Follo
 - Use the portraits to train squads. Keys **Z X C V** train swordsmen, pikemen, archers and cavalry in that order. Hover or press and hold to inspect a unit. Tap the squad count to refund a recruit or choose **Set rally point**. You can do this from anywhere. Pan, pinch or use the minimap to frame your destination, then tap the ground. Only new recruits head there.
 - Swords counter pikes, pikes stop cavalry and cavalry trample swords. Protect archers behind the line. They always have 158 HP, even at maximum armor. Arrow research still improves their attacks.
 - **Charge through a line** by giving cavalry a straight run at swords or archers and choosing ground beyond them. Target a squad directly to turn back for survivors. A charge knocks infantry down for 1.15 seconds. Wounded riders do less damage, while a full squad with both melee upgrades can wipe out unarmored swordsmen. Braced pikes stop the charge.
-- Your castle starts with 2,150 HP and makes 6 gold per second. Each side starts with 180 gold and one sword squad. Every uncontested grove or bridge flag adds 1.5 gold per second. A claim gives 9.5 tiles of vision. A watchtower extends it to 14. Send a squad to hold a site alone for three seconds to claim it. Raids interrupt income immediately.
+- Your castle starts with 2,150 HP and makes 6 gold per second. Each side starts with zero gold and one sword squad. Your first 70 gold takes about 12 seconds at base income. Online, income starts after the countdown. The tutorial provides its own budget. Every uncontested grove or bridge flag adds 1.5 gold per second. A claim gives 9.5 tiles of vision. A watchtower extends it to 14. Send a squad to hold a site alone for three seconds to claim it. Raids interrupt income immediately.
 - Tap the gold counter for an income breakdown. If a raid interrupts income, the rate turns orange. Select troops, tap the threatened grove, flag or tower, then choose **Defend here** (the shield on narrow screens). Tap a captured bridge flag to build a watchtower. A claimed grove or flag has a 100 HP guard. A watchtower costs 120 gold and takes eight uncontested seconds to build. It has 360 HP. Three lanterns rise over the crossing and fire bolts in your color. The tower also heals nearby troops. Order a squad to attack an enemy site to break its defenses and move in to claim it. Holding position lets archers fire without moving in. Defenses repair 5 HP per second after nine quiet seconds.
 - Tap an uncontested gold grove you own and choose **Build camp**. After 10 seconds the next three basic squads you train arrive there for a shorter march. The camp costs 180 gold, and you pay normal recruitment costs. You can have one camp at a time. **Use castle** saves the remaining deployments for later. **Use camp** resumes them. Raids interrupt construction and return reinforcements to your castle until the grove is safe. Losing the grove destroys its camp.
 - Tap a built tower to see its firing range (dashed gold) and recovery area (solid mint). A wounded squad can rest within six tiles of an uncontested tower. If neither has taken damage for four seconds and the squad has no target, it recovers 6 HP per second. The mint crosses show who is healing. Retreat all the way to the castle for 10 HP per second.
@@ -165,9 +169,11 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:published` | Both links on the live site, favicon, localization, Luce, queue and refund |
 | `npm run test:rooms` | Full and mixed lobbies on WebRTC, local tabs and LAN |
 | `npm run test:gates` | Castle, sword badge and grove taps at all seven free-for-all starts |
+| `npm run test:teams` | Solo teams, four human players, bot partners, ally controls, team results and rematch |
 | `npm run test:ffa` | Mobile room setup, targeting, spectator controls, final scores and rematch |
 | `npm run test:colors` | Faction colors, shroud, Watch Jellies, site ownership and 40 squads across four seats |
 | `npm run balance:bots` | Production bots in every two-player matchup and layout at Normal and Hard |
+| `npm run balance:teams` | Compare both banks over 384 Echo Basin games across all three difficulties |
 | `npm run balance:ffa` | Rotate all distinct lineups and both layouts on Normal and Hard |
 | `npm run test:lan` and `npm run test:duel` | Local server and two-player browser flow |
 | `npm run test:peer` | Real local WebRTC with isolated signaling. Set MATCHUP=rift to test Starfall Rift or FULL=1 for a siege and rematch on Prism Crossing. |

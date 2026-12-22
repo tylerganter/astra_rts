@@ -288,6 +288,8 @@ async function runMatch() {
   }
   const start=await guest.evaluate(()=>observations.initial);
   assert.equal(start.version,DUEL_VERSION);
+  assert.equal(start.teams,false);
+  assert.equal(start.gold,0);
   assert.equal(start.map,setup.map);
   assert.ok(Number.isInteger(start.layout) && start.layout>=0 && start.layout<mapLayouts(start.map));
   assert.deepEqual(start.factions,setup.factions);

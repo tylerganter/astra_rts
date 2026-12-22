@@ -1,6 +1,8 @@
 import {checkAttribution,checkPreview,enterGame} from "./game-link.mjs";
 import assert from "node:assert/strict";
-import {launchChrome} from "./peer-browser.mjs";
+import {launchChrome,save} from "./peer-browser.mjs";
+import {holdStarter} from "./start-solo.mjs";
+import {ROSTER} from "../src/battle.js";
 import {readFile,mkdir} from "node:fs/promises";
 import {join} from "node:path";
 
@@ -86,6 +88,8 @@ try {
     assert.match(await p.locator("#forgeMessage").innerText(),/Need \d+ more gold/);
     assert.equal(await p.locator(".levels .full").count(),0);
     await p.locator("#forgeBack")[click]();
+    await holdStarter(p,click);
+    await save(p,ROSTER.bow.cost);
     await p.locator("#bow")[click]();
     assert.equal(await p.locator("#squadCount").innerText(),"1");
     assert.equal(await p.locator("#reserved").innerText(),"+1");
@@ -100,6 +104,8 @@ try {
     assert.equal(await p.locator("#blogLink").getAttribute("target"),"_blank");
     await p.goto(postURL);
     await enterGame(p,play,gameURL,click);
+    await holdStarter(p,click);
+    await save(p,ROSTER.horse.cost);
     await p.locator("#horse")[click]();
     assert.equal(await p.title(),"AI is getting ridiculous!");
     assert.equal(await p.locator("#squadCount").innerText(),"1");

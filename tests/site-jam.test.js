@@ -9,6 +9,7 @@ for(const [map,side,built,mixed] of [[0,0,true,false],[2,1,true,true],[6,0,false
     b.spawn(enemy,"sword",s.x,s.z);
     b.capture(TOWER.capture);
     if(built) {
+      b.gold[enemy]=TOWER.cost;
       assert.ok(b.buildTower(enemy,side));
       b.capture(TOWER.build);
     }

@@ -1,4 +1,18 @@
 /* The title shares the top row with the resource totals and clock. */
+#allyView {height:var(--circle);border-radius:40px;gap:7px;padding-right:12px;font-size:clamp(13px,1.1vw,18px)}
+#allyView .round {border-color:var(--seat);position:relative;width:var(--circle);height:var(--circle)}
+#allyView .round::after {content:"";position:absolute;width:24%;height:24%;bottom:1%;right:0;
+  background:#fff;border:2px solid var(--ink);transform:rotate(45deg)}
+#allyView b {line-height:1.08;text-align:left}
+#allyView strong {display:block;color:var(--seat)}
+@media (max-width:970px) {
+  #game:has(#allyView:not([hidden])) #title {display:none}
+}
+@media (max-width:500px) {
+  #allyView {position:absolute;right:0;top:calc(var(--circle) + 56px);height:36px;padding-right:9px}
+  #allyView .round {width:36px;height:36px}
+  #game:has(#sitePanel:not([hidden])) #allyView {display:none}
+}
 @media (max-width:1120px) {
   h1::before,h1::after {display:none}
 }

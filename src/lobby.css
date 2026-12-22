@@ -21,6 +21,9 @@
 #lobby [data-seat][aria-pressed="true"] {color:#210e35;background:var(--seat);border-color:var(--seat)}
 #lobby .seatChoice.ffa [data-seat] {min-width:42px;min-height:42px;padding:0;border-color:var(--seat);color:var(--seat);font:400 18px var(--serif)}
 #lobby .seatChoice.ffa [aria-pressed="true"] {background:var(--seat);color:var(--ink);box-shadow:0 0 0 2px var(--ink),0 0 0 4px var(--gold)}
+#lobby .seatChoice.ffa .partner {border-style:dashed;background:#21415c}
+#menu #lobby .joinTeam {margin:10px auto 14px;max-width:390px}
+#menu #lobby .joinTeam p {margin:6px 0 0;line-height:1.2}
 #lobby:has(#startBots) > .action {display:inline-flex;vertical-align:middle;width:48%;font-size:16px;padding-inline:3px;margin:6px .5% 0}
 #lobby:has(#roster) .inviteStatus {font-size:15px;line-height:1.2}
 @media (max-width:360px),(max-height:620px) and (max-width:638px) {
@@ -140,6 +143,9 @@
   #menu #lobby .choicePanel .mapReadout {grid-area:2/3/3/5;font-size:18px;margin:0}
   #menu #lobby:has(.mapReadout) .disclosure {grid-area:3/3/4/5;font-size:14px}
   #lobby:has(.mapReadout) #lobbyGo,#lobby:has(.mapReadout) #lobbyExit {grid-row:4}
+  #menu #lobby .joinTeam {grid-area:3/3/4/5;margin:0;width:100%}
+  #menu #lobby .joinTeam p {font-size:12px}
+  #menu #lobby:has(.joinTeam) .disclosure {grid-area:5/1/6/5;font-size:12px}
 }
 @media (max-height:620px) and (min-width:480px) and (max-width:640px) {
   #menu[open][data-lobby]:has(.choicePanel) {padding:8px}

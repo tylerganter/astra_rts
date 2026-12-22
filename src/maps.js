@@ -18,7 +18,7 @@ const frontier=(flag,home,front,flank)=>[
   ...pair(...flag),...pair(...home,{grove:true}),...pair(...front,{grove:true}),
   ...pair(...flank,{grove:true,hidden:true})
 ];
-// Free-for-all seats begin south-west, south-east, then the north bank.
+// Multi-seat maps begin south-west, south-east, then the north bank.
 // Twelve and a half units keeps the first squad outside the capture ring
 // while still putting a source of income in sight at every gate.
 const grove=(x,z)=>({x,z,grove:true});
@@ -29,6 +29,10 @@ const delta=[...south,{x:0,z:-23,dx:0,dz:1}];
 const basin=[1,-1].flatMap(v=>[-1,1].map(u=>({
   x:u*21.5,z:v*21.5,dx:-u*Math.SQRT1_2,dz:-v*Math.SQRT1_2
 })));
+// Echo Basin pairs the two gates on each bank. Crossing north/south
+// changes the second bit of the seat index and leaves its bank unchanged.
+export const supportsTeams=map=>map?.slug==="basin" && map.players===4;
+export const partnerSeat=side=>side^2;
 const corners=(x,z)=>basin.map(start=>[Math.sign(start.x)*x,Math.sign(start.z)*z]);
 
 export const MAPS=[

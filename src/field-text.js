@@ -12,7 +12,7 @@ export const economyTip=()=>t(
   "Your castle earns "+BASE_INCOME+" gold/s. Each bridge flag or grove you hold uncontested adds "+decimal(SITE_INCOME)+" gold/s.",
   "Il castello rende "+BASE_INCOME+" oro/s. Ogni bandiera o bosco d’oro che controlli senza nemici vicini aggiunge "+decimal(SITE_INCOME)+" oro/s."
 );
-export const startHint=()=>t("Move a squad or recruit to start","Muovi una squadra o recluta per iniziare");
+export const startHint=()=>t("Move your squad to earn gold","Muovi la squadra per guadagnare oro");
 export function goldBreakdown(b) {
   const income=b.income(b.player);
   const bonus=income-BASE_INCOME;

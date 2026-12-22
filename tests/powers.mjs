@@ -165,7 +165,13 @@ async function solo(p,it,width,height) {
   assert.ok(await p.isVisible("#powers") && !await p.isVisible("#orders"));
   await press(p,"#all");
   assert.ok(await p.isVisible("#powers") && await p.isVisible("#orders"));
+  assert.equal(await text(p,"#goldCount"),"0");
+  await press(p,"#hold");
   await press(p,"#clear");
+  await p.evaluate(()=>{
+    for(let tick=0;tick<30*17;tick++) game.b.step(1/30);
+    game.updateUI();
+  });
   await press(p,"#bow");
   await p.evaluate(()=>game.frame(game.last+150));
   assert.ok(await p.isVisible("#bow.training"));

@@ -25,7 +25,8 @@ test("larger battlefields give four times the area at the original combat scale"
     assert.equal(b.nav.onMap(keep.x,0).x,keep.x+sign*KEEP_RADIUS);
     assert.deepEqual(onMap(KEEP_X,0,map),{x:KEEP_X,z:0});
     assert.deepEqual(onMap(90,-70,map.id),{x:map.maxX,z:-map.maxZ});
-    b.recruit(side,"pike");
+    b.gold[side]=ROSTER.pike.cost;
+    assert.ok(b.recruit(side,"pike"));
     advance(b,ROSTER.pike.build);
     const [,recruit]=b.army(side);
     assert.ok(distance(keep,recruit)<4);
@@ -98,6 +99,7 @@ test("a bot with distant patrols recruits local defenders when attacked",()=>{
     b.spawn(side,"bow",0,0);
     const army=b.army(side);
     army[0].x=-map.keepX/2;
+    b.gold[side]=ROSTER.bow.cost;
     b.nextBuy=100;
     b.provision(army,[],false);
     assert.equal(b.queues[side].length,0);
@@ -107,6 +109,7 @@ test("a bot with distant patrols recruits local defenders when attacked",()=>{
 });
 
 test("Normal's first minute of income on large maps is closer to Easy than to Hard",()=>{
+  let easyIncome=0,normalIncome=0;
   for(const map of large) {
     // Compare the same uncontested minute across both layouts and starting
     // sides. Gold spent on troops shouldn't hide how fast the map was claimed.
@@ -122,8 +125,13 @@ test("Normal's first minute of income on large maps is closer to Easy than to Ha
       }
       return earned;
     });
-    assert.ok(easy<normal && normal-easy<hard-normal,map.name+" · "+[easy,normal,hard].map(Math.round));
+    // With no opening cash, Easy and Normal sometimes claim the same
+    // first site and both spend the rest of the minute marching.
+    assert.ok(easy<=normal && normal-easy<hard-normal,map.name+" · "+[easy,normal,hard].map(Math.round));
+    easyIncome+=easy;
+    normalIncome+=normal;
   }
+  assert.ok(easyIncome<normalIncome);
 });
 
 test("all bot levels claim territory and finish a siege against an idle player",()=>{
@@ -131,9 +139,11 @@ test("all bot levels claim territory and finish a siege against an idle player",
     for(const difficulty of [0,1,2]) {
       const b=new Battle(layout,difficulty,false,{map,layout});
       b.started=true;
-      advance(b,240);
+      advance(b,90);
       const label=[map.name,layout,difficulty].join(" ");
       assert.ok(b.events.some(e=>e.kind==="capture" && e.side===b.enemy),label);
+      assert.ok(b.keeps[layout].hp<b.keeps[layout].max,label);
+      advance(b,190);
       assert.equal(b.winner,b.enemy,label);
     }
   }

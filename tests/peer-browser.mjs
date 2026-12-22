@@ -123,6 +123,7 @@ export async function setRallyAndRefund(guest,host) {
   await guest.touchscreen.tap(x,y);
   await guest.waitForSelector("#supply.rallied");
   assert.equal(await host.locator("#supply.rallied").count(),0);
+  await save(guest,ROSTER.horse.cost);
   await guest.tap("#horse");
   await guest.waitForSelector("#horse.training");
   await guest.tap("#supply");

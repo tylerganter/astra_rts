@@ -170,7 +170,7 @@ function assault({type,f},map,side,tier,escorted,rank=0) {
 
 // Fastest legal Sunbird purchase at base income, including any castle gate.
 // The opening sword accompanies it. Each defense keeps its starting sword,
-// recruits the named response immediately and guards the courtyard.
+// recruits the named response as soon as affordable and guards the courtyard.
 function rush(map,side,other,line) {
   const f=roles.find(r=>r.type==="phoenix").f;
   const b=testBattle(map,side,f,other), goal=b.keeps[1-side];
@@ -197,15 +197,15 @@ function rush(map,side,other,line) {
     loss:1-goal.hp/goal.max,breach:!goal.hp,kills:b.kills[side],seconds:round(b.time)});
 }
 
-// An optional stress case for cheap, repeatable air units. Spend the same
-// initial bank and passive income on continual reinforcements. The defender
-// prioritizes fliers inside the castle's perimeter. Keep both starter squads.
+// At base income the first Sunbird now deploys near 110s. Allow time for
+// a second flight and the longer march to the far castle.
+const pressureSeconds=160;
 function pressure(map,side,other,response) {
   const attacker=traits.find(r=>r.type==="phoenix");
   const b=testBattle(map,side,attacker.f,other), foe=1-side, goal=b.keeps[foe];
   b.started=true;
   const committed=new Set();
-  for(let tickNo=0;tickNo<hz*100 && b.winner===null;tickNo++) {
+  for(let tickNo=0;tickNo<hz*pressureSeconds && b.winner===null;tickNo++) {
     if(tickNo%15===0) {
       if(attacker.locked && !b.upgrades[side].castle) {
         if(!b.research[side]) b.upgrade(side,"castle");
@@ -221,6 +221,7 @@ function pressure(map,side,other,response) {
     }
     tick(b);
   }
+  assert.ok(b.recruited[side]>0,"Pressure trial ended before the first Sunbird deployed");
   waves.push({map:map.id,side,other,line:response,loss:1-goal.hp/goal.max,
     breach:!goal.hp,kills:b.kills[side],trained:b.recruited[side],seconds:round(b.time)});
 }
@@ -301,11 +302,11 @@ if(rushes.length) {
   responseTable(rushes);
 }
 if(waves.length) {
-  console.log("Continuous Sunbird pressure for 100s on",MAPS[0].name,"and",MAPS.at(-1).name);
+  console.log("Continuous Sunbird pressure for "+pressureSeconds+"s on",MAPS[0].name,"and",MAPS.at(-1).name);
   responseTable(waves);
 }
 console.log(field.length,"field trials,",pairs.length,"teams,",[...field,...pairs].filter(r=>r.outcome==="pending").length,
-  "ongoing at 75s,",sieges.length,"sieges (120s),",rushes.length,"openings (145s),",waves.length,"waves (100s).");
+  "ongoing at 75s,",sieges.length,"sieges (120s),",rushes.length,"openings (145s),",waves.length,"waves ("+pressureSeconds+"s).");
 if(process.env.REPORT) {
   await mkdir(dirname(process.env.REPORT),{recursive:true});
   await writeFile(process.env.REPORT,JSON.stringify({tune,traits,field,pairs,sieges,rushes,waves})+"\n");

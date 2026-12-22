@@ -26,6 +26,7 @@ test("practice starts with one badge and one grove and leaves regular battles un
   const {b,tutor,objective,game,advance}=lesson(),[sword]=b.army(0);
   assert.equal(advance(90).target,sword);
   assert.equal(b.time,0);
+  assert.equal(b.gold[0],180);
   assert.deepEqual(b.bots,[]);
   assert.equal(b.army(1).length,0);
   assert.equal(b.keepVisible(0,b.keeps[1]),false);
@@ -37,6 +38,7 @@ test("practice starts with one badge and one grove and leaves regular battles un
   assert.equal(advance(12).target,"bow");
   assert.equal(tutor.grove.side,0);
   const normal=new Battle();
+  assert.deepEqual(normal.gold,[0,0]);
   assert.deepEqual(normal.bots,[1]);
   assert.ok(normal.towers.filter(s=>normal.knownSite(s)).length>1);
   assert.ok(Number.isFinite(normal.keeps[1].cooldown));

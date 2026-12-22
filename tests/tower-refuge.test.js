@@ -9,6 +9,7 @@ function fixture({built=true,faction=1}={}) {
   b.units.length=0;
   const site=b.towers[0];
   Object.assign(site,{side:0,hp:TOWER.wardHP,max:TOWER.wardHP});
+  b.gold[0]=TOWER.cost;
   if(built) {
     assert.ok(b.buildTower(0,0));
     b.capture(TOWER.build);

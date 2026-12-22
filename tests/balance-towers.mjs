@@ -9,7 +9,9 @@ import {writeFile} from "node:fs/promises";
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 const source=pathToFileURL(resolve(process.argv[2]??"src/battle.js"));
-const {Battle,REALMS,TOWER,DRAW}=await import(source);
+const {Battle,REALMS,TOWER,DRAW,TYPES}=await import(source);
+const opening=process.env.OPENING;
+if(opening) assert.ok(TYPES.includes(opening),"OPENING must be a basic troop type");
 const {MAPS,mapLayouts}=await import(new URL("./maps.js",source));
 const list=(k,d)=>process.env[k]?.split(",").map(Number)??d;
 const maps=list("MAPS",MAPS.map(m=>m.id)),levels=list("LEVELS",[1,2]);
@@ -29,7 +31,10 @@ class Trial extends Battle {
     this.posts=new Map();
     this.stats=this.seats.map(()=>({towers:[],income:0,flags:0,sites:0,army:0}));
     this.started=true;
-    if(process.env.OPENING) for (const i of this.seats) assert.ok(this.recruit(i,process.env.OPENING));
+  }
+  recruit(side,type) {
+    // Let each bot earn its selected first purchase before resuming its plan.
+    return super.recruit(side,opening && !this.recruited[side]?opening:type);
   }
   think(side) {
     if(this.multi) return super.think(side);

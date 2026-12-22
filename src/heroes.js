@@ -56,7 +56,7 @@ export function rewardHero(b,side,at,value,capture=false) {
 
 export function blossom(b,u) {
   if(b.time<u.nextPulse) return;
-  const friends=b.army(u.side).filter(a=>close(u,a,5.8));
+  const friends=b.friends(u.side).filter(a=>close(u,a,5.8));
   if(!friends.some(a=>a.hp<=a.max-24 || u.level>=3 && (a.acid>0 || a.burn>0))) {
     u.nextPulse=b.time+.35;
     return;
@@ -90,7 +90,7 @@ export function signatureStrike(b,u,t) {
   };
   if(type==="khepri") {
     u.nextSkill=b.time+10;
-    for(const a of b.army(side)) if(close(u,a,4.8)) a.veil=4;
+    for(const a of b.friends(side)) if(close(u,a,4.8)) a.veil=4;
     if(ranks && (t.type==="keep" || t.type==="site")) hit(t,55);
     if(final) for(const a of fighters(u,4.8)) hit(a,46);
     heroEvent(b,u,final?"ultimate":"skill",u,4.8);

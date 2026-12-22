@@ -34,11 +34,11 @@ test("each faction brings a different specialist at Castle I and champion at Cas
     assert.equal(ROSTER[champion].elite,true);
     assert.equal(Boolean(ROSTER[champion].flying),faction<2);
     for(const side of [0,1]) {
+      b.gold[side]=1000;
       assert.match(b.recruitError(side,special),/castle/);
       assert.match(b.recruitError(side,champion),/castle/);
       completeCastle(b,side);
       assert.ok(b.recruit(side,special));
-      b.gold[side]=1000;
       assert.ok(b.recruit(side,special));
       assert.equal(b.recruit(side,champion),null);
       completeCastle(b,side);
@@ -53,6 +53,7 @@ test("each faction brings a different specialist at Castle I and champion at Cas
 
 test("a Castle I Sunbird raids within pike reach and remains highly vulnerable to arrows",()=>{
   const b=world([3,0]);
+  b.gold[0]=ROSTER.phoenix.cost;
   assert.equal(b.recruit(0,"phoenix"),null);
   completeCastle(b,0);
   assert.ok(b.recruit(0,"phoenix"));
@@ -199,6 +200,7 @@ test("a duel keeps swim destinations, champion locks and raider orders intact in
     const u=b.spawn(side,"leviathan",direction(side)*-9,0);
     perform(b,side,{kind:"order",ids:[u.id],point:{x:0,z:0}});
     assert.deepEqual(u.order,{x:0,z:0});
+    b.gold[1-side]=ROSTER.phoenix.cost+ROSTER.smith.cost;
     assert.ok(!perform(b,1-side,{kind:"recruit",type:"phoenix"}));
     completeCastle(b,1-side);
     assert.ok(perform(b,1-side,{kind:"recruit",type:"phoenix"}));

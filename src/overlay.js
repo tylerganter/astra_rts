@@ -38,6 +38,12 @@ function circle(c,x,y,r,fill,edge,line=1) {
   if(fill){c.fillStyle=fill;c.fill()}
   if(edge){c.strokeStyle=edge;c.lineWidth=line;c.stroke()}
 }
+// The same white diamond marks an ally on the crest, field and atlas.
+// Keep each army’s faction color, including when both choose the same faction.
+function allyMark(c,x,y,r) {
+  c.beginPath();c.moveTo(x,y-r);c.lineTo(x+r,y);c.lineTo(x,y+r);c.lineTo(x-r,y);c.closePath();
+  c.lineWidth=Math.max(1.6,r*.4);c.strokeStyle=ink;c.stroke();c.fillStyle=selection;c.fill();
+}
 function sprite(c,type,x,y,size,color) {
   c.save();c.translate(x-size/2,y-size/2);c.scale(size/24,size/24);
   c.fillStyle=color;c.fill(paths[type]||paths.sword);c.restore();
@@ -277,7 +283,7 @@ export class Overlay {
     // The fog itself uses Battle.vision below, including Lantern Sight.
     // Give its caster a matching footprint and countdown on the small map.
     for(const z of b.zones) {
-      if(z.name!=="scout" || z.side!==b.player || z.end<=b.time) continue;
+      if(z.name!=="scout" || !b.allied(z.side,b.player) || z.end<=b.time) continue;
       const [x,y]=point(z.x,z.z),{radius,duration}=MAGIC.scout;
       const rx=radius*(rotated?sy:sx),ry=radius*(rotated?sx:sy);
       const fraction=clamp((z.end-b.time)/duration,0,1);
@@ -290,7 +296,7 @@ export class Overlay {
     for(const j of b.jellies) {
       if (!b.visible(b.player,j)) continue;
       const [x,y]=point(j.x,j.z);
-      if(j.side===b.player) {
+      if(b.allied(j.side,b.player)) {
         c.beginPath();
         c.ellipse(x,y,MAGIC.watch.radius*(rotated?sy:sx),MAGIC.watch.radius*(rotated?sx:sy),0,0,TAU);
         c.strokeStyle=hi[j.side];c.lineWidth=2;c.stroke();
@@ -305,7 +311,8 @@ export class Overlay {
       if(k.side===b.player) circle(c,x,y,r+4,ink,selection,2);
       circle(c,x,y,r,deep[k.side],team[k.side],4);
       sprite(c,"keep",x,y-1,large?25:30,"#fff0bf");
-      if(large && k.side===b.player && k.hit>0) ping(x,y);
+      if(b.teams && k.side===b.partner) allyMark(c,x+r*.83,y-r*.78,8);
+      if(large && b.allied(k.side,b.player) && k.hit>0) ping(x,y);
     }
     for(const s of b.towers) {
       if(!b.knownSite(s)) continue;
@@ -322,7 +329,7 @@ export class Overlay {
         text(c,"?",x,y+8,"#f2defd",23);
         continue;
       }
-      if(large && s.side===b.player && s.contested) ping(x,y);
+      if(large && b.allied(s.side,b.player) && s.contested) ping(x,y);
       else if(large && s===this.groveHint) ping(x,y,"#fff69d");
       if(s.grove) {
         groveCoin(c,s,x,y,large?11:15,team);
@@ -365,6 +372,7 @@ export class Overlay {
       const r=large?6.6:7.6;
       if(selected.has(u)) circle(c,x,y,r+2,ink,selection,2.5);
       circle(c,x,y,r,team[u.side],ink,2);
+      if(b.teams && u.side===b.partner) allyMark(c,x,y,4.6);
     }
     if(large) {
       const rect=viewWindow(w,mini);
@@ -474,11 +482,13 @@ export class Overlay {
         sprite(c,"keep",hx,hy-r*.03,r*.85,fine);
       }
       bar(c,hp.x,hp.y,hp.w,hp.h,u,selected,team);
+      if(b.teams && u.side===b.partner) allyMark(c,hp.x-hp.w/2,hp.y+hp.h*.5,Math.max(4,hp.h));
     }
     for(const {u,bx,by,r,bar:hp} of keeps) {
       bar(c,hp.x,by,hp.w,hp.h,u,false,team);
       circle(c,bx-r,by+3*s,12*s,team[u.side],ink,2);
       sprite(c,"keep",bx-r,by+2*s,16*s,ink);
+      if(b.teams && u.side===b.partner) allyMark(c,bx-r-8*s,by+11*s,6*s);
     }
     this.markers=list.concat(keeps);
   }
@@ -575,6 +585,7 @@ export class Overlay {
     const u=this.hovered;
     if(!u) return;
     const c=this.c,w=this.w,side=u.type==="site"?b.siteOwner(u):u.side,own=side===b.player;
+    const ally=!own && b.allied(side,b.player);
     const color=own?selection:side===null?neutral:team[side];
     if(u.type!=="site") {
       const m=this.markers.find(m=>m.u===u);
@@ -591,12 +602,13 @@ export class Overlay {
       const r=keep?2*m.bar.h+3:m.r+(m.selected?6:3);
       circle(c,cx,cy,r,null,ink,4);
       circle(c,cx,cy,r,null,color,2);
-      if(u.type==="watch" && own) aura(c,w,u,MAGIC.watch.radius,team[side]);
-      if(!keep && u.type!=="watch") return;
+      if(u.type==="watch" && (own || ally)) aura(c,w,u,MAGIC.watch.radius,team[side]);
+      if(!keep && u.type!=="watch" && !ally) return;
     }
     if(time-this.hoverSince<.22) return;
     const {x,y}=this.pointer;
-    const label=u.type==="watch"?(!own && selected.size?t("Attack","Attacca"):magicName("watch")):
+    const label=ally?(selected.size?t("Move to ally","Vai dall’alleato"):t("Ally","Alleato")):
+      u.type==="watch"?(!own && selected.size?t("Attack","Attacca"):magicName("watch")):
       u.type==="keep" ? own?t("Upgrades","Potenziamenti"):
       selected.size?t("Attack","Attacca"):t("Castle health","Salute del castello"):
       !b.siteVisible(b.player,u)?t("Scout grove","Esplora il bosco"):
@@ -738,6 +750,7 @@ export class Overlay {
         if(by<6 || this.controls.some(h=>bx+width/2>h.left && bx-width/2<h.right && by+ht>h.top && by<h.bottom))
           by=(pin?.[1]??fy)+(built?3.38*w.ppu:site.grove?2.78*w.ppu:r)+6;
         bar(c,bx,by,width,ht,site,false,team);
+        if(b.teams && side===b.partner) allyMark(c,bx-width/2,by+ht*.5,Math.max(4,ht));
         this.siteBars.push({x:bx,y:by+ht*.5,w:width,h:ht,site});
         this.postMarks.push({x:bx,y:by,r:width*.42});
       }
@@ -755,10 +768,10 @@ export class Overlay {
         c.stroke();
         // Only a local champion can light the fast-capture ring. Neither
         // the badge nor the effect discloses a raider under the shroud.
-        if(turning && side!==b.player && !aim && b.units.some(u=>u.side===b.player &&
+        if(turning && !b.allied(side,b.player) && !aim && b.units.some(u=>u.side===b.player &&
           ROSTER[u.type].claimRate &&
           !u.courtyard && distance(u,site)<TOWER.radius) &&
-          !b.units.some(u=>u.side!==b.player && !u.courtyard && distance(u,site)<TOWER.radius)) {
+          !b.units.some(u=>!b.allied(u.side,b.player) && !u.courtyard && distance(u,site)<TOWER.radius)) {
           const edge=extent+4, phase=TAU*Math.abs(progress)-Math.PI/2;
           c.beginPath();c.ellipse(x,y,edge,edge*w.sine,0,-Math.PI/2,phase);
           c.strokeStyle=gold;c.lineWidth=1.8;c.stroke();
@@ -870,7 +883,7 @@ export class Overlay {
   preview(g,b) {
     const c=this.c,w=this.w,{origin,point,target}=g;
     const lost=target && (target.type==="site"
-      ? !b.siteVisible(b.player,target) || target.side===b.player
+      ? !b.siteVisible(b.player,target) || b.allied(target.side,b.player)
       : !target.hp || !b.visible(b.player,target));
     const kind=lost || !origin.hp?"cancel":g.kind;
     const label=kind==="cancel"?t("Cancel","Annulla"):kind==="move"?t("Move","Sposta"):

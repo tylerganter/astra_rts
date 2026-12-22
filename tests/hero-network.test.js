@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {Battle,POWER_TIERS,ROSTER} from "../src/battle.js";
+import {Battle,POWER_TIERS,ROSTER,BASE_INCOME} from "../src/battle.js";
 import {HERO_TYPES,HERO_XP,REVIVAL_COST,REVIVAL_TIME,heroHealth,rewardHero} from "../src/heroes.js";
 import {CommanderView,frame,applyFrame,startView,perform,validState} from "../src/network.js";
 import {HostRoom} from "../src/room.js";
@@ -256,7 +256,7 @@ test("A guest reconnects mid-summon, skips deployment frames and starts clean on
   const local=startView(side,read());
   const grove=local.towers.find(s=>s.grove && !s.hidden && s.x>0);
   match.order(side,{kind:"order",ids:[local.army(side)[0].id],point:{x:grove.x,z:grove.z}});
-  advance(52);
+  advance(Math.ceil(ROSTER.marina.cost/BASE_INCOME));
   const action={kind:"recruit",type:"marina"};
   match.order(side,action);
   advance(3);

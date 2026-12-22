@@ -4,7 +4,9 @@ import {HERO_TYPES} from "../src/heroes.js";
 import {checkAttribution,checkPreview,enterGame} from "./game-link.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
-import {launchChrome} from "./peer-browser.mjs";
+import {launchChrome,save} from "./peer-browser.mjs";
+import {holdStarter} from "./start-solo.mjs";
+import {ROSTER} from "../src/battle.js";
 const origin="https://tylerganter.com";
 const url=origin+"/blog/2026/12/19/a-few-prompts-and-an-rts/";
 const game=origin+"/blog/assets/bloom-vs-gloam.html";
@@ -56,14 +58,14 @@ try {
     await p.locator("#upgrades")[act]();
     assert.equal(await p.locator(".upgradeRow").count(),4);
     await p.locator("#upgrade-castle")[act]();
-    assert.match(await p.locator("#forgeMessage").innerText(),/Need 260 more gold/);
+    assert.match(await p.locator("#forgeMessage").innerText(),/Need 440 more gold.*Move your squad/);
     await p.locator("#forgeBack")[act]();
     assert.equal(await p.locator("nav button:not(.time)").count(),1);
     await p.locator("button.time")[act]();
     assert.match(await p.locator("#toast").innerText(),/6 gold.*1\.5 gold/);
     assert.equal(await p.locator("#income").innerText(),"+6/s");
     await p.locator("#treasure")[act]();
-    assert.match(await p.locator("#toast").innerText(),/recruit to start/);
+    assert.match(await p.locator("#toast").innerText(),/Move your squad to earn gold/);
     assert.equal(await p.locator("#clock").innerText(),"00:00");
     await p.locator("#all")[act]();
     await p.locator("#powers")[act]();
@@ -117,15 +119,21 @@ try {
       await p.locator('#menu[open] [data-row="castle"].attention').waitFor({timeout:3000});
       await p.locator("#forgeBack")[act]();
       assert.equal(await p.locator("#orders").isVisible(),true,"Inspecting the castle should preserve selection");
-      assert.equal(await p.locator("#goldCount").innerText(),"180","Only orders should start the game");
+      assert.equal(await p.locator("#goldCount").innerText(),"0","Only orders should start the game");
     }
     await p.locator("#clear")[act]();
     await p.locator("#bow")[act]();
+    assert.match(await p.innerText("#toast.show"),/Need 100 more gold.*Move your squad/);
+    assert.equal(await p.innerText("#reserved"),"");
+    await holdStarter(p,act);
+    await save(p,ROSTER.bow.cost);
+    await p.locator("#bow")[act]();
     await p.locator("#bow.training").waitFor();
     await p.locator("#supply")[act]();
+    const balance=Number(await p.innerText("#armyGold"));
     await p.locator(".refund")[act]();
     assert.equal(await p.locator(".refund").count(),0);
-    assert.ok(Number(await p.locator("#armyGold").innerText())>=180);
+    assert.equal(Number(await p.locator("#armyGold").innerText()),balance+ROSTER.bow.cost);
     await p.locator("#armyBack")[act]();
     // Change both army and world in a running match without reloading.
     // Exercise the real standalone bundle, with no simulation handles.
@@ -159,7 +167,7 @@ try {
         await p.locator("#homeView")[act]();
         assert.equal(await p.innerText("#clock"),"00:00");
       }
-      assert.equal(await p.innerText("#goldCount"),"180");
+      assert.equal(await p.innerText("#goldCount"),"0");
       assert.equal(await p.innerText("#squadCount"),"1");
       assert.ok(await p.locator("#"+beast+".locked > i.lock").isVisible());
       await p.locator("#all")[act]();
@@ -177,11 +185,27 @@ try {
       await p.locator("#"+ally)[act]();
       await p.locator('.upgradeRow.attention[data-row="castle"]').waitFor();
       await p.locator("#forgeBack")[act]();
+      await holdStarter(p,act);
+      await save(p,ROSTER.bow.cost);
       await p.locator("#bow")[act]();
       await p.locator("#bow.training").waitFor();
     }
+    // Keep the free-for-all check above. Return to the same battlefield in
+    // team mode, without opening any external connection.
+    await p.locator("#pause")[act]();
+    await p.locator("#new")[act]();
+    await p.locator('[data-teams="1"]')[act]();
+    await p.selectOption("#rival","3");
+    await p.locator("#start")[act]();
+    await p.locator("#allyView")[act]();
+    assert.equal(await p.innerText("#goldCount"),"0");
+    await p.locator("#all")[act]();
+    await p.locator("#attack")[act]();
+    assert.deepEqual(await p.locator("#fronts [data-front]").evaluateAll(list=>list.map(el=>el.dataset.front)),["0","2"]);
+    await p.locator("#cancelFront")[act]();
+    await p.screenshot({path:"test-output/live-team-"+width+".png"});
     await context.close();
-    console.log(width+"px published preview, both links, original screenshot, castle selection, bilingual settings, Luce, training, refund and all four rosters across eight maps passed.");
+    console.log(width+"px published preview, both links, original screenshot, castle selection, bilingual settings, Luce, training, refund and all four rosters across eight maps and 2v2 passed.");
   }
   assert.deepEqual(errors,[]);
 } finally {await b.close()}
