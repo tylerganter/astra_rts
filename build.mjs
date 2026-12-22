@@ -17,6 +17,7 @@ css+=await read("src/responsive.css");
 css+=await read("src/portraits.css");
 css+=await read("src/picker.css");
 css+=await read("src/hero.css");
+css+=await read("src/control-groups.css");
 css=css.replaceAll("@heroes",await asset("assets/heroes.webp","image/webp"));
 css=css.replaceAll("@factions",await asset("assets/gloam.webp","image/webp"));
 css=css.replaceAll("@elements",await asset("assets/tide-cinder.webp","image/webp"));

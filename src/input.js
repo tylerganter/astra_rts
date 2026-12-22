@@ -216,6 +216,7 @@ export function controls(game) {
     if (game.b.spectating && !["Equal","Minus"].includes(e.code)) return;
     const spell=e.code.startsWith("Key")?powerKeys.indexOf(e.code.slice(3)):-1;
     if(/^Digit[1-7]$/.test(e.code)) game.recruit(game.deck[parseInt(e.code[5])-1]);
+    else if(/^Digit[890]$/.test(e.code)) game.groups.key(e);
     else if(e.code==="KeyP") openPowers(game);
     else if(spell>=0) powerKey(game,spell);
     else if(e.code==="KeyR") game.setAim("rally");

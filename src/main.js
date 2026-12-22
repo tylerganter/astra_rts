@@ -15,6 +15,7 @@ import {icon} from "./icons.js";
 import {Sound} from "./sound.js";
 import {showEvent} from "./visibility.js";
 import {controls} from "./input.js";
+import {ControlGroups} from "./control-groups.js";
 import {installFullscreen} from "./fullscreen.js";
 import {t} from "./i18n.js";
 import {unitName,unitHint,stageName,magicName,recruitMessage} from "./terms.js";
@@ -43,6 +44,7 @@ class Game {
     this.blocked=false;
     this.setup();
     this.site=new SitePanel(this);
+    this.groups=new ControlGroups(this);
     this.updateInput=controls(this);
     const opening={faction:0,opponent:1,map:0,difficulty:1};
     this.reset(new Battle(0,1,false,{layout:nextLayout(0)}),null,opening);
@@ -143,6 +145,7 @@ class Game {
     document.body.classList.toggle("opening",!!opening);
     this.w.actors.visible=!opening;
     this.b=battle;this.session=session;
+    this.groups.reset();
     document.body.dataset.faction=String(battle.factions[battle.player]);
     document.body.classList.toggle("largeMap",battle.map.scale>1);
     this.w.setMap(battle.map,battle.factions);
@@ -224,6 +227,7 @@ class Game {
     $("all").setAttribute("aria-label",label);
     $("all").dataset.tip=all?t("Clear selection • X","Annulla selezione • X"):t("Select all squads • X","Seleziona tutte le squadre • X");
     $("hold").classList.toggle("active",chosen && [...this.selected].every(u=>u.hold));
+    this.groups.update();
   }
   setAim(id) {
     this.lastTap=null;

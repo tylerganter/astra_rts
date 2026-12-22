@@ -13,7 +13,7 @@
     "playwright-core": "^1.56.1"
   },
   "name": "wildwave-rts",
-  "version": "5.2.3",
+  "version": "5.3.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
@@ -59,6 +59,7 @@
     "test:layout": "node tests/layout.mjs",
     "test:settings": "node tests/settings.mjs",
     "test:fullscreen": "node tests/fullscreen.mjs",
+    "test:groups": "node tests/control-groups.mjs",
     "test:visibility": "node tests/visibility.mjs",
     "test:reinforcements": "node tests/reinforcements.mjs",
     "record:castles": "node tests/record-keeps.mjs",

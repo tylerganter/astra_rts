@@ -55,6 +55,7 @@ Tap card **7** again to center your hero and see their health. A broken heart on
 
 - Tap a squad and then tap the ground to move, or tap a visible enemy’s badge to attack. A red crosshair marks the target. Tapping an already selected squad on a touch screen keeps the selection. Use × to clear it, then tap an enemy to inspect it.
 - **Select several squads** by tapping the first one and holding each additional squad for about half a second. Hold a member again to drop it. Double-tap a squad to select all of its type or tap **Select all** for the whole army. Desktop also supports drag selection and Shift-click.
+- **Save a group** with the **+** above the small squad symbol. Tap its number to select the survivors anywhere on the map. Hold the number with a different selection to replace it, or with nothing selected to clear it. Each battle has three group slots.
 - Switch directly to another squad. Tap your castle, flag or watchtower to open its controls without changing the selected squads or their orders. To regroup, right-click your castle or drag a selected squad onto it. Do the same on a friendly post to send reinforcements there.
 - On a phone, drag a selected soldier or badge to preview a move, attack or capture. Release to give the order, or slide back to cancel. Drag open ground to pan. On large maps you can pan even at minimum zoom, or use two fingers to move the view without moving a selected squad.
 - Tap or drag the minimap to look around. The yellow frame on a large map shows your current view. Tap your faction crest or press **Home** to return to your castle. These controls preserve your selection and orders.
@@ -85,6 +86,8 @@ Tap card **7** again to center your hero and see their health. A broken heart on
 | Home | Return to the castle at the starting zoom |
 | Mouse wheel / pinch | Zoom |
 | Escape / Space | Cancel, open Settings |
+| Shift + 8, 9 or 0 | Save the selected squads in that group |
+| 8, 9 or 0 | Select the surviving members without issuing an order |
 
 ## Build and publish
 
@@ -145,6 +148,7 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:upgrade` | Capture, construction, paid research, all four factions and their champions |
 | `npm run test:reinforcements` | Rally orders, targeted refunds, troop timers and reset |
 | `npm run test:settings` | Language switching, audio controls, QR navigation, preferences, Luce and denied storage |
+| `npm run test:groups` | Save, select, replace and remove groups on desktop and touch screens |
 | `npm run test:fullscreen` | Enter and exit fullscreen in setup and play using an isolated Firefox profile. Set `FIREFOX_BIN` for a custom installation |
 | `npm run test:visibility` | Shrouded castles and scouting, including zoom, minimap and mobile |
 | `npm run test:layout` | Mobile, embedded and desktop controls |

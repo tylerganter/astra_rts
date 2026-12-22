@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V5.3.0 · Control groups
+
+The rollback points are game `dc175a4262187cfc3820b033008ca78daf3b3bd5` (v5.2.3) and blog `c3929a58924c9b8dfb2e10103924e73f407965e4`.
+
+Select squads and press + to save a group. Tap a saved number to select the survivors. Shift plus 8, 9 or 0 saves a selection, and the number alone recalls it. Groups belong to you for the current match and never change a squad’s orders.
+
 ## V5.2.3 · A wider field guide
 
 The rollback points are game `86880b1e3f0f5310ac48b0043dd06df9f9e5f5e3` (v5.2.2) and blog `0993ad7e4d2283073df637924b63175f985e0e27`.

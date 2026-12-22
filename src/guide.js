@@ -78,6 +78,16 @@ function orders(touch,large) {
       "Fai doppio clic su una squadra per selezionare tutte quelle dello stesso tipo. Traccia un rettangolo o fai clic con Maiusc per selezionarne più di una. Fai clic destro sul tuo castello per far rientrare le squadre o su una tua bandiera per presidiarla. Usa la rotellina per ingrandire. Spostati con WASD, con le frecce o trascinando con Alt premuto."));
 }
 
+function groups(touch) {
+  return heading("Save a group","Salva un gruppo")+
+    paragraph("With squads selected, press <strong>+</strong> beside the group badges to save them. Press a number to select the survivors without changing their orders.",
+      "Seleziona le squadre e premi <strong>+</strong> accanto ai gruppi per salvarle. Premi un numero per selezionare le squadre superstiti senza cambiare gli ordini.")+
+    (touch?paragraph("Hold a number to replace its group with your selection. To remove the group, clear your selection first, then hold the number.",
+      "Tieni premuto un numero per sostituire il gruppo con le squadre selezionate. Per eliminare il gruppo, deseleziona tutto e tieni premuto il numero."):
+    paragraph("Use <strong>Shift + 8, 9 or 0</strong> to save or replace a group. Press its number to recall it. To remove a group, clear your selection and right-click its number.",
+      "Usa <strong>Maiusc + 8, 9 o 0</strong> per salvare o sostituire un gruppo. Premi il numero per richiamarlo. Per eliminarlo, deseleziona tutto e fai clic destro sul numero."));
+}
+
 function training(touch) {
   return heading("Recruit troops","Recluta truppe")+
     paragraph("You start with one squad of swordsmen. All four factions can train all four basic troop types.",
@@ -185,6 +195,6 @@ export function guideBody(game) {
   const troops=heading("All factions","Tutte le fazioni")+TYPES.map(type=>troopRow(type,player)).join("")+
     heading(REALMS[player]+" · "+label)+specialists(player)+
     opponents.map(id=>heading(REALMS[id]+t(" · Opponent"," · Avversario"))+paragraph(trait(id))+specialists(id)).join("");
-  return introduction(game)+orders(touch,b.map.scale>1)+training(touch)+heroes(player,opponents)+troops+upgrades(player)+towersAndSpells(touch,b.factions.includes(2))+
+  return introduction(game)+orders(touch,b.map.scale>1)+groups(touch)+training(touch)+heroes(player,opponents)+troops+upgrades(player)+towersAndSpells(touch,b.factions.includes(2))+
     settings(game.session,b.multi)+(touch?"":shortcuts());
 }
