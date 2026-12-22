@@ -88,7 +88,8 @@ export class Tutorial {
     }
     if(!this.recalled) {
       if(selected.size) return step(9,"close",t("Practice recall","Richiama il gruppo"),
-        t("Press × to clear your selection","Premi × per deselezionare"),"clear");
+        touch?t("Tap × to clear your selection","Tocca × per deselezionare"):
+          t("Press Backspace or click × to deselect","Premi Backspace o fai clic su × per deselezionare"),"clear");
       return step(10,"people",t("Regroup","Riunisci le squadre"),
         t("Press 1 to select both squads","Premi 1 per selezionare le due squadre"),"group"+groupKeys[0]);
     }

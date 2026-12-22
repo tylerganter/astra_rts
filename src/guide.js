@@ -199,6 +199,7 @@ function shortcuts() {
     <strong>F</strong> ${t("Attack keep","Attacca il castello")} · <strong>H</strong> ${t("Hold","Difendi")}<br>
     <strong>P</strong> ${t("Powers","Poteri")} · <strong>${powerKeys.join(" ")}</strong> ${t("Cast","Lancia")} · <strong>R</strong> ${t("Rally point","Punto di raduno")}<br>
     <strong>WASD</strong> ${t("or arrow keys to pan","o frecce per spostare la visuale")}<br>
+    <strong>Backspace / ${t("Delete","Canc")}</strong> ${t("Clear selection without leaving fullscreen","Deseleziona senza uscire dallo schermo intero")}<br>
     <strong>Home</strong> ${t("Return to your castle","Torna al castello")} · <strong>Esc</strong> ${t("Cancel","Annulla")} · <strong>${t("Space","Spazio")}</strong> ${t("Settings","Impostazioni")}</p>`;
 }
 

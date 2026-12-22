@@ -171,7 +171,7 @@ async function play(page,touch,lang,tag,shot) {
   await field("sword");
   await step(2);
   await field("wrong bridge",[0,0,0]);
-  for(const key of ["KeyZ","KeyV","Digit1","Shift+Digit2","KeyF","KeyR","KeyG"]) await page.keyboard.press(key);
+  for(const key of ["KeyZ","KeyV","Digit1","Shift+Digit2","KeyF","KeyR","KeyG","Backspace","Delete"]) await page.keyboard.press(key);
   await advance(.2);
   assert.deepEqual(await selected(),["sword"]);
   assert.deepEqual(await queued(),[]);
@@ -206,7 +206,7 @@ async function play(page,touch,lang,tag,shot) {
   await press("#buildTower");
   await step(9);
   assert.ok(await page.evaluate(()=>game.b.towers.some(s=>!s.grove && s.z<0 && s.remaining>0)));
-  await press("#clear");
+  if(touch) await press("#clear"); else await page.keyboard.press("Backspace");
   await step(10);
   assert.deepEqual(await selected(),[]);
   if(touch) await press("#group1"); else await page.keyboard.press("Digit1");

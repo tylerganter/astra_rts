@@ -100,6 +100,8 @@ async function check(page,touch,sizes) {
     if(lang==="it") {
       await press("#pause");
       await key("1");
+      await key("Backspace");
+      await key("Delete");
       assert.deepEqual(await selected(),[sword,pike],"Settings should block group shortcuts");
       await press('#language [data-lang="it"]');
       await press("#resume");
@@ -130,6 +132,53 @@ async function check(page,touch,sizes) {
     }
     await save(4);
     assert.deepEqual(await slots(),groups,"Repeating a keyboard assignment should keep the group");
+    assert.equal(await page.getAttribute("#clear","aria-keyshortcuts"),"Backspace Delete");
+    await page.evaluate(()=>{
+      const field=document.createElement("input");
+      field.id="testEdit";
+      field.value="ABC";
+      document.body.append(field);
+      field.focus();
+      field.setSelectionRange(1,1);
+    });
+    await key("Backspace");
+    await key("Delete");
+    assert.equal(await page.inputValue("#testEdit"),"C");
+    assert.deepEqual(await selected(),groups[3],"Editing must not clear a group");
+    await page.locator("#testEdit").evaluate(el=>el.remove());
+    await key("Equal");
+    const zoom=await page.evaluate(()=>game.w.zoom);
+    for(const clear of ["Backspace","Delete"]) {
+      await key("Digit1");
+      assert.deepEqual(await selected(),groups[0]);
+      await key(clear);
+      assert.deepEqual(await selected(),[]);
+      await key(clear);
+      assert.equal(await page.evaluate(()=>game.w.zoom),zoom);
+      assert.ok(await page.isHidden("#menu"));
+      assert.deepEqual(await slots(),groups);
+    }
+    await key("Digit3");
+    await key("KeyR");
+    assert.equal(await page.evaluate(()=>game.aim),"rally");
+    await key("Delete");
+    assert.equal(await page.evaluate(()=>game.aim),null);
+    assert.deepEqual(await selected(),[]);
+    await key("Home");
+
+    // Lift the mouse after cancelling a box that encloses a live squad.
+    await key("Digit3");
+    const [x,y]=await page.evaluate(()=>{
+      const u=game.b.army(0)[0];
+      return game.w.screen(u.x,u.z,.85);
+    });
+    await page.mouse.move(x-32,y-32);
+    await page.mouse.down();
+    await page.mouse.move(x+32,y+32);
+    assert.ok(await page.evaluate(()=>game.box));
+    await key("Backspace");
+    await page.mouse.up();
+    assert.deepEqual(await selected(),[]);
     assert.deepEqual(await orders(),before);
   }
 

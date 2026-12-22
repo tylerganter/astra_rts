@@ -65,7 +65,8 @@ export function fieldText(game) {
   $("attack").querySelector("span").textContent=t(" keep"," il castello");
   label("hold",t("Hold position","Mantieni la posizione"),t("Stop and guard this position • H","Fermati e difendi la posizione • H"));
   $("hold").querySelector("span").textContent=t("Hold","Difendi");
-  label("clear",t("Clear selection","Annulla selezione"));
+  label("clear",t("Clear selection","Annulla selezione"),
+    t("Clear selection • Backspace or Delete","Deseleziona • Backspace o Canc"));
   label("sitePanel",t("Site","Postazione"));
   label("closeSite",t("Dismiss site","Chiudi il pannello della postazione"));
   $("buildTower").firstChild.textContent=t("Build tower ","Costruisci torre ");

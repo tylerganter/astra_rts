@@ -80,6 +80,20 @@ async function run() {
   assert.equal(await read('document.querySelector("#realms .chosen").dataset.faction'),"2");
   assert.equal(await read('document.querySelector("#mapChoices .chosen").dataset.map'),"1");
   await click("#start");
+  // WebDriver's Backspace and forward Delete key values. Press each twice
+  // to check the no-selection case never falls through to pause or exit.
+  for (const value of ["\uE003","\uE017"]) {
+    await click("#all");
+    await waitFor('!document.querySelector("#orders").hidden');
+    for(let i=0;i<2;i++) {
+      await send("input.performActions",{context,actions:[{type:"key",id:"keyboard",actions:[
+        {type:"keyDown",value},{type:"keyUp",value}
+      ]}]});
+      await waitFor('document.querySelector("#orders").hidden');
+      assert.ok(await read('document.fullscreenElement===document.documentElement && !document.querySelector("#menu").open'));
+    }
+  }
+  console.log("Backspace and Delete cleared squads without exiting Firefox fullscreen.");
   await click("#pause");
   await click("[data-lang=it]");
   assert.equal(await read('document.querySelector("#fullscreen").innerText'),"Schermo intero");

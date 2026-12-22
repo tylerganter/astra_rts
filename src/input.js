@@ -242,6 +242,17 @@ export function controls(game) {
   window.addEventListener("keydown",e=>{
     if(e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey ||
       blocked() || document.hidden || game.offscreen || editable(e.target)) return;
+    // macOS labels Backspace “delete”. Both keys clear the current selection
+    // without invoking Escape's zoom, pause or browser fullscreen behavior.
+    if(e.key==="Backspace" || e.key==="Delete") {
+      e.preventDefault();
+      if(e.repeat || (game.tutorial && !game.tutorial.allows("clear"))) return;
+      // Releasing a drag after clearing must not select or order troops again.
+      pointers.clear();
+      cancelGesture();
+      document.getElementById("clear").click();
+      return;
+    }
     if(game.tutorial) return game.tutorial.key(game,e);
     if(/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)) {
       e.preventDefault(); // Include repeats so the page never scrolls behind the game.

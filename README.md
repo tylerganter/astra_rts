@@ -90,6 +90,7 @@ Choose **Tutorial** beside the faction heading for a guided Bloom mission. Follo
 | Right-drag | Pan on large maps |
 | Home | Return to the castle at the starting zoom |
 | Mouse wheel / pinch | Zoom |
+| Backspace / Delete | Clear the selection without leaving fullscreen. Squads keep their orders and saved groups. |
 | Escape / Space | Cancel, open Settings |
 | Shift + 1–4 | Save the selected squads in that group |
 | 1–4 | Select the surviving members without issuing an order |

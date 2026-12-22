@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V5.10.1 · Deselect in fullscreen
+
+The rollback points are game `0ca100c48e96bd6a3531f7d86143ca9165fc5418` and blog `b92f61ba55c71eef18b77fd71c964b64205e6536`.
+
+Press Backspace or Delete to clear any set of squads, including a single squad or part of your army. This also cancels targeting or a drag in progress. Existing orders, saved groups, camera zoom and fullscreen stay intact. The × button still works on touchscreens.
+
 ## V5.10.0 · Forward camps and queued research
 
 The rollback points are game `207ef6d640b883e0a10aa8aa7d624101c829b92f` (v5.9.1) and blog `b24017f82fdb9ed61cd9142f80b29973478d6d23`.
