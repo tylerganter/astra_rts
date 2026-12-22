@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V5.8.1 · Quieter menus
+
+The rollback points are game `021d0fa3bf8a63f21b8600698d6b99719f090eac` (v5.8.0) and blog `bc6c7bce4e395b9579aa1bc90faa1ca43e14e86e`.
+
+Settings, buttons and shared controls keep their mint and purple palette across factions. Neon marks ownership in battle. The picker and lobby show softer versions of the team colors.
+
 ## V5.8.0 · Prism watchtowers
 
 The rollback points are game `318bc4c89c30a9298d616aaea1c669ecbb1394eb` (v5.7.0) and blog `0d7734d2b6fea0f4929858ed532b24e75ce1ca24`.

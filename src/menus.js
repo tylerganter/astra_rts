@@ -4,7 +4,7 @@ import {openLobby} from "./lobby.js";
 import {getLanguage,setLanguage,t} from "./i18n.js";
 import {choicePanel,crestClass,mapName,startName,friends,playerCards} from "./picker.js";
 import {drawLayout,mapFor} from "./maps.js";
-import {teamColors} from "./team-colors.js";
+import {teamLights} from "./team-colors.js";
 import {guideBody} from "./guide.js";
 import {fullscreenButton} from "./fullscreen.js";
 import {Tutorial} from "./tutorial.js";
@@ -96,12 +96,11 @@ export function battleSetup(game) {
   const rival=$("rival");
   const preview=()=>{
     const map=mapFor(draft.map),player=startSeat(draft,map);
-    const colors=teamColors({factions:sides(draft)});
-    $("soloSetup").style.setProperty("--accent",colors[player]);
+    const colors=teamLights({factions:sides(draft)});
     rival.style.color=colors[map.players>2?player:1-player];
     for(const button of $("setupChoices").querySelectorAll("[data-map]")) {
       const factions=sides(draft,+button.dataset.map);
-      teamColors({factions}).forEach((color,i)=>button.style.setProperty("--start-"+i,color));
+      teamLights({factions}).forEach((color,i)=>button.style.setProperty("--start-"+i,color));
     }
     if(opening && !game.w.portrait) game.draw(0);
   };

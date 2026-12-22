@@ -7,7 +7,7 @@ dialog:has(.choicePanel) {width:min(536px,95vw);padding:22px 20px 20px;max-heigh
 .choicePanel #realms button {padding:8px 0 6px;gap:5px}
 .choicePanel #realms button span {position:relative;width:min(88%,54px);aspect-ratio:1;border-radius:50%;box-shadow:0 0 0 2px var(--ink)}
 .choicePanel #realms button strong {font-size:17px;color:var(--faction)}
-.choicePanel #realms button.chosen span {box-shadow:0 0 0 2px var(--ink),0 0 0 3.5px var(--faction),0 0 11px var(--faction)}
+.choicePanel #realms button.chosen span {box-shadow:0 0 0 2px var(--ink),0 0 0 3.5px var(--faction)}
 .choicePanel #mapChoices button>svg {width:100%;height:auto}
 .choicePanel #mapChoices.ffa button>svg {max-height:96px}
 .mapLabel,.capacity {display:inline-flex;align-items:center;justify-content:center;gap:4px}

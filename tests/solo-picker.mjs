@@ -6,7 +6,7 @@ import {gameFixture} from "./game-fixture.mjs";
 import {launchChrome} from "./peer-browser.mjs";
 import {REALMS} from "../src/battle.js";
 import {MAPS} from "../src/maps.js";
-import {SEAT_COLORS,teamColors} from "../src/team-colors.js";
+import {SEAT_COLORS,teamLights} from "../src/team-colors.js";
 
 const html=await gameFixture({duels:true}),out="test-output/first-order";
 const sizes=[[290,454],[523,296],[320,568],[568,320],[390,844],[844,390],[360,640],[667,375],[675,450]];
@@ -79,12 +79,12 @@ try {
           const setup=document.querySelector("#soloSetup"),map=setup.querySelector("#mapChoices .chosen");
           return ["--accent","--start-0","--start-1"].map(name=>getComputedStyle(map).getPropertyValue(name).trim());
         });
-        assert.deepEqual(tints,[SEAT_COLORS[court],...teamColors({factions:[court,court]})]);
+        assert.deepEqual(tints,["#66ffcf",...teamLights({factions:[court,court]})]);
         await page.tap("#start");
         await page.waitForFunction(()=>!game.menu.open);
         const spawn=await page.evaluate(()=>{
           const b=game.b,u=b.army(b.player)[0],mark=game.overlay.markers.find(m=>m.u===u);
-          return {factions:b.factions,color:document.body.style.getPropertyValue('--accent'),map:b.mapId,difficulty:b.difficulty,started:b.started,
+          return {factions:b.factions,color:document.querySelector("#homeView").style.getPropertyValue("--army"),map:b.mapId,difficulty:b.difficulty,started:b.started,
             badge:[mark.x,mark.by].map(Math.round),target:game.w.screen(0,0).map(Math.round)};
         });
         assert.deepEqual(spawn.factions,[court,court]);
@@ -103,6 +103,8 @@ try {
         await page.touchscreen.tap(...spawn.target);
         await page.waitForFunction(()=>game.b.started && game.b.army(game.b.player)[0].moving,null,{timeout:1800});
         await page.tap("#pause");
+        const resume=await page.locator("#resume").evaluate(el=>getComputedStyle(el).backgroundColor);
+        assert.equal(resume,"rgb(102, 255, 207)","Settings keep their mint accent for every army");
         await page.tap("#new");
         await page.tap("#back");
         assert.ok(await page.isVisible("#resume"),"back from settings should return to settings");

@@ -27,7 +27,7 @@ export class Fronts {
     this.spectator.hidden=true;
     this.stamp=null;
     document.body.classList.remove("spectating");
-    document.body.style.setProperty("--accent",teamColors(b)[b.player]);
+    $("homeView").style.setProperty("--army",teamColors(b)[b.player]);
   }
   choose() {
     const {menu,b}=this.game;
