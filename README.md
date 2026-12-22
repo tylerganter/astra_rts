@@ -2,7 +2,7 @@
 
 [Play the published game](https://tylerganter.com/blog/assets/bloom-vs-gloam.html) · [Read the post and see the original](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/)
 
-An original Three.js strategy game set at a forest rave. Be the last commander with a castle standing. Pick your faction, battlefield, opponent and difficulty on the opening screen, then press **Start battle**. Recruiting or issuing your first order starts the clock. For a different matchup, open **Settings → New battle**.
+An original real-time strategy game built with Three.js. Lead one of four factions and be the last commander with a castle standing. Pick your faction, battlefield, opponent and difficulty on the opening screen, then press **Start battle**. Recruiting or issuing your first order starts the clock. For a different matchup, open **Settings → New battle**.
 
 Choose **Play a friend** on the opening screen to bring your map and faction into the QR lobby. The host picks the map. Each player picks their own faction, including mirror matches. Share a single invite with up to three friends. The room starts when full. On a larger battlefield the host can also fill empty seats with bots. A QR invite opens the join screen directly. Backing out returns you to your previous choices.
 

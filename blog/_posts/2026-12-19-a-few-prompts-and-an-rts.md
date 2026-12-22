@@ -2,12 +2,12 @@
 title: "An RTS in a Few Prompts?"
 date: 2026-12-19
 tags: [games, ai]
-description: "A few prompts got me a prototype. Many more got me a four-player forest rave in a single HTML file."
+description: "A few prompts got me a prototype. A lot more got me a four-player RTS in one HTML file."
 ---
 
 “Using HTML and Three.js, build me a mobile-friendly RTS game…”
 
-I tried that with GPT-6.3 Astra in Persistent mode. A few prompts got me *Battle of Dawnford*. Many playtests and many more prompts turned it into a forest rave with four factions and eight maps.
+I tried that with GPT-6.3 Astra in Persistent mode. A few prompts got me *Battle of Dawnford*. Then I started playtesting. Many, many prompts later, you can lead one of four factions across eight maps.
 
 My favorite part? It all fits in **one 3.6 MB HTML file**. Three.js renders the battlefield, Web Audio generates the music and effects, and WebRTC connects up to four players online. Save the file to play solo offline.
 
