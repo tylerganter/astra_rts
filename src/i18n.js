@@ -13,6 +13,7 @@ syncDocument();
 export const getLanguage = () => language;
 export const isItalian = () => language === "it";
 export const t = (english, italian) => isItalian() ? italian : english;
+export const decimal = value => isItalian() ? String(value).replace(".",",") : String(value);
 export function setLanguage(next) {
   if (next !== "it" && next !== "en") return;
   language = next;

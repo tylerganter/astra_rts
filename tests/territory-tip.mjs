@@ -71,7 +71,7 @@ try {
     const site=await advance(1.1);
     assert.ok(site?.grove && !site.hidden && site.side===null);
     assert.ok((f%2?1:-1)*site.x>0);
-    assert.match(await p.innerText("#toast"),lang==="en"?/gold grove.*\+2 gold/:/bosco.*\+2 oro/);
+    assert.match(await p.innerText("#toast"),lang==="en"?/gold grove.*\+1\.5 gold/:/bosco.*\+1,5 oro/);
     const pos=await p.evaluate(arr=>{
       const [x,y]=game.w.screen(...arr).map(Math.round);
       const rect=document.getElementById("toast").getBoundingClientRect();
@@ -89,7 +89,7 @@ try {
       assert.match(await p.textContent("#toast"),/Hidden grove found|Bosco nascosto scoperto/);
     }
     await advance(9);
-    assert.equal(await p.innerText("#income"),"+8/s","grove paid on "+width);
+    assert.equal(await p.innerText("#income"),lang==="en"?"+7.5/s":"+7,5/s","grove paid on "+width);
     await p.evaluate(()=>{
       const b=game.b;
       game.reset(new b.constructor(b.player,b.difficulty,false,{map:b.mapId,factions:b.factions}));

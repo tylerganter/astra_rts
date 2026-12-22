@@ -1,4 +1,4 @@
-import {ROSTER,trainingSchedule} from "./battle.js";
+import {ROSTER,TYPES,trainingSchedule} from "./battle.js";
 import {icon} from "./icons.js";
 import {getLanguage,t} from "./i18n.js";
 import {unitName} from "./terms.js";
@@ -38,12 +38,23 @@ export function armyUI(game,schedule=trainingSchedule(game.b.queues[game.b.playe
   $("clearRally").hidden=!rally;
   $("clearRally").disabled=flag.disabled=game.blocked;
   const language=getLanguage();
+  const camp=b.campFor(side);
+  const available=camp && !camp.campTime && !camp.contested && !camp.campPaused;
+  const campStatus=$("campStatus");
+  campStatus.hidden=!camp;
+  if(camp) {
+    const label=camp.contested?t("Camp contested · Recruits arrive at the castle","Campo conteso · Rinforzi al castello"):
+      camp.campPaused?t("Camp paused · Recruits arrive at the castle","Campo in pausa · Rinforzi al castello"):
+      camp.campTime?t("Camp ready in ","Campo pronto tra ")+Math.ceil(camp.campTime)+"s":
+      t("Forward camp · Basic squads left to deploy","Campo avanzato · Squadre base da schierare")+" · "+camp.camp;
+    if(campStatus.textContent!==label) campStatus.textContent=label;
+  }
   if(flag.dataset.set!==String(!!rally) || flag.lang!==language) {
     flag.dataset.set=!!rally;
     flag.lang=language;
     flag.innerHTML=icon("flag")+(rally?t("Move rally point","Sposta il raduno"):t("Set rally point","Imposta il punto di raduno"));
     $("rallyHelp").textContent=rally?
-      t("New squads march to your flag. Clear it to keep them at home.","Le nuove squadre marciano verso la bandiera. Rimuovila per farle restare al castello."):
+      t("New squads march to your flag. Clear it to keep them where they arrive.","Le nuove squadre marciano verso la bandiera. Rimuovila per farle restare dove arrivano."):
       t("Send new squads to a spot on the map as soon as they finish training.","Scegli un punto sulla mappa. Le nuove squadre lo raggiungeranno appena addestrate.");
   }
   const stamp=language+"-"+queue.map(item=>item.id).join("-");
@@ -63,12 +74,15 @@ export function armyUI(game,schedule=trainingSchedule(game.b.queues[game.b.playe
       button.onclick=()=>cancel(game,index,id);
     });
   }
+  let uses=available?camp.camp:0;
   queue.forEach((item,i)=>{
     const {position,eta}=schedule[i];
     const row=list.children[i],info=row.querySelector(".trainLabel span");
     const label=ROSTER[item.type].hero ? t("Summoning · ","Evocazione · ") :
       position===1?t("Training · ","In corso · "):"#"+position+t(" · Ready in "," · Pronta tra ");
-    const copy=label+Math.ceil(eta)+"s";
+    const forward=TYPES.includes(item.type) && uses>0;
+    if(forward) uses--;
+    const copy=label+Math.ceil(eta)+"s"+(forward?t(" · Camp"," · Campo"):"");
     if(info.textContent!==copy) info.textContent=copy;
     row.querySelector(".refund").disabled=game.blocked;
   });
@@ -89,6 +103,7 @@ export function reinforcements(game) {
       <button class="smallAction" id="clearRally" aria-label="${t("Clear flag","Rimuovi la bandiera")}">${t("Clear flag","Rimuovi")}</button>
     </div>
     <p id="rallyHelp"></p>
+    <p id="campStatus" class="dim" hidden></p>
     <div class="armyStatus"><h3>${t("Training queue","In addestramento")}</h3><span>${icon("coin")} <b id="armyGold"></b> ${t("gold","oro")}</span></div>
     <div id="trainingList"></div>
     <p class="dim">${game.session?t("Training continues during a duel.","Durante il duello l’addestramento continua."):

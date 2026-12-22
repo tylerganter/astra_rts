@@ -1,5 +1,14 @@
 # Bloom vs Gloam releases
 
+## V5.10.0 · Forward camps and queued research
+
+The rollback points are game `207ef6d640b883e0a10aa8aa7d624101c829b92f` (v5.9.1) and blog `b24017f82fdb9ed61cd9142f80b29973478d6d23`.
+
+- Prepay a second upgrade while the forge is busy. You can cancel it for a full refund until research begins. Rank II equipment takes 55 seconds and Castle II takes 60 seconds.
+- Spend 180 gold at a captured gold grove to build a camp in 10 seconds. It deploys your next three basic squads closer to the fight. Switch back to your castle to save deployments. A raid interrupts the route and losing the grove destroys the camp.
+- The castle earns 6 gold per second. Each uncontested site adds 1.5. Claimed sites see 9.5 tiles around them, up from 6.5. Watchtowers still see 14.
+- Multiplayer now shares visible camps and keeps your research queue private. Refresh each player's game and create a new invite when upgrading.
+
 ## V5.9.1 · More room to expand on Normal
 
 The rollback points are game `a3dda8ef3b0b23e459290e90966a1e4837d5c0e6` (v5.9.0) and blog `1fac78c0b7c65bd95b47ddfc6506841384df202b`.

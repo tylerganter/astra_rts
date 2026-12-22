@@ -22,23 +22,26 @@ test("Even with unlimited savings, five minutes cannot buy a fully upgraded army
     const b=prepared();
     const castle=b.keeps[0];
     b.hurt(castle,50);
-    let spent=0,seconds=0;
+    const start=b.gold[0];
+    let seconds=0;
+    assert.ok(b.upgrade(0,order[0]));
     for(const [index,kind] of order.entries()) {
-      const duration=b.upgradeTime(0,kind);
-      spent+=b.upgradeCost(0,kind);
-      assert.ok(b.upgrade(0,kind));
-      assert.ok(!b.upgrade(0,order[index+1]??"armor"));
+      assert.equal(b.research[0].type,kind);
+      const duration=b.research[0].duration;
+      if(index+1<order.length) assert.ok(b.upgrade(0,order[index+1]));
+      for(const other in UPGRADES) assert.ok(!b.upgrade(0,other));
       advance(b,duration-dt);
       assert.equal(Object.values(b.upgrades[0]).reduce((a,c)=>a+c),index);
       b.step(dt);
       seconds+=duration;
-      assert.equal(b.research[0],null);
+      assert.equal(b.queuedResearch[0],null);
       assert.equal(castle.max,KEEP_HP+b.upgrades[0].castle*BUFF.castle);
       assert.equal(castle.max-castle.hp,50,"fortification cannot heal existing damage");
     }
-    assert.equal(spent,4400);
-    assert.equal(seconds,384);
-    assert.ok(b.time>360);
+    assert.equal(b.research[0],null);
+    assert.equal(start+seconds*b.income(0)-b.gold[0],4400);
+    assert.equal(seconds,327);
+    assert.ok(b.time>300);
     assert.equal(castle.max,3050);
     for(const kind in UPGRADES) assert.equal(b.upgrades[0][kind],2);
   }

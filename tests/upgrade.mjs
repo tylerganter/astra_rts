@@ -29,11 +29,11 @@ const amount=async p=>Number(await text(p,"goldCount"));
 const advance=(p,seconds)=>p.evaluate(n=>window.advanceFrames(n),Math.round(seconds*5));
 async function save(p,gold) {
   // Read the rendered HUD so enemy raids and bridge income count.
-  const saved=await p.evaluate(goal=>{
+  const saved=await p.evaluate(({goal,frames})=>{
     const wallet=document.querySelector("#goldCount");
-    for(let i=0;i<750 && Number(wallet.textContent)<goal;i++) window.advanceFrames(1);
+    for(let i=0;i<frames && Number(wallet.textContent)<goal;i++) window.advanceFrames(1);
     return Number(wallet.textContent);
-  },gold);
+  },{goal:gold,frames:Math.ceil((gold/BASE_INCOME+10)*5)});
   assert.ok(saved>=gold,"Only earned "+saved+" of "+gold+" gold");
 }
 async function training(p,active,...queue) {
@@ -146,15 +146,73 @@ async function buy(p,id,tier,mobile=false) {
 
 async function checkBusy(p,id) {
   const time=await text(p,"clock"),wallet=await amount(p);
-  assert.equal(await p.locator('[data-row="'+id+'"].working .pending').count(),1);
-  assert.equal(await p.locator(".upgradeRow button:disabled").count(),4);
-  assert.match(await text(p,"forgeMessage"),/one upgrade at a time/i);
-  const label=await text(p,"upgrade-"+id);
+  assert.equal(await p.locator('[data-row="'+id+'"] .pending').count(),1);
+  assert.equal(await p.locator(".upgradeRow button:disabled").count(),0);
+  assert.match(await text(p,"forgeMessage"),/queue one upgrade/i);
+  assert.equal(await text(p,"researchCurrent"),UPGRADES[id].name+" I");
+  assert.equal(await p.locator('[data-row="'+id+'"] strong').innerText(),UPGRADES[id].name+" II");
+  assert.equal(await p.locator("#upgrade-"+id+" small").innerText(),UPGRADES[id].times[1]+"s");
+  assert.ok(await p.locator("#refundUpgrade").isHidden());
+  const label=await text(p,"researchTime");
   await advance(p,2);
-  assert.equal(await text(p,"upgrade-"+id),label);
+  assert.equal(await text(p,"researchTime"),label);
   assert.equal(await text(p,"clock"),time);
   assert.equal(await amount(p),wallet);
   await button(p,"forgeBack");
+}
+
+// Earning enough to pay for both ranks also lets us test switching the
+// queued project without touching the active project or its deadline.
+async function queuedProjects(p) {
+  await newBattle(p,0);
+  await startSaving(p);
+  await defend(p);
+  const {costs,times}=UPGRADES.arrow,total=costs[0]+costs[1];
+  await save(p,total);
+  const wallet=await amount(p);
+  await button(p,"upgrades");
+  await buy(p,"arrow",1);
+  await button(p,"upgrades");
+  assert.equal(await text(p,"researchCurrent"),"Spark arrows");
+  assert.equal(await p.locator('[data-row="arrow"] strong').innerText(),"Acid arrows");
+  assert.match(await p.locator("#upgrade-arrow").getAttribute("aria-label"),new RegExp("Queue Acid arrows for "+costs[1]+" gold"));
+  await shot(p,"queue-open");
+  for(const [id,name,cost,duration] of [
+    ["arrow","Acid arrows",costs[1],times[1]],["armor","Armor I",UPGRADES.armor.costs[0],UPGRADES.armor.times[0]]
+  ]) {
+    await button(p,"upgrade-"+id);
+    assert.ok(await p.locator("#menu").isHidden());
+    assert.equal(await amount(p),wallet-costs[0]-cost);
+    assert.match(await text(p,"upgrades"),/\+1/);
+    await button(p,"upgrades");
+    assert.equal(await text(p,"treasury"),String(wallet-costs[0]-cost));
+    assert.equal(await text(p,"researchCurrent"),"Spark arrows");
+    assert.equal(await text(p,"researchNext"),name);
+    assert.equal(await text(p,"researchETA"),"Ready in "+(times[0]+duration)+"s");
+    assert.equal(await p.locator(".upgradeRow button:disabled").count(),4);
+    assert.equal(await p.locator('[data-row="'+id+'"] .levels .waiting').count(),1);
+    assert.equal(await p.locator("#refundUpgrade").getAttribute("aria-label"),"Cancel "+name+" and refund "+cost+" gold");
+    await shot(p,"queue-"+id);
+    await button(p,"refundUpgrade");
+    assert.ok(await p.locator("#refundUpgrade").isHidden());
+    assert.equal(await amount(p),wallet-costs[0]);
+    assert.equal(await text(p,"researchTime"),times[0]+"s");
+  }
+  await button(p,"upgrade-arrow");
+  await advance(p,times[0]+.2);
+  assert.equal(await text(p,"toast"),"Spark arrows equipped!");
+  assert.doesNotMatch(await text(p,"upgrades"),/\+1/);
+  await button(p,"upgrades");
+  assert.equal(await text(p,"researchCurrent"),"Acid arrows");
+  assert.ok(await p.locator("#refundUpgrade").isHidden());
+  assert.ok(await p.locator("#upgrade-arrow").isDisabled());
+  assert.equal(await p.locator(".upgradeRow button:disabled").count(),1);
+  assert.equal(await p.locator('[data-row="arrow"] .full').count(),1);
+  await button(p,"forgeBack");
+  await advance(p,times[1]);
+  assert.equal(await text(p,"toast"),"Acid arrows equipped!");
+  assert.equal(await p.locator("#upgrades").getAttribute("data-job"),"idle");
+  console.log("Queued upgrade prices, countdowns, refunds and automatic promotion passed.");
 }
 
 // Inspect the lock before funding a castle. The upgrade and recruit both
@@ -436,6 +494,7 @@ async function touch(p,faction) {
 
 try {
   const desktop=await open();
+  await queuedProjects(desktop);
   for (const faction of factions.keys()) {
     await champion(desktop,faction);
     await claimTower(desktop,faction);

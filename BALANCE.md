@@ -1,5 +1,19 @@
 # Battle balance and controls
 
+## V5.10 · Gold income
+
+A castle still earns 6 gold per second. Each uncontested site adds 1.5. Two sites now give 9 gold per second including the castle, and four give 12. A watchtower improves sight and defense at a bridge and earns the same income as its flag.
+
+We compared three income schedules at the new research speeds. Each ran the same 96 scripted games against Normal across Prism Crossing, Moonlit Isle, Firefly Fen and Amber Crown. The scripts used mixed armies, expansion or a siege strategy, with eight starting arrangements per map and strategy. Each game ran for up to 20 minutes. These results measure scripted play. They cannot predict a human win rate.
+
+| Castle + each site per second | Median first fight | Median duration | Script wins | Script rebuilt in 60s |
+| --- | --- | --- | --- | --- |
+| 6 + 2 | 40s | 4m 52s | 34 | 70% |
+| 6 + 1.5 | 40s | 5m 52s | 34 | 77% |
+| 5 + 1 | 40s | 6m 35s | 27 | 48% |
+
+Recovery starts the first time an army falls from at least four squads to two or fewer within 20 seconds during the first nine minutes. Rebuilding means fielding four squads again. The middle setting added about a minute to the median game while giving the scripts room to recover after a bad fight. One match each at 6 + 1.5 and 5 + 1 was still open at the time limit.
+
 ## V5.2 · Progression and difficulty
 
 One forge handles all eight upgrades. Starting with one sword squad, 180 gold and an income of six gold per second, a player can still take a flag, pressure a rival, and win before the final research tier. Buying absolutely everything costs 4,400 gold. Continuous research takes 384 seconds, up from 78, before counting time spent saving. Starting with castle research unlocks the two faction units earlier but leaves the core squads without new gear.

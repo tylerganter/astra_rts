@@ -27,7 +27,7 @@ function overlaps({center:p,half:h},m,pad) {
     Math.abs(m[1]*p.x+m[5]*p.y+m[9]*p.z+m[13])<=pad+Math.abs(m[1])*h.x+Math.abs(m[5])*h.y+Math.abs(m[9])*h.z;
 }
 
-export function modelPicker(root,ground=false) {
+export function modelPicker(root,ground=false,respectDrawRange=false) {
   const solids=new Map();
   root.traverse(m=>{
     // Skip light sprites, crystal seams and the duplicate outline pass.
@@ -69,9 +69,14 @@ export function modelPicker(root,ground=false) {
       const {position,vertex,runs}=data;
       const y=mesh.matrixWorld.elements;
       const height=v=>ground?y[1]*v.x+y[5]*v.y+y[9]*v.z+y[13]:1;
+      // Fortifications keep a stable footprint as stones break. Tent
+      // pennants, on the other hand, are only targets while raised.
+      const range=respectDrawRange && mesh.geometry.drawRange;
       for(const run of runs) {
         if(!overlaps(run,m,pad)) continue;
-        for(let i=run.start;i<run.end;i+=3) {
+        const start=range?Math.max(run.start,range.start):run.start;
+        const end=range?Math.min(run.end,range.start+range.count):run.end;
+        for(let i=start;i+2<end;i+=3) {
           a.fromBufferAttribute(position,vertex(i));
           b.fromBufferAttribute(position,vertex(i+1));
           c.fromBufferAttribute(position,vertex(i+2));

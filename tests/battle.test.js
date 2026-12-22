@@ -517,17 +517,17 @@ test("contested watchtowers stop converting until a single faction remains",()=>
   b.command([c],{x:6.8,z:s.z}); // Clear the flag without claiming the forest beyond it.
   advance(b,6);
   assert.equal(s.side,0);
-  assert.equal(b.income(0),8);
+  assert.equal(b.income(0),7.5);
   b.command([a],{x:-10,z:s.z});
   b.command([c],s);
   advance(b,11);
   assert.equal(s.side,1);
   assert.equal(b.income(0),6);
-  assert.equal(b.income(1),8);
+  assert.equal(b.income(1),7.5);
   assert.ok(b.events.some(e=>e.kind==="lost" && e.side===0));
 });
 
-test("a neutral bridge needs three seconds, yields two gold per second and grants short sight",()=>{
+test("a neutral bridge needs three seconds, yields 1.5 gold per second and grants local sight",()=>{
   for(const side of [0,1]) {
     const b=field(),site=b.towers[side];
     assert.equal(b.towers,b.shrines);
@@ -543,32 +543,33 @@ test("a neutral bridge needs three seconds, yields two gold per second and grant
     assert.equal(site.progress,side?-1:1);
     assert.equal(site.built,false);
     assert.equal(site.remaining,0);
-    assert.equal(b.income(side),8);
+    assert.equal(b.income(side),7.5);
     assert.equal(b.events.filter(e=>e.kind==="capture" && e.side===side).length,1);
     b.hurt(scout,scout.hp);
     const at=x=>({x:side?-x:x,z:site.z});
-    assert.ok(b.visible(side,at(6.5)));
-    assert.ok(!b.visible(side,at(6.51)));
+    assert.ok(b.visible(side,at(9.5)));
+    assert.ok(!b.visible(side,at(9.51)));
     assert.equal(b.buildTower(1-side,side),false);
     for(const bad of [-1,2,null,"0",NaN]) assert.equal(b.buildTower(side,bad),false);
     b.gold[side]=119;
     assert.equal(b.buildTower(side,side),false);
     assert.equal(b.gold[side],119);
     advance(b,1);
-    assert.equal(b.gold[side],127);
+    assert.equal(b.gold[side],126.5);
     assert.equal(b.buildTower(side,side),true);
-    assert.equal(b.gold[side],7);
+    assert.equal(b.gold[side],6.5);
     assert.equal(site.remaining,8);
     b.gold[side]=500;
     assert.equal(b.buildTower(side,side),false);
     assert.equal(b.gold[side],500);
     advance(b,8-dt);
     assert.equal(site.built,false);
+    assert.equal(b.visible(side,at(9.51)),false,"construction alone does not grant tower sight");
     assert.equal(b.visible(side,at(14)),false);
     b.step(dt);
     assert.equal(site.built,true);
     assert.equal(site.remaining,0);
-    assert.equal(b.income(side),8);
+    assert.equal(b.income(side),7.5);
     assert.equal(b.visible(side,at(14)),true);
     assert.equal(b.visible(side,at(14.01)),false);
     assert.equal(b.buildTower(side,side),false);
@@ -635,7 +636,7 @@ test("each bridge can build independently while troops train and equipment upgra
   assert.ok(b.towers.slice(0,2).every(t=>Math.abs(t.remaining-1)<1e-7));
   advance(b,1);
   assert.ok(b.towers.slice(0,2).every(t=>t.built));
-  assert.equal(b.income(0),10);
+  assert.equal(b.income(0),9);
   advance(b,UPGRADES.armor.times[0]-TOWER.build);
   assert.equal(b.upgrades[0].armor,1);
 });
@@ -671,7 +672,7 @@ test("built towers strike nearby foes every 1.8s, including fliers, and never al
   assert.equal(ally.hp,ally.max);
 });
 
-test("each uncontested site adds two gold, with no subsidies for waiting",()=>{
+test("each uncontested site adds 1.5 gold, with no subsidies for waiting",()=>{
   const b=field();
   assert.deepEqual(b.towers.map(s=>s.side),Array(6).fill(null));
   for(const side of [0,1]) {
@@ -682,7 +683,7 @@ test("each uncontested site adds two gold, with no subsidies for waiting",()=>{
   for (const time of [0,44.99,45,90,135,600]) {
     b.time=time;
     assert.equal(b.income(0),6);
-    assert.equal(b.income(1),8);
+    assert.equal(b.income(1),7.5);
   }
   b.towers[0].contested=true;
   assert.equal(b.income(1),6);
@@ -752,18 +753,22 @@ test("the bot starts training immediately and can defend an opening attack befor
   }
 });
 
-test("unopposed bot pressure defeats a passive keep, faster at each difficulty",()=>{
+test("unopposed bot pressure arrives earlier at each difficulty and defeats a passive keep",()=>{
   for (const side of [0,1]) {
     const times=[0,1,2].map(level=>{
       const b=new Battle(side,level);
       b.started=true;
-      advance(b,180);
+      let firstHit;
+      advance(b,90,()=>{if(b.keeps[side].hp<KEEP_HP) firstHit??=b.time});
+      const half=b.keeps[side].hp;
+      advance(b,90);
       assert.equal(b.winner,1-side);
       assert.equal(b.keeps[side].hp,0);
       assert.ok(b.events.some(e=>e.kind==="capture" && e.side===1-side));
-      return b.time;
+      return {firstHit,half};
     });
-    assert.ok(times[0]>times[1] && times[1]>times[2]);
+    // A long hero summon can change the order of the final blow.
+    for(const metric of ["firstHit","half"]) assert.ok(times[0][metric]>times[1][metric] && times[1][metric]>times[2][metric]);
   }
 });
 
@@ -799,7 +804,7 @@ test("all factions can scout both layouts, win a supported assault on Normal and
         const scout=army.find(u=>!u.target && !u.order && !ROSTER[u.type].shot);
         const site=scout && b.towers.filter(s=>b.knownSite(s,side) && b.siteOwner(s,side)!==side)
           .sort((a,b)=>distance(scout,a)-distance(scout,b))[0];
-        if (scout && site && army.length>=3) b.command([scout],null,site);
+        if (scout && site && army.length>=3) b.command([scout],site);
         const wave=army.filter(u=>(!site || u!==scout) && u.order?.target?.type!=="site");
         if(wave.length>=limit || wave.some(u=>u.order?.target?.type==="keep"))
           b.command(wave,null,b.keeps[1-side]);
@@ -908,7 +913,7 @@ test("research charges once, takes the stated time and applies only at completio
   assert.equal(b.started,false);
   for(const kind of Object.keys(UPGRADES)) {
     for(const [rank,cost] of UPGRADES[kind].costs.entries()) {
-      const duration=(kind==="castle"?[30,78]:[24,68])[rank];
+      const duration=(kind==="castle"?[30,60]:[24,55])[rank];
       assert.equal(b.upgradeCost(0,kind),cost);
       assert.equal(b.upgradeTime(0,kind),duration);
       b.gold[0]=cost-.01;
@@ -921,7 +926,7 @@ test("research charges once, takes the stated time and applies only at completio
       assert.deepEqual(b.research[0],{type:kind,duration,remaining:duration});
       assert.equal(b.research[1],null);
       b.gold[0]=1000;
-      for(const other of Object.keys(UPGRADES)) assert.equal(b.upgrade(0,other),false);
+      assert.equal(b.cancelUpgrade(0,1),false,"an active job cannot be refunded");
       assert.equal(b.gold[0],1000);
       const before=b.events.length;
       advance(b,duration-dt);
@@ -1363,7 +1368,7 @@ test("a built tower resists an unsupported rush and must fall before the claim t
   assert.ok(b.buildTower(0,1));
   advance(b,8);
   assert.ok(b.visible(0,spot));
-  assert.equal(b.income(0),8);
+  assert.equal(b.income(0),7.5);
   const raider=b.spawn(1,"horse",0,tower.z);
   b.command([raider],null,null,true);
   advance(b,5-dt);
@@ -1384,7 +1389,7 @@ test("a built tower resists an unsupported rush and must fall before the claim t
   assert.equal(tower.side,null);
   b.step(dt);
   assert.equal(tower.side,1);
-  assert.equal(b.income(1),8);
+  assert.equal(b.income(1),7.5);
   assert.equal(tower.built,false);
   b.hurt(raider,raider.hp);
   assert.ok(!b.visible(1,{x:-12,z:tower.z}));

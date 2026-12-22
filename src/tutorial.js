@@ -1,5 +1,5 @@
 import {Battle, SITE_INCOME, TOWER, distance} from "./battle.js";
-import {t} from "./i18n.js";
+import {decimal,t} from "./i18n.js";
 import {icon} from "./icons.js";
 import {ChargeDrill} from "./charge-drill.js";
 import {drawFocus,focusPoint} from "./lesson-focus.js";
@@ -55,7 +55,7 @@ export class Tutorial {
     };
     if(grove.side!==0) {
       if(grove.claimant===0 || toward(army,grove)) return step(2,"coin",t("Taking the grove","Conquista del bosco"),
-        t("Hold the ring for +"+SITE_INCOME+" gold/s","Presidia il cerchio per +"+SITE_INCOME+" oro/s"),
+        t("Hold the ring for +"+decimal(SITE_INCOME)+" gold/s","Presidia il cerchio per +"+decimal(SITE_INCOME)+" oro/s"),
         {source:grove,from:sword},true);
       if(!selected.size) return step(1,"sword",t("Meet your squad","La tua squadra"),
         t("Select the circled sword badge","Seleziona lo stemma con le spade"),sword);
@@ -64,7 +64,7 @@ export class Tutorial {
     }
     const bow=army.find(u=>u.type==="bow");
     if(!b.showBridge) {
-      if(!bow) return train(3,"bow",t("Grove · +"+SITE_INCOME+" gold/s","Bosco · +"+SITE_INCOME+" oro/s"),
+      if(!bow) return train(3,"bow",t("Grove · +"+decimal(SITE_INCOME)+" gold/s","Bosco · +"+decimal(SITE_INCOME)+" oro/s"),
         t("Recruit archers with the lit card","Recluta gli arcieri con la carta illuminata"));
       if(!selected.has(bow)) return step(4,"people",t("Join forces","Unisci le forze"),
         touch?t("Hold the archer badge to add them","Tieni premuto lo stemma degli arcieri")

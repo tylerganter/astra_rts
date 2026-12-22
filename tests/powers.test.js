@@ -56,7 +56,7 @@ test("groves start neutral, block income under attack and change hands in two st
   }
 });
 
-test("three sites buy Armor I 15 seconds sooner than one, and retaking territory cuts the lead",()=>{
+test("three sites buy Armor I sooner than one, and retaking territory cuts the lead",()=>{
   for(const flip of [false,true]){
     const b=skirmish();
     b.gold=[0,0];
@@ -64,11 +64,11 @@ test("three sites buy Armor I 15 seconds sooner than one, and retaking territory
     b.towers[0].side=b.towers[1].side=0;
     advance(b,10);
     if(flip)b.towers[0].side=1;
-    advance(b,20);
-    assert.equal(b.gold[0]-b.gold[1],flip?40:120);
+    advance(b,25);
+    close(b.gold[0]-b.gold[1],flip?30:105);
     assert.equal(b.upgrade(0,"armor"),!flip);
     assert.equal(b.upgrade(1,"armor"),false);
-    advance(b,flip?8:15);
+    advance(b,flip?60/9:13);
     assert.equal(b.gold[1],UPGRADES.armor.costs[0]);
   }
 });

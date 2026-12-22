@@ -26,7 +26,7 @@ try {
     await p.evaluate(()=>document.fonts.ready);
     const act=touch?"tap":"click";
     await p.locator("#treasure")[act]();
-    assert.match(await p.textContent("#toast"),lang==="it"?/recluta per iniziare.*6 oro.*2 oro/:/recruit to start.*6 gold.*2 gold/);
+    assert.match(await p.textContent("#toast"),lang==="it"?/recluta per iniziare.*6 oro.*1,5 oro/:/recruit to start.*6 gold.*1\.5 gold/);
     assert.equal(await p.evaluate(()=>game.b.started),false,"Reading gold should not start a match");
     assert.equal(await p.textContent("#income"),"+"+BASE_INCOME+"/s");
     const session=touch?await p.context().newCDPSession(p):null;
@@ -57,7 +57,7 @@ try {
       await tap(points[own]);
       assert.equal(await p.evaluate(()=>game.site.index),own,tag);
       assert.equal(await p.isVisible("#buildTower"),false,tag);
-      assert.equal(await p.textContent("#siteName"),(lang==="it"?"Bosco d’oro · +":"Gold grove · +")+SITE_INCOME+(lang==="it"?" oro/s":" gold/s"));
+      assert.equal(await p.textContent("#siteName"),(lang==="it"?"Bosco d’oro · +":"Gold grove · +")+(lang==="it"?"1,5":SITE_INCOME)+(lang==="it"?" oro/s":" gold/s"));
       assert.ok(await p.evaluate(()=>[...game.selected][0].hold),tag+" kept orders");
       await tap(points[other]);
       const dest=sites[other],goal={x:dest.x,z:dest.z};
@@ -117,7 +117,7 @@ try {
       assert.ok(await p.locator("#income").evaluate(el=>el.classList.contains("raided")));
       assert.equal(await p.textContent("#income"),"+"+BASE_INCOME+"/s");
       await p.locator("#treasure")[act]();
-      assert.match(await p.textContent("#toast"),lang==="it"?/recuperare 2 oro/:/recover 2 gold/);
+      assert.match(await p.textContent("#toast"),lang==="it"?/recuperare 1,5 oro/:/recover 1\.5 gold/);
       assert.equal(await p.evaluate(()=>game.site.index),own,tag+" keep the site open");
     }
     await p.close();

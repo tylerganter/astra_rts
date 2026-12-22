@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {Battle,TOWER} from "../src/battle.js";
+import {Battle,ROSTER,TOWER} from "../src/battle.js";
 import {CommanderView,frame,applyFrame,validState,startView,perform} from "../src/network.js";
 
 for(const map of [0,6,7]) test("site orders and health under shroud on map "+map,()=>{
@@ -45,6 +45,40 @@ for(const map of [0,6,7]) test("site orders and health under shroud on map "+map
   perform(b,0,{...order,target:hidden.id},view);
   assert.equal(u.order.target,s,"a hidden clearing cannot be targeted by guessing its ID");
   assert.equal(read().defenses[b.towers.indexOf(hidden)],null);
+});
+
+test("claims reveal nearby attackers until the guard falls, without sending distant activity",()=>{
+  for(const kind of ["bridge","grove","hidden"]) {
+    const b=new Battle(0,1,true,{map:3}), view=new CommanderView(0);
+    const site=b.towers.find(s=>(s.hidden?"hidden":s.grove?"grove":"bridge")===kind);
+    const scout=b.army(0)[0];
+    Object.assign(scout,{x:site.x,z:site.z});
+    b.capture(TOWER.capture);
+    assert.equal(site.side,0);
+    b.hurt(scout,scout.hp); // Only the claim can see the archer.
+    const archer=b.spawn(1,"bow",site.x+ROSTER.bow.reach,site.z);
+    const guest=startView(0,frame(b,0,view));
+    function check(visible) {
+      b.events.length=0;
+      b.event("bow",archer,{side:1});
+      const f=frame(b,0,view);
+      assert.ok(validState(f,0,guest));
+      assert.equal(b.visible(0,archer),visible);
+      assert.equal(f.units.some(row=>row[1]===1),visible);
+      assert.equal(f.events.some(e=>e.kind==="bow"),visible);
+      assert.equal(f.keeps[1],null);
+      applyFrame(guest,f);
+      assert.equal(guest.visible(0,archer),visible);
+      assert.equal(guest.army(1).length,visible?1:0);
+    }
+    check(true);
+    archer.x=site.x+TOWER.siteSight+.1;
+    check(false);
+    archer.x=site.x+ROSTER.bow.reach;
+    check(true);
+    b.hurt(site,site.hp,true,false,1);
+    check(false);
+  }
 });
 
 test("an online archer issues one order to break a guard and take its site",()=>{

@@ -95,7 +95,7 @@ export function crossings(scene,map,shade) {
         const visible=battle.siteVisible(battle.player,site);
         const slot=visible && site.side!==null?slots[site.side]:null;
         tower.animate(time,visible?site:{side:null,x:site.x,z:site.z},portrait,
-          battle.knownSite(site),battle.siteInSight(battle.player,site),slot);
+          battle.knownSite(site),battle.siteInSight(battle.player,site),slot,site.side===battle.player);
       });
     },
     pickPost:(world,x,y,touch)=>towers.findIndex(tower=>tower.pick(world,x,y,touch))

@@ -35,7 +35,7 @@ test("both armor ranks skip wounded archers and archers in training for every fa
     for(const rank of [1,2]) {
       assert.ok(b.recruit(1,"bow"));
       assert.ok(b.upgrade(1,"armor"));
-      b.advanceResearch(1,b.upgradeTime(1,"armor"));
+      b.advanceResearch(1,b.research[1].remaining);
       b.train(1,ROSTER.bow.build);
       assert.equal(b.upgrades[1].armor,rank);
       assert.equal(support.max,Math.round(ROSTER[support.type].hp*(1+BUFF.armor*rank/100)));

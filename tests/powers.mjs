@@ -129,7 +129,7 @@ async function solo(p,it,width,height) {
   assert.equal(await p.locator("#spells button").count(),0);
   assert.ok(!await p.isVisible("#toast.show"));
   await press(p,".time");
-  assert.match(await text(p,"#toast.show"),it?/6 oro.*2 oro/:/6 gold.*2 gold/);
+  assert.match(await text(p,"#toast.show"),it?/6 oro.*1,5 oro/:/6 gold.*1\.5 gold/);
   await inspect(p,tag+"-tip",hud);
   await press(p,"#pause");
   await press(p,"#help");

@@ -1,6 +1,6 @@
 // Both browsers read the same authoritative simulation. A local
 // Battle is kept only as a render model, preserving squad identities for taps.
-import { Battle, DRAW, REALMS, ROSTER, rosterFor, MAX_SQUADS, KEEP_HP, TOWER, KNOCKDOWN, UPGRADES, MAGIC, POWER_TIERS, powerChoices } from "./battle.js";
+import { Battle, DRAW, REALMS, ROSTER, rosterFor, MAX_SQUADS, KEEP_HP, TOWER, CAMP, KNOCKDOWN, UPGRADES, MAGIC, POWER_TIERS, powerChoices } from "./battle.js";
 import {HERO_TYPES,HERO_XP,REVIVAL_TIME,heroLevel,heroHealth} from "./heroes.js";
 import {MAPS,mapFor,mapLayouts,drawLayout as nextLayout} from "./maps.js";
 import {t} from "./i18n.js";
@@ -8,7 +8,7 @@ import {showEvent, showShot, showZone} from "./visibility.js";
 
 // Increment when a snapshot or order becomes incompatible. Public peer IDs
 // and same-tab invite channels also carry this version before a seat is taken.
-export const DUEL_VERSION=19;
+export const DUEL_VERSION=20;
 export const versionError="These games use different versions. Refresh both games and create a new invite.";
 export const versionMessage=()=>t(versionError,"Le versioni del gioco sono diverse. Ricaricate entrambe le pagine e create un nuovo invito.");
 export const validMap=id=>Number.isInteger(id) && id>=0 && id<MAPS.length;
@@ -78,6 +78,29 @@ function validProject(row) {
     && typeof row[0]==="string" && Object.prototype.hasOwnProperty.call(UPGRADES,row[0])
     && timer(row[1]) && row[1]>0 && timer(row[2]) && row[2]<=row[1];
 }
+const upgradeTypes=["weapon","armor","castle","arrow"];
+function validReservation(f) {
+  if(f.queuedResearch===null) return true;
+  const q=f.queuedResearch;
+  if(!f.research || !Array.isArray(q) || q.length!==2 || !Number.isSafeInteger(q[1]) || q[1]<1) return false;
+  const i=upgradeTypes.indexOf(q[0]);
+  return i>=0 && f.upgrades[i]+Number(f.research[0]===q[0])<2;
+}
+function validCamps(f,sites,side) {
+  if(!Array.isArray(f.camps) || f.camps.length>f.factions.length) return false;
+  const owners=new Set();
+  for(const row of f.camps) {
+    if(!Array.isArray(row) || row.length!==4) return false;
+    const [i,charges,build,paused]=row;
+    if(!Number.isInteger(i) || !sites[i]?.grove || !f.defenses[i] ||
+       !Number.isInteger(charges) || charges<1 || charges>CAMP.charges ||
+       !timer(build) || build>CAMP.build || (build>0 && charges!==CAMP.charges) || typeof paused!=="boolean") return false;
+    const owner=f.shrines[i][0];
+    if(owners.has(owner) || (paused && side!==undefined && owner!==side)) return false;
+    owners.add(owner);
+  }
+  return true;
+}
 // LAN and WebRTC use the same wire format. Ability IDs are data, never
 // arbitrary object keys supplied by the remote player.
 function validZone(name,caster,side,f) {
@@ -113,6 +136,9 @@ function validEvent(e,side,f) {
       Number.isSafeInteger(e.trampled) && e.trampled>0 && !f.units.some(row=>row[0]===e.trampled) &&
       Number.isFinite(e.angle) && Math.abs(e.angle)<=3.142;
   }
+  if (e.kind==="campReady" || e.kind==="campSpent")
+    return validSeat(e.side,f.map) && (side===undefined || side===e.side) &&
+      mapFor(f.map,f.layout).sites.some(s=>s.grove && s.x===e.x && s.z===e.z);
   if (["capture","lost","build","built","discover"].includes(e.kind))
     return validSeat(e.side,f.map) && (e.kind!=="lost" || typeof e.built==="boolean")
       && (e.kind!=="discover" || side===undefined || side===e.side)
@@ -237,12 +263,13 @@ export function validState(f,side,battle,rematch=false) {
     && f.shrines.every((row,i)=>validSite(row,sites[i],f))
     && Array.isArray(f.defenses) && f.defenses.length===sites.length
     && f.defenses.every((row,i)=>validDefense(row,f.shrines[i]))
+    && validCamps(f,sites,side)
     && Array.isArray(f.units) && f.units.length<=MAX_SQUADS*players
     && f.units.every((row,i)=>validUnit(row,f) && (!i || row[0]>f.units[i-1][0]))
     && validKnockdowns(f)
     && validJellies(f,side)
     && Array.isArray(f.upgrades) && f.upgrades.length===4 && f.upgrades.every(rank)
-    && validProject(f.research)
+    && validProject(f.research) && validReservation(f)
     && (f.rally===null || Array.isArray(f.rally) && f.rally.length===2 && validRally(...f.rally,f.map))
     && Array.isArray(f.queue) && f.queue.length<=MAX_SQUADS
     && (!f.queue.length || side===undefined || !f.eliminated?.[side])
@@ -274,7 +301,14 @@ export function perform(b,side,action,view=null) {
         !Number.isSafeInteger(itemId) || itemId<=0) return false;
     return b.cancelTraining(side,index,itemId);
   }
-  if (kind==="upgrade" && ["weapon","armor","arrow","castle"].includes(type)) return b.upgrade(side,type);
+  if (kind==="upgrade" && upgradeTypes.includes(type)) {
+    // A repeated click sent before the next frame must never buy rank II.
+    const level=action.level===undefined ? b.upgrades[side][type]+1 : action.level;
+    return level===b.upgradeIndex(side,type)+1 && b.upgrade(side,type);
+  }
+  if (kind==="cancelUpgrade") return (action.side===undefined || action.side===side) && b.cancelUpgrade(side,itemId);
+  if (kind==="camp") return b.buildCamp(side,index);
+  if (kind==="campRoute") return b.routeCamp(side,index,action.enabled);
   if (kind==="tower" && Number.isInteger(index) && index>=0 && index<b.towers.length && !b.towers[index].grove)
     return b.buildTower(side,index);
   if (kind==="learn" || kind==="cast") {
@@ -339,7 +373,7 @@ export function frame(b,countdown,view) {
   const targetId=t=>targets.has(t)?view.id(t):0;
   const keepInSight=b.keeps.map(k=>b.keepVisible(side,k));
   const archers=new Set(units.filter(u=>u.type==="bow").map(u=>u.side));
-  const cds=b.cooldownsBySide[side],levels=b.upgrades[side],project=b.research[side];
+  const cds=b.cooldownsBySide[side],levels=b.upgrades[side],project=b.research[side],next=b.queuedResearch[side];
   const shots=b.shots.filter(s=>showShot(b,s,side));
   const events=b.events.filter(e=>showEvent(b,e,side)).map(e=>{
     // A fatal charge has no surviving unit row to carry the fall. Only
@@ -389,6 +423,9 @@ export function frame(b,countdown,view) {
       : b.knownSite(s,side)?[]:null),
     defenses:b.towers.map(s=>s.side!==null && s.hp>0 && b.siteInSight(side,s)
       ? [positive(s.hp),remaining(s.hit),remaining(s.cooldown-(TOWER.period-.24))] : null),
+    // A public flag doesn't reveal distant tents or another player's routing.
+    camps:b.towers.flatMap((s,i)=>s.camp && s.hp>0 && b.siteInSight(side,s)
+      ? [[i,s.camp,remaining(s.campTime),s.side===side && !!s.campPaused]] : []),
     shots:shots.map(s=>[s.kind,s.side,round(s.start),round(s.end),...xy(s.from),...xy(s.to),
       ...(s.kind==="arrows"?[s.arrow||0]:s.kind==="stone"?[s.arm]:[])]),
     gold:Math.floor(b.gold[side]),kills:b.winner===null?0:b.kills[side],recruited:b.recruited[side],
@@ -398,8 +435,9 @@ export function frame(b,countdown,view) {
     points:Math.floor(b.points[side]+1e-7),powers:[...b.powers[side]],
     spells:spellNames.map(name=>positive(cds[name])),
     zones:b.zones.filter(z=>showZone(b,z,side)).map(z=>[z.name,z.side,...xy(z),round(z.start),round(z.end)]),
-    upgrades:[levels.weapon,levels.armor,levels.castle,levels.arrow||0],
+    upgrades:upgradeTypes.map(type=>levels[type]),
     research:project?[project.type,project.duration,remaining(project.remaining)]:null,
+    queuedResearch:next?[next.type,next.id]:null,
     events
   };
 }
@@ -423,6 +461,8 @@ export function applyFrame(b,f) {
   b.research[player]=f.research && {type:f.research[0],duration:f.research[1],remaining:f.research[2]};
   const levels=b.upgrades[player];
   [levels.weapon,levels.armor,levels.castle,levels.arrow]=f.upgrades;
+  const next=f.queuedResearch,duration=next && b.upgradeTime(player,next[0]);
+  b.queuedResearch[player]=next && {type:next[0],id:next[1],duration,remaining:duration};
   const hero=b.heroes[player];
   [hero.xp,hero.unlocked,hero.fallen]=f.hero;
   b.points[player]=f.points;
@@ -443,7 +483,11 @@ export function applyFrame(b,f) {
     s.max=defense?(row[2]?TOWER.hp:TOWER.wardHP):0;
     s.claimant=row?.[5]??null;
     [s.side,s.progress,s.built,s.remaining,s.contested]=row?.length?row:[null,0,false,0,false];
+    s.camp=s.campTime=0;
+    s.campPaused=false;
   });
+  for(const [index,camp,campTime,campPaused] of f.camps)
+    Object.assign(b.towers[index],{camp,campTime,campPaused});
   const existing=new Map(b.units.map(u=>[u.id,u]));
   const targets=new Map([...b.keeps,...b.towers.filter(s=>s.snapshotVisible)].map(k=>[k.id,k]));
   b.units=f.units.map(([id,side,type,x,z,hp,angle,hit,attack,stun,walk,moving,hold,,,max,slow,acid,weapon,armor,arrow,burn,level,veil,recovering])=>{

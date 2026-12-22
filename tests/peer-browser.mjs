@@ -158,7 +158,9 @@ export async function research(page,type,level) {
   await page.waitForSelector('#upgrades.working[data-job="'+type+'"]');
   await page.tap("#upgrades");
   await page.waitForSelector('[data-row="'+type+'"] .pending');
-  assert.equal(await page.locator(".upgradeRow button:not(:disabled)").count(),0);
+  assert.ok(await page.isVisible("#researchCurrent"));
+  assert.ok(await page.isHidden("#refundUpgrade"));
+  assert.equal(await page.locator(".upgradeRow button:not(:disabled)").count(),level===1?4:3);
   await page.waitForFunction(([selector,n])=>document.querySelectorAll(selector).length===n,[pips,level],{timeout:30000+UPGRADES[type].times[level-1]*1000});
   assert.equal(await page.getAttribute("#upgrades","data-job"),"idle");
   assert.equal(await page.locator('[data-row="weapon"] .full').count(),0);

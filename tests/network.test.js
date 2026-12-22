@@ -463,7 +463,7 @@ test("both players see tower construction, contest, projectiles and loss without
       assert.equal(c.towers[index].remaining,TOWER.build-1.5,"building pauses under contest");
     }
     scout.x=home;scout.z=0;
-    foe.x=TOWER.siteSight+.2;
+    foe.x=TOWER.range-.2;
     b.capture(TOWER.build-1.5);
     update();
     for (const c of clients) {

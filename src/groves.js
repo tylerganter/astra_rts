@@ -3,6 +3,7 @@ import {Ink, arc, cream, ink} from "./ink.js";
 import {enamel,ward} from "./outposts.js";
 import {modelPicker} from "./keep-picking.js";
 import {groveAnchor, FRUIT_HEIGHT} from "./sites.js";
+import {forwardCamp} from "./camp-art.js";
 
 const still=matchMedia("(prefers-reduced-motion: reduce)");
 const honey="#ffb62e", amber="#d77022", lemon="#ffeb78", bark="#74428c";
@@ -67,7 +68,8 @@ export function grove(scene,point,shade,players=2) {
   const shadow=enamel(crown,[deep,...SEAT_SHADES],deep);
   const fruit=sunfruit(root),protect=ward(root,SEAT_COLORS,true);
   fruit.rotation.x=-.79;
-  const animate=(time,site,portrait,known,inSight=true,slot=site.side)=>{
+  let camp;
+  const animate=(time,site,portrait,known,inSight=true,slot=site.side,owned=false)=>{
     root.visible=known;
     if(!known) return;
     // A rematch can use the other clearing without rebuilding the woods.
@@ -76,6 +78,14 @@ export function grove(scene,point,shade,players=2) {
     root.rotation.y=portrait?-Math.PI/2:0;
     const owner=slot===null?0:slot+1;
     paint(owner);shadow(owner);
+    // Keep the tent beside the flower, away from the gathering point.
+    // On portrait maps the outer clearings face inward from the sidelines.
+    const visible=inSight && slot!==null && (site.camp>0 || site.campTime>0);
+    if(visible && !camp) camp=forwardCamp(root);
+    if(camp) {
+      const hand=portrait?(site.z<0?1:-1):Math.sign(x-site.x);
+      camp.animate(site,visible?slot:null,hand,still.matches,owned);
+    }
     const hit=protect(site,inSight,slot);
     crown.rotation.z=.086*hit;
     const beat=owner && !site.contested && !still.matches?Math.sin(2*time+site.z):0;
@@ -84,5 +94,5 @@ export function grove(scene,point,shade,players=2) {
     fruit.rotation.y=.15*beat;
   };
   const contains=modelPicker(root);
-  return {animate,pick:(...args)=>root.visible && contains(...args)};
+  return {animate,pick:(...args)=>root.visible && (contains(...args) || !!camp?.pick(...args))};
 }

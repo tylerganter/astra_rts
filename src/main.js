@@ -7,7 +7,7 @@ import {Groove} from "./groove.js";
 import {setupPowers,refreshPowers} from "./power-ui.js";
 import {forge,forgeUI,researchHUD,upgradeComplete} from "./upgrade.js";
 import {hasInvite} from "./lobby.js";
-import {Battle, DRAW, KEEP_X, SITE_INCOME, ROSTER, REALMS, TOWER, clamp, distance, crossesWater, trainingSchedule} from "./battle.js";
+import {Battle, CAMP, DRAW, KEEP_X, SITE_INCOME, ROSTER, REALMS, TOWER, clamp, distance, crossesWater, trainingSchedule} from "./battle.js";
 import {World} from "./world.js";
 import {troops} from "./troops.js";
 import {Overlay} from "./overlay.js";
@@ -18,7 +18,7 @@ import {controls} from "./input.js";
 import {recruitKeys} from "./shortcuts.js";
 import {ControlGroups} from "./control-groups.js";
 import {installFullscreen} from "./fullscreen.js";
-import {t} from "./i18n.js";
+import {decimal,t} from "./i18n.js";
 import {colorName,unitName,unitHint,stageName,magicName,recruitMessage} from "./terms.js";
 import {cardTip,fieldText,aimLabel,economyTip,goldBreakdown,startHint} from "./field-text.js";
 import {crestClass} from "./picker.js";
@@ -159,6 +159,7 @@ class Game {
     this.introAt=this.now+5;
     this.w.home(battle);
     this.heroFallen=battle.heroes[battle.player].fallen;this.overlay.fx=[];this.overlay.groveHint=null;this.lastTap=null;this.lowKeep=false;this.damaged=false;this.box=this.gesture=null;
+    this.campHintShown=false;
     this.select([]);
     this.menu.close();
     this.menu.oncancel=null;
@@ -393,8 +394,8 @@ class Game {
       } else {
         const siteName=site.grove?t("grove","bosco"):t("flag","vessillo");
         const duration=TOWER.capture;
-        this.notify(t("Hold the "+siteName+" alone for "+duration+"s to earn +"+SITE_INCOME+" gold/s.",
-          "Presidia il "+siteName+" senza nemici per "+duration+"s per ottenere +"+SITE_INCOME+" oro/s."));
+        this.notify(t("Hold the "+siteName+" alone for "+duration+"s to earn +"+decimal(SITE_INCOME)+" gold/s.",
+          "Presidia il "+siteName+" senza nemici per "+duration+"s per ottenere +"+decimal(SITE_INCOME)+" oro/s."));
       }
       return;
     }
@@ -443,8 +444,8 @@ class Game {
     const site=this.homeGrove();
     if(!site) return;
     this.groveHintShown=true;
-    this.notify(t(`Send a squad to the gold grove for +${SITE_INCOME} gold/s`,
-      `Manda una squadra al bosco d’oro per +${SITE_INCOME} oro/s`),4600);
+    this.notify(t(`Send a squad to the gold grove for +${decimal(SITE_INCOME)} gold/s`,
+      `Manda una squadra al bosco d’oro per +${decimal(SITE_INCOME)} oro/s`),4600);
     toast.classList.add("opening");
     overlay.groveHint=site;
   }
@@ -462,7 +463,7 @@ class Game {
       }
     }
     put($("goldCount"),gold);
-    put($("income"),"+"+rate+"/s");
+    put($("income"),"+"+decimal(rate)+"/s");
     $("income").classList.toggle("raided",b.towers.some(s=>s.side===side && s.contested));
     const goldLabel=t(`${gold} gold, +${rate} per second. Show income`,`${gold} oro, +${rate} al secondo. Mostra entrate`);
     if($("treasure").getAttribute("aria-label")!==goldLabel) $("treasure").setAttribute("aria-label",goldLabel);
@@ -539,9 +540,16 @@ class Game {
       }
       if(e.kind==="upgrade" && e.side===b.player) upgradeComplete(this,e);
       if(e.side!==b.player) continue;
+      if(e.kind==="campReady") {
+        this.sound.play("built");
+        this.notify(t(`Camp ready · ${CAMP.charges} basic squads can deploy here`,
+          `Campo pronto · Qui puoi schierare ${CAMP.charges} squadre base`),3200);
+      }
+      if(e.kind==="campSpent") this.notify(t("Camp packed up · Recruits now arrive at the castle",
+        "Campo smontato · I rinforzi arrivano al castello"),2700);
       if(e.kind==="unlock" && b.powers[b.player].length<e.tier)
         this.notify(t("Power ready! Choose a path in Powers","Potere pronto! Scegli in Poteri"),3300);
-      if(e.kind==="discover") this.notify(t(`Hidden grove found! Hold it for +${SITE_INCOME} gold/s`,`Bosco nascosto scoperto! Conquistalo per +${SITE_INCOME} oro/s`),3300);
+      if(e.kind==="discover") this.notify(t(`Hidden grove found! Hold it for +${decimal(SITE_INCOME)} gold/s`,`Bosco nascosto scoperto! Conquistalo per +${decimal(SITE_INCOME)} oro/s`),3300);
       if(e.kind==="capture" || e.kind==="lost") {
         const site=b.towers.find(s=>s.x===e.x && s.z===e.z);
         const captured=e.kind==="capture";
@@ -550,7 +558,12 @@ class Game {
           ? captured?t("Grove claimed","Bosco conquistato"):t("Grove lost","Bosco perso")
           : captured?t("Flag claimed","Bandiera presa"):t("Flag lost","Bandiera persa");
         if(captured && !site?.grove && !this.aim && !this.tutorial) this.site.open(site);
-        else if(!this.tutorial) this.notify(description+" · "+(captured?"+":"−")+SITE_INCOME+t(" gold/s"," oro/s"));
+        else if(!this.tutorial) {
+          const hint=captured && site?.grove && !this.campHintShown;
+          if(hint) this.campHintShown=true;
+          this.notify(description+" · "+(captured?"+":"−")+decimal(SITE_INCOME)+t(" gold/s"," oro/s")+
+            (hint?t(" · Tap the grove to build a camp"," · Tocca il bosco per costruire un campo"):""),hint?3900:2200);
+        }
       }
       if(e.kind==="built" && !this.tutorial) this.notify(t(
         `Watchtower ready · Rest here for +${TOWER.heal} HP/s`,

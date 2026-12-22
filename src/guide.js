@@ -1,6 +1,6 @@
 import {HERO_TYPES,HEROES,REVIVAL_COST,REVIVAL_TIME} from "./heroes.js";
-import {SIEGE_BONUS,POWER_TIERS,SITE_INCOME,BASE_INCOME,REALMS,CASTLE_SIGHT,TYPES,ROSTER,rosterFor,squadTrainingTime,MAGIC,MAX_SQUADS,UPGRADES,TOWER,BUFF} from "./battle.js";
-import {t} from "./i18n.js";
+import {SIEGE_BONUS,POWER_TIERS,CAMP,SITE_INCOME,BASE_INCOME,REALMS,CASTLE_SIGHT,TYPES,ROSTER,rosterFor,squadTrainingTime,MAGIC,MAX_SQUADS,UPGRADES,TOWER,BUFF} from "./battle.js";
+import {decimal,t} from "./i18n.js";
 import {colorName,seconds,unitName,unitHint,stageName,magicName,upgradeName} from "./terms.js";
 import {mapName,trait} from "./picker.js";
 import {techName} from "./upgrade.js";
@@ -133,8 +133,8 @@ function upgrades(player) {
   const spark=strong(techName("arrow",1)),acid=strong(techName("arrow",2));
   const castle=strong(upgradeName("castle")),first=strong(techName("castle",1)),sight=CASTLE_SIGHT.join(" → ");
   return heading("Upgrades","Potenziamenti")+
-    paragraph("Research one upgrade at a time while your troops train. New equipment applies to current and future squads. Heroes improve by leveling up.",
-      "Puoi sviluppare un potenziamento alla volta mentre addestri le truppe. Il nuovo equipaggiamento vale per le squadre attuali e future. Gli eroi migliorano salendo di livello.")+
+    paragraph("Research runs alongside recruitment. Prepay one more upgrade, even the next level of the same branch. Cancel it before it starts for a full refund. Equipment applies to current and future squads. Heroes improve by leveling up.",
+      "La ricerca continua mentre recluti. Puoi pagare in anticipo un altro potenziamento, anche il livello successivo dello stesso ramo. Annullalo prima che inizi per riavere tutto l’oro. L’equipaggiamento vale per le squadre attuali e future. Gli eroi migliorano salendo di livello.")+
     paragraph(`${weapon} adds ${BUFF.weapon}% damage per level to melee squads except heroes. ${armor} adds ${BUFF.armor}% health per level to all squads except archers and heroes.`,
       `Ogni livello di ${weapon} aumenta del ${BUFF.weapon}% i danni in mischia delle squadre, esclusi gli eroi. Ogni livello di ${armor} aumenta del ${BUFF.armor}% i punti vita di tutte le squadre tranne arcieri ed eroi.`)+
     paragraph(`${spark} boost archer damage by ${BUFF.arrow}%. ${acid} raise the bonus to ${2*BUFF.arrow}% and deal ${BUFF.acid} extra damage per second for ${BUFF.acidDuration} seconds to troops. Each hit restarts the timer.`,
@@ -149,12 +149,16 @@ function upgrades(player) {
 
 function towersAndSpells(touch,tide) {
   return heading("Groves, flags &amp; watchtowers","Boschi, bandiere e torri")+
-    paragraph(`Hold a gold grove or bridge flag alone for ${TOWER.capture} seconds to claim it. Each site reveals nearby ground and earns ${SITE_INCOME} extra gold per second. An enemy in the ring stops the income immediately. Every claimed site gains a ${TOWER.wardHP} HP guard. Order a squad to attack the site. Once the guard falls, the squad moves in to claim it.`,
-      `Presidia un bosco d’oro o la bandiera di un ponte per ${TOWER.capture} secondi senza nemici. Ogni sito rivela la zona e rende ${SITE_INCOME} monete d’oro in più al secondo. Un nemico nel cerchio blocca le entrate. Ogni sito conquistato ottiene una difesa da ${TOWER.wardHP} PV. Ordina a una squadra di attaccarlo. Abbattute le difese, la squadra avanza per conquistarlo.`)+
+    paragraph(`Hold a gold grove or bridge flag alone for ${TOWER.capture} seconds to claim it. Each claim reveals ${decimal(TOWER.siteSight)} tiles around it and earns ${decimal(SITE_INCOME)} extra gold per second. An enemy in the ring stops the income immediately. Every claimed site gains a ${TOWER.wardHP} HP guard. Order a squad to attack the site. Once the guard falls, the squad moves in to claim it.`,
+      `Presidia un bosco d’oro o la bandiera di un ponte per ${TOWER.capture} secondi senza nemici. Ogni sito rivela il terreno entro ${decimal(TOWER.siteSight)} caselle e rende ${decimal(SITE_INCOME)} monete d’oro in più al secondo. Un nemico nel cerchio blocca le entrate. Ogni sito conquistato ottiene una difesa da ${TOWER.wardHP} PV. Ordina a una squadra di attaccarlo. Abbattute le difese, la squadra avanza per conquistarlo.`)+
+    paragraph(`Build one <strong>forward camp</strong> at a grove for ${CAMP.cost} gold. After ${CAMP.build}s your next ${CAMP.charges} basic squads arrive there and follow your rally flag. Train and pay for them as usual. Specialists, champions and heroes always arrive at the castle.`,
+      `Costruisci un <strong>campo avanzato</strong> in un bosco per ${CAMP.cost} oro. Dopo ${CAMP.build} s le prossime ${CAMP.charges} squadre base arriveranno lì e seguiranno la bandiera di raduno. Addestrale e pagale come sempre. Specialisti, campioni ed eroi arrivano sempre al castello.`)+
+    paragraph("Choose <strong>Use castle</strong> at the camp to save its remaining uses. A raid pauses construction and sends new squads home. Losing the grove destroys the camp.",
+      "Scegli <strong>Usa il castello</strong> al campo per conservare gli utilizzi rimasti. Le incursioni fermano i lavori e deviano i rinforzi al castello. Se perdi il bosco, perdi il campo.")+
     paragraph(`${touch?"Tap":"Click"} your gold total to check income. To stop a raid, select squads, open your grove, flag or tower and choose <strong>Defend here</strong>.`,
       `${touch?"Tocca il":"Fai clic sul"} totale dell’oro per controllare le entrate. Per respingere un’incursione, seleziona le squadre, apri il tuo bosco, la bandiera o la torre e scegli <strong>Difendi qui</strong>.`)+
-    paragraph(`Select your flag to build a <strong>watchtower</strong> for ${TOWER.cost} gold. Construction takes ${TOWER.build} seconds and pauses while enemies contest the flag. Towers see farther and shoot nearby enemies. The tower has ${TOWER.hp} HP. Bring several squads or a Mesa Titan. Defenses start repairing after ${TOWER.repairDelay} seconds without taking damage.`,
-      `Seleziona la tua bandiera e spendi ${TOWER.cost} monete d’oro per costruire una <strong>torre di guardia</strong>. I lavori durano ${TOWER.build} secondi e si fermano se arrivano nemici. Le torri estendono la visuale e colpiscono i nemici vicini. La torre ha ${TOWER.hp} PV. Porta più squadre o un Titano della rupe. Le difese iniziano a ripararsi dopo ${TOWER.repairDelay} secondi senza subire danni.`)+
+    paragraph(`Select your flag to build a <strong>watchtower</strong> for ${TOWER.cost} gold. Construction takes ${TOWER.build} seconds and pauses while enemies contest the flag. Towers see ${TOWER.sight} tiles away and shoot nearby enemies. The tower has ${TOWER.hp} HP. Bring several squads or a Mesa Titan. Defenses start repairing after ${TOWER.repairDelay} seconds without taking damage.`,
+      `Seleziona la tua bandiera e spendi ${TOWER.cost} monete d’oro per costruire una <strong>torre di guardia</strong>. I lavori durano ${TOWER.build} secondi e si fermano se arrivano nemici. Le torri vedono fino a ${TOWER.sight} caselle e colpiscono i nemici vicini. La torre ha ${TOWER.hp} PV. Porta più squadre o un Titano della rupe. Le difese iniziano a ripararsi dopo ${TOWER.repairDelay} secondi senza subire danni.`)+
     paragraph(`Fall back to a tower to recover. After ${TOWER.quiet} seconds without taking damage, squads resting within ${TOWER.healRadius} tiles regain ${TOWER.heal} HP per second. Fighting, contesting the tower or hitting it interrupts recovery. Archers can attack from beyond its range.`,
       `Ripiega su una torre per recuperare. Dopo ${TOWER.quiet} secondi senza subire danni, le squadre a riposo entro ${TOWER.healRadius} caselle recuperano ${TOWER.heal} PV al secondo. Il recupero si interrompe in combattimento o se la torre è contesa o sotto attacco. Gli arcieri possono colpirla da fuori portata.`)+
     heading("Powers &amp; recovery","Poteri e recupero")+

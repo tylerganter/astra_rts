@@ -59,7 +59,7 @@ try {
     await p.locator("#forgeBack")[act]();
     assert.equal(await p.locator("nav button:not(.time)").count(),1);
     await p.locator("button.time")[act]();
-    assert.match(await p.locator("#toast").innerText(),/6 gold.*2 gold/);
+    assert.match(await p.locator("#toast").innerText(),/6 gold.*1\.5 gold/);
     assert.equal(await p.locator("#income").innerText(),"+6/s");
     await p.locator("#treasure")[act]();
     assert.match(await p.locator("#toast").innerText(),/recruit to start/);

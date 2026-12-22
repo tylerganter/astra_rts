@@ -36,7 +36,7 @@ export const rosterFor = faction=>rosters[faction];
 export const CASTLE_SIGHT=[13,15,18];
 export const KEEP_HP=2150;
 export const DRAW=-1;
-export const BASE_INCOME=6, SITE_INCOME=2;
+export const BASE_INCOME=6, SITE_INCOME=1.5;
 export const GROVES=[{x:-9,z:-8},{x:9,z:8}];
 export const DUNE_FURY=25;
 export const BUFF={weapon:35,armor:30,arrow:25,acid:6,acidDuration:3,castle:450,bolt:6,reach:1,training:10};
@@ -47,16 +47,17 @@ export function squadTrainingTime(type,castle=0) {
   return unit.build*(100-BUFF.training*level)/100;
 }
 // One forge, independent of recruitment. Early specialization is affordable.
-// Eight projects need 6m24s even with every site generating income.
+// A prepaid project can wait its turn. All eight still need 5m27s.
 export const UPGRADES = {
-  weapon:{name:"Melee", costs:[360,700], times:[24,68], hint:`Melee squads except heroes deal ${BUFF.weapon}% more damage per level.`},
-  arrow:{name:"Arrows", costs:[340,680], times:[24,68], hint:`Spark arrows deal ${BUFF.arrow}% more damage. Acid arrows deal ${2*BUFF.arrow}% more and corrode troops for ${BUFF.acidDuration} seconds.`},
-  armor:{name:"Armor", costs:[360,700], times:[24,68], hint:`All squads except archers and heroes gain ${BUFF.armor}% more health per level.`},
-  castle:{name:"Castle", costs:[440,820], times:[30,78], hint:`Add catapults and unlock your specialist, then raise a lookout and unlock your champion. Each level cuts squad training time by ${BUFF.training}% of its base time and adds ${BUFF.castle} health, sight and stronger defensive fire.`}
+  weapon:{name:"Melee", costs:[360,700], times:[24,55], hint:`Melee squads except heroes deal ${BUFF.weapon}% more damage per level.`},
+  arrow:{name:"Arrows", costs:[340,680], times:[24,55], hint:`Spark arrows deal ${BUFF.arrow}% more damage. Acid arrows deal ${2*BUFF.arrow}% more and corrode troops for ${BUFF.acidDuration} seconds.`},
+  armor:{name:"Armor", costs:[360,700], times:[24,55], hint:`All squads except archers and heroes gain ${BUFF.armor}% more health per level.`},
+  castle:{name:"Castle", costs:[440,820], times:[30,60], hint:`Add catapults and unlock your specialist, then raise a lookout and unlock your champion. Each level cuts squad training time by ${BUFF.training}% of its base time and adds ${BUFF.castle} health, sight and stronger defensive fire.`}
 };
+export const CAMP={cost:180,build:10,charges:3};
 export const CATAPULT={radius:2.75,splash:.32};
 export const TOWER = {
-  cost:120,build:8,range:7.5,sight:14,siteSight:6.5,damage:20,period:1.8,
+  cost:120,build:8,range:7.5,sight:14,siteSight:9.5,damage:20,period:1.8,
   radius:3.05,capture:3,wardHP:100,hp:360,repairDelay:9,repair:5,
   healRadius:6,heal:6,quiet:4
 };
@@ -145,6 +146,7 @@ function slipPast(u,dx,dz,dt) {
 export class Battle {
   // Independent sequences keep another commander's training history private.
   #nextTrainingId;
+  #nextResearchId;
   constructor(player=0, difficulty=1, pvp=false, options={}) {
     this.map=mapFor(options.map??0,options.layout);
     this.layout=this.map.layout;
@@ -154,6 +156,7 @@ export class Battle {
     this.multi=this.map.players>2;
     this.eliminated=this.seats.map(()=>false);
     this.#nextTrainingId=this.seats.map(()=>1);
+    this.#nextResearchId=this.seats.map(()=>1);
     this.bots=this.seats.filter(s=>pvp ? options.bots?.includes(s) : s!==player);
     this.factions=this.seats.map(side=>{
       const id=options.factions?.[side];
@@ -175,11 +178,12 @@ export class Battle {
     this.keeps=this.map.starts.map(({x,z},side)=>({id:-(side+1),type:"keep",side,x,z,hp:KEEP_HP,max:KEEP_HP,cooldown:.2,hit:0}));
     this.enemy=this.nearestRival(player).side;
     this.towers=this.shrines=this.map.sites.map((site,index)=>({...site,type:"site",id:-(100+index),
-      hp:0,max:0,hit:0,lastHurt:-Infinity,generation:0,side:null,progress:0,
+      hp:0,max:0,hit:0,lastHurt:-Infinity,generation:0,side:null,progress:0,camp:0,campTime:0,campPaused:false,
       claimant:null,discovered:this.seats.map(()=>!site.hidden),built:false,remaining:0,contested:false,cooldown:0}));
     this.gold=this.seats.map(()=>180);
     this.upgrades=this.seats.map(()=>({weapon:0, arrow:0, armor:0, castle:0}));
     this.research=this.seats.map(()=>null);
+    this.queuedResearch=this.seats.map(()=>null);
     this.points=this.seats.map(()=>0);
     this.powers=this.seats.map(()=>[]);
     this.zones=[];
@@ -325,29 +329,48 @@ export class Battle {
     if (u.type==="site") return this.siteInSight(side,u);
     return u.side===side || this.vision(side).some(p=>distance(p,u)<=p.r);
   }
+  // Buy rank II while rank I is in progress without granting its effects early.
+  upgradeIndex(side,kind) {
+    return this.upgrades[side]?.[kind]+Number(this.research[side]?.type===kind);
+  }
   upgradeCost(side,kind) {
-    return UPGRADES[kind]?.costs?.[this.upgrades[side]?.[kind]] ?? null;
+    return UPGRADES[kind]?.costs?.[this.upgradeIndex(side,kind)] ?? null;
   }
   upgradeTime(side,kind) {
-    return UPGRADES[kind]?.times?.[this.upgrades[side]?.[kind]] ?? null;
+    return UPGRADES[kind]?.times?.[this.upgradeIndex(side,kind)] ?? null;
   }
   upgrade(side,kind) {
     const cost=this.upgradeCost(side,kind);
-    if (!this.active(side) || this.winner!==null || this.research[side] || cost===null || this.gold[side]<cost) return false;
+    if (!this.active(side) || this.winner!==null || this.queuedResearch[side] || cost===null || this.gold[side]<cost) return false;
     this.gold[side]-=cost;
     const duration=this.upgradeTime(side,kind);
-    this.research[side]={type:kind,remaining:duration,duration};
+    const project={type:kind,remaining:duration,duration};
+    if(this.research[side]) this.queuedResearch[side]={...project,id:this.#nextResearchId[side]++};
+    else this.research[side]=project;
     this.started=true;
     return true;
   }
+  cancelUpgrade(side,id) {
+    const next=this.queuedResearch[side];
+    if (!next || next.id!==id || !this.active(side) || this.winner!==null) return false;
+    this.gold[side]+=this.upgradeCost(side,next.type);
+    this.queuedResearch[side]=null;
+    return true;
+  }
   advanceResearch(side,dt) {
-    const project=this.research[side];
-    if (!project) return;
-    project.remaining-=dt;
-    if (project.remaining>1e-8) return;
-    project.remaining=0;
-    this.research[side]=null;
-    const kind=project.type;
+    while(this.research[side] && dt>0) {
+      const project=this.research[side];
+      project.remaining-=dt;
+      if(project.remaining>1e-8) return;
+      dt=Math.max(0,-project.remaining);
+      project.remaining=0;
+      const next=this.queuedResearch[side];
+      this.queuedResearch[side]=null;
+      this.research[side]=next && {type:next.type,duration:next.duration,remaining:next.duration};
+      this.finishResearch(side,project.type);
+    }
+  }
+  finishResearch(side,kind) {
     const level=++this.upgrades[side][kind], keep=this.keeps[side];
     if (kind==="castle") {
       keep.max+=BUFF.castle;
@@ -431,6 +454,17 @@ export class Battle {
   }
   deploy(side,type) {
     const army=this.army(side), sign=direction(side), k=this.recruited[side]++;
+    // Choose the exit when training finishes. A raid can cut the route,
+    // but it can never strand or erase a recruit the player already paid for.
+    const camp=TYPES.includes(type) && this.campFor(side);
+    if (camp && !camp.campTime && !camp.contested && !camp.campPaused) {
+      const spot=this.nav.groundPoint(camp.x,camp.z);
+      const squad=this.spawn(side,type,spot.x,spot.z);
+      squad.order={...this.nav.rallySpot(this.rallies[side]??spot,army,sign),rally:true};
+      this.event("spawn",squad,{side});
+      if (--camp.camp===0) this.event("campSpent",camp,{side});
+      return;
+    }
     // Unordered reinforcements stay in the courtyard. An explicit rally
     // can still send the next scout straight to a clearing or crossing.
     // Move the entire courtyard with the gate. Its footprint, initial
@@ -701,7 +735,7 @@ export class Battle {
       const side=k.side;
       if (k.hp>0 || !this.active(side)) continue;
       this.eliminated[side]=true;
-      this.research[side]=this.rallies[side]=null;
+      this.research[side]=this.queuedResearch[side]=this.rallies[side]=null;
       this.queues[side].length=0;
       for (const s of this.towers) if (s.side===side || s.claimant===side) this.clearSite(s);
     }
@@ -1164,8 +1198,28 @@ export class Battle {
   }
   clearSite(s) {
     Object.assign(s,{side:null,progress:0,claimant:null,built:false,remaining:0,contested:false,cooldown:0,
-      hp:0,max:0,hit:0,lastHurt:-Infinity});
+      hp:0,max:0,hit:0,lastHurt:-Infinity,camp:0,campTime:0,campPaused:false});
     s.generation++;
+  }
+  campFor(side) {
+    return this.towers.find(s=>s.side===side && s.camp>0);
+  }
+  buildCamp(side,index) {
+    if (this.winner!==null || !this.active(side) || !Number.isInteger(index)) return false;
+    const s=this.towers[index];
+    if (!s?.grove || s.side!==side || s.contested || this.campFor(side) || this.gold[side]<CAMP.cost) return false;
+    this.gold[side]-=CAMP.cost;
+    s.camp=CAMP.charges;
+    s.campTime=CAMP.build;
+    this.started=true;
+    return true;
+  }
+  routeCamp(side,index,enabled) {
+    if (this.winner!==null || !this.active(side) || !Number.isInteger(index) || typeof enabled!=="boolean") return false;
+    const s=this.towers[index];
+    if (!s?.camp || s.side!==side) return false;
+    s.campPaused=!enabled;
+    return true;
   }
   buildTower(side,index) {
     if (this.winner!==null || !this.active(side) || !Number.isInteger(index)) return false;
@@ -1206,6 +1260,13 @@ export class Battle {
         s.progress=direction(owner);
         if (!s.max) s.hp=s.max=s.built ? TOWER.hp : TOWER.wardHP;
         if (!s.contested) {
+          if (s.campTime>0) {
+            s.campTime-=dt;
+            if(s.campTime<=1e-8) {
+              s.campTime=0;
+              this.event("campReady",s,{side:owner});
+            }
+          }
           if (s.remaining>0) {
             s.remaining-=dt;
             if (s.remaining<=1e-8) {
@@ -1372,6 +1433,8 @@ export class Battle {
     plan.nextScout=this.time+[36,this.map.scale>1?12:6,5][this.difficulty];
   }
   provision(units,rivals,underAttack,breach=false,side=this.enemy,plan=this) {
+    const camp=this.campFor(side);
+    if (camp) camp.campPaused=!!(underAttack || breach);
     const upgrades=this.upgrades[side], level=this.difficulty;
     const [support,beast]=this.roster(side).slice(TYPES.length);
     const queue=this.queues[side],total=units.length+queue.length;
@@ -1433,6 +1496,15 @@ export class Battle {
     }
     // Raiders several bridges away can't reach the gate in time to defend it.
     const large=this.map.scale>1;
+    // Spend surplus gold on a foothold only when it saves a long march.
+    // Keep enough in reserve to replace the main line if the grove falls.
+    if (large && level>0 && !camp && !underAttack && !breach && castle &&
+        !saveForBeast && total>=5 && this.time>=(level===2?120:210) && this.gold[side]>=CAMP.cost+420) {
+      const target=this.nearestRival(side);
+      const post=near(this.towers.filter(s=>s.grove && s.side===side && !s.contested &&
+        distance(s,target)+15<distance(this.keeps[side],target)),target);
+      if(post) this.buildCamp(side,this.towers.indexOf(post));
+    }
     const emergency=underAttack && (large
       ? level>0 && units.filter(u=>distance(u,this.keeps[side])<14).length<2
       : level===2 && units.length<2);
@@ -1441,7 +1513,7 @@ export class Battle {
     // let it train from a large reserve instead of hoarding during a siege.
     const surplus=level===0
       ? !this.multi && castle>=championTier && this.points[side]>=POWER_TIERS.at(-1) && this.gold[side]>=550
-      : this.gold[side]>=ROSTER[beast].cost && (this.income(side)>=12 || this.gold[side]>=320);
+      : this.gold[side]>=ROSTER[beast].cost && (this.income(side)>=BASE_INCOME+3*SITE_INCOME || this.gold[side]>=320);
     if (total>=MAX_SQUADS || queue.some(item=>!isSummon(item)) || (this.time<plan.nextBuy && !emergency && !surplus)) return;
     const common=near(TYPES,null,(_,type)=>-rivals.filter(u=>u.type===type).length);
     const wanted=counter[common];

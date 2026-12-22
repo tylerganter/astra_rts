@@ -40,7 +40,7 @@ function visibleSite(b,side,point) {
 // effect in case a squad retreats, or the last scout falls mid-animation.
 export function showEvent(b,e,side=b.player) {
   if(e.kind==="order") return e.side===undefined || e.side===side;
-  if(["upgrade","rally","cancel","unlock","learn","discover"].includes(e.kind)) return e.side===side;
+  if(["upgrade","rally","cancel","unlock","learn","discover","campReady","campSpent"].includes(e.kind)) return e.side===side;
   if(e.kind==="hero") return e.side===side || b.visible(side,{x:e.x,z:e.z});
   if(e.kind==="power") return showZone(b,e,side);
   if(e.kind==="incoming" || e.kind==="meteor") return showZone(b,{...e,name:"meteor"},side);

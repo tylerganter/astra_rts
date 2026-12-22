@@ -7,7 +7,7 @@ import {bodyHeight,pickMarker} from "./targeting.js";
 import {atlasX,atlasZ,projection,viewWindow} from "./atlas.js";
 import {siteAnchor,FRUIT_HEIGHT,groveName} from "./sites.js";
 import {showKeep,showEvent,showShot} from "./visibility.js";
-import {t} from "./i18n.js";
+import {decimal,t} from "./i18n.js";
 import {magicName} from "./terms.js";
 import {weapons} from "./icons.js";
 import {TAU} from "./geometry.js";
@@ -326,6 +326,13 @@ export class Overlay {
       else if(large && s===this.groveHint) ping(x,y,"#fff69d");
       if(s.grove) {
         groveCoin(c,s,x,y,large?11:15,team);
+        if(s.camp && b.siteInSight(b.player,s)) {
+          const size=large?10:13;
+          c.beginPath();
+          c.moveTo(x-size,y-size*.65);c.lineTo(x,y-size*1.9);c.lineTo(x+size,y-size*.65);
+          c.closePath();c.strokeStyle=ink;c.lineWidth=3;c.stroke();
+          c.fillStyle=s.contested || (s.side===b.player && s.campPaused)?"#ffb56c":team[s.side];c.fill();
+        }
         continue;
       }
       if(s.built) {
@@ -594,9 +601,10 @@ export class Overlay {
       selected.size?t("Attack","Attacca"):t("Castle health","Salute del castello"):
       !b.siteVisible(b.player,u)?t("Scout grove","Esplora il bosco"):
       !own && side!==null ? (selected.size?t("Attack, then claim","Attacca e conquista"):
-        u.built?t("Enemy tower","Torre nemica"):t("Enemy guard","Presidio nemico"))+
+        u.built?t("Enemy tower","Torre nemica"):u.camp && b.siteInSight(b.player,u)?
+          t("Enemy camp","Campo nemico"):t("Enemy guard","Presidio nemico"))+
         (u.hp>0 && b.siteInSight(b.player,u)?" · "+Math.ceil(u.hp)+t(" HP"," PV"):""):
-      u.grove ? !own && selected.size?t("Capture grove · +","Conquista il bosco · +")+SITE_INCOME+t(" gold/s"," oro/s"):groveName(u):
+      u.grove ? !own && selected.size?t("Capture grove · +","Conquista il bosco · +")+decimal(SITE_INCOME)+t(" gold/s"," oro/s"):groveName(u):
       own ? u.built?t("Tower range and healing","Gittata e cure"):u.remaining?t("Construction","Costruzione"):
         u.contested?t("Contested","Contesa"):t("Build tower","Costruisci torre"):
       !selected.size?t("Bridge info","Info sul ponte"):t("Capture","Conquista");

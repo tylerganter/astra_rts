@@ -1,5 +1,5 @@
 import {BASE_INCOME,ROSTER,SITE_INCOME} from "./battle.js";
-import {t} from "./i18n.js";
+import {decimal,t} from "./i18n.js";
 import {magicName,seconds,unitHint,unitName} from "./terms.js";
 
 const $=id=>document.getElementById(id);
@@ -9,19 +9,19 @@ const label=(id,text,tip)=>{
 };
 
 export const economyTip=()=>t(
-  "Your castle earns "+BASE_INCOME+" gold/s. Each bridge flag or grove you hold uncontested adds "+SITE_INCOME+" gold/s.",
-  "Il castello rende "+BASE_INCOME+" oro/s. Ogni bandiera o bosco d’oro che controlli senza nemici vicini aggiunge "+SITE_INCOME+" oro/s."
+  "Your castle earns "+BASE_INCOME+" gold/s. Each bridge flag or grove you hold uncontested adds "+decimal(SITE_INCOME)+" gold/s.",
+  "Il castello rende "+BASE_INCOME+" oro/s. Ogni bandiera o bosco d’oro che controlli senza nemici vicini aggiunge "+decimal(SITE_INCOME)+" oro/s."
 );
 export const startHint=()=>t("Move a squad or recruit to start","Muovi una squadra o recluta per iniziare");
 export function goldBreakdown(b) {
   const income=b.income(b.player);
   const bonus=income-BASE_INCOME;
   const blocked=b.towers.filter(s=>s.side===b.player && s.contested).length*SITE_INCOME;
-  const base=t(`Castle +${BASE_INCOME}/s · Groves and flags +${bonus}/s`,
-    `Castello +${BASE_INCOME}/s · Boschi e bandiere +${bonus}/s`);
-  if(blocked) return base+t(`. Drive off raiders to recover ${blocked} gold/s.`,
-    `. Respingi gli assalitori per recuperare ${blocked} oro/s.`);
-  return base+t(`. Each new site adds ${SITE_INCOME} gold/s.`,`. Ogni nuovo sito rende ${SITE_INCOME} oro/s in più.`);
+  const base=t(`Castle +${BASE_INCOME}/s · Groves and flags +${decimal(bonus)}/s`,
+    `Castello +${BASE_INCOME}/s · Boschi e bandiere +${decimal(bonus)}/s`);
+  if(blocked) return base+t(`. Drive off raiders to recover ${decimal(blocked)} gold/s.`,
+    `. Respingi gli assalitori per recuperare ${decimal(blocked)} oro/s.`);
+  return base+t(`. Each new site adds ${decimal(SITE_INCOME)} gold/s.`,`. Ogni nuovo sito rende ${decimal(SITE_INCOME)} oro/s in più.`);
 }
 export function cardTip(type,locked,build) {
   const s=ROSTER[type],rank=s.castle===2?"II":"I";
