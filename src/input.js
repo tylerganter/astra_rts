@@ -1,3 +1,4 @@
+import {recruitKeys,groupKeys} from "./shortcuts.js";
 import {powerKey,powerKeys,openPowers} from "./power-ui.js";
 import {t} from "./i18n.js";
 import {clamp} from "./battle.js";
@@ -214,14 +215,15 @@ export function controls(game) {
       return;
     }
     if (game.b.spectating && !["Equal","Minus"].includes(e.code)) return;
-    const spell=e.code.startsWith("Key")?powerKeys.indexOf(e.code.slice(3)):-1;
-    if(/^Digit[1-7]$/.test(e.code)) game.recruit(game.deck[parseInt(e.code[5])-1]);
-    else if(/^Digit[890]$/.test(e.code)) game.groups.key(e);
+    const letter=e.code.startsWith("Key")?e.code.slice(3):"";
+    const recruit=recruitKeys.indexOf(letter),spell=powerKeys.indexOf(letter);
+    if(recruit>=0) game.recruit(game.deck[recruit]);
+    else if(e.code.startsWith("Digit") && groupKeys.includes(e.code.slice(5))) game.groups.key(e);
     else if(e.code==="KeyP") openPowers(game);
     else if(spell>=0) powerKey(game,spell);
     else if(e.code==="KeyR") game.setAim("rally");
     else if(e.code==="KeyU") document.getElementById("upgrades").click();
-    else if(e.code==="KeyX") game.all();
+    else if(e.code==="KeyG") game.all();
     else if(e.code==="KeyF") game.attack();
     else if(e.code==="KeyH") game.hold();
     else if(e.code==="Equal") zoom(1.3);

@@ -98,7 +98,7 @@ async function run(mobile) {
       await check("hidden",true);
     }
     // The fixed attack objective remains usable before the enemy is seen.
-    await order("all","x");
+    await order("all","g");
     await order("attack","f");
     await order("clear","Escape");
     await advance(40);
@@ -107,7 +107,7 @@ async function run(mobile) {
       await key("Escape");
     }
     await check("scouted",false);
-    await order("all","x");
+    await order("all","g");
     if(mobile) await p.touchscreen.tap(width/2,center+sign*12*.81*scale);
     else await p.mouse.click(width/2-sign*12*scale,center,{button:"right"});
     await order("clear","Escape");

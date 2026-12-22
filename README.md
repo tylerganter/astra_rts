@@ -42,7 +42,7 @@ All sites start neutral. Classic maps have two bridge flags, two public groves a
 
 Claim a flag or grove, or earn 200 combat points. The portrait with the gold rim unlocks for the rest of the battle. A hero costs 520 gold, takes 36 seconds to summon and fills one squad slot. Regular troops keep training during the summon. Their countdowns run alongside the hero’s. You can field a hero and a champion together.
 
-Tap card **7** again to center your hero and see their health. A broken heart on the portrait warns you when they fall below one third health, even offscreen. All hero abilities trigger automatically. Fight nearby and capture fresh territory to fill the gold bar. If your hero falls, the same card lets you bring them back in 28 seconds for 360 gold with their level and experience intact. Each match starts fresh.
+Tap the last card again to center your hero and see their health. A broken heart on the portrait warns you when they fall below one third health, even offscreen. All hero abilities trigger automatically. Fight nearby and capture fresh territory to fill the gold bar. If your hero falls, the same card lets you bring them back in 28 seconds for 360 gold with their level and experience intact. Each match starts fresh.
 
 | Hero | First ability | Level 3 | Level 5 |
 | --- | --- | --- | --- |
@@ -57,11 +57,11 @@ Choose **Tutorial** beside the faction heading for a short Bloom mission. Follow
 
 - Tap a squad and then tap the ground to move, or tap a visible enemy’s badge to attack. A red crosshair marks the target. Tapping an already selected squad on a touch screen keeps the selection. Use × to clear it, then tap an enemy to inspect it.
 - **Select several squads** by tapping the first one and holding each additional squad for about half a second. Hold a member again to drop it. Double-tap a squad to select all of its type or tap **Select all** for the whole army. Desktop also supports drag selection and Shift-click.
-- **Save a group** with the **+** above the small squad symbol. Tap its number to select the survivors anywhere on the map. Hold the number with a different selection to replace it, or with nothing selected to clear it. Each battle has three group slots.
+- **Save a group** with the **+** above the small squad symbol. Tap its number to select the survivors anywhere on the map. Hold the number with a different selection to replace it, or with nothing selected to clear it. Each battle has four group slots.
 - Switch directly to another squad. Tap your castle, flag or watchtower to open its controls without changing the selected squads or their orders. To regroup, right-click your castle or drag a selected squad onto it. Do the same on a friendly post to send reinforcements there.
 - On a phone, drag a selected soldier or badge to preview a move, attack or capture. Release to give the order, or slide back to cancel. Drag open ground to pan. On large maps you can pan even at minimum zoom, or use two fingers to move the view without moving a selected squad.
 - Tap or drag the minimap to look around. The yellow frame on a large map shows your current view. Tap your faction crest or press **Home** to return to your castle. These controls preserve your selection and orders.
-- Use the portraits to train squads. Keys **1–4** train swordsmen, pikemen, archers and cavalry in that order. Hover or press and hold to inspect a unit. Tap the squad count to refund a recruit or choose **Set rally point**. You can do this from anywhere. Pan, pinch or use the minimap to frame your destination, then tap the ground. Only new recruits head there.
+- Use the portraits to train squads. Keys **Z X C V** train swordsmen, pikemen, archers and cavalry in that order. Hover or press and hold to inspect a unit. Tap the squad count to refund a recruit or choose **Set rally point**. You can do this from anywhere. Pan, pinch or use the minimap to frame your destination, then tap the ground. Only new recruits head there.
 - Swords counter pikes, pikes stop cavalry and cavalry trample swords. Protect archers behind the line. They always have 158 HP, even at maximum armor. Arrow research still improves their attacks.
 - **Charge through a line** by giving cavalry a straight run at swords or archers and choosing ground beyond them. Target a squad directly to turn back for survivors. A charge knocks infantry down for 1.15 seconds. Wounded riders do less damage, while a full squad with both melee upgrades can wipe out unarmored swordsmen. Braced pikes stop the charge.
 - Your castle starts with 2,150 HP and makes 6 gold per second. Each side starts with 180 gold and one sword squad. Every uncontested grove or bridge flag adds 2 gold per second. Send a squad to hold a site alone for three seconds to claim it. Raids interrupt income immediately.
@@ -78,19 +78,19 @@ Choose **Tutorial** beside the faction heading for a short Bloom mission. Follow
 
 | Shortcut | Action |
 | --- | --- |
-| 1–6 | Recruit in portrait order |
-| 7 | Recruit, select or revive your hero |
-| X / F / H | Select all, attack the enemy castle, hold position |
+| Z X C V B N | Recruit in portrait order |
+| M | Recruit, select or revive your hero |
+| G / F / H | Select all, attack the enemy castle, hold position |
 | U / R | Upgrades, place a rally point |
 | P | Open the power book |
-| Q / E / Z / C | Aim your first, second, third or fourth power |
+| Q / E / T / Y | Aim your first, second, third or fourth power |
 | WASD / arrow keys / Alt-drag | Pan in screen directions |
 | Right-drag | Pan on large maps |
 | Home | Return to the castle at the starting zoom |
 | Mouse wheel / pinch | Zoom |
 | Escape / Space | Cancel, open Settings |
-| Shift + 8, 9 or 0 | Save the selected squads in that group |
-| 8, 9 or 0 | Select the surviving members without issuing an order |
+| Shift + 1–4 | Save the selected squads in that group |
+| 1–4 | Select the surviving members without issuing an order |
 
 ## Build and publish
 

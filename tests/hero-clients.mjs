@@ -137,7 +137,7 @@ try {
   await guest.waitForFunction(()=>game.b.units.some(u=>u.type==="khepri"));
   assert.equal(await guest.evaluate(()=>lastFrame.hero[0]),0);
   assert.equal(await guest.isVisible("#cards"),false);
-  await guest.keyboard.press("7");
+  await guest.keyboard.press("m");
   assert.equal(await guest.evaluate(()=>game.selected.size),0);
   assert.equal(await guest.evaluate(()=>game.b.heroes[3]?.xp||0),0);
   assert.equal(await host.evaluate(()=>authority.queues[0].length),0);

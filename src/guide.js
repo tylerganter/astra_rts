@@ -4,7 +4,7 @@ import {t} from "./i18n.js";
 import {unitName,unitHint,stageName,magicName,upgradeName} from "./terms.js";
 import {mapName,trait} from "./picker.js";
 import {techName} from "./upgrade.js";
-import {powerKeys} from "./power-ui.js";
+import {powerKeys,recruitKeys} from "./shortcuts.js";
 
 const signature=faction=>rosterFor(faction).slice(TYPES.length);
 const strong=text=>`<strong>${text}</strong>`;
@@ -84,8 +84,8 @@ function groups(touch) {
       "Seleziona le squadre e premi <strong>+</strong> accanto ai gruppi per salvarle. Premi un numero per selezionare le squadre superstiti senza cambiare gli ordini.")+
     (touch?paragraph("Hold a number to replace its group with your selection. To remove the group, clear your selection first, then hold the number.",
       "Tieni premuto un numero per sostituire il gruppo con le squadre selezionate. Per eliminare il gruppo, deseleziona tutto e tieni premuto il numero."):
-    paragraph("Use <strong>Shift + 8, 9 or 0</strong> to save or replace a group. Press its number to recall it. To remove a group, clear your selection and right-click its number.",
-      "Usa <strong>Maiusc + 8, 9 o 0</strong> per salvare o sostituire un gruppo. Premi il numero per richiamarlo. Per eliminarlo, deseleziona tutto e fai clic destro sul numero."));
+    paragraph("Use <strong>Shift + 1–4</strong> to save or replace a group. Press its number to recall it. To remove a group, clear your selection and right-click its number.",
+      "Usa <strong>Maiusc + 1–4</strong> per salvare o sostituire un gruppo. Premi il numero per richiamarlo. Per eliminarlo, deseleziona tutto e fai clic destro sul numero."));
 }
 
 function training(touch) {
@@ -115,8 +115,8 @@ function charge(touch) {
 function heroes(player,opponents) {
   const hero=HEROES[HERO_TYPES[player]];
   return heading("Heroes","Eroi")+
-    paragraph(`Claim any flag or grove, or earn ${POWER_TIERS[0]} combat points, to unlock your hero on card 7. Pay ${hero.cost} gold to recruit in ${hero.build} seconds. Your hero takes one squad slot. Tap the portrait again to select and center the hero.`,
-      `Conquista una bandiera o un bosco, oppure ottieni ${POWER_TIERS[0]} punti battaglia per sbloccare l’eroe sulla carta 7. Il reclutamento costa ${hero.cost} oro e dura ${hero.build} secondi. L’eroe occupa un posto. Tocca di nuovo il ritratto per selezionarlo e centrare la visuale.`)+
+    paragraph(`Claim any flag or grove, or earn ${POWER_TIERS[0]} combat points, to unlock your hero on the last card. Pay ${hero.cost} gold to recruit in ${hero.build} seconds. Your hero takes one squad slot. Tap the portrait again to select and center the hero.`,
+      `Conquista una bandiera o un bosco, oppure ottieni ${POWER_TIERS[0]} punti battaglia per sbloccare l’eroe sull’ultima carta. Il reclutamento costa ${hero.cost} oro e dura ${hero.build} secondi. L’eroe occupa un posto. Tocca di nuovo il ritratto per selezionarlo e centrare la visuale.`)+
     paragraph(`A broken heart warns you below one third health. Fight near your hero and capture new sites to earn experience. Heroes use their abilities automatically and grow stronger through level 5. After a fall, revive for ${REVIVAL_COST} gold in ${REVIVAL_TIME} seconds with all experience intact. Each battle starts fresh.`,
       `Un cuore spezzato indica che resta meno di un terzo della salute. Combatti vicino all’eroe e conquista nuovi siti per ottenere esperienza. Gli eroi usano le abilità in automatico e crescono fino al livello 5. Richiama un eroe caduto in ${REVIVAL_TIME} secondi per ${REVIVAL_COST} oro mantenendo tutta l’esperienza. Ogni partita riparte da zero.`)+
     [player,...opponents].map(f=>{
@@ -189,7 +189,8 @@ function settings(session,multi) {
 
 function shortcuts() {
   return heading("Keyboard shortcuts","Scorciatoie da tastiera")+`<p>
-    <strong>1–6</strong> ${t("Recruit","Recluta")} · <strong>7</strong> ${t("Hero","Eroe")} · <strong>U</strong> ${t("Upgrades","Potenziamenti")} · <strong>X</strong> ${t("Select all","Seleziona tutto")}<br>
+    <strong>1–4</strong> ${t("Select group","Seleziona gruppo")} · <strong>${t("Shift","Maiusc")} + 1–4</strong> ${t("Save group","Salva gruppo")}<br>
+    <strong>${recruitKeys.slice(0,-1).join(" ")}</strong> ${t("Recruit","Recluta")} · <strong>${recruitKeys.at(-1)}</strong> ${t("Hero","Eroe")} · <strong>U</strong> ${t("Upgrades","Potenziamenti")} · <strong>G</strong> ${t("Select all","Seleziona tutto")}<br>
     <strong>F</strong> ${t("Attack keep","Attacca il castello")} · <strong>H</strong> ${t("Hold","Difendi")}<br>
     <strong>P</strong> ${t("Powers","Poteri")} · <strong>${powerKeys.join(" ")}</strong> ${t("Cast","Lancia")} · <strong>R</strong> ${t("Rally point","Punto di raduno")}<br>
     <strong>WASD</strong> ${t("or arrow keys to pan","o frecce per spostare la visuale")}<br>

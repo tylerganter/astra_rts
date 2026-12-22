@@ -11,7 +11,7 @@ const browser=await launchChrome(["--enable-unsafe-swiftshader"]);
 try {
   for(const [touch,sizes] of [
     [false,[[1440,900],[1024,768],[800,600],[675,450]]],
-    [true,[[390,844],[290,454],[320,568],[768,1024],[523,296],[568,320],[844,390],[1024,768]]]
+    [true,[[390,844],[290,454],[320,365],[320,568],[768,1024],[523,296],[568,320],[587,340],[844,390],[1024,768]]]
   ]) {
     const [width,height]=sizes[0];
     const page=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch,reducedMotion:"reduce"});
@@ -67,9 +67,9 @@ async function check(page,touch,sizes) {
   await press("#all");
   assert.match(await page.getAttribute("#saveGroup","aria-label"),/save group/i);
   await capture("save");
-  await save(8);
+  await save(1);
   await press("#clear");
-  await press("#group8");
+  await press("#group1");
   assert.deepEqual(await selected(),[sword,bow]);
   assert.equal(await page.evaluate(()=>game.b.started),false,"Group shortcuts must not start the battle");
   await press("#clear");
@@ -87,22 +87,24 @@ async function check(page,touch,sizes) {
     game.draw(0);
     return pike.id;
   },POWER_TIERS.at(-1));
-  const before=await orders(),groups=[[sword,bow],[sword,bow,pike],[bow]];
+  const before=await orders(),groups=[[sword,bow],[sword,bow,pike],[bow],[sword,pike]];
   await press("#all");
-  await save(9);
+  await save(2);
   await page.evaluate(()=>game.select(game.b.army(0).filter(u=>u.type==="bow")));
-  await save(0);
+  await save(3);
+  await page.evaluate(()=>game.select(game.b.army(0).filter(u=>u.type!=="bow")));
+  await save(4);
   assert.deepEqual(await slots(),groups);
   assert.equal(await page.locator("#spells button").count(),4);
   for(const lang of ["en","it"]) {
     if(lang==="it") {
       await press("#pause");
-      await key("8");
-      assert.deepEqual(await selected(),[bow],"Settings should block group shortcuts");
+      await key("1");
+      assert.deepEqual(await selected(),[sword,pike],"Settings should block group shortcuts");
       await press('#language [data-lang="it"]');
       await press("#resume");
     }
-    for(const [i,digit] of [8,9,0].entries()) {
+    for(const [i,digit] of [1,2,3,4].entries()) {
       const label=await page.getAttribute("#group"+digit,"aria-label");
       assert.match(label,lang==="it"?/gruppo/i:/group/i);
       assert.ok(label.includes(String(digit)) && label.includes(String(groups[i].length)),"Missing group number or size in "+label);
@@ -114,7 +116,7 @@ async function check(page,touch,sizes) {
     }
     const [width,height]=sizes[0];
     await page.setViewportSize({width,height});
-    for(const [i,digit] of [8,9,0].entries()) {
+    for(const [i,digit] of [1,2,3,4].entries()) {
       await press("#group"+digit);
       assert.deepEqual(await selected(),groups[i]);
     }
@@ -122,16 +124,16 @@ async function check(page,touch,sizes) {
     assert.deepEqual(await orders(),before,"Saving and recalling must preserve every squad's orders");
   }
   if(!touch) {
-    for(const [i,digit] of [8,9,0].entries()) {
+    for(const [i,digit] of [1,2,3,4].entries()) {
       await key("Digit"+digit);
       assert.deepEqual(await selected(),groups[i]);
     }
-    await save(0);
+    await save(4);
     assert.deepEqual(await slots(),groups,"Repeating a keyboard assignment should keep the group");
     assert.deepEqual(await orders(),before);
   }
 
-  // Remove the archer shared by all three groups. Its solo slot is now
+  // Remove the archer shared by three groups. Its solo slot is now
   // free, and a new archer of the same type must not inherit its places.
   await page.evaluate(()=>{
     const {b}=game,archer=b.army(0).find(u=>u.type==="bow");
@@ -141,12 +143,12 @@ async function check(page,touch,sizes) {
     game.processEvents();
     game.updateUI();
   });
-  assert.deepEqual(await slots(),[[sword],[sword,pike],[]]);
-  assert.match(await page.getAttribute("#group8","aria-label"),/1 squadra/);
-  assert.ok(await page.isHidden("#group0"));
-  await press("#group8");
+  assert.deepEqual(await slots(),[[sword],[sword,pike],[],[sword,pike]]);
+  assert.match(await page.getAttribute("#group1","aria-label"),/1 squadra/);
+  assert.ok(await page.isHidden("#group3"));
+  await press("#group1");
   assert.deepEqual(await selected(),[sword]);
-  await press("#group9");
+  await press("#group2");
   assert.deepEqual(await selected(),[sword,pike]);
   await press("#clear");
   await press("#all");
@@ -158,19 +160,23 @@ async function check(page,touch,sizes) {
   // same gesture frees that slot without shifting the others.
   await page.evaluate(()=>game.select(game.b.army(0).filter(u=>u.type==="pike")));
   await editGroup(page,touch);
-  assert.deepEqual(await slots(),[[sword],[sword,pike],[pike]]);
+  assert.deepEqual(await slots(),[[sword],[sword,pike],[pike],[sword,pike]]);
   await press("#clear");
   await editGroup(page,touch);
-  assert.deepEqual(await slots(),[[sword],[sword,pike],[]]);
+  assert.deepEqual(await slots(),[[sword],[sword,pike],[],[sword,pike]]);
   assert.deepEqual(await selected(),[]);
 
   // A new battle reuses IDs starting at 1. No old membership may follow.
   await press("#pause");
   await press("#new");
   await press("#start");
-  assert.deepEqual(await slots(),[[],[],[]]);
+  assert.deepEqual(await slots(),[[],[],[],[]]);
   assert.ok(await page.isHidden("#controlGroups"));
-  await key("8");
+  await key("1");
+  assert.deepEqual(await selected(),[]);
+  await key("KeyG");
+  assert.equal((await selected()).length,1);
+  await key("KeyG");
   assert.deepEqual(await selected(),[]);
   const deck=await page.evaluate(()=>{
     const {b}=game;
@@ -181,11 +187,14 @@ async function check(page,touch,sizes) {
     return game.deck;
   });
   for(let i=1;i<=7;i++) await key("Digit"+i);
+  assert.equal(await page.evaluate(()=>game.b.queues[0].length),0);
+  assert.equal(await page.locator("#cards kbd").allTextContents().then(keys=>keys.join("")),"ZXCVBNM");
+  for(const k of "ZXCVBNM") await key("Key"+k);
   assert.deepEqual(await page.evaluate(()=>game.b.queues[0].map(q=>q.type)),deck);
 }
 
 async function editGroup(page,touch) {
-  const button=page.locator("#group0");
+  const button=page.locator("#group3");
   if(!touch) return button.click({button:"right"});
   const session=await page.context().newCDPSession(page);
   try {
@@ -200,7 +209,7 @@ async function editGroup(page,touch) {
 function checkLayout() {
   const failures=[];
   const hud=[...document.querySelectorAll("#resources,#upgrades,#powers,nav,#atlas,#zoom,#cards,#orders,#all,.spell")];
-  for(const digit of [8,9,0]) {
+  for(const digit of [1,2,3,4]) {
     const button=document.getElementById("group"+digit),r=button.getBoundingClientRect();
     if(!r.width || !r.height || r.left<-.5 || r.top<-.5 || r.right>innerWidth+.5 || r.bottom>innerHeight+.5)
       failures.push(button.id+" outside viewport");

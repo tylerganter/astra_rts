@@ -1,7 +1,8 @@
 import {icon} from "./icons.js";
 import {getLanguage,t} from "./i18n.js";
+import {groupKeys} from "./shortcuts.js";
 
-export const groupKeys=["8","9","0"];
+export {groupKeys};
 const same=(a,b)=>a.length===b.length && a.every(id=>b.includes(id));
 const saveLabel=i=>t("Save group ","Salva gruppo ")+groupKeys[i];
 

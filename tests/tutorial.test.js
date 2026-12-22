@@ -6,7 +6,7 @@ import {Tutorial} from "../src/tutorial.js";
 function lesson() {
   const tutorial=new Tutorial({}), b=tutorial.battle;
   const game={selected:new Set(),site:{index:null},
-    groups:{slots:[[],[],[]]}};
+    groups:{slots:[[],[],[],[]]}};
   const objective=()=>tutorial.objective(game);
   const advance=seconds=>{
     for(let i=0;i<Math.round(30*seconds);i++) b.step(1/30);
@@ -42,13 +42,13 @@ test("practice waits for the player, tolerates a refund and uses real capture pr
   assert.match(tutorial.objective(game,true).hint,/Hold/);
   game.selected=new Set(b.army(0));
   assert.equal(objective().target,"saveGroup");
-  game.groups.slots=[[sword.id],[sword.id],[sword.id]];
-  assert.equal(objective().target,"group8");
+  game.groups.slots=[[sword.id],[sword.id],[sword.id],[sword.id]];
+  assert.equal(objective().target,"group1");
   assert.deepEqual(new Battle().bots,[1]);
 });
 
 for(const flank of [-1,1]) for(const type of ["sword","bow","pike","horse"]) {
-  test("early "+type+", group 9, bridge "+flank+", a long pause and a complete practice siege",()=>{
+  test("early "+type+", group 2, bridge "+flank+", a long pause and a complete practice siege",()=>{
     const {b,tutorial,game,objective,advance}=lesson();
     const flag=tutorial.flags.find(s=>Math.sign(s.z)===flank);
     assert.ok(b.recruit(0,type));
@@ -68,7 +68,7 @@ for(const flank of [-1,1]) for(const type of ["sword","bow","pike","horse"]) {
     game.site.index=null;
     assert.equal(advance(.1).target,"clear");
     game.selected.clear();
-    assert.equal(advance(TOWER.build+20).target,"group9");
+    assert.equal(advance(TOWER.build+20).target,"group2");
     const scout=tutorial.scout;
     assert.equal(scout.hp,84);
     assert.ok(b.visible(0,scout));

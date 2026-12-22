@@ -32,7 +32,7 @@ try {
         assert.equal(await page.locator("#sword").isVisible(),false);
         assert.equal(await page.locator("#field").isVisible(),false);
         await page.keyboard.press("Escape");
-        await page.keyboard.press("1");
+        await page.keyboard.press("z");
         assert.ok(await page.isVisible("#menu[open] #soloSetup"));
         assert.deepEqual(await page.evaluate(()=>[game.b.started,game.b.time,game.b.gold[0],game.b.units.length]),[false,0,180,2]);
         assert.equal(await page.getAttribute('#realms [data-faction="0"]',"aria-pressed"),"true");

@@ -15,6 +15,7 @@ import {icon} from "./icons.js";
 import {Sound} from "./sound.js";
 import {showEvent} from "./visibility.js";
 import {controls} from "./input.js";
+import {recruitKeys} from "./shortcuts.js";
 import {ControlGroups} from "./control-groups.js";
 import {installFullscreen} from "./fullscreen.js";
 import {t} from "./i18n.js";
@@ -88,7 +89,8 @@ class Game {
       card.id=type;
       card.dataset.tip=cardTip(type);
       card.setAttribute("aria-label",t("Recruit ","Recluta ")+unitName(type)+t(" for "," per ")+s.cost+t(" gold, "," oro, ")+s.build+t(" seconds"," secondi"));
-      card.innerHTML=`<div class="portrait ${type}Art"></div><kbd>${i+1}</kbd>
+      card.setAttribute("aria-keyshortcuts",recruitKeys[i]);
+      card.innerHTML=`<div class="portrait ${type}Art"></div><kbd>${recruitKeys[i]}</kbd>
         ${s.castle||s.hero?'<i class="lock">'+icon("lock")+'</i>':""}<span class="queueTag"></span><div class="meter"><span></span></div>
         <span class="price">${icon("coin")}${s.cost}</span>`;
       let timer,inspected=false;
@@ -228,7 +230,7 @@ class Game {
     put($("all").querySelector("span"),label);
     $("all").classList.toggle("selected",all);
     $("all").setAttribute("aria-label",label);
-    $("all").dataset.tip=all?t("Clear selection • X","Annulla selezione • X"):t("Select all squads • X","Seleziona tutte le squadre • X");
+    $("all").dataset.tip=all?t("Clear selection • G","Annulla selezione • G"):t("Select all squads • G","Seleziona tutte le squadre • G");
     $("hold").classList.toggle("active",chosen && [...this.selected].every(u=>u.hold));
     this.groups.update();
   }

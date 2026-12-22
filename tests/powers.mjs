@@ -193,7 +193,7 @@ async function effects(page,side,mobile,faction) {
       assert.ok(await page.locator('[data-learn="'+id+'"]').isEnabled());
       await press(page,'[data-learn="'+id+'"]');
       assert.equal(await page.locator("#spells button").count(),tier+1);
-      const hotkey="QEZC"[tier];
+      const hotkey="QETY"[tier];
       assert.equal(await page.getAttribute("#"+id,"aria-keyshortcuts"),hotkey);
       assert.equal(await page.textContent("#"+id+" kbd"),hotkey);
       if(mobile) await press(page,"#"+id);

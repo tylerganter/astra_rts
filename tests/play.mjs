@@ -111,10 +111,10 @@ async function solo() {
   await p.mouse.click(466,165);
   await click("clear");
   await click("sword");
-  await p.keyboard.press("1");
+  await p.keyboard.press("z");
   await waitForArmy(p,1,2);
   assert.match(await p.locator("#sword.training .queueTag").innerText(),/^\d+s ×2$/);
-  await p.keyboard.press("1");
+  await p.keyboard.press("z");
   assert.match(await val("toast"),/more gold/);
   await shot(p,"training");
   await waitForArmy(p,2,1);
@@ -149,8 +149,8 @@ async function solo() {
       console.log(await val("clock"),"squads",await val("squadCount"),"gold",await val("goldCount"));
       if(i===2) await shot(p,"full-battle");
       if(await p.locator("dialog[open]").count()) break;
-      if(+await val("goldCount")>=ROSTER.sword.cost) await p.keyboard.press("1");
-      if(await p.locator("#all span").textContent()==="Select all") await p.keyboard.press("x");
+      if(+await val("goldCount")>=ROSTER.sword.cost) await p.keyboard.press("z");
+      if(await p.locator("#all span").textContent()==="Select all") await p.keyboard.press("g");
       await p.keyboard.press("f");
       if(await p.locator("#powers.ready").count()) {
         await click("powers");

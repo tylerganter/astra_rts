@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V5.6.0 · Four groups within reach
+
+The rollback points are game `838c66be6bc8df3b4a84a88d2884bf6d8dfdf815` (v5.5.1) and blog `2fd11e5bada15aa121dcb0252f297850855fcac8`.
+
+Save four groups with Shift + 1–4 and recall them with 1–4. The seven portraits use Z X C V B N M in order. G selects the entire army, and Q E T Y aim powers. The field guide and card labels show the new bindings. Touch players get the fourth group too.
+
 ## V5.5.1 · The last rank
 
 The rollback points are game `7811f801ccf103a5afb743961399cd3c26f8793b` (v5.5.0) and blog `7a5760eedb8f6dc37c7c072db864eaa2af762fc5`.

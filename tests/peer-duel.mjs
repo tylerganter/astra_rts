@@ -442,10 +442,10 @@ async function runMatch() {
       // before crossing so the castle cannot pick them off one at a time.
       const gold=+await guest.textContent("#goldCount");
       const size=+await guest.textContent("#squadCount");
-      if (size<2 && gold>=ROSTER.bow.cost) await guest.keyboard.press("3");
-      else if (size>=2 && gold>=ROSTER.sword.cost) await guest.keyboard.press("1");
+      if (size<2 && gold>=ROSTER.bow.cost) await guest.keyboard.press("c");
+      else if (size>=2 && gold>=ROSTER.sword.cost) await guest.keyboard.press("z");
       if (size>=5) {
-        if (!await guest.locator("#all.selected").count()) await guest.keyboard.press("x");
+        if (!await guest.locator("#all.selected").count()) await guest.keyboard.press("g");
         await guest.keyboard.press("f");
       }
       await guest.waitForTimeout(2400);

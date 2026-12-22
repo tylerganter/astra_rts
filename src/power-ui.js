@@ -3,9 +3,10 @@ import {getLanguage,t} from "./i18n.js";
 import {icon} from "./icons.js";
 import {spellIcon} from "./spells.js";
 import {magicName,magicHint} from "./terms.js";
+import {powerKeys} from "./shortcuts.js";
 
 const $=id=>document.getElementById(id);
-export const powerKeys=["Q","E","Z","C"];
+export {powerKeys};
 const ranks=["I","II","III","IV"];
 const tierLabel=i=>t("Tier ","Livello ")+ranks[i];
 const scoring=()=>t("Earn points in combat, even from losses. Each tier adds "+SIEGE_BONUS+"% damage against castles.",

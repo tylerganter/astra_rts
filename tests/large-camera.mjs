@@ -48,7 +48,7 @@ async function keyboardPan(p,tag,scale,unchanged) {
     const m=game.overlay.markers.find(m=>m.u.type==="sword" && m.u.side===game.b.player);
     return [m.x,m.by];
   });
-  await keyboard.press("x");
+  await keyboard.press("g");
   await p.mouse.move(...sword);
   const panKey=await p.evaluate(()=>game.w.portrait?"s":"d");
   await keyboard.down(panKey);
@@ -62,11 +62,11 @@ async function keyboardPan(p,tag,scale,unchanged) {
   await p.evaluate(()=>{game.w.focus(0,0,1);game.draw(0)});
   await keyboard.press("=");
   await move(["w","a"],-1,-1);
-  assert.equal(await p.getAttribute("#all","aria-keyshortcuts"),"X");
-  assert.equal(await p.textContent("#all kbd"),"X");
-  await keyboard.press("x");
+  assert.equal(await p.getAttribute("#all","aria-keyshortcuts"),"G");
+  assert.equal(await p.textContent("#all kbd"),"G");
+  await keyboard.press("g");
   assert.equal(await p.evaluate(()=>game.selected.size),0,tag+" deselect");
-  await keyboard.press("x");
+  await keyboard.press("g");
   await unchanged("keyboard pan");
   // No tick is delivered while a solo menu is open. A key held across
   // that gap must not move the camera after the menu closes.
@@ -89,10 +89,11 @@ async function keyboardPan(p,tag,scale,unchanged) {
   }
   await keyboard.down("s");
   await p.evaluate(()=>document.body.appendChild(document.createElement("input")).focus());
-  await keyboard.type("wax");
+  const typing="waxg1";
+  await keyboard.type(typing);
   await keyboard.down("ArrowLeft");
   assert.deepEqual(await advance(),[0,0],tag+" typing");
-  assert.equal(await p.evaluate(()=>document.activeElement.value),"wax");
+  assert.equal(await p.evaluate(()=>document.activeElement.value),typing);
   await keyboard.up("ArrowLeft");
   await keyboard.up("s");
   await p.evaluate(()=>document.activeElement.remove());

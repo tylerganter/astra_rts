@@ -29,7 +29,7 @@ async function run({width,height,grove,flag,bridge,enemy}){
   const when=async(s,timeout=30000)=>ui(s).waitFor({timeout});
   const shot=async name=>{if(shots)await p.screenshot({path:output+"/"+name+"-"+width+".jpg",type:"jpeg",quality:72})};
   const hero=ui("#briar");
-  const callHero=()=>touch?press("#briar"):p.keyboard.press("7");
+  const callHero=()=>touch?press("#briar"):p.keyboard.press("m");
   const over=()=>ui("#menu[open] #again").isVisible();
   const selectAll=async()=>{
     if(await ui("#all.selected").count())return;

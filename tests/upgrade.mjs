@@ -102,7 +102,7 @@ async function newBattle(p,faction,mobile=false) {
 
 async function startSaving(p,mobile=false) {
   if(mobile) { await p.tap("#all"); await p.tap("#hold"); }
-  else { await key(p,"x"); await key(p,"h"); }
+  else { await key(p,"g"); await key(p,"h"); }
   assert.match(await text(p,"toast"),/holding position/i);
 }
 
@@ -177,7 +177,7 @@ async function champion(p,faction,mobile=false) {
   await defend(p,mobile);
   await save(p,UPGRADES.castle.costs[0]);
   if(mobile) await press(beast);
-  else await key(p,"6");
+  else await key(p,"n");
   await buy(p,"castle",1,mobile);
   await advance(p,UPGRADES.castle.times[0]-1);
   assert.ok(await p.locator("#"+beast+" > .lock").isVisible());
@@ -203,7 +203,7 @@ async function champion(p,faction,mobile=false) {
   await save(p,ROSTER[beast].cost);
   const wallet=await amount(p);
   if(mobile) await press(beast);
-  else await key(p,"6");
+  else await key(p,"n");
   assert.equal(await amount(p),wallet-ROSTER[beast].cost);
   // The starting swords can fall while saving for the beast.
   await training(p,null,beast);
@@ -227,7 +227,7 @@ async function champion(p,faction,mobile=false) {
     await advance(p,.4);
     await shot(p,beast+(mobile?"-touch":""));
     if(!mobile) {
-      await key(p,"x");
+      await key(p,"g");
       await key(p,"f");
       await advance(p,2);
       await shot(p,beast+"-advance");
@@ -244,7 +244,7 @@ async function claimTower(p,faction) {
   const x=683,y=faction%2?163:539;
   await p.mouse.click(x,y);
   assert.match(await text(p,"toast"),/flag.*3s.*gold/i);
-  await key(p,"x");
+  await key(p,"g");
   await p.mouse.click(x,y);
   await advance(p,12);
   assert.equal(await text(p,"income"),"+"+(BASE_INCOME+SITE_INCOME)+"/s");
@@ -277,13 +277,13 @@ async function upgrades(p,faction) {
   await startSaving(p);
   await defend(p);
   await save(p,UPGRADES.castle.costs[0]);
-  await key(p,"5");
+  await key(p,"b");
   await buy(p,"castle",1);
   await advance(p,UPGRADES.castle.times[0]+.2);
   await save(p,UPGRADES.weapon.costs[0]+ROSTER[support].cost);
   await key(p,"u");
   await buy(p,"weapon",1);
-  await key(p,"5");
+  await key(p,"b");
   await training(p,null,support);
   await advance(p,3);
   await training(p,null,support);
@@ -339,7 +339,7 @@ async function orders(p,faction) {
   await startSaving(p);
   const queue=["sword","pike","bow","horse"];
   await save(p,queue.reduce((sum,type)=>sum+ROSTER[type].cost,0));
-  for(let i=1;i<=4;i++) await key(p,String(i));
+  for(const letter of "zxcv") await key(p,letter);
   await training(p,1,...queue);
   await shot(p,factions[faction].support+"-queue");
   for(const [i,id] of queue.entries()) {
@@ -347,7 +347,7 @@ async function orders(p,faction) {
     await training(p,null,...queue.slice(i+1));
   }
   assert.ok(Number(await text(p,"squadCount"))>=4);
-  await key(p,"x");
+  await key(p,"g");
   await key(p,"h");
   assert.match(await text(p,"toast"),/holding position/i);
   await key(p,"f");
@@ -356,8 +356,8 @@ async function orders(p,faction) {
   // two tiers. Q/E open the unlearned tier, then aim its chosen spell.
   for (const [i,id] of [faction===2?"watch":"scout","meteor"].entries()) {
     for(let wave=0;wave<12 && !await p.isVisible("#powers.ready");wave++) {
-      if (await amount(p)>=ROSTER.bow.cost) await key(p,"3");
-      if (!await p.isVisible("#all.selected")) await key(p,"x");
+      if (await amount(p)>=ROSTER.bow.cost) await key(p,"c");
+      if (!await p.isVisible("#all.selected")) await key(p,"g");
       await key(p,"f");
       await advance(p,5);
     }

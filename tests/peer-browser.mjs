@@ -22,7 +22,7 @@ export async function cancelJoin(page,base,escape=false) {
   // The lobby's Escape listener is detached. Game hotkeys should still be
   // inert until the visitor explicitly starts a solo game or joins a room.
   await page.keyboard.press("Escape");
-  await page.keyboard.press("1");
+  await page.keyboard.press("z");
   await expectWelcome(page);
   assert.equal(await page.textContent("#reserved"),"");
   await page.tap("#setupFriend");

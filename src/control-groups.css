@@ -49,6 +49,10 @@
 @media (max-width:684px) {
   #controlGroups {--overview-h:min(11vw,71px);--group-size:36px}
 }
+/* Leave the fourth pennant above the longer Italian attack order. */
+@media (min-width:587px) and (max-width:644px) {
+  #controlGroups {bottom:calc(var(--bottom) + var(--cardH) + 48px)}
+}
 /* In very short landscape views the atlas moves above the orders. The
    right-hand column has room above even a full two-by-two spell deck. */
 @media (max-width:586px) and (min-aspect-ratio:10/11) and (max-height:499px) {
@@ -63,6 +67,11 @@
   #controlGroups {
     --group-size:var(--group-width);flex-direction:column-reverse;
     left:auto;right:var(--right);bottom:calc(var(--bottom) + var(--cardH) + var(--orb) + 20px)
+  }
+  /* On very short portrait screens a fourth row would cover Powers. */
+  @media (max-height:405px) {
+    #game {--group-width:77px}
+    #controlGroups {--group-size:36px;flex-wrap:wrap-reverse;max-height:var(--group-width)}
   }
   /* A pink army starts at the top, so its first hints sit beside the groups. */
   .red #game:has(#controlGroups:not([hidden])) #toast.opening {

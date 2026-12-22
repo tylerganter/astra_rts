@@ -82,7 +82,7 @@ export class Tutorial {
           army.find(u=>!selected.has(u)));
         if(selected.size<2) return choose(4,t("Join forces","Unisci le forze"));
         if(groups.slots.every(ids=>ids.length)) return step(4,"people",t("Replace a group","Sostituisci gruppo"),
-          t("Hold 8 to save both squads","Tieni premuto 8 per salvare le squadre"),"group8");
+          t("Hold 1 to save both squads","Tieni premuto 1 per salvare le squadre"),"group1");
         return step(4,"people",t("Save a group","Salva un gruppo"),
           t("Press + to save your selection","Premi + per salvare la selezione"),"saveGroup");
       }

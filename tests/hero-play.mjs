@@ -58,7 +58,7 @@ async function setup(page,width,height,faction,lang){
   assert.equal(info.model,names[faction]);
   assert.equal(info.type,info.model);
   assert.equal(info.lang,lang);
-  assert.equal(info.hotkey,"7");
+  assert.equal(info.hotkey,"M");
   assert.equal(info.price,HEROES[info.type].cost);
   assert.ok(info.label && info.tip && !/undefined|NaN/.test(info.label+info.tip));
   return info;
@@ -268,7 +268,7 @@ try{
       if(lang==="it")assert.notEqual(labels.get(i),info.label+" "+info.tip,"untranslated hero controls");
       else labels.set(i,info.label+" "+info.tip);
       if(touch && i===1)await longPress(p,info.center);
-      const activate=()=>touch?p.touchscreen.tap(...info.center):p.keyboard.press("7");
+      const activate=()=>touch?p.touchscreen.tap(...info.center):p.keyboard.press("m");
       await lifecycle(p,info,activate);
       console.log(info.type,lang,width+"×"+height,"passed.");
     }

@@ -53,7 +53,7 @@ async function play(page,touch,lang,tag,shot) {
     const {current,text,issues}=await page.evaluate(inspectObjective);
     assert.ok(text.trim(),tag+" empty objective at "+name);
     const target={"step-3":"bow",save:"saveGroup",
-      "step-6":"buildTower",clear:"clear",recall:"group8","step-8":"attack"}[name];
+      "step-6":"buildTower",clear:"clear",recall:"group1","step-8":"attack"}[name];
     if(target && !await page.isVisible("#"+target+".lessonTarget")) issues.push("Missing highlight on "+target);
     if(issues.length) errors.push([tag,name,...issues]);
     await capture(name);
@@ -88,7 +88,7 @@ async function play(page,touch,lang,tag,shot) {
       const {b}=game;
       return [b.mapId,b.layout,b.player,b.factions,b.bots,b.army(0).map(u=>u.type),
         b.army(1).length,game.selected.size,game.groups.slots,b.winner];
-    }),[0,0,0,[0,1],[],["sword"],0,0,[[],[],[]],null]);
+    }),[0,0,0,[0,1],[],["sword"],0,0,[[],[],[],[]],null]);
   };
   const field=async(name,position)=>{
     // Read the painted badge positions independently of the game's picker.
@@ -163,7 +163,7 @@ async function play(page,touch,lang,tag,shot) {
   await press("#clear");
   await advance(.2);
   await inspect("recall");
-  await press("#group8");
+  await press("#group1");
   assert.equal(await page.evaluate(()=>game.selected.size),2);
   await step(7,12);
   assert.ok(await page.evaluate(()=>game.b.towers.some(s=>!s.grove && s.z<0 && s.built)));
