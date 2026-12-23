@@ -99,7 +99,7 @@ export const MAGIC = {
   siege: {name:"Siege Chorus",kind:"buff",radius:8,cd:55,duration:14}
 };
 export const REALMS = ["Bloom", "Gloam", "Tide", "Dune"];
-export const STAGES = ["Wildwave Keep", "Roseglass Hall", "Pearlspire", "Sunstone Mesa"];
+export const STAGES = ["Thornsong Keep", "Roseglass Hall", "Pearlspire", "Sunstone Mesa"];
 export const LANES = [-11.6, 0, 11.6];
 export const MAX_SQUADS = 10, EDGE = 4.55;
 export const clamp = (a,l,h) => Math.min(h, Math.max(l,a));

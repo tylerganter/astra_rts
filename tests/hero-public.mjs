@@ -107,6 +107,17 @@ async function run({width,height,grove,flag,bridge,enemy}){
           await press("#"+name);
           await when("#aim");
           await land(spells===1?bridge:enemy);
+          // Healing an undamaged army leaves the spell armed. The lead
+          // squad can reach the bridge before the first enemy volley.
+          if(name==="heal") {
+            for(let i=0;i<12 && await ui("#aim").isVisible() && !await over();i++) {
+              assert.match(await read("#aim"),/wounded allies/i);
+              await p.waitForTimeout(550);
+              if(!await ui("#aim").isVisible() || await over())break;
+              const t=(i%4)/3;
+              await land(bridge.map((a,j)=>Math.round(a+(enemy[j]-a)*t)));
+            }
+          }
           await when("#"+name+".cooling",4000);
           await log("Cast "+name);
         }

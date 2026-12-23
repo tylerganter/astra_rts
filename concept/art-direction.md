@@ -1,6 +1,6 @@
 # The forest keeps
 
-The original concept for Wildwave Keep and Roseglass Hall is in [forest-keeps.png](forest-keeps.png). The image was generated with the built-in imagegen tool using the two festival stage references and a psychedelic illustration provided for this game. It appears in the faction picker. The battlefield itself uses the Three.js models in src/wildwave.js and src/roseglass.js.
+The original concept for Thornsong Keep and Roseglass Hall is in [forest-keeps.png](forest-keeps.png). The image was generated with the built-in imagegen tool using the two festival stage references and a psychedelic illustration provided for this game. The battlefield uses the Three.js models in `src/thornsong.js` and `src/roseglass.js`.
 
 ## Generation prompt
 

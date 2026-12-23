@@ -27,7 +27,7 @@ try {
     await p.evaluate(()=>document.fonts.ready);
     const shot=name=>p.screenshot({path:dir+"/"+name+"-"+size+".png"});
     if(errors.length) throw Error(errors[0]);
-    for(const [side,name] of ["wildwave","roseglass"].entries()) {
+    for(const [side,name] of ["thornsong","roseglass"].entries()) {
       await p.evaluate(side=>{
         const g=window.testGame;
         g.reset(new window.Battle(side,0,true));

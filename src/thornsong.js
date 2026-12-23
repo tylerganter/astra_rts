@@ -355,7 +355,7 @@ function watchTree(k) {
   frond(k,x+.069,11.863,z+.143,1.104);
 }
 
-export function wildwave(parent) {
+export function thornsong(parent) {
   const core=new Ink(),outer=new Ink(),crown=new Ink();
   stonework(core);
   for(const s of [-1,1]) curtain(outer,s);

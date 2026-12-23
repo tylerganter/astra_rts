@@ -41,7 +41,7 @@ async function run(mobile) {
   const advance=n=>p.evaluate(n=>window.advanceFrames(n),n);
   await advance(1);
   for(const side of [0,1]) {
-    const sign=direction(side),stage=(mobile?["Forte di Wildwave","Sala di Roseglass"]:STAGES)[1-side];
+    const sign=direction(side),stage=(mobile?["Rocca di Thornsong","Sala di Roseglass"]:STAGES)[1-side];
     await order("pause","Space");
     await p[action]("#new");
     await p.locator("#realms button").nth(side)[action]();

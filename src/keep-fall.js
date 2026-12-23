@@ -44,7 +44,7 @@ function sandstone(c,hot) {
   paint(c,"M.7-.45L-.07-.03 -.2 .73 .13 .07Z",hot?"#ffe358":"#fe803b");
 }
 
-// Wildwave bursts into a rosette. The leaves open first, followed by
+// Thornsong bursts into a rosette. The leaves open first, followed by
 // petals on a tighter spiral. Their stems come apart as the heart falls.
 function bloom(c,t) {
   const split=ease((t-.39)/.4);

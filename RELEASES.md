@@ -1,5 +1,15 @@
 # Bloom vs Gloam releases
 
+## V5.16.0 · Pearlspire and the eclipse
+
+This is the public art checkpoint before a separate local style experiment. The previous release is game `87f22e75ea9369331fb1d74a25f4743d026028a5` and blog `c4274073114039701b66db81817e6e23a94849b4`.
+
+- Bloom’s castle is now Thornsong Keep, or Rocca di Thornsong in Italian.
+- Tide’s new Pearlspire wraps a breaking wave around a levitating pearl. The first upgrade adds fortified catapult decks. The lookout carries the pearl above the wave.
+- Six gilded blades and a suspended eclipse replace the two pillars on Dune’s watchtower. Its owner’s lantern stays visible.
+- Each faction’s catapults have their own throwing arms and counterweights. The shots leave from the rendered stone positions. The equipment cards and blog preview reflect the new buildings.
+- The match rules, unit models, starting sides, defeat animation and multiplayer protocol are unchanged from 5.15.1.
+
 ## V5.15.1 · Bloom and siege balance
 
 The rollback points are game `c2ece78736f11a365be9e8c0afb67b248f57f597` and blog `a154e149b16d76fae7b25cb19531f95a0fc3eaa0`.

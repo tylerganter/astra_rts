@@ -24,7 +24,7 @@ const units={
   phoenix:["Uccello del sole","Veloce e fragile. Incendia gruppi di nemici da vicino. Evita picchieri e arcieri."],
   moth:["Falena lunare","Conquista i siti indifesi in metà tempo. Sorvola i fiumi e rallenta chi la insegue."]
 };
-const stages=["Forte di Wildwave","Sala di Roseglass","Guglia di Perla","Rupe del Sole"];
+const stages=["Rocca di Thornsong","Sala di Roseglass","Guglia di Perla","Rupe del Sole"];
 const spells={
   heal:["Fioritura",`Restore up to ${MAGIC.heal.healing} HP to each wounded ally in range now.`,`Cura subito fino a ${MAGIC.heal.healing} PV a ogni alleato ferito nell’area.`],
   watch:["Medusa vedetta","Reveals an area until destroyed. Cast again to replace it.","Svela la zona finché non viene distrutta. Rievocala per sostituirla."],

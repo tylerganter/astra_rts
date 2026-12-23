@@ -16,7 +16,7 @@ const output=process.env.SCREENSHOTS;
 if(output) await mkdir(output,{recursive:true});
 const shot=(page,name)=>output && page.screenshot({path:resolve(output,name+".png")});
 const factions=[
-  {name:"Bloom",stage:"Wildwave Keep",beast:"dragon",unit:"Sun dragon",support:"sage",hint:/Toad sage.*heals/i},
+  {name:"Bloom",stage:"Thornsong Keep",beast:"dragon",unit:"Sun dragon",support:"sage",hint:/Toad sage.*heals/i},
   {name:"Gloam",stage:"Roseglass Hall",beast:"moth",unit:"Moon moth",support:"spore",hint:/Sporeling.*spores/i},
   {name:"Tide",stage:"Pearlspire",beast:"leviathan",unit:"Leviathan",support:"jelly",hint:/Bell jelly.*lightning/i},
   {name:"Dune",stage:"Sunstone Mesa",beast:"smith",unit:"Mesa Titan",support:"phoenix",hint:/Sunbird.*ablaze/i}

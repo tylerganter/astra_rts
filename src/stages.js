@@ -4,8 +4,8 @@ import {roseglass} from "./roseglass.js";
 import {kiln} from "./kiln.js";
 import {pearlspire} from "./pearlspire.js";
 import * as T from "three";
-import {wildwave} from "./wildwave.js";
-const castles=[wildwave,roseglass,pearlspire,kiln];
+import {thornsong} from "./thornsong.js";
+const castles=[thornsong,roseglass,pearlspire,kiln];
 const washes=[
   ["#35d0fd","#70fff9","#047eff","#74f8ff"],
   ["#ff56a5","#ff98e4","#ff2785","#ffa0e3"],
