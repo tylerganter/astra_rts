@@ -68,8 +68,8 @@ function orders(touch,large) {
       "Tocca due volte una squadra per selezionare tutte quelle dello stesso tipo. <strong>Tieni premuto</strong> su una squadra per aggiungerla al gruppo. Ripeti per rimuoverla. Trascina il terreno libero per spostare la visuale."):"")+
     (touch?paragraph("With troops selected, tap an enemy’s badge to attack it. A red crosshair marks your target. Tap × to clear the selection, then tap an enemy to inspect it.",
       "Con le truppe selezionate, tocca il simbolo di un nemico per attaccarlo. Un mirino rosso indica il bersaglio. Tocca × per deselezionare le truppe, poi tocca un nemico per esaminarlo."):"")+
-    paragraph("Idle squads fight back when shot. They pursue nearby shooters, move onto hostile tower sites or evade fliers they can’t hit. Hold keeps them in place until you issue another order.",
-      "Le squadre inattive reagiscono al fuoco. Inseguono i tiratori vicini, avanzano verso le torri nemiche o sfuggono alle creature volanti che non possono colpire. Con Difendi restano ferme fino al prossimo ordine.")+
+    paragraph("Idle squads help nearby allies under attack. They follow your orders first. Hold keeps them in place until your next order. Under fire, they fight back, charge hostile towers or evade fliers they can’t hit.",
+      "Le squadre inattive aiutano gli alleati vicini sotto attacco. I tuoi ordini hanno la precedenza. Con Difendi restano ferme fino al prossimo ordine. Se colpite, contrattaccano, assaltano le torri o evitano le creature volanti che non possono colpire.")+
     paragraph("Enemy squads and their castle disappear in the fog. Send swordsmen to scout. <strong>Attack keep</strong> sends your selected squads to the castle even when it’s hidden.",
       "La nebbia nasconde le squadre e il castello del nemico. Manda gli spadaccini in avanscoperta. Con <strong>Attacca il castello</strong> le squadre selezionate marciano verso il castello anche se è nascosto.")+
     (large?(touch?paragraph("Drag open ground or use two fingers to move the camera, even at the widest zoom.",

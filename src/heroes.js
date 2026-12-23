@@ -86,7 +86,8 @@ export function signatureStrike(b,u,t) {
     .sort((a,c)=>distance2(a,at)-distance2(c,at));
   const hit=(a,damage)=>{
     b.hurt(a,damage,true,true,side);
-    if(a.hp && HEROES[type].shot) b.onRangedHit(a,{kind:HEROES[type].shot,side,shooter:u.id,from:u});
+    if(HEROES[type].shot) b.onRangedHit(a,{kind:HEROES[type].shot,side,shooter:u.id,from:u});
+    else b.helpNearby(a,u);
   };
   if(type==="khepri") {
     u.nextSkill=b.time+10;

@@ -1,5 +1,13 @@
 # Bloom vs Gloam releases
 
+## V5.12.1 · Nearby squads join the fight
+
+The rollback points are game `5234915c253d7cf55877e766d6b9f51dab87cdcc` and blog `26d96af75420163ae2352d45365bfb35ae19b7f0`.
+
+- A melee hit or a landed shot alerts the nearest idle ranks. An ally can come to help even if the first hit kills the squad. In 2v2, teammates can cover one another.
+- Helpers respect Hold, rally points, focus fire and movement orders. A nearby threat takes priority. A retreating attacker can’t draw helpers across the map.
+- Archers can step up to a riverbank and shoot across. Infantry skip distant bridge detours. Use a direct order to send them around.
+
 ## V5.12.0 · Faster research and a later final power
 
 The rollback points are game `2d8bd57fa7cc8459a8b9018cd26cd8fd519b195d` and blog `db4186c2975a4cde421ac12cef9d3b82bc92f8c6`.

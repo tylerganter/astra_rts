@@ -109,6 +109,10 @@ export const members = u => Math.max(0, Math.ceil(u.hp/u.max * ROSTER[u.type].co
 
 const KEEP_FIRE_RANGE=9.7;
 const GUARD_RADIUS=10;
+// One rank, including the diagonal neighbor in a 3.15 by 3.1 formation.
+const HELP_RADIUS=4.75;
+const patrolReach=spec=>Math.max(spec.reach,5.45);
+const withinGuard=(r,t)=>distance(r.fight??r,t)<=GUARD_RADIUS;
 // Melee hits the near wall. Bows need to get within bolt range to
 // damage the structure, while retaining their full range against troops.
 const siegeReach=spec=>Math.min(spec.reach+2.18,KEEP_FIRE_RANGE-.25);
@@ -864,10 +868,27 @@ export class Battle {
     this.shots.push(shot);
     this.event("bow",u,{side:u.side});
   }
+  // Only a real hit calls for help. Nearby allies can see the fight through
+  // the front line, but never relay the alert to the rest of the army.
+  helpNearby(victim,source) {
+    if (!ROSTER[victim.type] || !source?.hp || distance(victim,source)>GUARD_RADIUS) return;
+    for (const ally of this.units) {
+      if (ally===victim || !ally.hp || ally.hold || ally.order || ally.through || ally.target?.hp || ally.response) continue;
+      if (!this.allied(ally.side,victim.side) || distance(ally,victim)>HELP_RADIUS || !this.canHit(ally,source)) continue;
+      if (distance(ally,source)>this.sight(ally) && !this.visible(ally.side,source)) continue;
+      // Anchor pursuit to the hit, not the advancing front. Keep the
+      // volunteer's own position for falling back if the attacker runs.
+      ally.response={x:ally.x,z:ally.z,id:source.id,until:this.time+4,fight:{x:victim.x,z:victim.z}};
+    }
+  }
   // A reaction is temporary and never replaces a player order. Repeated
   // volleys refresh the timer, but can't pull the guard point down the map.
   onRangedHit(u,s) {
-    if (!u.hp || u.type==="keep" || u.hold || u.order || this.allied(u.side,s.side)) return;
+    if (u.type==="keep" || this.allied(u.side,s.side)) return;
+    const keep=s.kind==="bolt" || s.kind==="stone";
+    const source=keep ? this.keeps[s.side] : s.kind==="tower" ? null : this.units.find(t=>t.id===s.shooter);
+    if (!keep && source) this.helpNearby(u,source);
+    if (!u.hp || u.hold || u.order) return;
     const r=u.response || {x:u.x,z:u.z};
     if (s.kind==="tower") {
       const tower=this.towers.find(t=>t.x===s.from.x && t.z===s.from.z);
@@ -875,16 +896,17 @@ export class Battle {
       u.response={x:r.x,z:r.z,tower,until:this.time+4};
       return;
     }
-    const source=s.kind==="bolt" || s.kind==="stone" ? this.keeps[s.side] : this.units.find(t=>t.id===s.shooter);
     if (!source?.hp) return;
-    const d=distance(u,source), keep=source.type==="keep";
+    const d=distance(u,source);
     if (d>this.sight(u)+(keep?KEEP_RADIUS:0)) return;
     // Staggered volleys from opposite directions shouldn't turn a squad
     // back and forth. Stay on the closer threat if we can still hit it.
     const t=u.target;
     if (t && t.id===r.id && t!==source && t.hp && this.canHit(u,t) &&
-        distance(u,t)<=Math.min(d+.5,this.sight(u)) && distance(r,t)<=GUARD_RADIUS) return;
+        distance(u,t)<=Math.min(d+.5,this.sight(u)) && withinGuard(r,t)) return;
     const reply=u.response={x:r.x,z:r.z,id:source.id,until:this.time+4};
+    // A volley aimed at the arriving helper must not shorten its leash.
+    if (r.fight && r.id===source.id) reply.fight=r.fight;
     if (!keep && this.canHit(u,source)) return;
     // Out of siege range or unable to hit a flier. Break contact on the
     // nearest walkable side, preferring the cover of our own castle.
@@ -909,7 +931,7 @@ export class Battle {
     if (r.exit) return distance(u,r.exit)>.36 ? r.exit : null;
     const t=this.units.find(t=>t.id===r.id);
     if (!t || !this.canHit(u,t)) return null;
-    if (distance(r,t)>GUARD_RADIUS) return distance(u,r)>.36 ? r : null;
+    if (!withinGuard(r,t)) return distance(u,r)>.36 ? r : null;
     return t;
   }
   // A rest stop for wounded units, never a second source of passive healing.
@@ -1006,11 +1028,15 @@ export class Battle {
           if (!victim.hp || this.allied(u.side,victim.side) || ROSTER[victim.type].flying || distance(t,victim)>spec.slamRadius) continue;
           victim.stun=Math.max(1,victim.stun);
           victim.run=0;
-          if (victim!==t) this.hurt(victim,damage*.5,true,true,u.side);
+          if (victim!==t) {
+            this.hurt(victim,damage*.5,true,true,u.side);
+            this.helpNearby(victim,u);
+          }
         }
         this.event("hammer",t);
       }
       this.hurt(t,damage,true,true,u.side);
+      this.helpNearby(t,u);
       this.event("clash",{x:(u.x+t.x)/2,z:(u.z+t.z)/2},{advantage:strong});
     }
     u.run=0;
@@ -1026,18 +1052,18 @@ export class Battle {
     // blocks the march. Otherwise resume guarding the area after arrival.
     const direct=u.order && !u.order.rally && !objective;
     const charging=direct && u.type==="horse" && u.run>RUN_UP;
-    const limit=direct ? (spec.flying ? 0 : 2.3) : u.hold || u.order ? reach+.025 : Math.max(reach,5.45);
+    const limit=direct ? (spec.flying ? 0 : 2.3) : u.hold || u.order ? reach+.025 : patrolReach(spec);
     let threat=null, best=Infinity;
     for (const t of this.units) {
       if (t.hp<=0 || !this.canHit(u,t)) continue;
       const d=distance(u,t);
-      // Autonomous responses use the squad's own sight. Explicit commands
-      // can pursue targets spotted by other scouts or a friendly tower.
+      // Ordinary acquisition uses personal sight. Explicit commands
+      // and nearby calls for help can use shared sight.
       if (direct && u.type==="horse" && t.knockdown) continue;
       if (d>limit && !(charging && infantry(t) && d<=reach+.025 &&
         aligned(u,(t.x-u.x)/d,(t.z-u.z)/d))) continue;
       if (d>this.sight(u)) continue;
-      if (u.response && t.id===u.response.id && d>reach && distance(u.response,t)>GUARD_RADIUS) continue;
+      if (u.response && t.id===u.response.id && d>reach && !withinGuard(u.response,t)) continue;
       if (direct && ROSTER[t.type].flying) continue;
       if (direct && (u.order.x-u.x)*(t.x-u.x)+(u.order.z-u.z)*(t.z-u.z)<=0) continue;
       const antiAir=u.type==="bow" && ROSTER[t.type].flying;
@@ -1076,12 +1102,20 @@ export class Battle {
   trackTarget(u) {
     if (u.response) {
       const r=u.response;
-      if (u.hold || u.order || this.time>=r.until) u.response=null;
+      if (u.hold || u.order || (!r.fight && this.time>=r.until)) u.response=null;
       else if (r.id>0) {
         const t=this.units.find(t=>t.id===r.id);
-        if (!t?.hp || distance(u,t)>this.sight(u)) {
+        if (!t?.hp || (r.fight && !this.canHit(u,t)) ||
+            (distance(u,t)>this.sight(u) && !(r.fight && this.visible(u.side,t)))) {
           if (u.target?.id===r.id) u.target=null;
           u.response=null;
+        } else if (r.fight && this.time>=r.until) {
+          // Once contact is made, normal acquisition takes over. Keep the
+          // original boundary while close enough to reacquire the runner
+          // or on the way home, so a retreat cannot restart the chase.
+          const disengaged=distance(u,t)>patrolReach(ROSTER[u.type]);
+          // Another squad may now occupy the original slot.
+          if (distance(u,r)<=.36 || (disengaged && (withinGuard(r,t) || u.stalled>.6))) u.response=null;
         }
       }
     }
@@ -1111,6 +1145,17 @@ export class Battle {
       u.order.x=t.x;
       u.order.z=t.z;
     }
+  }
+  // A helper should step into range on this bank if possible. Leave long
+  // bridge detours to explicit orders, even when the hit looks close.
+  helpRoute(u,t,goal) {
+    const spec=ROSTER[u.type];
+    if (spec.shot) {
+      const k=(spec.reach-.05)/distance(u,t);
+      const p=this.nav.groundPoint(t.x+(u.x-t.x)*k,t.z+(u.z-t.z)*k);
+      if (distance(p,t)<=spec.reach) goal=this.nav.waypoint(u,p);
+    }
+    return distance(u,goal)+distance(goal,t)<=GUARD_RADIUS+HELP_RADIUS ? goal : null;
   }
   control(u,dt,moves,attacks) {
     u.moving=false;
@@ -1145,7 +1190,15 @@ export class Battle {
       return;
     }
     if (u.hold || (!spec.flying && this.hostileZone("roots",u.side,u))) return;
-    const goal=pass?{x:u.x+pass.dx,z:u.z+pass.dz}:this.nav.waypoint(u,dest);
+    let goal=pass?{x:u.x+pass.dx,z:u.z+pass.dz}:this.nav.waypoint(u,dest);
+    if (focus && goal!==focus && u.response?.fight && u.response.id===focus.id && !crossesWater(spec)) {
+      goal=this.helpRoute(u,focus,goal);
+      if (!goal) {
+        u.response=u.target=null;
+        u.run=0;
+        return;
+      }
+    }
     const len=distance(u,goal);
     if (len<.0001) return;
     const stride=spec.amphibious && this.nav.inWater(u)?spec.swimSpeed:1;

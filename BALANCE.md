@@ -1,6 +1,14 @@
 # Battle balance and controls
 
-## V5.12 · Research and combat rewards
+## V5.12.1 · Helping nearby squads
+
+An enemy hit alerts idle allies within 4.75 tiles. This reaches a diagonal neighbor in a normal formation without alerting the second row behind it. The first four seconds let the helper close on the attacker. The pursuit stays within ten tiles of the original hit. Helpers use shared sight, yield to orders and drop the target when it disappears. A ranged helper can fire across water without detouring to a bridge.
+
+Run `node --test tests/nearby-help.test.js tests/response.test.js` to check the formation, line of sight, held units, retreats, riverbanks and team rules.
+
+Using the same 360 games as V5.12.0 below, the scripted side won 133 games, lost 224 and reached the 20-minute cap in three. Those three games finished at 22m21s, 29m09s and 30m14s on extended runs. The median completed match was 5m47s. The fourth power arrived at a median of 7m12s for the 96 players who earned it. Five reached it before six minutes.
+
+## V5.12.0 · Research and combat rewards
 
 Equipment takes 12/24 seconds and castle projects take 15/30 seconds. With unlimited savings the forge completes all eight in 153 seconds, down from 327. Their combined price is still 4,400 gold. At 9 gold per second a player holding two sites from the first tick can buy at most five upgrades in five minutes.
 
