@@ -346,16 +346,23 @@ class Game {
       this.notify(t("Holding position","Posizione difesa"),1150);
     }
   }
-  tap(x,y,{shift,touch,button,pick,siteOwner}) {
+  tap(x,y,{shift,touch,button,pick,siteOwner,aimPoint}) {
     const {b}=this;
     if(b.spectating) return;
     const priorTap=this.lastTap;
     this.lastTap=null;
     if(this.aim) {
       if(button!==2) {
-        const point=this.overlay.aimPoint(this.aim,x,y,touch);
+        const point=aimPoint??this.overlay.aimPoint(this.aim,x,y,touch);
         if(this.aim==="rally") rallyOrder(this,point);
-        else if(this.session) this.session.send({kind:"cast",name:this.aim,point});
+        else if(b.powerTargets(this.aim,point)?.length===0) {
+          // Stay armed on a miss. The next tap should retry the spell, never
+          // send a selected army marching to the spot the player meant.
+          $("aim").querySelector("span").textContent=this.aim==="heal"?t("Aim at wounded allies","Mira agli alleati feriti"):
+            this.aim==="mirage"?t("Aim at visible enemies","Mira ai nemici visibili"):
+            t("Aim at allied squads","Mira alle squadre alleate");
+          return;
+        } else if(this.session) this.session.send({kind:"cast",name:this.aim,point});
         else b.cast(this.aim,point);
       }
       this.setAim(null);

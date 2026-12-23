@@ -14,7 +14,8 @@ import {TAU} from "./geometry.js";
 import {clamp, MAGIC, TOWER, SITE_INCOME, CASTLE_SIGHT, KEEP_HP, BUFF, ROSTER, distance} from "./battle.js";
 import {floorAt,riverX,riverRadius} from "./land.js";
 import {projectile,impact,ailments} from "./missiles.js";
-import {drawPowers} from "./power-fx.js";
+import {drawPowers,drawStampedeAim} from "./power-fx.js";
+import {unitMagic,unitRune,unitPowerHint} from "./unit-power-fx.js";
 
 // Search nearby badge slots first. Extra slots let two full armies fit at
 // the edges of a bridge, where one side of the formation is off screen.
@@ -385,7 +386,7 @@ export class Overlay {
     }
     c.restore();
   }
-  makeMarkers(b,selected,time=0,people) {
+  makeMarkers(b,selected,time=0,people,aim,recipients) {
     const team=teamColors(b);
     this.battle=b;
     const w=this.w,c=this.c, list=[];
@@ -402,6 +403,7 @@ export class Overlay {
       const [x,y]=w.screen(u.x,u.z,bodyHeight(u.type,floorAt(u.x,u.z,b.map)));
       if(Math.abs(x-w.width/2)>w.width/2+4*w.ppu || Math.abs(y-w.height/2)>w.height/2+4*w.ppu) continue;
       ailments(c,w,u,x,y,time);
+      if(u.effects) unitMagic(c,w,u,x,y,b.time);
       const hero=!!spec.hero;
       const r=Math.max(this.compact?9.25:0,12.8*s)*(hero?1.138:1);
       const zLift=w.portrait && (u.side&1)?1:-1;
@@ -472,7 +474,8 @@ export class Overlay {
         c.lineWidth=1.4;c.stroke();
       }
     }
-    for(const {u,x,r,by,bar:hp,selected,targeted,medal,guard} of list) {
+    for(const m of list) {
+      const {u,x,r,by,bar:hp,selected,targeted,medal,guard}=m;
       if(selected) glow(c,x,by,r*2.1,selection);
       if(targeted) crosshair(c,x,by,r);
       badge(c,u.type,u.side,x,by,r,selected,team,medal,u.level);
@@ -482,6 +485,8 @@ export class Overlay {
         sprite(c,"keep",hx,hy-r*.03,r*.85,fine);
       }
       bar(c,hp.x,hp.y,hp.w,hp.h,u,selected,team);
+      const preview=recipients?.includes(u)?aim:null;
+      if(u.effects || preview) unitRune(c,w,m,list,b.time,preview);
       if(b.teams && u.side===b.partner) allyMark(c,hp.x-hp.w/2,hp.y+hp.h*.5,Math.max(4,hp.h));
     }
     for(const {u,bx,by,r,bar:hp} of keeps) {
@@ -560,8 +565,11 @@ export class Overlay {
     let target;
     if(aim==="rally") target=this.towerAt(this.battle,x,y,touch);
     else {
-      const {hit,site}=this.pick(x,y,touch,true);
-      target=site || (hit?.type==="keep" && hit);
+      // An elevated badge can be several tiles away from its squad on
+      // phones. A direct tap on that badge should include the squad.
+      const directed=["buff","curse","instant"].includes(MAGIC[aim]?.kind);
+      const {hit,site}=this.pick(x,y,touch,!directed);
+      target=directed && hit && ROSTER[hit.type] ? hit : site || (hit?.type==="keep" && hit);
     }
     const p=target||this.w.at(x,y);
     if(aim==="watch") return this.battle.nav.onMap(p.x,p.z);
@@ -591,6 +599,11 @@ export class Overlay {
       const m=this.markers.find(m=>m.u===u);
       if(!m) return;
       const keep=u.type==="keep";
+      if(u.effects && time-this.hoverSince>=.22) {
+        const status=unitPowerHint(u,b.time);
+        const {x,y}=this.pointer;
+        if(status) actionLabel(c,w,x,y<64?y+38:y-32,status,color);
+      }
       const cx=keep?m.bx-m.r:m.x,cy=keep?m.by+m.bar.h*.5:m.by;
       if(m.medal) {
         // Ring the level disk without striking through the number, crown
@@ -603,7 +616,7 @@ export class Overlay {
       circle(c,cx,cy,r,null,ink,4);
       circle(c,cx,cy,r,null,color,2);
       if(u.type==="watch" && (own || ally)) aura(c,w,u,MAGIC.watch.radius,team[side]);
-      if(!keep && u.type!=="watch" && !ally) return;
+      if(!keep && u.type!=="watch" && (!ally || u.effects)) return;
     }
     if(time-this.hoverSince<.22) return;
     const {x,y}=this.pointer;
@@ -869,8 +882,10 @@ export class Overlay {
     if (aim==="rally" && cursor) {
       const [x,y]=w.screen(cursor.x,cursor.z,.3);
       sprite(c,"flag",x+8,y-10,25,team[b.player]);
-    } else if (aim && cursor) aura(c,w,cursor,MAGIC[aim].radius,friendlyPowers.has(aim)?"#83ffd4":"#ffae6c");
-    this.makeMarkers(b,selected,time,people);
+    } else if (aim==="stampede" && cursor) drawStampedeAim(c,w,cursor,b.player);
+    else if (aim && cursor) aura(c,w,cursor,MAGIC[aim].radius,friendlyPowers.has(aim)?"#83ffd4":"#ffae6c");
+    const recipients=aim && cursor && aim!=="rally" ? b.powerTargets(aim,cursor) : null;
+    this.makeMarkers(b,selected,time,people,aim,recipients);
     if(this.pointer && !aim && !gesture && !box) this.hover(b,selected,time);
     else this.hovered=null;
     if(gesture) this.preview(gesture,b);

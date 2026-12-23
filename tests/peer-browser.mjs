@@ -50,10 +50,17 @@ export async function verifyLockedPowers(host,guest) {
 
 // Fight with the regular command buttons until both players earn their
 // first power. No accelerated score, console commands or debug state.
-export async function verifyCombatPowers(host,guest,{edge=false}={}) {
-  const pages=[host,guest],spells=["heal","mirage"];
+export async function aimCombatPowers(host,guest,spells) {
+  const pages=[host,guest];
   const limit=Date.now()+100000;
+  let nextAttack=0;
   while (!(await Promise.all(pages.map(p=>p.isVisible("#powers.ready")))).every(Boolean)) {
+    // Check for the unlock between orders so a wounded squad doesn't
+    // fall in the time it takes us to issue another attack.
+    if (Date.now()<nextAttack) {
+      await guest.waitForTimeout(100);
+      continue;
+    }
     const scores=await Promise.all(pages.map(p=>p.textContent("#powerPoints")));
     assert.ok(Date.now()<limit,"Both sides should earn a power in combat, scores "+scores);
     await Promise.all(pages.map(async p=>{
@@ -68,7 +75,7 @@ export async function verifyCombatPowers(host,guest,{edge=false}={}) {
       }
       if (await p.isVisible("#attack")) await p.tap("#attack");
     }));
-    await guest.waitForTimeout(2100);
+    nextAttack=Date.now()+2100;
   }
   await Promise.all(pages.map(async(p,i)=>{
     const id=spells[i];
@@ -76,15 +83,31 @@ export async function verifyCombatPowers(host,guest,{edge=false}={}) {
     await p.tap('[data-learn="'+id+'"]');
     await p.tap("#"+id);
     await p.waitForSelector("#aim");
-    if (edge) {
-      const {width,height}=p.viewportSize();
-      await p.touchscreen.tap(i?width-2:2,height/2);
-    } else await p.tap("#field");
-    await p.waitForSelector("#"+id+".cooling");
-    assert.ok(+await p.textContent("#"+id+" span")>0);
-    assert.equal(await p.locator("#"+spells[1-i]).count(),0);
+    assert.equal(await p.locator("#spells button").count(),1);
   }));
-  console.log("Both players earned, chose and cast different powers through the live duel UI.");
+}
+
+export async function verifyCast(p,id) {
+  await p.waitForSelector("#"+id+".cooling");
+  assert.ok(+await p.textContent("#"+id+" span")>0);
+  assert.ok(await p.isHidden("#aim"));
+}
+
+// Both duels use the default camera, a portrait host and short landscape
+// guest. Project their taps from the visible field, excluding the controls.
+export async function tapGround(page,x,z) {
+  const [px,py]=await page.evaluate(([x,z])=>{
+    const top=document.querySelector("nav").getBoundingClientRect().bottom;
+    const foot=document.querySelector("#cards").getBoundingClientRect().top;
+    if (innerHeight>innerWidth) {
+      const bottom=foot-document.querySelector("#commandDeck").offsetHeight-9;
+      const scale=Math.max(5,Math.min(innerWidth/31,(bottom-top-18)/47.5));
+      return [innerWidth/2+z*scale,(top+bottom)/2+4-x*scale*.81];
+    }
+    const scale=Math.max(5,Math.min(innerWidth/62,innerHeight/33,(foot-top-37)/21.4));
+    return [innerWidth/2+x*scale,(top+foot-35)/2+z*scale*.735];
+  },[x,z]);
+  await page.touchscreen.tap(px,py);
 }
 
 export async function verifyLiveSettings(guest,host) {
@@ -114,13 +137,7 @@ export async function setRallyAndRefund(guest,host) {
   await guest.tap("#supply");
   await guest.tap("#setRally");
   await guest.waitForSelector("#aim");
-  const [x,y]=await guest.evaluate(()=>{
-    const top=document.querySelector("nav").getBoundingClientRect().bottom;
-    const foot=document.querySelector("#cards").getBoundingClientRect().top;
-    const scale=Math.max(5,Math.min(innerWidth/62,innerHeight/33,(foot-top-37)/21.4));
-    return [innerWidth/2+10*scale,(top+foot-35)/2+4*scale*.735];
-  });
-  await guest.touchscreen.tap(x,y);
+  await tapGround(guest,10,4);
   await guest.waitForSelector("#supply.rallied");
   assert.equal(await host.locator("#supply.rallied").count(),0);
   await save(guest,ROSTER.horse.cost);

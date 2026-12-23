@@ -183,7 +183,7 @@ test("phoenix splash burns nearby enemies for the full duration with no passive 
   assert.deepEqual(b.points,points);
 });
 
-test("Slipstream increases allied speed and attack frequency inside the current only",()=>{
+test("Slipstream follows the original allies at full speed for eight seconds",()=>{
   const b=field(2),u=b.spawn(0,"pike",-1,0),enemy=b.spawn(1,"pike",1,0);
   function stride(t) {
     b.command([t],{x:t.x+Math.sign(t.x)*3,z:0});
@@ -199,6 +199,10 @@ test("Slipstream increases allied speed and attack frequency inside the current 
   assert.ok(u.cooldown<ROSTER.pike.period);
   close(enemy.cooldown,ROSTER.pike.period);
   u.x=-MAGIC.current.radius-1;
+  close(stride(u),ordinary*1.6);
+  b.attack(u,enemy);
+  close(u.cooldown,ROSTER.pike.period/1.2);
+  b.time=MAGIC.current.duration;
   close(stride(u),ordinary);
   b.attack(u,enemy);
   close(u.cooldown,ROSTER.pike.period);
@@ -267,6 +271,7 @@ test("Sun Forge empowers nearby allied attacks but does not boost enemy damage",
     b.attack(u,t,1);
     return before-t.hp;
   }
+  inside.x=-10;outside.x=-1;
   const base=hit(outside,foe);
   close(hit(inside,foe),base*1.35);
   close(hit(foe,inside),base);

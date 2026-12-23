@@ -5,9 +5,9 @@
 // FULL=1 adds a siege through victory, then a two-vote rematch.
 // MATCHUP=mirror or MATCHUP=flanks checks a non-default map and pair of factions.
 import assert from "node:assert/strict";
-import {launchChrome,research,save,setRallyAndRefund,clearRally,verifyLiveSettings,verifyLockedPowers,verifyCombatPowers,expectWelcome,cancelJoin} from "./peer-browser.mjs";
+import {launchChrome,research,save,setRallyAndRefund,clearRally,verifyLiveSettings,verifyLockedPowers,aimCombatPowers,verifyCast,tapGround,expectWelcome,cancelJoin} from "./peer-browser.mjs";
 import {DUEL_VERSION} from "../src/network.js";
-import {ROSTER,rosterFor} from "../src/battle.js";
+import {MAGIC,ROSTER,rosterFor} from "../src/battle.js";
 import {MAPS,mapLayouts} from "../src/maps.js";
 import {readFile,mkdir} from "node:fs/promises";
 import QRCode from "qrcode";
@@ -101,6 +101,25 @@ async function phone(browser,width,height,context) {
     window.dataChannels=[];
     window.observations={};
     window.localChannels=[];
+    const observe=({data})=>{
+      const message=JSON.parse(data);
+      const frame=message.kind==="start"?message.state:message;
+      if(frame.kind!=="frame")return;
+      // Forget observed troops only at a new round. A reconnect
+      // resumes the same match with the same discovery history.
+      if(message.kind==="start" && window.observations.round!==message.round)
+        window.observations={round:message.round};
+      const seen=window.observations;
+      seen.initial??=frame;
+      seen.latest=frame;
+      if(frame.research) (seen.projects??={})[frame.research[0]]=true;
+      seen.spore??=frame.units.find(r=>r[1]===1 && r[2]==="spore");
+      seen.bow??=frame.units.find(r=>r[1]===0 && r[2]==="bow");
+      seen.shot??=frame.shots.find(r=>r[0]==="arrows" && r[1]===0);
+      seen.acid??=frame.units.find(r=>r[1]===1 && r[17]>0);
+      if (frame.effects?.some(e=>e[1]==="heal")) seen.heal??=frame;
+      if (frame.effects?.some(e=>e[1]==="mirage")) seen.mirage??=frame;
+    };
     // Record native ICE transitions without faking a WebRTC connection.
     const PC=window.RTCPeerConnection;
     window.RTCPeerConnection=class extends PC {
@@ -113,23 +132,7 @@ async function phone(browser,width,height,context) {
       createDataChannel(...args) {
         const channel=super.createDataChannel(...args);
         window.dataChannels.push(channel);
-        channel.addEventListener("message",({data})=>{
-          const message=JSON.parse(data);
-          const frame=message.kind==="start"?message.state:message;
-          if(frame.kind!=="frame")return;
-          // Forget observed troops only at a new round. A reconnect
-          // resumes the same match with the same discovery history.
-          if(message.kind==="start" && window.observations.round!==message.round)
-            window.observations={round:message.round};
-          const seen=window.observations;
-          seen.initial??=frame;
-          seen.latest=frame;
-          if(frame.research) (seen.projects??={})[frame.research[0]]=true;
-          seen.spore??=frame.units.find(r=>r[1]===1 && r[2]==="spore");
-          seen.bow??=frame.units.find(r=>r[1]===0 && r[2]==="bow");
-          seen.shot??=frame.shots.find(r=>r[0]==="arrows" && r[1]===0);
-          seen.acid??=frame.units.find(r=>r[1]===1 && r[17]>0);
-        });
+        channel.addEventListener("message",observe);
         return channel;
       }
     };
@@ -138,11 +141,7 @@ async function phone(browser,width,height,context) {
         super(name);
         const data=name.startsWith("bg-data");
         window.localChannels.push(data?"data":"invite");
-        if (data) this.addEventListener("message",e=>{
-          const message=JSON.parse(e.data);
-          if(message.kind==="start") window.observations.initial=message.state;
-          if(message.kind==="frame") window.observations.latest=message;
-        });
+        if (data) this.addEventListener("message",observe);
       }
     };
   },localICE);
@@ -237,6 +236,48 @@ async function leaveToSolo(host,guest) {
     assert.equal(await p.textContent("#squadCount"),"1");
   }
 }
+
+async function verifySquadPowers(host,guest) {
+  const spells=["heal","mirage"];
+  await aimCombatPowers(host,guest,spells);
+  // Neither player can spend a squad power on an empty bank. Retry with
+  // the same armed spell once a wounded Bloom squad is in both views.
+  await Promise.all([host,guest].map(async(p,i)=>{
+    const {width,height}=p.viewportSize();
+    await p.touchscreen.tap(i?width-2:2,height/2);
+    assert.ok(await p.isVisible("#aim"));
+    assert.equal(await p.locator("#"+spells[i]+".aiming:not(.cooling)").count(),1);
+    assert.equal(await p.locator("#"+spells[1-i]).count(),0);
+  }));
+  // Pick a wounded squad with enough health to survive another volley.
+  const target=await guest.waitForFunction(()=>observations.latest.units
+    .filter(u=>u[1]===0 && u[5]>=100 && u[5]<u[15]).sort((a,b)=>b[5]-a[5])[0]);
+  const [id,,,x,z]=await target.jsonValue();
+  // Leave the squad near the western rim of the curse, then order the
+  // host's army home so they can cross it before disappearing into fog.
+  const radius=MAGIC.mirage.radius;
+  await Promise.all([tapGround(host,x,z),tapGround(guest,x+radius-1.5,z)]);
+  await Promise.all([verifyCast(host,"heal"),verifyCast(guest,"mirage")]);
+  if (!await host.locator("#all.selected").count()) await host.keyboard.press("g");
+  await tapGround(host,-16,6);
+  const {heal,mirage}=await guest.evaluate(()=>observations);
+  for (const [name,s] of [["heal",heal],["mirage",mirage]]) {
+    assert.ok(s,"guest saw "+name+" on a squad");
+    assert.deepEqual(s.powers,["mirage"]);
+    assert.deepEqual(s.zones,[]);
+    assert.ok(s.effects.some(e=>e[0]===id && e[1]===name && e[2]>s.time));
+  }
+  const [,,end]=mirage.effects.find(e=>e[0]===id && e[1]==="mirage");
+  const cast=mirage.events.find(e=>e.kind==="power" && e.name==="mirage");
+  assert.ok(cast,"the caster received the impact location");
+  await guest.waitForFunction(({id,end,cast,radius})=>{
+    const f=observations.latest,u=f.units.find(u=>u[0]===id);
+    return u && Math.hypot(u[3]-cast.x,u[4]-cast.z)>radius &&
+      f.effects?.some(e=>e[0]===id && e[1]==="mirage" && e[2]===end && end>f.time);
+  },{id,end,cast,radius});
+  console.log("Both players retried empty casts and a cursed squad carried its effect out of the cast area.");
+}
+
 async function runMatch() {
   await mkdir("test-output",{recursive:true});
   const a=await launch(), b=tabs?a:await launch();
@@ -425,18 +466,14 @@ async function runMatch() {
     }
     assert.match(await guest.evaluate(()=>connectionNotices.join(" ")),/Reconnecting/);
     assert.match(await host.evaluate(()=>connectionNotices.join(" ")),/In attesa del tuo amico/);
-    await guest.tap("#sword");
-    await guest.waitForFunction(()=>document.querySelector("#squadCount").textContent==="3");
-    assert.equal(await guest.evaluate(()=>observations.latest.layout),start.layout);
     console.log("Data channel reconnect and resumed match passed.");
   }
+  // Bring the same reinforcements into the fight on both transports.
+  await guest.tap("#sword");
+  await guest.waitForFunction(()=>document.querySelector("#squadCount").textContent==="3");
+  assert.equal(await guest.evaluate(()=>observations.latest.layout),start.layout);
   assert.ok(!JSON.stringify(signals).includes(privatePart));
-  await verifyCombatPowers(host,guest);
-  if(!tabs) {
-    const state=await guest.evaluate(()=>observations.latest);
-    assert.deepEqual(state.powers,["mirage"]);
-    assert.ok(state.zones.some(z=>z[0]==="mirage"));
-  }
+  await verifySquadPowers(host,guest);
   if (process.env.FULL==="1") {
     const started=Date.now();
     while (!await guest.isVisible("#again") && Date.now()-started<240000) {

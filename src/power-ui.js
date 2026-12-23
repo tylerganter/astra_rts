@@ -132,7 +132,9 @@ export function openPowers(game,focus) {
         <h3>${magicName(id)}</h3>
         <p>${magicHint(id)}</p>
         <small>${id==="watch"?MAGIC.watch.hp+t(" HP"," PV"):
-          (id==="meteor"?t("Impact ","Impatto "):t("Duration ","Durata "))+seconds(MAGIC[id].duration)}
+          id==="heal"?t("Instant","Istantaneo"):
+          (id==="meteor"||id==="anvil"?t("Impact ","Impatto "):
+            MAGIC[id].kind==="buff"||MAGIC[id].kind==="curse"?t("On squads ","Sulle squadre "):t("Duration ","Durata "))+seconds(MAGIC[id].duration)}
           <br>${recharge(id)}</small>
         <button class="action primary" data-learn="${id}"></button>
       </div>`).join("");

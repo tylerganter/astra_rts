@@ -1,5 +1,15 @@
 # Bloom vs Gloam releases
 
+## V5.13.0 · Powers on the move
+
+The rollback points are game `e93c0935c63d4f7bc859aaa62697510fe44c98bf` and blog `f52dff95877d4e2c28d8ec5adbd5e3ca13eeda80`.
+
+- Bloom Burst replaces Healing Grove. It restores up to 60 HP to each wounded ally in the area immediately. You can move your troops away without losing any healing.
+- Sun Forge, Slipstream, Starlight Ward and Siege Chorus stay with the allies you hit. Hallucinations follows visible enemies. A small symbol beside each affected squad counts down the effect. Tapping a badge targets the squad, and missing all eligible squads lets you try again without spending the cooldown.
+- Snail Stampede sweeps along a lane and hits each ground squad once. The other ground powers have new artwork and animations, including vines around trapped troops, a pearl fountain and a dragon breathing fire over a castle. Meteor and Watch Jelly retain their previous behavior.
+- Upgraded archers carry the same size arrows at every rank. Look for gold sparks or green droplets on the bows and volleys.
+- Multiplayer uses protocol 23 to share active powers on visible squads. Everyone should refresh and start with a fresh invitation.
+
 ## V5.12.1 · Nearby squads join the fight
 
 The rollback points are game `5234915c253d7cf55877e766d6b9f51dab87cdcc` and blog `26d96af75420163ae2352d45365bfb35ae19b7f0`.

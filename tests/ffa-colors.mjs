@@ -132,7 +132,7 @@ try {
         b.keeps[0].hidden=b.units[0].hidden=b.eliminated[1]=false;
         b.towers=map.sites.map((p,i)=>({...p,side:null,claimant:i%map.players,progress:.4}));
         b.jellies=seats.map(i=>unit("watch",i,-15+10*i,0));
-        b.zones=seats.map(side=>({side,x:4*side,z:0,name:"heal",start:2,end:8}));
+        b.zones=seats.map(side=>({side,x:4*side,z:0,name:"tidepool",start:2,end:9}));
         overlay.draw(b,2,none);
         b.towers=[];b.jellies=[];b.zones=[];
         atlas.remove();

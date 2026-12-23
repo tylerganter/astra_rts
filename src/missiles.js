@@ -14,6 +14,7 @@ const peony="#ff619e",petal="#ffb5d1",opal="#7af6ff";
 const glyph={
   spark:new Path2D("M0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Q-1-1 0-9Z"),
   dart:new Path2D("M6 0L-3 3.5L-1 0L-3-3.5Z"),
+  flight:new Path2D("M-8 0L-12-2.3H-15L-13 0L-15 2.3H-12Z"),
   prism:new Path2D("M9 0L0-5.5-10 0 0 5.5Z"),
   leaf:new Path2D("M1 0Q-6-8-17-5Q-11 3 1 0Z"),
   bud:new Path2D("M0-5C3-10 8-6 6-2C11 0 8 6 4 5C4 10-4 10-4 5C-8 6-11 0-6-2C-8-6-3-10 0-5Z"),
@@ -53,23 +54,22 @@ function streak(c,len,width,tint) {
 }
 function arrow(c,rank,phase,center) {
   const tint=rank===1?gold:rank===2?acid:ivory;
-  streak(c,rank?33:22,rank?3.1:1.86,tint);
-  c.beginPath();c.moveTo(-14,0);c.lineTo(1,0);
-  if(!rank) {c.lineWidth=3.15;c.strokeStyle="#301242ae";c.stroke()}
-  c.lineWidth=1.6;c.strokeStyle=tint;c.stroke();
-  icon(c,glyph.dart,0,0,rank?1.24:.96,tint,ink);
+  // The shaft, point and trail keep the same length on every flight.
+  // Leave the bright fletching clear of the dark outline at phone scale.
   const pulse=sin(phase);
+  if(center && rank) shine(c,-6,0,9+.8*pulse,rank===1?amber:leaf);
+  streak(c,22,rank?2.65:1.86,tint);
+  c.beginPath();c.moveTo(-14,0);c.lineTo(1,0);
+  c.lineWidth=3.15;c.strokeStyle=rank?"#30124280":"#301242ae";c.stroke();
+  c.lineWidth=1.6;c.strokeStyle=tint;c.stroke();
+  icon(c,glyph.dart,0,0,.96,tint,ink);
+  if(rank) {c.fillStyle=tint;c.fill(glyph.flight)}
   if(rank===1) {
-    if(center) shine(c,0,0,14,amber);
-    icon(c,glyph.spark,.4,0,.94,gold);
-    icon(c,glyph.spark,0,0,.58,ivory);
-    icon(c,glyph.spark,-14+2*pulse,2.55,.58+.16*pulse,gold,0,.28);
-    if(center) icon(c,glyph.spark,-23,-3,.55-.12*pulse,ivory);
+    icon(c,glyph.spark,-.4,0,.47+.07*pulse,ivory);
+    if(center) icon(c,glyph.spark,-16,-2.4,.37-.09*pulse,gold,0,.28);
   } else if(rank===2) {
-    if(center) shine(c,0,0,12,leaf);
-    icon(c,glyph.dart,1,0,.86,acid);
-    dot(c,-1,-.24,1.2,ivory);
-    dot(c,-12,1,1.54,acid);
+    dot(c,.35,-.25,1.1,ivory);
+    dot(c,-16.7,1.6,1.05+.22*pulse,leaf);
   }
 }
 
@@ -239,12 +239,8 @@ export function projectile(c,w,s,progress,time,target=s.to) {
       c.restore();
     }
     if(s.arrow===2) {
-      for(let i=0;i<2;i++) {
-        const dx=-16-11*i,dy=(i?-.8:1)*4;
-        c.save();c.translate(dx,dy);c.rotate(-a);
-        icon(c,glyph.drop,0,3+2*sin(phase*.53+i),.55-i*.154,i?leaf:acid,ink);
-        c.restore();
-      }
+      c.translate(-18,-3);c.rotate(-a);
+      icon(c,glyph.drop,0,1.5*sin(phase*.53),.34,acid,ink);
     }
   } else if(kind==="tower") {
     const tint=shotTint(w,s.side);

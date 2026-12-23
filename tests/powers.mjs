@@ -222,23 +222,50 @@ async function effects(page,side,mobile,faction) {
       if(mobile) await press(page,"#"+id);
       else await page.keyboard.press(hotkey.toLowerCase());
       assert.equal(await page.evaluate(()=>game.aim),id);
-      const [x,y]=await page.evaluate(()=>game.w.screen(0,0));
-      if(mobile) await page.touchscreen.tap(x,y);
-      else await page.mouse.click(x,y);
+      const targeted=["buff","curse","instant"].includes(MAGIC[id].kind);
+      const tap=([x,y])=>mobile?page.touchscreen.tap(x,y):page.mouse.click(x,y);
+      // Bring living formations into the preview. The two rows neither
+      // auto-attack nor wander away between setting up and releasing the cast.
+      const points=await page.evaluate(({id,targeted})=>{
+        const {b,w}=game;
+        b.units=[];
+        for(const s of b.seats) for (const z of [-1.6,1.6]) {
+          const u=b.spawn(s,z<0?"sword":"pike",s?3:-3,z);
+          Object.assign(u,{hold:true,cooldown:100,lastHurt:b.time,hp:u.max-80});
+        }
+        game.draw(0);
+        const side=id==="mirage"?1-b.player:b.player;
+        const mark=game.overlay.markers.find(m=>m.u.type==="sword"&&m.u.side===side);
+        return {miss:w.screen(11,5),target:targeted?[mark.x,mark.by]:w.screen(0,0)};
+      },{id,targeted});
+      if(targeted) {
+        await tap(points.miss);
+        assert.ok(await page.evaluate(id=>game.aim===id && game.b.cooldowns[id]===0,id),id+" lost on an empty cast");
+      }
+      if(!mobile) await page.mouse.move(...points.target);
+      await page.evaluate(()=>game.draw(0));
+      await tap(points.target);
       await page.evaluate(id=>{
-        for(let i=0;i<(id==="stampede"?6:4);i++)game.frame(game.last+190);
+        for(let i=0;i<(id==="heal"?2:id==="stampede"?6:4);i++)game.frame(game.last+190);
       },id);
       assert.equal(await page.evaluate(()=>game.aim),null);
       assert.ok(Number(await text(page,"#"+id+" span"))>0);
-      const active=await page.evaluate(id=>id==="meteor" ? game.b.shots.some(s=>s.kind===id)
-        :game.b.zones.some(z=>z.name===id),id);
+      const active=await page.evaluate(({id,targeted})=>{
+        const b=game.b;
+        if(id==="meteor") return b.shots.some(s=>s.kind===id);
+        if(!targeted) return b.zones.some(z=>z.name===id);
+        const recipients=b.units.filter(u=>u.effects?.[id]>b.time);
+        return b.zones.length===0 && recipients.length===2 && recipients.every(u=>
+          (u.side===b.player)===(id!=="mirage") && (id!=="heal" || u.hp===u.max-20));
+      },{id,targeted});
       assert.ok(active,id+" wasn't active in the match");
       if(!path || !side) await page.screenshot({path:resolve(folder,tag+"-"+id+".png")});
       await page.evaluate(duration=>{
         for(let i=0;i<=duration*30;i++)game.b.step(1/30);
         game.frame(game.last+150);
-      },MAGIC[id].duration);
+      },MAGIC[id].duration??MAGIC[id].flash);
       assert.equal(await page.evaluate(()=>game.b.zones.length),0);
+      assert.ok(await page.evaluate(()=>game.b.units.every(u=>!u.effects)));
       assert.deepEqual(issues,[]);
     }
     assert.deepEqual(await page.evaluate(()=>game.b.powers[game.b.player]),powerChoices(faction).map(pair=>pair[path]));

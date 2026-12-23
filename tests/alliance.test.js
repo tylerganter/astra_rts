@@ -217,6 +217,24 @@ test("Offensive powers skip teammates, and support magic heals, cleanses and str
   assert.equal(enemy.hp,100-1.35*ROSTER.sword.damage);
 });
 
+test("allied commanders refresh a shared enchantment without stacking it or wasting a bot cast",()=>{
+  const b=basin({factions:[3,1,3,0],bots:[2]});
+  const [one,enemy,two]=b.units;
+  at(one,{x:-7,z:0});at(two,{x:-7,z:2});at(enemy,{x:-5,z:0});
+  one.lastHurt=two.lastHurt=b.time;
+  b.powers[0]=["kindle"];b.powers[2]=["kindle"];
+  assert.ok(b.cast("kindle",one,0));
+  b.castForBot([two],[enemy],2,b.plans[2]);
+  assert.equal(b.cooldownsBySide[2].kindle,0);
+  b.time=6;
+  assert.ok(b.cast("kindle",two,2));
+  assert.equal(one.effects.kindle,6+MAGIC.kindle.duration);
+  assert.equal(two.effects.kindle,one.effects.kindle);
+  b.time=9;
+  b.attack(one,enemy,1);
+  assert.equal(enemy.hp,enemy.max-ROSTER.sword.damage*1.35);
+});
+
 test("Sages, heroes, towers and keeps support either commander on the same bank",()=>{
   const b=basin(),[,enemy,partner]=b.units,flag=b.towers[0];
   at(partner,flag);
@@ -330,7 +348,7 @@ test("Bots read shared threats and cast support without taking command of an all
     b.think(side);
     assert.equal(guard.order.target,raider);
     assert.equal(partner.order,order);
-    assert.ok(b.zone("heal",partner.side,partner));
+    assert.equal(partner.hp,50+MAGIC.heal.healing);
   }
 });
 

@@ -125,6 +125,11 @@ test("the hero and first power unlock at 200, with steeper thresholds for each l
 test("points unlock each tier once and never let a player learn both branches or skip ahead",()=>{
   for(const side of [0,1]){
     const b=skirmish(side), choices=powerChoices(side), p={x:0,z:0};
+    const targets=()=>{
+      b.spawn(0,"sword",0,0).hp=90;
+      if(side) b.spawn(1,"sword",2,0);
+    };
+    targets();
     assert.ok(!b.learn(side,choices[0][0]));
     assert.ok(!b.cast(choices[0][0],p));
     assert.ok(!b.learn(2,"heal"));
@@ -143,6 +148,7 @@ test("points unlock each tier once and never let a player learn both branches or
     }
     advance(b,70);
     assert.equal(b.zones.length,0);
+    targets();
     assert.ok(b.cast(choices[0][0],p));
     b.winner=side;
     assert.ok(!b.cast(choices[1][0],p));
@@ -188,22 +194,50 @@ test("Hard scouts the approach before a siege using a legal point for either fac
   }
 });
 
-test("healing and ward work only inside their rings and never revive a fallen squad",()=>{
+test("Bloom Burst heals living allies once, before the next tick, capped at full health",()=>{
   const b=skirmish(),u=b.spawn(0,"pike",0,0),far=b.spawn(0,"pike",10,0);
-  u.lastHurt=far.lastHurt=b.time;
-  u.hp=far.hp=95;
+  const near=b.spawn(0,"bow",3,0),dead=b.spawn(0,"sword",1,0);
+  u.lastHurt=far.lastHurt=near.lastHurt=b.time;
+  u.hp=far.hp=95;near.hp-=12;dead.hp=0;
   cast(b,0,"heal",u);
+  close(u.hp,155);close(near.hp,near.max);close(far.hp,95);close(dead.hp,0);
+  assert.equal(b.zones.length,0);
+  assert.equal(u.effects.heal,MAGIC.heal.flash);
+  b.hurt(u,40);
+  far.x=-2;
   advance(b,3);
-  close(u.hp,125);close(far.hp,95);
-  cast(b,0,"ward",u);
-  b.hurt(u,100);b.hurt(far,100);
-  close(u.hp,75);close(far.hp,0);
-  advance(b,9);
-  close(u.hp,105+4*4);close(far.hp,0); // Four seconds of Bloom regrowth.
-  b.hurt(u,100);close(u.hp,21);
+  close(u.hp,115);close(far.hp,95);
+  assert.ok(!u.effects?.heal);
 });
 
-test("Hallucinations waste alternating attacks for enemies in the mist",()=>{
+test("empty casts and imperceptible wounds leave powers ready without probing the fog",()=>{
+  const b=skirmish(),u=b.spawn(0,"sword",-18,0),enemy=b.spawn(1,"bow",16,0);
+  b.powers[0]=["heal","ward","mirage"];
+  u.hp=u.max-2e-12;
+  assert.equal(b.cast("heal",u),false);
+  assert.equal(b.cast("ward",enemy),false);
+  assert.equal(b.cast("mirage",enemy),false);
+  assert.deepEqual(b.events,[]);
+  for(const name of b.powers[0]) assert.equal(b.cooldowns[name],0);
+  u.hp=4.4;
+  assert.ok(b.cast("heal",u));
+  assert.equal(b.events.find(e=>e.kind==="float").text,"+60");
+  close(u.hp,64.4);
+});
+
+test("Ward travels with the original squad, expires on time and skips late arrivals",()=>{
+  const b=skirmish(),u=b.spawn(0,"pike",0,0),far=b.spawn(0,"pike",10,0);
+  cast(b,0,"ward",u);
+  u.x=-10;far.x=0;
+  b.hurt(u,100);b.hurt(far,100);
+  close(u.hp,u.max-50);close(far.hp,far.max-100);
+  advance(b,MAGIC.ward.duration);
+  const hp=u.hp;
+  b.hurt(u,100);close(u.hp,hp-100);
+  assert.ok(!u.effects?.ward);
+});
+
+test("Hallucinations follow the victim until expiry and waste alternating attacks",()=>{
   const b=skirmish(1),source=b.spawn(0,"sword",-1,0),victim=b.spawn(1,"sword",1,0);
   cast(b,1,"mirage",source);
   b.attack(source,victim);close(victim.hp,victim.max);
@@ -211,6 +245,10 @@ test("Hallucinations waste alternating attacks for enemies in the mist",()=>{
   b.attack(source,victim);close(victim.hp,victim.max-ROSTER.sword.damage);
   source.x=-9;
   b.attack(source,victim);close(victim.hp,victim.max-ROSTER.sword.damage*2);
+  b.attack(source,victim);close(victim.hp,victim.max-ROSTER.sword.damage*2);
+  b.time=MAGIC.mirage.duration;
+  b.attack(source,victim);b.attack(source,victim);
+  close(victim.hp,victim.max-ROSTER.sword.damage*4);
 });
 
 test("roots trap ground troops but leave fliers free, acid and moths slow moving troops",()=>{
@@ -243,6 +281,34 @@ test("the stampede front hits once, pushes along walkable ground and misses airb
   assert.equal(b.events.filter(e=>e.kind==="trample").length,1);
 });
 
+test("the herd spans a lane in either direction and leaves safe ground behind",()=>{
+  for(const side of [0,1]) {
+    const b=skirmish(side),d=direction(side);
+    b.powers[side]=["stampede"];
+    const corner=b.spawn(1-side,"pike",5*d,4);
+    const behind=b.spawn(1-side,"sword",-4*d,7);
+    const outside=b.spawn(1-side,"pike",0,4.6);
+    assert.ok(b.cast("stampede",{x:0,z:0}));
+    b.time=1.2;b.advancePowers(1.2);
+    behind.z=0;
+    b.time=2.4;b.advancePowers(1.2);
+    assert.equal(corner.hp,corner.max-142);
+    assert.equal(behind.hp,behind.max);
+    assert.equal(outside.hp,outside.max);
+    assert.equal(b.zones.length,0);
+  }
+});
+
+test("Tide saves Undertow when the only visible enemies are flying",()=>{
+  const b=skirmish(),ally=b.spawn(0,"sword",-5,0),dragon=b.spawn(1,"dragon",0,0);
+  b.powers[0]=["undertow"];
+  b.castForBot([ally],[dragon],0);
+  assert.equal(b.cooldowns.undertow,0);
+  const rank=b.spawn(1,"horse",0,1);
+  b.castForBot([ally],[dragon,rank,b.spawn(1,"sword",1,2)],0);
+  assert.equal(b.cooldowns.undertow,MAGIC.undertow.cd);
+});
+
 test("meteor telegraphs long enough to dodge and never damages a castle",()=>{
   const b=skirmish(),target=b.spawn(1,"bow",-2,0),horse=b.spawn(1,"horse",2,0);
   target.hold=true;b.command([horse],{x:13,z:0});
@@ -255,9 +321,10 @@ test("meteor telegraphs long enough to dodge and never damages a castle",()=>{
 test("final powers need an army to break the gate and expire cleanly",()=>{
   for(const [name,side,multiplier] of [["solar",0,1.85],["siege",0,2.7],["siege",1,2.7],["eclipse",1,1]]){
     const b=skirmish(side),k=b.keeps[1-side];
+    const u=b.spawn(side,"sword",k.x-direction(side)*4.1,0);
+    u.hold=true;u.cooldown=2;
     cast(b,side,name,k);
     advance(b,1);close(k.hp,k.max);
-    const u=b.spawn(side,"sword",k.x-direction(side)*4.1,0);
     const prev=k.hp;
     b.attack(u,k);
     const damage=prev-k.hp;

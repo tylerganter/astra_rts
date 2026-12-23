@@ -182,6 +182,7 @@ export function controls(game) {
     } else if(drag==="box") game.box=[start.x,start.y,x-start.x,y-start.y];
   };
   canvas.onpointerup=e=>{
+    const lastPoint=pointers.get(e.pointerId);
     if(!pointers.delete(e.pointerId) || !start || e.pointerId!==start.id) return;
     if(!blocked() && game.b===start.battle && game.aim===start.aim) {
       if(game.tutorial) {
@@ -218,7 +219,13 @@ export function controls(game) {
           // A mouse dragged beyond the window still aims at the map edge.
           const over=document.elementFromPoint(e.clientX,e.clientY);
           if(over!==canvas && (over || start.touch)) game.setAim(null);
-          else if(!start.rallyPan || drift<=12) game.tap(e.clientX,e.clientY,start);
+          else if(!start.rallyPan || drift<=12) {
+            // A badge can run underneath a stationary finger. Honor the
+            // displayed position, except for a coalesced final drag.
+            const steady=Math.hypot(lastPoint.x-e.clientX,lastPoint.y-e.clientY)<=3;
+            if(steady && start.aim!=="rally") start.aimPoint=game.cursor;
+            game.tap(e.clientX,e.clientY,start);
+          }
         } else if(drift<=(start.touch?12:6)) game.tap(start.x,start.y,start);
       }
     }

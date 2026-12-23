@@ -188,68 +188,57 @@ function leafArcher(model,pal,w) {
     h.curve(hot,[[-.319,.46,-.046],[-.337,.618,-.103],[-.276,.718,-.169]],.035,.01,0,4);
     h.curve(hot,[[-.345,.487,-.088],[-.527,.424,-.121],[-.659,.449,-.195]],.037,.01,0,4);
   } else face(model,pal,"bow");
-  b.line(pal.edge,[-w*.25,.37,-.243],[-w*.303,.922,-.331],.112,.126,.021);
-  for(const i of sides) {
-    b.line(sun,[-w*.301,.804,-.342],[-w*.35+i*.069,1.138,-.391],.025);
-    b.ball(pal.accent,-w*.35+i*.069,1.148,-.411,.051,.098,.045);
-    s.line(milk,[0,.664*i,-.162],[0,0,-.385],.019);
-    s.ball(pal.light,0,.688*i,-.174,.079,.071,.071,0,0,0,.017);
-  }
-  const finish=pal.base;
-  s.curve(finish,[[0,-.693,-.18],[0,-.428,.089],[0,0,.152],[0,.446,.087],[0,.697,-.18]],.061,.025);
-  if(pal.faction===1 || pal.faction===3) for(const i of sides) {
-    s.sweep([[0,.623*i,-.117,.063,finish],[0,.734*i,-.212,.073],
-      [0,.793*i,-.18,.056],[0,.797*i,-.096,.046],[0,.744*i,-.073,.023]],
-      [1,0,0],.817,.014,W0,5);
-  }
-  s.ball(pal.base,0,-.083,.149,.119,.107,.136,0,0,0,.025);
+  // The nock, shaft and point stay the same size on every bow. Color the
+  // point, then put the enchantment on the limbs and quiver instead.
   s.line(milk,[0,0,-.398],[0,0,.667],.032);
-  s.jewel(pal.edge,0,0,.694,.082,.066,.191,0,0,0,.015);
-  // A fanned quiver, a swept feather and a recurved bow.
-  // The golden bow has sun rays. Acid limbs turn into curling barbed leaves.
-  b.line(pal.enamel,[-w*.214,.417,-.236],[-w*.548,1.061,-.695],.193,.252,.027,W1);
-  s.ball(pal.steel,0,-.082,.142,.129,.132,.161,0,0,0,.018,W1);
+  for(const [tier,color] of [[W0,pal.edge],[W1ONLY,sun],[W2,acid]])
+    s.jewel(color,0,0,.694,.082,.066,.191,0,0,0,.015,tier);
+  s.ball(pal.base,0,-.083,.149,.119,.107,.136,0,0,0,.025);
   s.ball(pal.light,0,0,-.386,.088,.101,.102,0,0,0,.016);
-  for(const [tier,edge,fill] of [[W1ONLY,gold,sun],[W2,poison,acid]]) {
-    b.line(edge,[-w*.388,.681,-.411],[-w*.541,.955,-.637],.224,.246,.016,tier);
-    b.line(pal.base,[-w*.509,.936,-.62],[-w*.62,1.13,-.771],.284,.281,.022,tier);
-    const plume=tier===W2?[[-.29,.211],[-.331,.574],[-.656,.933],[-.659,.821],
-      [-1.106,1.116],[-.92,.682],[-.762,.678],[-.899,.51],[-.482,.486]]:
-      [[-.298,.222],[-.422,.641],[-.689,.877],[-1.02,.957],[-.914,.602],[-.616,.337]];
-    blade(h,plume,.147,edge,.036,tier);
-    blade(h,plume.map(([z,y])=>[z*.948,y*.897]),.171,pal.base,.012,tier);
-    for(const i of sides) {
-      const x=-w*(.693+i*.089),z=-.913+i*.119;
-      b.line(milk,[-w*.554,1.011,-.612],[x,1.427,z],.049,.044,.013,tier);
-      b.jewel(fill,x,1.392,z,.089,.199,.116,-.542,0,w*.479,.017,tier);
-      const tip=[[0,0,.169],[0,i*.339,.252],[0,i*.669,.031],
-        [0,i*.869,-.31],[0,i*.948,-.477],[0,i*.868,-.647]];
-      s.curve(edge,tip,.111,.031,tier,8);
-      s.line(pearl,[0,i*.918,-.518],[0,0,-.388],.027,.028,0,tier);
-      const limb=tier===W2?[[.103,.071],[.291,.074],[.458,.516],[.741,.83],[.284,.717],
-         [.397,1.079],[-.037,.812],[-.312,.839],[-.594,1.236],[-.595,.841],[-.269,.467]]:
-         [[.164,.131],[.403,.201],[.654,.746],[.207,.576],[.221,.917],[-.15,.723],[-.396,.792],[-.031,.342]];
-      blade(s,limb.map(([z,t])=>[z*.768,i*t*.882]),.158,edge,.033,tier);
-      blade(s,limb.map(([z,t])=>[z*.615,i*t*.789]),.191,pal.base,.012,tier);
-      s.jewel(pearl,i*.087,i*.372,.287,.062,.379,.092,-i*.199,0,0,0,tier);
-      s.jewel(fill,0,i*.899,-.601,.142,.247,.155,.21*i,0,0,.021,tier);
-    }
-    s.line(fill,[0,0,-.392],[0,0,1.092],.059,.073,.014,tier);
-    s.jewel(edge,0,0,1.044,.214,.227,.391,0,0,0,.03,tier);
-    s.jewel(fill,0,0,1.179,.18,.18,.398,0,0,0,.011,tier);
-  }
-  // Spark arrows have an eight-pointed star. Acid tips gather into drops.
-  s.group(0,0,1.159,PI*.5,0,.026,()=>star(s,0,0,0,.571,sun,0,W1ONLY));
+  s.curve(pal.base,[[0,-.693,-.18],[0,-.428,.089],[0,0,.152],[0,.446,.087],[0,.697,-.18]],.061,.025,W0);
+  b.line(pal.edge,[-w*.25,.37,-.243],[-w*.303,.922,-.331],.112,.126,.021,W0);
   for(const i of sides) {
-    s.jewel(pearl,i*.172,0,1.162,.067,.085,.266,0,0,0,0,W1ONLY);
-    s.jewel(sun,i*.19,0,1.132,.266,.059,.106,0,0,0,.005,W1ONLY);
-    s.group(i*.161,i*.297,.639,1.523,-.316,.252,()=>star(s,0,0,0,.13,pearl,0,W1ONLY));
-    s.jewel(lime,.131*i,0,1.196,.093,.097,.349,0,-i*.21,0,0,W2);
+    s.line(milk,[0,.664*i,-.162],[0,0,-.385],.019);
+    s.ball(pal.light,0,.688*i,-.174,.079,.071,.071,0,0,0,.017,W0);
+    b.line(sun,[-w*.301,.804,-.342],[-w*.35+i*.069,1.138,-.391],.025,.025,0,W0);
+    b.ball(pal.accent,-w*.35+i*.069,1.148,-.411,.051,.098,.045,0,0,0,0,W0);
+    if(pal.faction===1 || pal.faction===3) {
+      s.sweep([[0,.623*i,-.117,.063,pal.base],[0,.734*i,-.212,.073],
+        [0,.793*i,-.18,.056],[0,.797*i,-.096,.046],[0,.744*i,-.073,.023]],
+        [1,0,0],.817,.014,W0,5);
+    }
   }
-  for(const [z,y,r] of [[1.187,-.076,.112],[.942,-.093,.089],[.107,-.43,.059],[-.417,-.761,.067]]) {
-    s.line(acid,[0,y,z],[0,y-.201,z],r*.97,r*.451,.012,W2);
-    s.ball(poison,0,y-.221,z,r,r*1.322,r,0,0,0,.016,W2);
-    s.ball(lime,-.037,y-.221,z+.018,r*.512,r*.651,r*.46,0,0,0,0,W2);
+
+  b.line(pal.enamel,[-w*.22,.417,-.236],[-w*.51,1.046,-.581],.136,.191,.024,W1);
+  for(const [tier,edge,fill] of [[W1ONLY,gold,sun],[W2,poison,acid]]) {
+    const spark=tier===W1ONLY;
+    // A folded plume and paired flights keep the upgrade visible from behind.
+    b.line(edge,[-w*.458,.923,-.517],[-w*.515,1.06,-.598],.196,.2,.014,tier);
+    frond(h,[0,.241,-.275],[0,.506,-.522],[0,.722,-.859],.16,edge,fill,[1,0,0],.017,tier);
+    for(const i of sides) {
+      const x=-w*(.578+i*.081),z=-.702+i*.114;
+      b.line(milk,[-w*.5,1.012,-.574],[x,1.363,z],.031,.031,.009,tier);
+      b.jewel(fill,x,1.329,z,.076,.151,.081,-.415,0,w*.261,.013,tier);
+      // The string meets the inside of the recurve. A sun ray or a
+      // curled leaf follows the outside edge without filling the gap.
+      s.sweep([[0,.018*i,.149,.062,pal.enamel],[0,.216*i,.174,.091,edge],
+        [0,.384*i,.132,.079,fill],[0,.54*i,.028,.067,edge],
+        [0,.664*i,-.162,.05],[0,.756*i,-.146,.056,fill],
+        [0,.788*i,-.042,.016,pearl]],[1,0,0],.83,.019,tier);
+      const vane=spark?[[.1,.211],[.233,.25],[.344,.535],[.19,.45],[.138,.608],[.034,.434]]:
+        [[.105,.221],[.289,.388],[.25,.415],[.324,.662],[.072,.494],[.01,.424]];
+      blade(s,vane.map(([z,y])=>[z,i*y]),.092,edge,.015,tier);
+      s.jewel(fill,0,.391*i,.177,.077,.184,.081,i*.29,0,0,0,tier);
+      s.jewel(pearl,0,.599*i,-.061,.069,.067,.073,0,0,0,0,tier);
+    }
+  }
+  // A pinpoint flash above the string and a bead caught on the acid tip.
+  s.group(0,.721,-.167,w*PI*.5,-.68,.11,()=>star(s,0,0,0,.117,pearl,0,W1ONLY));
+  s.group(0,.071,.641,w*PI*.5,-.68,-.18,()=>star(s,0,0,0,.081,sun,0,W1ONLY));
+  for(const [z,y] of [[.676,-.031],[-.162,-.698]]) {
+    s.sweep([[0,y,z,.022,lime],[0,y-.107,z,.057,acid],
+      [0,y-.159,z,.049,poison],[0,y-.185,z,.01]],[1,0,0],.95,.009,W2);
+    s.ball(lime,w*.039,y-.098,z,.021,.034,.019,0,0,0,0,W2);
   }
 }
 

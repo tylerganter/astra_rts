@@ -1,6 +1,6 @@
 import {BASE_INCOME,ROSTER,SITE_INCOME} from "./battle.js";
 import {decimal,t} from "./i18n.js";
-import {magicName,seconds,unitHint,unitName} from "./terms.js";
+import {magicCue,magicName,seconds,unitHint,unitName} from "./terms.js";
 
 const $=id=>document.getElementById(id);
 const label=(id,text,tip)=>{
@@ -32,12 +32,10 @@ export function aimLabel(aim) {
   const rally=aim==="rally";
   $("aim").querySelector("button").setAttribute("aria-label",rally
     ? t("Cancel rally placement","Annulla il punto di raduno") : t("Cancel spell","Annulla incantesimo"));
-  const allies=["heal","ward","siege","current","tidepool","kindle"].includes(aim);
   $("aim").querySelector("span").textContent=!aim ? "" : rally
     ? t("Tap where new squads should gather","Tocca il punto di raduno")
     : aim==="watch"?t("Place your Watch Jelly","Posiziona la Medusa vedetta")
-    : magicName(aim)+" · "+(allies ? t("Tap near allies","Tocca vicino agli alleati")
-      : t("Tap a spot","Tocca un punto"));
+    : magicName(aim)+" · "+magicCue(aim);
 }
 
 // Relabel the existing controls in place. No battle, camera or selection changes.

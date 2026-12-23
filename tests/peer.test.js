@@ -237,13 +237,14 @@ test("a real middle-lane fight unlocks different powers privately on both peers"
   for(let i=0;i<90;i++) match.advance();
   let step=0;
   const states=until(match,(...states)=>{
-    if(states.every(s=>s.points>=POWER_TIERS[0])) return true;
+    if(states.every(s=>s.points>=POWER_TIERS[0] &&
+        s.units.some(u=>u[1]===0 && u[5]<u[15] && Math.hypot(u[3],u[4])<5))) return true;
     if(step++%120===0) states.forEach((s,side)=>{
       const ids=s.units.filter(row=>row[1]===side).map(row=>row[0]);
       match.order(side,{kind:"recruit",type:"sword"});
       match.order(side,{kind:"order",ids,point:{x:0,z:0}});
     });
-  },"combat credit for both sides");
+  },"combat credit for both sides and a wounded Bloom squad in sight");
   const spells=["heal","mirage"];
   const peers=states.map((s,side)=>startView(side,s));
   for (const [side,name] of spells.entries()) {
@@ -253,13 +254,17 @@ test("a real middle-lane fight unlocks different powers privately on both peers"
   match.states().forEach((s,side)=>{
     assert.ok(validState(s,side));
     const b=peers[side],name=spells[side];
+    const wounded=b.army(0).find(u=>u.hp<u.max && Math.hypot(u.x,u.z)<5);
+    const healed=Math.min(wounded.max,wounded.hp+MAGIC.heal.healing);
     applyFrame(b,JSON.parse(JSON.stringify(s)));
     assert.deepEqual(b.powers[side],[name]);
     assert.deepEqual(b.powers[1-side],[]);
     assert.equal(b.points[1-side],0);
     assert.equal(b.cooldowns[name],MAGIC[name].cd);
     assert.equal(b.cooldowns[spells[1-side]],0);
-    assert.deepEqual(b.zones.map(z=>z.name),spells);
+    assert.deepEqual(b.zones,[]);
+    assert.equal(wounded.hp,healed);
+    assert.ok(wounded.effects.heal>b.time && wounded.effects.mirage>b.time);
     assert.deepEqual(b.events.filter(e=>e.kind==="learn").map(e=>e.name),[name]);
   });
 });

@@ -1,7 +1,7 @@
 // Run after npm run build. Both browser contexts use an ephemeral loopback server.
 import assert from "node:assert/strict";
 import {once} from "node:events";
-import {launchChrome,research,save,setRallyAndRefund,clearRally,verifyLiveSettings,verifyLockedPowers,verifyCombatPowers,expectWelcome,cancelJoin} from "./peer-browser.mjs";
+import {launchChrome,research,save,setRallyAndRefund,clearRally,verifyLiveSettings,verifyLockedPowers,aimCombatPowers,verifyCast,tapGround,expectWelcome,cancelJoin} from "./peer-browser.mjs";
 import {holdStarter} from "./start-solo.mjs";
 import QRCode from "qrcode";
 import {createGameServer} from "../server.mjs";
@@ -30,7 +30,6 @@ async function phone(width,height) {
     seen.bow??=state.units.find(row=>row[1]===0 && row[2]==="bow");
     seen.shot??=state.shots.find(row=>row[0]==="arrows");
     seen.acid??=state.units.find(row=>row[1]===1 && row[17]>0);
-    seen.ownZone??=state.zones.find(row=>state.powers.includes(row[0]));
   }));
   p.setDefaultTimeout(14000);
   return p;
@@ -75,17 +74,10 @@ async function waitForFrame(page,condition,description) {
   }
 }
 
-// Use the same field geometry as the short landscape layout. Only the
-// opening swordsmen take this route. The second squad defends the center.
+// Only the opening swordsmen take this route. The second squad defends the center.
 async function sendScout(guest) {
   await guest.tap("#all");
-  const [x,y]=await guest.evaluate(z=>{
-    const top=document.querySelector("nav").getBoundingClientRect().bottom;
-    const foot=document.querySelector("#cards").getBoundingClientRect().top;
-    const scale=Math.max(5,Math.min(innerWidth/62,innerHeight/33,(foot-top-37)/21.4));
-    return [innerWidth/2,(top+foot-35)/2+scale*.735*z];
-  },LANES[0]);
-  await guest.touchscreen.tap(x,y);
+  await tapGround(guest,0,LANES[0]);
   await guest.tap("#clear");
 }
 
@@ -270,11 +262,20 @@ try {
   assert.equal(view.shot?.[8],2,"the launched arrow retains the correct rank");
   assert.ok(view.acid?.[17]>0,"the target receives a corrosion timer");
   assert.deepEqual(view.latest.upgrades,[0,0,0,0]);
-  await verifyCombatPowers(host,guest,{edge:true});
-  assert.deepEqual(host.observations.latest.powers,["heal"]);
-  assert.deepEqual(guest.observations.latest.powers,["mirage"]);
-  assert.equal(host.observations.ownZone[3],-15,"portrait left edge clamps to the northern bank");
-  assert.equal(guest.observations.ownZone[2],26,"landscape right edge clamps to the eastern bank");
+  // Sight is valid on empty ground. Each player sees only their own lantern.
+  await aimCombatPowers(host,guest,["scout","scout"]);
+  await Promise.all([host,guest].map(async(p,side)=>{
+    const {width,height}=p.viewportSize();
+    await p.touchscreen.tap(side?width-2:2,height/2);
+    await verifyCast(p,"scout");
+  }));
+  for (const [side,p] of [host,guest].entries()) {
+    const state=p.observations.latest;
+    assert.deepEqual(state.powers,["scout"]);
+    assert.deepEqual(state.zones.map(z=>z.slice(0,2)),[["scout",side]]);
+  }
+  assert.equal(host.observations.latest.zones[0][3],-15,"portrait left edge clamps to the northern bank");
+  assert.equal(guest.observations.latest.zones[0][2],26,"landscape right edge clamps to the eastern bank");
   await guest.tap("#pause");
   assert.equal(await guest.locator("#friend").count(),0);
   await guest.tap("#leave");

@@ -75,27 +75,27 @@ const schools=[
 ];
 export const powerChoices=faction=>schools[faction];
 export const MAGIC = {
-  heal: {name:"Healing Grove",radius:5.5,cd:34,duration:6,healing:10},
+  heal: {name:"Bloom Burst",kind:"instant",radius:5.5,cd:34,healing:60,flash:.9},
   scout: {name:"Lantern Sight",radius:10,cd:26,duration:14},
-  mirage: {name:"Hallucinations",radius:5.5,cd:34,duration:5},
+  mirage: {name:"Hallucinations",kind:"curse",radius:5.5,cd:34,duration:5},
   roots: {name:"Entangling Roots",radius:5,cd:39,duration:4},
   rain: {name:"Acid Rain",radius:5,cd:39,duration:5},
   meteor: {name:"Meteor",radius:4.6,cd:42,duration:2.6},
-  stampede: {name:"Snail Stampede",radius:6,cd:49,duration:2.4},
+  stampede: {name:"Snail Stampede",kind:"wave",radius:6,halfWidth:4.5,cd:49,duration:2.4},
   swarm: {name:"Spectral Moths",radius:6,cd:49,duration:7},
-  ward: {name:"Starlight Ward",radius:6.5,cd:46,duration:9},
+  ward: {name:"Starlight Ward",kind:"buff",radius:6.5,cd:46,duration:9},
   solar: {name:"Dragonfire",radius:8,cd:62,duration:11},
   eclipse: {name:"Total Eclipse",radius:8,cd:62,duration:12},
   watch: {name:"Watch Jelly",radius:9,cd:34,hp:120},
-  current: {name:"Slipstream",radius:7,cd:30,duration:8},
+  current: {name:"Slipstream",kind:"buff",radius:7,cd:30,duration:8},
   undertow: {name:"Undertow",radius:5,cd:38,duration:4},
   tidepool: {name:"Pearl Spring",radius:6,cd:49,duration:7,healing:19},
   tempest: {name:"Maelstrom",radius:8,cd:61,duration:12},
-  kindle: {name:"Sun Forge",radius:5.5,cd:34,duration:8},
+  kindle: {name:"Sun Forge",kind:"buff",radius:5.5,cd:34,duration:8},
   cinders: {name:"Sand Veil",radius:5,cd:38,duration:5},
   anvil: {name:"Sky Hammer",radius:5.6,cd:48,duration:2},
   volcano: {name:"Sandstorm",radius:8,cd:62,duration:11},
-  siege: {name:"Siege Chorus",radius:8,cd:55,duration:14}
+  siege: {name:"Siege Chorus",kind:"buff",radius:8,cd:55,duration:14}
 };
 export const REALMS = ["Bloom", "Gloam", "Tide", "Dune"];
 export const STAGES = ["Wildwave Keep", "Roseglass Hall", "Pearlspire", "Sunstone Mesa"];
@@ -104,6 +104,10 @@ export const MAX_SQUADS = 10, EDGE = 4.55;
 export const clamp = (a,l,h) => Math.min(h, Math.max(l,a));
 export const direction = side => 1 - (side % 2) * 2;
 export const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
+export const inPowerArea=(name,p,t)=>name==="stampede"
+  ? Math.abs(p.x-t.x)<=MAGIC.stampede.radius && Math.abs(p.z-t.z)<=MAGIC.stampede.halfWidth
+  : distance(p,t)<=MAGIC[name].radius;
+const enchanted=(u,id,now)=>u.effects?.[id]>now+1e-8;
 export const laneOf = z => LANES[+(z > -5.8) + +(z > 5.8)];
 export const members = u => Math.max(0, Math.ceil(u.hp/u.max * ROSTER[u.type].count));
 
@@ -583,13 +587,38 @@ export class Battle {
     this.event("learn",this.keeps[side],{side,name,tier:i+1});
     return true;
   }
+  // Resolve a cast once. The preview and the simulation use the same rules,
+  // including shared vision. A missed curse must never detect a hidden squad.
+  powerTargets(name,p,side=this.player) {
+    const {kind,radius}=MAGIC[name];
+    if (kind!=="instant" && kind!=="buff" && kind!=="curse") return null;
+    return this.units.filter(u=>u.hp>0 && distance(p,u)<=radius &&
+      (kind==="curse" ? !this.allied(side,u.side) && this.visible(side,u)
+        : this.allied(side,u.side) && (kind!=="instant" || u.hp<u.max-1e-8)));
+  }
   cast(name,p,side=this.player) {
     if (!this.active(side) || !this.powers[side].includes(name) ||
         !Number.isFinite(p?.x) || !Number.isFinite(p.z) || Math.abs(p.x)>26*this.map.scale || Math.abs(p.z)>this.map.maxZ ||
         this.cooldownsBySide[side][name]>0 || this.winner!==null) return false;
-    const spec=MAGIC[name];
+    const spec=MAGIC[name], targets=this.powerTargets(name,p,side);
+    if (targets && !targets.length) return false;
     this.started=true;
     this.cooldownsBySide[side][name]=spec.cd;
+    if (targets) {
+      // Recasts by an ally refresh the timer without stacking multipliers.
+      // The heal is spent immediately. Its timer only drives the petal flash.
+      const end=this.time+(spec.flash??spec.duration);
+      for (const u of targets) {
+        if (name==="heal") {
+          const gained=Math.min(spec.healing,u.max-u.hp);
+          u.hp+=gained;
+          this.event("float",u,{text:"+"+Math.ceil(gained-1e-8),color:"#92ffbc"});
+        }
+        (u.effects??={})[name]=end;
+      }
+      this.event("power",p,{side,name});
+      return true;
+    }
     if (name==="watch") {
       // Retire the old identity so aimed volleys and attack orders cannot
       // teleport to the new placement, even on a recast in the same spot.
@@ -626,8 +655,8 @@ export class Battle {
       const span=Math.min(this.time,z.end)-Math.max(this.time-dt,z.start);
       if (span<=0) continue;
       const name=z.name;
-      if (!["heal","roots","rain","solar","swarm","stampede","undertow","tidepool","tempest","cinders","anvil","volcano"].includes(name)) continue;
-      const friendly=name==="heal" || name==="tidepool";
+      if (!["roots","rain","solar","swarm","stampede","undertow","tidepool","tempest","cinders","anvil","volcano"].includes(name)) continue;
+      const friendly=name==="tidepool";
       // Record the last pulse on the authoritative zone. Reconstructing the
       // previous time from dt can count an exact tick twice or skip it.
       let bursts=0;
@@ -641,9 +670,16 @@ export class Battle {
       if (name==="anvil" && this.time<z.end-1e-8) continue;
       if (name==="anvil" || bursts) this.event("meteor",z,{side:z.side});
       for (const u of this.units) {
-        if (this.allied(u.side,z.side)!==friendly || !u.hp || distance(z,u)>MAGIC[name].radius) continue;
-        if (name==="heal") u.hp=Math.min(u.max,u.hp+MAGIC.heal.healing*span);
-        else if (name==="tidepool") {
+        if (this.allied(u.side,z.side)!==friendly || !u.hp || !inPowerArea(name,z,u)) continue;
+        if (name==="stampede") {
+          // Only the moving herd makes contact. Sweep the whole distance
+          // covered this step so a slow frame can't skip a rank of troops.
+          const {radius,duration}=MAGIC.stampede;
+          const x=(u.x-z.x)*direction(z.side);
+          const front=radius*(2*(Math.min(this.time,z.end)-z.start)/duration-1);
+          if (x<front-2*radius*span/duration-.7 || x>front+.7) continue;
+        }
+        if (name==="tidepool") {
           u.acid=u.burn=u.slow=0;
           u.hp=Math.min(u.max,u.hp+MAGIC.tidepool.healing*span);
         } else if (name==="anvil") {
@@ -665,10 +701,7 @@ export class Battle {
           this.hurt(u,12*span,false,false,z.side);
           u.slow=Math.max(.5,u.slow);
         } else if (name==="stampede") {
-          // One contact per squad as the front sweeps through the circle.
           if (ROSTER[u.type].flying || z.trampled?.has(u.id)) continue;
-          const progress=(this.time-z.start)/MAGIC.stampede.duration;
-          if ((u.x-z.x)*direction(z.side)>(progress*2-1)*MAGIC.stampede.radius) continue;
           (z.trampled??=new Set()).add(u.id);
           this.hurt(u,142,true,false,z.side);
           u.stun=Math.max(u.stun,KNOCKDOWN);
@@ -714,7 +747,7 @@ export class Battle {
     }
     if (u.type!=="keep") {
       // Use the stronger protection when sand veils and wards overlap.
-      if (this.zone("ward",u.side,u)) dmg*=.5;
+      if (enchanted(u,"ward",this.time)) dmg*=.5;
       else if (u.veil>0) dmg*=.72;
     }
     u.hp=Math.max(0,u.hp-dmg);
@@ -962,13 +995,13 @@ export class Battle {
       if (power<.5) damage*=1+DUNE_FURY/100;
       if (t.type==="keep") damage*=1.1;
     }
-    if (this.zone("kindle",u.side,u)) damage*=1.35;
-    const period=spec.period/(this.zone("current",u.side,u)?1.2:1);
-    const mirage=this.hostileZone("mirage",u.side,u);
-    if (mirage && u.lastDecoy!==mirage.start) {
+    if (enchanted(u,"kindle",this.time)) damage*=1.35;
+    const period=spec.period/(enchanted(u,"current",this.time)?1.2:1);
+    const mirage=u.effects?.mirage;
+    if (mirage>this.time+1e-8 && u.lastDecoy!==mirage) {
       // The first attack and alternate attacks hit a phantom. Keep real
       // attack timing so luring a heavy attacker wastes its entire volley.
-      u.lastDecoy=mirage.start;
+      u.lastDecoy=mirage;
       u.run=0;
       u.through=null;
       u.cooldown=period;
@@ -983,7 +1016,7 @@ export class Battle {
       // Rank is earned in combat. The bonus applies while the player is
       // deciding on a branch and never deals damage without a real attack.
       damage*=1+SIEGE_BONUS*siegeRank(this.points[u.side])/100;
-      if (this.zone("siege",u.side,u)) damage*=2.7;
+      if (enchanted(u,"siege",this.time)) damage*=2.7;
       if (this.zone("solar",u.side,t)) damage*=1.85;
       if (this.zone("volcano",u.side,t)) damage*=2.05;
       if (u.type==="smith") damage*=1.1;
@@ -1073,7 +1106,7 @@ export class Battle {
     // A committed siege should finish off a vulnerable gate rather than
     // changing targets every time a single defender exits the castle.
     if (keep && explicit===keep && distance(u,keep)<=siegeReach(spec) &&
-        (keep.hp<keep.max*.4 || this.zone("siege",u.side,u))) return keep;
+        (keep.hp<keep.max*.4 || enchanted(u,"siege",this.time))) return keep;
     if (explicit && explicit!==keep && distance(u,explicit)<=reach+.025) return explicit;
     if (threat) return threat;
     if (explicit && explicit!==keep) return explicit;
@@ -1202,7 +1235,7 @@ export class Battle {
     const len=distance(u,goal);
     if (len<.0001) return;
     const stride=spec.amphibious && this.nav.inWater(u)?spec.swimSpeed:1;
-    const speed=spec.speed*stride*(this.factions[u.side]===2 && !spec.flying?1.12:1)*(this.zone("current",u.side,u)?1.6:1);
+    const speed=spec.speed*stride*(this.factions[u.side]===2 && !spec.flying?1.12:1)*(enchanted(u,"current",this.time)?1.6:1);
     const step=Math.min(speed*dt*(u.slow>0 ? .65 : 1),len);
     // Use the movement vector directly for collision decisions. Converting
     // mirrored headings to angles and back can break a tie on a bridge.
@@ -1421,9 +1454,11 @@ export class Battle {
     }
     for (const name of [...this.powers[side]].reverse()) {
       if (this.cooldownsBySide[side][name]>0) continue;
-      const radius=MAGIC[name].radius;
       const pack=(army,value)=> {
-        const score=p=>army.reduce((total,t)=>total+(distance(p,t)<=radius ? value(t) : 0),0);
+        // Leave a teammate's fresh enchantment to do its work. Save
+        // the second cast for a fresh rank or the end of the first buff.
+        const covered=u=>name!=="heal" && u.effects?.[name]>this.time+1;
+        const score=p=>army.reduce((total,t)=>total+(inPowerArea(name,p,t) && !covered(t) ? value(t) : 0),0);
         const p=near(army,null,(_,u)=>-score(u));
         return p && score(p)>=1 ? p : null;
       };
@@ -1442,7 +1477,10 @@ export class Battle {
         case "kindle": case "ward":
           target=pack(units,u=>distance(foe,u)<11 || this.time-u.lastHurt<3 ? .55 : 0);
           break;
-        case "tidepool": case "heal":
+        case "heal":
+          target=pack(units,u=>Math.min(MAGIC.heal.healing,u.max-u.hp)/MAGIC.heal.healing);
+          break;
+        case "tidepool":
           target=pack(units,u=>Math.min(150,u.max-u.hp)/132);
           break;
         case "watch":
@@ -1459,7 +1497,7 @@ export class Battle {
           break;
         default:
           target=pack(rivals,u=>{
-            if ((name==="stampede" || name==="roots") && ROSTER[u.type].flying) return 0;
+            if ((name==="stampede" || name==="roots" || name==="undertow") && ROSTER[u.type].flying) return 0;
             if (name==="mirage" && !units.some(t=>distance(u,t)<9)) return 0;
             if (name==="meteor" && u.moving) return .28;
             return u.max>=400 || distance(u,this.keeps[side])<7 ? 1 : .58;
@@ -1762,6 +1800,14 @@ export class Battle {
   step(dt) {
     if (!this.started || this.winner!==null) return;
     this.time+=dt;
+    for(const u of this.units) if(u.effects) {
+      let active=false;
+      for(const id in u.effects) {
+        if(enchanted(u,id,this.time)) active=true;
+        else delete u.effects[id];
+      }
+      if(!active) u.effects=undefined;
+    }
     this.advancePowers(dt);
     // Tick before resolving this frame's projectiles so a new hit always
     // lasts the full duration. Only the initial strike flashes the target.

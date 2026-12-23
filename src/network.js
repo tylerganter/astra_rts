@@ -8,7 +8,7 @@ import {showEvent, showShot, showZone} from "./visibility.js";
 
 // Increment when a snapshot or order becomes incompatible. Public peer IDs
 // and same-tab invite channels also carry this version before a seat is taken.
-export const DUEL_VERSION=22;
+export const DUEL_VERSION=23;
 export const versionError="These games use different versions. Refresh both games and create a new invite.";
 export const versionMessage=()=>t(versionError,"Le versioni del gioco sono diverse. Ricaricate entrambe le pagine e create un nuovo invito.");
 export const validMap=id=>Number.isInteger(id) && id>=0 && id<MAPS.length;
@@ -83,6 +83,7 @@ export const validRally=(x,z,map=0)=>validMap(map) && Number.isFinite(x) && Numb
   && Math.abs(x)<=26*MAPS[map].scale && Math.abs(z)<=MAPS[map].maxZ;
 
 const spellNames=Object.keys(MAGIC);
+const effectNames=spellNames.filter(name=>["buff","curse","instant"].includes(MAGIC[name].kind));
 const spellSchools=REALMS.map((_,faction)=>powerChoices(faction).flat());
 // A projectile may outlive its shooter or cross the fog. Check the firing
 // faction's roster without requiring the shooter to appear in this frame.
@@ -125,7 +126,7 @@ function validCamps(f,sites,side) {
 }
 // LAN and WebRTC use the same wire format. Ability IDs are data, never
 // arbitrary object keys supplied by the remote player.
-function validZone(name,caster,side,f) {
+function validCast(name,caster,side,f) {
   if (name==="meteor" || name==="watch" || !validSeat(caster,f.map) || !spellSchools[f.factions[caster]].includes(name)) return false;
   return side===undefined || (caster===side ? f.powers.includes(name) : name!=="scout" || teammate(f,side,caster));
 }
@@ -137,8 +138,29 @@ function validPowers(f,side) {
   return Array.isArray(f.spells) && f.spells.length===spellNames.length &&
     f.spells.every((cd,i)=>timer(cd) && cd<=MAGIC[spellNames[i]].cd && (cd===0 || f.powers.includes(spellNames[i]))) &&
     Array.isArray(f.zones) && f.zones.length<=POWER_TIERS.length*f.factions.length &&
-    f.zones.every(row=>Array.isArray(row) && row.length===6 && validZone(row[0],row[1],side,f) &&
+    f.zones.every(row=>Array.isArray(row) && row.length===6 && !effectNames.includes(row[0]) && validCast(row[0],row[1],side,f) &&
       validRally(row[2],row[3],f.map) && timer(row[4]) && timer(row[5]) && row[5]>row[4]);
+}
+// The wearer can be visible while the caster is hidden. Check that a
+// commander on the right team could apply this effect without naming them.
+function validEffects(f,side) {
+  if(f.effects===undefined) return true;
+  if(!Array.isArray(f.effects) || f.effects.length>f.units.length*effectNames.length) return false;
+  const owners=new Map(f.units.map(([id,owner])=>[id,owner])),seen=new Set();
+  for(const row of f.effects) {
+    if(!Array.isArray(row) || row.length!==3) return false;
+    const [id,name,end]=row,owner=owners.get(id);
+    if(owner===undefined || !effectNames.includes(name) || !timer(end) || end<=f.time) return false;
+    const spec=MAGIC[name],key=id+":"+name;
+    if(seen.has(key) || end-f.time>(spec.flash??spec.duration)+1e-8) return false;
+    seen.add(key);
+    if(!f.factions.some((faction,caster)=>{
+      const friendly=caster===owner || teammate(f,caster,owner);
+      if(spec.kind==="curse" ? friendly : !friendly) return false;
+      return (caster===side?f.powers:spellSchools[faction]).includes(name);
+    })) return false;
+  }
+  return true;
 }
 const validLevel=level=>Number.isInteger(level) && level>=1 && level<=HERO_XP.length;
 const fieldable=(faction,type)=>rosterFor(faction).includes(type) || type===HERO_TYPES[faction];
@@ -167,7 +189,7 @@ function validEvent(e,side,f) {
       && mapFor(f.map,f.layout).sites.some(s=>s.x===e.x && s.z===e.z);
   if (e.kind==="power" && e.name==="watch") return validSeat(e.side,f.map) && f.factions[e.side]===2
     && (side===undefined || teammate(f,side,e.side) || (e.side===side && f.powers.includes("watch"))) && validRally(e.x,e.z,f.map);
-  if (e.kind==="power") return validZone(e.name,e.side,side,f) && validRally(e.x,e.z,f.map);
+  if (e.kind==="power") return validCast(e.name,e.side,side,f) && validRally(e.x,e.z,f.map);
   if (e.kind!=="unlock" && e.kind!=="learn") return true;
   return (side===undefined || e.side===side) && Number.isInteger(e.tier) && e.tier>=1 &&
     e.tier<=POWER_TIERS.length && (e.kind==="unlock" || f.powers[e.tier-1]===e.name);
@@ -308,6 +330,7 @@ export function validState(f,side,battle,rematch=false) {
     && validCamps(f,sites,side)
     && Array.isArray(f.units) && f.units.length<=MAX_SQUADS*players
     && f.units.every((row,i)=>validUnit(row,f) && (!i || row[0]>f.units[i-1][0]))
+    && validEffects(f,side)
     && validKnockdowns(f)
     && validJellies(f,side)
     && validOrders(f,side)
@@ -410,7 +433,14 @@ export function frame(b,countdown,view) {
   const previous=view.previous;
   view.previous=units;
   const jellies=b.jellies.filter(shown);
-  for (const u of units) view.discover(u);
+  const time=round(b.time),effects=[];
+  for (const u of units) {
+    view.discover(u);
+    if(u.effects) for(const name of effectNames) {
+      const end=round(u.effects[name]??0);
+      if(end>time) effects.push([view.id(u),name,end]);
+    }
+  }
   for (const j of jellies) view.discover(j);
   const targets=new Set([...units,...jellies,...b.keeps,...b.towers.filter(s=>b.siteVisible(side,s))]);
   const targetId=t=>targets.has(t) && !b.allied(side,t.side)?view.id(t):0;
@@ -438,10 +468,11 @@ export function frame(b,countdown,view) {
     return e;
   });
   return {
-    kind:"frame",version:DUEL_VERSION,countdown,time:round(b.time),winner:b.winner,
+    kind:"frame",version:DUEL_VERSION,countdown,time,winner:b.winner,
     map:b.mapId,layout:b.layout,teams:b.teams,factions:[...b.factions],
     ...(b.multi?{eliminated:[...b.eliminated]}:{}),
     ...(b.multi && b.winner!==null?{scores:[...b.kills]}:{}),
+    ...(effects.length?{effects:effects.sort((a,b)=>a[0]-b[0])}:{}),
     ...(units.some(u=>u.knockdown>0)?{knockdowns:units.filter(u=>u.knockdown>0)
       .map(u=>[view.id(u),remaining(u.knockdown),round(u.knockAngle)]).sort((a,b)=>a[0]-b[0])}:{}),
     units:units.map(u=>{
@@ -536,6 +567,8 @@ export function applyFrame(b,f) {
   for(const [index,camp,campTime,campPaused] of f.camps)
     Object.assign(b.towers[index],{camp,campTime,campPaused});
   const existing=new Map(b.units.map(u=>[u.id,u]));
+  // Snapshots replace all statuses, including on a lost sighting or death.
+  for(const u of b.units) if(u.effects) u.effects=undefined;
   const targets=new Map([...b.keeps,...b.towers.filter(s=>s.snapshotVisible)].map(k=>[k.id,k]));
   b.units=f.units.map(([id,side,type,x,z,hp,angle,hit,attack,stun,walk,moving,hold,,,max,slow,acid,weapon,armor,arrow,burn,level,veil,recovering])=>{
     const u=existing.get(id)||b.createUnit(side,type,x,z,level);
@@ -553,6 +586,8 @@ export function applyFrame(b,f) {
   }
   if(f.knockdowns) for(const [id,knockdown,knockAngle] of f.knockdowns)
     Object.assign(targets.get(id),{knockdown,knockAngle});
+  if(f.effects) for(const [id,name,end] of f.effects)
+    (targets.get(id).effects??={})[name]=end;
   for (const j of b.jellies) j.hp=0;
   b.jellies=f.jellies.map(([id,side,x,z,hp,hit])=>{
     const j=b.jellies.find(j=>j.id===id) || {id,type:"watch",max:MAGIC.watch.hp};

@@ -160,7 +160,8 @@ test("Khepri's veil protects only close allies and respects the stronger ward. S
     close(foe.max-foe.hp,level===5?46:0);
     b.hurt(ally,50);
     close(ally.max-ally.hp,36);
-    b.zones.push({side:0,name:"ward",x:hero.x,z:hero.z,start:0,end:9});
+    b.powers[0]=["ward"];
+    assert.ok(b.cast("ward",hero,0));
     b.hurt(ally,50);
     close(ally.max-ally.hp,61);
   }

@@ -19,17 +19,19 @@ for (const {id:map,name:title,sites,layout} of variants) {
         const faction=factions[side],roster=rosterFor(faction);
         b.gold[side]=10000;
         b.upgrades[side].castle=2;
+        const home=b.army(side)[0];
+        home.hp-=60;
         const before=wire(b,1-side);
         for (const type of Object.keys(ROSTER))
           assert.equal(!!perform(b,side,{kind:"recruit",type}),roster.includes(type));
         const choices=powerChoices(faction);
         b.earn(side,POWER_TIERS.at(-1));
-        const home={x:b.keeps[side].x,z:0};
         for (const [i,[spell]] of choices.entries()) {
           const foreign=powerChoices((faction+1)%REALMS.length)[i][0];
           assert.ok(!perform(b,side,{kind:"learn",name:foreign}));
           assert.ok(perform(b,side,{kind:"learn",name:spell}));
-          assert.ok(perform(b,side,{kind:"cast",name:spell,point:home}));
+          // No visible enemies at home for Hallucinations.
+          assert.equal(perform(b,side,{kind:"cast",name:spell,point:home}),spell!=="mirage");
         }
         const sent=wire(b,side);
         assert.ok(validState(sent,side));

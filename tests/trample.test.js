@@ -102,7 +102,8 @@ test("riders pass a clear flank and spend their attack on a mirage in the second
     b.command([guard],null,null,true);
     if (trick) {
       b.command([b.spawn(1,"sword",10,-3)],null,null,true);
-      b.zones=[{name:"mirage",side:1,x:10,z:2.8,start:0,end:5}];
+      h.effects={mirage:5};
+      h.lastDecoy=5; // The previous swing hit an illusion. The first rank takes the next hit.
     }
     b.command([h],{x:10,z:10});
     advance(b,2.5);

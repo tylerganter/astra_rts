@@ -1,4 +1,4 @@
-import {MAGIC,distance} from "./battle.js";
+import {MAGIC,inPowerArea} from "./battle.js";
 
 export const showKeep=(battle,keep)=>battle.keepVisible(battle.player,keep);
 
@@ -8,7 +8,7 @@ export function showZone(b,zone,side=b.player) {
   if (b.allied(side,zone.side)) return true;
   if (zone.name==="scout" || zone.name==="watch") return false;
   return b.visible(side,{x:zone.x,z:zone.z}) ||
-    b.units.some(u=>b.allied(side,u.side) && u.hp>0 && distance(u,zone)<=MAGIC[zone.name]?.radius);
+    b.units.some(u=>b.allied(side,u.side) && u.hp>0 && inPowerArea(zone.name,zone,u));
 }
 
 // A network projectile or effect carries only coordinates. A castle enters
@@ -42,7 +42,16 @@ export function showEvent(b,e,side=b.player) {
   if(e.kind==="order") return e.side===undefined || e.side===side;
   if(["upgrade","rally","cancel","unlock","learn","discover","campReady","campSpent"].includes(e.kind)) return e.side===side;
   if(e.kind==="hero") return b.allied(side,e.side) || b.visible(side,{x:e.x,z:e.z});
-  if(e.kind==="power") return showZone(b,e,side);
+  if(e.kind==="power") {
+    if(!showZone(b,e,side)) return false;
+    const kind=MAGIC[e.name].kind;
+    if(b.allied(side,e.side) || !["instant","buff","curse"].includes(kind)) return true;
+    // A visible aim point can overlap a hidden squad. Even the cast
+    // sound would confirm its presence because these powers cannot miss.
+    const friendly=kind!=="curse";
+    return b.units.some(u=>u.hp>0 && u.effects?.[e.name]>b.time &&
+      b.allied(e.side,u.side)===friendly && inPowerArea(e.name,e,u) && b.visible(side,u));
+  }
   if(e.kind==="incoming" || e.kind==="meteor") return showZone(b,{...e,name:"meteor"},side);
   if(["capture","lost","build","built"].includes(e.kind)) return b.allied(side,e.side) || visibleSite(b,side,e);
   if((e.source==="bolt" || e.source==="stone") && !b.keepVisible(side,b.keeps[e.side])) return false;

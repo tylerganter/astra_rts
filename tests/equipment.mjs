@@ -71,7 +71,9 @@ try {
     for(let col=0;col<8;col++) {
       const faction=col>>1,side=faction%2,level=col%2+1;
       for(const [row,branch] of ["weapon","arrow","armor"].entries()) {
-        const b=new Battle(side,1,false,{factions:[faction,faction]});
+        // Mirror rivals wear alternate colors. Each portrait should show
+        // the faction's regular palette, including the right-handed poses.
+        const b=new Battle(side,1,false,{factions:side?[0,faction]:[faction,1]});
         b.units.length=0;
         b.upgrades[side][branch]=level;
         const u=b.spawn(side,["sword","bow","pike"][row],0,0);

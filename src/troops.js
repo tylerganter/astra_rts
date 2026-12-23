@@ -140,9 +140,8 @@ function footsoldier(g,u,idle,walk,lift,strike,lean,look,turn,facing,fall,factio
     if(!tint.b) hold(g,-w,0,-.196,0);
   } else if (u.type==="bow") {
     place(g.head,pose(torso,0,1.203,.024,twirl,nod*.886,.039*walk,.716));
-    const braced=tint.g>0;
-    pose(null,w*(braced?.428:.322),.812,(braced?.839:.72)+.136*strike,-stance*(1-strike),
-      (braced?.289:.153)+.046*Math.sin(idle)+.137*strike,w*(.1-.627*Math.abs(facing)),braced?.842:1,attach);
+    pose(null,w*.322,.812,.72+.136*strike,-stance*(1-strike),
+      .153+.046*Math.sin(idle)+.137*strike,w*(.1-.627*Math.abs(facing)),1,attach);
     place(g.weapon,tmp.multiplyMatrices(torso,attach));
     hold(g,w,0,-.083,.149);
     hold(g,-w,0,0,-.386);

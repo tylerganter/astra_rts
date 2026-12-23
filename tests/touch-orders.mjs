@@ -62,7 +62,28 @@ async function checkAim(p,touch) {
   } else await press("#heal");
   if(touch) await p.touchscreen.tap(...badge);
   else await p.mouse.click(...badge);
+  assert.deepEqual(await state(),{...idle,aim:"heal"},"A full-health squad leaves the heal armed");
+  assert.equal(await p.evaluate(()=>game.b.cooldowns.heal),0);
+  await p.evaluate(()=>{game.b.units[0].hp-=75});
+  if(touch) await fingers("touchStart",badge);
+  else {await p.mouse.move(...badge);await p.mouse.down()}
+  // A formation may move while a finger rests on its badge. Stay inside
+  // the preview but leave the terrain underneath the old badge out of range.
+  const aimed=await p.evaluate(([x,y])=>{
+    const u=game.b.units[0],point=game.cursor,ground=game.w.at(x,y);
+    const centered=point.x===u.x && point.z===u.z;
+    const len=Math.hypot(u.x-ground.x,u.z-ground.z);
+    u.x+=(u.x-ground.x)*4.5/len;
+    u.z+=(u.z-ground.z)*4.5/len;
+    game.draw(0);
+    return {centered,inside:Math.hypot(u.x-point.x,u.z-point.z)<5.5,
+      outside:Math.hypot(u.x-ground.x,u.z-ground.z)>5.5};
+  },badge);
+  assert.deepEqual(aimed,{centered:true,inside:true,outside:true});
+  if(touch) await fingers("touchEnd");
+  else await p.mouse.up();
   await p.evaluate(()=>game.updateUI());
+  assert.equal(await p.evaluate(()=>game.b.units[0].max-game.b.units[0].hp),15);
   assert.deepEqual(await state(),idle,"Casting on a friendly squad must not give it orders");
   assert.ok(await p.isVisible("#heal.cooling"));
   await press("#meteor");

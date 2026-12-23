@@ -26,27 +26,27 @@ const units={
 };
 const stages=["Forte di Wildwave","Sala di Roseglass","Guglia di Perla","Rupe del Sole"];
 const spells={
-  heal:["Bosco curativo",`Allies in the grove recover ${MAGIC.heal.healing} HP per second.`,`Nel bosco gli alleati recuperano ${MAGIC.heal.healing} PV al secondo.`],
+  heal:["Fioritura",`Restore up to ${MAGIC.heal.healing} HP to each wounded ally in range now.`,`Cura subito fino a ${MAGIC.heal.healing} PV a ogni alleato ferito nell’area.`],
   watch:["Medusa vedetta","Reveals an area until destroyed. Cast again to replace it.","Svela la zona finché non viene distrutta. Rievocala per sostituirla."],
   scout:["Lanterna magica","See through the shroud, even deep behind enemy lines.","Svela la zona anche oltre le linee nemiche."],
-  mirage:["Allucinazioni","Enemies in the mist waste every other attack on decoys.","Nella nebbia, i nemici sprecano un attacco su due contro illusioni."],
+  mirage:["Allucinazioni","Marked foes miss their first attack, then every other one as they move.","Le illusioni seguono i nemici, che mancano un colpo su due dal primo."],
   roots:["Radici avvolgenti","Trap enemy ground troops and damage them over time.","Immobilizza e ferisce le truppe nemiche a terra."],
   rain:["Pioggia acida","Slow enemies and burn them with every drop.","Rallenta i nemici e li brucia a ogni goccia."],
   meteor:["Meteora","Smash enemy squads after a short delay. Aim ahead of them.","Colpisce i nemici dopo un breve ritardo. Anticipa le loro mosse."],
-  stampede:["Carica di lumache","Hurl ground troops back and hurt them on impact.","Respinge e ferisce le truppe nemiche a terra."],
+  stampede:["Carica di lumache","A wave of snails hits ground troops once and knocks them back.","Un’onda di lumache colpisce e respinge i nemici a terra."],
   swarm:["Falene spettrali","Damage enemies, slow them and weaken their attacks.","Ferisce e rallenta i nemici, indebolendo i loro attacchi."],
-  ward:["Scudo stellare","Allies in the starlight take half damage.","Gli alleati sotto le stelle subiscono metà dei danni."],
+  ward:["Scudo stellare","Shield allies in range. They take half damage wherever they go.","Proteggi gli alleati nell’area. Subiscono metà danni ovunque vadano."],
   solar:["Soffio solare","Burn enemies and make their castle more vulnerable to attack.","Brucia i nemici e rende il castello più vulnerabile agli attacchi."],
   eclipse:["Eclissi totale","Silence enemy towers and castles. Weaken troops in the dark.","Ferma il fuoco di torri e castelli nemici. Indebolisce le truppe nel buio."],
-  current:["Corrente","Allies in the current move 60% faster and attack 20% faster.","Nella corrente, movimento +60% e attacchi +20%."],
+  current:["Corrente","Marked allies move 60% faster and attack 20% faster anywhere.","Gli alleati si muovono il 60% più in fretta e attaccano il 20% più spesso."],
   undertow:["Risacca","Drag ground troops inward, slowing and damaging them.","Trascina le truppe di terra al centro, rallentandole e ferendole."],
-  tidepool:["Fonte di perle","Cleanse corrosion, fire and slows. Restore 19 HP per second.","Rimuove acido, fiamme e rallentamenti. Cura 19 PV al secondo."],
+  tidepool:["Fonte di perle","Stay by the spring for 19 HP/s and relief from acid, fire and slows.","Resta alla fonte per 19 PV/s e per eliminare acido, fuoco e rallentamenti."],
   tempest:["Maelstrom","Drown out enemy towers and castle bolts. Slow and hurt their troops.","Blocca il fuoco di torri e castelli. Rallenta e ferisce le truppe nemiche."],
-  kindle:["Forgia solare","Empower nearby allies to deal 35% more damage.","Gli alleati vicini infliggono il 35% di danni in più."],
+  kindle:["Forgia solare","Allies you mark deal 35% more damage, even on the move.","Gli alleati potenziati infliggono il 35% di danni in più ovunque."],
   cinders:["Velo di sabbia","Scorch enemies with hot sand. The burn lingers as they flee.","La sabbia rovente brucia i nemici anche durante la fuga."],
   anvil:["Martello celeste","Smash the ground after 2 seconds, stunning troops for 2 seconds.","Dopo 2 secondi colpisce il suolo e stordisce le truppe per 2 secondi."],
   volcano:["Tempesta di sabbia","Three blasts of hot sand batter enemy troops and weaken their castle walls.","Tre raffiche di sabbia rovente feriscono i nemici e indeboliscono le mura del castello."],
-  siege:["Coro d’assedio","Allies in the chorus deal extra damage to the enemy castle.","Gli alleati nel coro infliggono più danni al castello nemico."]
+  siege:["Coro d’assedio","Marked allies carry the chorus and deal 2.7× damage to castles.","Il coro segue gli alleati e moltiplica per 2,7 i danni ai castelli."]
 };
 const upgrades={weapon:"Corpo a corpo",arrow:"Frecce",armor:"Armatura",castle:"Castello"};
 
@@ -54,6 +54,28 @@ export const colorName=(b,side)=>[t("green","verde"),t("pink","rosa"),t("blue","
 export const unitName=type=>t(ROSTER[type].name,units[type][0]);
 export const unitHint=type=>t(ROSTER[type].hint,units[type][1]);
 export const stageName=side=>t(STAGES[side],stages[side]);
+// Short enough for a portrait phone while placing a spell.
+export const magicCue=id=>({
+  heal:t("+"+MAGIC.heal.healing+" HP now","+"+MAGIC.heal.healing+" PV subito"),
+  mirage:t("Foes miss 1 in 2","Un colpo a vuoto su due"),
+  current:t("Faster allies","Accelera alleati"),
+  kindle:t("+35% damage","+35% danni"),
+  ward:t("Allies take ½ damage","Danni subiti −50%"),
+  siege:t("2.7× vs castles","2,7× ai castelli"),
+  stampede:t("Knockback","Respinta"),
+  roots:t("Pin troops","Immobilizza"),
+  swarm:t("Slow and weaken","Rallenta e indebolisci"),
+  tidepool:t("Cleanse and heal","Purifica e cura"),
+  anvil:t("Stun in 2s","Stordisci tra 2 s"),
+  undertow:t("Pull inward","Attira i nemici"),
+  volcano:t("Three blasts","Tre raffiche"),
+  eclipse:t("Silence defenses","Blocca le difese"),
+  tempest:t("Silence and slow","Blocca e rallenta"),
+  solar:t("Burn and breach","Brucia e sfonda"),
+  cinders:t("Burn troops","Ustiona i nemici"),
+  rain:t("Slow and burn","Rallenta e brucia"),
+  scout:t("Reveal area","Svela la zona")
+})[id]??t("Tap a spot","Tocca un punto");
 export const magicName=id=>t(MAGIC[id].name,spells[id][0]);
 export const magicHint=id=>t(spells[id][1],spells[id][2]);
 export const upgradeName=id=>t(UPGRADES[id].name,upgrades[id]);

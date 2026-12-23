@@ -715,7 +715,7 @@ test("duels disable the bot and track earned powers, targets and healing per com
   assert.equal(b.cast("heal",a,1),false);
   const wounded=a.hp;
   assert.ok(b.cast("heal",a,0));
-  assert.equal(a.hp,wounded);
+  assert.equal(a.hp,wounded+MAGIC.heal.healing);
   assert.ok(b.cast("meteor",c,0));
   assert.equal(b.cooldowns.meteor,MAGIC.meteor.cd);
   advance(b,3);
