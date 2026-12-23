@@ -4,6 +4,7 @@ import {bodyHeight} from "./targeting.js";
 import {floorAt} from "./land.js";
 import {ROSTER, members, MAX_SQUADS, clamp, ATTACK_TIME, KNOCKDOWN, MAGIC} from "./battle.js";
 import {creature, creaturePaint, equip} from "./creatures.js";
+import {furyAttribute,furyPaint} from "./fury-paint.js";
 
 // First entries are the formation center so casualties leave a coherent group.
 const six=[[0,.817],[0,-.575],[-1.23,.431],[1.237,.488],[-1.211,-.966],[1.215,-.873]];
@@ -28,14 +29,44 @@ const attach=new T.Matrix4(),spine=new T.Matrix4(),tint=new T.Color(),sides=[-1,
 // and follow-through within that hit's animation window. The end time stays
 // fixed across ticks, so the order varies from blow to blow without jitter.
 const fraction=x=>x-Math.floor(x);
-function swing(u,j,clock) {
+// Time within an individual fighter's movement, after their stagger. The
+// shorter bow draw leaves room for a long recoil while the volley is flying.
+// Tide ripples across a rank, Dune pauses overhead before a decisive drop.
+const cuts=[
+  // stagger, end of wind-up, contact
+  [.158,.195,.478],[.161,.171,.361],[.18,.133,.524],[.137,.352,.603]
+];
+const shots=[
+  [.115,.122,.269],[.113,.089,.207],[.151,.123,.32],[.117,.19,.357]
+];
+// Formation indices start in the center. Order them by lateral position
+// so the Tide release can run all the way from one flank to the other.
+const ripple={sword:[2,3,0,4,1,5],bow:[2,1,3,0,4],horse:[1,0,2]};
+function swing(u,j,clock,style,point) {
+  point.windup=point.follow=0;
   if(!(u.attack>0) || u.knockdown>0) return 0;
   const remaining=clamp(u.attack/ATTACK_TIME,0,1);
   if(ROSTER[u.type].count===1) return Math.sin(Math.PI*remaining*remaining);
   const beat=Math.round((clock+u.attack)*10);
   const seed=u.id*.371+beat*.137;
-  const delay=.18*fraction(seed+j*.618034);
   const speed=fraction(seed*.72+j*.413);
+  if(style>=0) {
+    const bow=u.type==="bow";
+    const [stagger,wind,hit]=(bow?shots:cuts)[style];
+    let order=fraction(seed+j*.618034);
+    if(style===2) {
+      order=((ripple[u.type]??ripple.sword)[j]+fraction(seed))/ROSTER[u.type].count;
+      if(Math.floor(seed)&1)order=1-order;
+    }
+    const delay=stagger*order;
+    const t=(ATTACK_TIME-u.attack-delay)/(ATTACK_TIME-stagger);
+    if(t<=0 || t>=1) return 0;
+    const contact=hit+.076*(speed-.5);
+    point.windup=ease(t/wind)*(1-ease((t-wind)/(contact-wind)));
+    point.follow=ease((t-contact)/.23)*(1-ease((t-contact-.23)/(.77-contact)));
+    return ease((t-wind)/(contact-wind))*(1-ease((t-contact)/(1-contact)));
+  }
+  const delay=.18*fraction(seed+j*.618034);
   const duration=Math.min(ATTACK_TIME-delay,.255+.09*speed);
   const phase=(ATTACK_TIME-u.attack-delay)/duration;
   if(phase<=0 || phase>=1) return 0;
@@ -76,16 +107,61 @@ function hold(g,i,x=0,y=0,z=0) {
   sleeve(g,i*.25,.781,.081,grip.x,grip.y,grip.z);
 }
 
-function footsoldier(g,u,idle,walk,lift,strike,lean,look,turn,facing,fall,faction) {
+// Contact for foot trails, separate from the unchanged picking center.
+// The sole and claw coordinates are in the animated leg's local frame.
+function contact(point,matrix,y,z) {
+  const m=matrix.elements;
+  point.footX=m[12]+m[4]*y+m[8]*z;
+  point.footZ=m[14]+m[6]*y+m[10]*z;
+}
+
+function footsoldier(g,u,idle,walk,lift,lean,look,turn,facing,faction,style,point) {
+  const {strike,windup,follow,fall}=point;
   const w=(u.side&1)?1:-1;
-  const breathe=.022*Math.sin(idle);
-  const lunge=u.type==="bow"?-.089:.211;
-  const pike=u.type==="pike",sage=u.type==="sage",spore=u.type==="spore";
-  const hop=Math.abs(lift);
-  const bounce=sage?.162*hop:spore?.107*hop:.059*hop;
-  const bob=breathe+bounce+.038*strike;
-  const stance=sage||spore?0:(pike?.201:u.type==="bow"?-.284:.226)*w;
-  pose(base,0,bob+(sage?0:.22),lunge*strike,.124*walk+stance*(1-strike),lean,.042*walk,1,torso);
+  const bow=u.type==="bow",pike=u.type==="pike",sage=u.type==="sage",spore=u.type==="spore";
+  const hop=Math.abs(lift),pulse=Math.sin(idle);
+  const stance=sage||spore?0:(pike?.201:bow?-.284:.226)*w;
+  const bloom=style===0,gloam=style===1,tide=style===2,dune=style===3;
+  let bob=.022*pulse+(sage?.162:spore?.107:.059)*hop+.038*strike;
+  let shift=0,reach=(bow?-.089:.211)*strike;
+  let yaw=.124*walk+stance*(1-strike),roll=.042*walk;
+  let tilt=0,scan=0;
+  if(bloom) {
+    // Compress on landing, rise through the cut and let the head lag.
+    bob=.049*pulse+.177*hop-.04*windup+.109*strike-.052*follow;
+    tilt=.068*Math.cos(idle)-.12*hop+.082*follow;
+    yaw+=.067*walk+w*(.19*windup-.13*follow);
+    reach+=.055*strike-.085*windup;
+    roll+=.051*lift;
+  } else if(gloam) {
+    // Low shoulders, a searching glance, then a diagonal pounce.
+    const stalk=.126+.055*pulse+.087*hop;
+    bob=.024*pulse-.073-.037*hop-.046*windup+.105*strike;
+    lean+=stalk+.104*strike;
+    tilt=-.78*stalk;
+    scan=.148*Math.sin(idle*.83);
+    reach+=(bow?-.095:.163)*strike-.116*windup;
+    roll+=.052*walk+w*(.129*windup-.139*strike);
+    yaw+=.09*w+.082*walk+w*(.21*windup-.28*strike);
+  } else if(tide) {
+    // Push off one skate, then coast across the leading leg. Counterturn
+    // the head so that sighting a target stays steady through the turn.
+    shift=-.122*lift-.046*pulse;
+    bob=.044*Math.cos(idle)+.026*hop-.042*windup;
+    roll=.103*lift+.067*pulse+.107*w*(windup-follow);
+    yaw+=.163*walk+w*(.29*windup-.218*follow);
+    scan=-.158*walk;
+    reach+=.123*follow-.083*windup;
+  } else if(dune) {
+    // One lifted knee, a short weight drop, then a firm planted guard.
+    bob=.018*pulse+.057*hop*hop-.052*strike+.085*windup;
+    shift=-.06*lift;
+    lean+=.042*hop-.114*windup+.113*strike;
+    yaw=.056*walk+stance*(1-strike)+w*(.233*windup-.097*strike);
+    reach+=.095*strike-.149*windup;
+    roll=.026*lift;
+  }
+  pose(base,shift,bob+(sage?0:.22),reach,yaw,lean,roll,1,torso);
   pose(torso,0,sage?0:-.052,0);
   // Fold the leafy mantle, desert scarf and armored cape against the back
   // before the shoulders meet the ground. Unfurl on the last part of the rise.
@@ -106,13 +182,18 @@ function footsoldier(g,u,idle,walk,lift,strike,lean,look,turn,facing,fall,factio
     }
   }
   for(const i of sides) {
-    const gait=walk*i,step=gait*.573+i*stance+.191*i*w*strike;
+    const gait=walk*i,knee=Math.max(0,lift*i);
+    const step=gait*(tide?.317:gloam?.629:.573)+i*stance+.191*i*w*strike;
+    const outward=tide?.217*knee:dune?.067:gloam?.035:0;
+    const raise=bloom?.205*knee+.074*hop:gloam?.089*knee:tide?.053*knee:dune?.218*knee*knee:.131*knee;
     const leg=sage?pose(base,i*.658,bob*.64,gait*.192,0,-.185*hop):
-        pose(base,i*.143,.594-.053*gait*gait+.131*Math.max(0,lift*i),-.083*step,i*.211,step,i*.178);
+        pose(base,i*(.143+outward*.42),.594-.053*gait*gait+raise,-.083*step,
+          i*(.211+outward),step,i*(.178+outward));
     place(g.leg,leg);
+    if(i===(lift>0?-1:1)) contact(point,leg,-.553,.053);
   }
-  const nod=look*(1-fall)+.046*Math.sin(idle*1.18)+.074*strike;
-  const twirl=turn*(1-fall)+.072*Math.sin(idle*.413)-stance*.75;
+  const nod=look*(1-fall)+.046*Math.sin(idle*1.18)+.074*strike+tilt;
+  const twirl=turn*(1-fall)+.072*Math.sin(idle*.413)-stance*.75+scan;
   if (sage) {
     place(g.head,pose(torso,0,1.956,.104,twirl*1.263,nod*.976,.028*Math.sin(idle),.688));
     sleeve(g,w*.496,1.23,.197,w*.966,1.126,.559,1.55);
@@ -126,30 +207,46 @@ function footsoldier(g,u,idle,walk,lift,strike,lean,look,turn,facing,fall,factio
   } else if(pike) {
     place(g.head,pose(torso,0,1.199,.026,twirl,nod,.046*Math.sin(idle),.707,head));
     for(const i of sides) {
-      place(g.ear,pose(head,i*.202,.252,-.107,i*.285,.194+.195*Math.sin(idle*1.516+i)+.184*walk,
+      const flick=bloom?.26*hop-.217*strike:gloam?-.228*strike-.149*hop:tide?.123*lift:dune?.091*windup:0;
+      place(g.ear,pose(head,i*.202,.252,-.107,i*.285,.194+.195*Math.sin(idle*1.516+i)+.184*walk+flick,
         -i*(.399+.085*Math.sin(idle*1.938+i))));
     }
     // Avoid a nearly end-on view of the lance in the portrait camera.
     const pitch=u.target?1.323:.688+.642*Math.max(0,facing)+.042*Math.sin(idle);
-    pose(null,w*.391,.762,.384+.351*strike,-stance*(1-strike),pitch+.121*strike,
+    const dip=bloom?.133*pulse-.216*windup:gloam?.079*(1-strike)-.317*strike:
+      tide?.159*pulse-.131*follow:dune?-.247*windup-.104*strike:0;
+    const arc=tide?.293*windup-.163*follow:gloam?.148*strike:0;
+    pose(null,w*.391,.762+.092*windup,.384+.351*strike-.198*windup,-stance*(1-strike)+w*arc,pitch+.121*strike+dip,
       -w*(.076+.192*Math.max(0,facing)*(1-strike)),1,attach);
     // Thinner tines leave the faces behind the first rank visible.
     if(tint.g) attach.scale(scale.set(.691,.918,.711));
     place(g.weapon,tmp.multiplyMatrices(torso,attach));
     hold(g,w);
     if(!tint.b) hold(g,-w,0,-.196,0);
-  } else if (u.type==="bow") {
+  } else if (bow) {
     place(g.head,pose(torso,0,1.203,.024,twirl,nod*.886,.039*walk,.716));
-    pose(null,w*.322,.812,.72+.136*strike,-stance*(1-strike),
-      .153+.046*Math.sin(idle)+.137*strike,w*(.1-.627*Math.abs(facing)),1,attach);
+    // The leaf bow opens upwards, the hunter shoots across a low shoulder,
+    // the shell bow rolls through release and the owl braces for recoil.
+    const cant=bloom?.146*pulse+.34*windup-.294*follow:
+      gloam?-.933+.228*strike:tide?.386*pulse+.526*(windup-follow):dune?.087*strike:0;
+    const aim=bloom?-.173*strike-.136*windup:gloam?-.327*strike-.123:
+      tide?-.203*strike+.161*follow:dune?-.352*strike+.234*follow:0;
+    const brace=gloam?-.102+.096*strike:bloom?.101*strike:tide?.069*pulse:dune?.094*windup:0;
+    pose(null,w*(.322+.084*windup),.812+brace,.72+(style<0?.136:.215)*strike-.162*windup-.101*follow,
+      -yaw+.124*walk,.153+.046*pulse+.137*strike+aim,w*(.1-.627*Math.abs(facing)+cant),1,attach);
     place(g.weapon,tmp.multiplyMatrices(torso,attach));
     hold(g,w,0,-.083,.149);
     hold(g,-w,0,0,-.386);
   } else {
     place(g.head,pose(torso,0,1.218,.037,twirl-w*.35*strike,nod,.055*walk+.066*Math.sin(idle*.865),.681));
     // Turn the wrist towards the camera to show the crescent edge head-on.
-    pose(null,w*.467,.713,.46+strike*.272,-w*.476*strike,
-      .431+strike*.986+.074*Math.sin(idle)+.272*Math.max(0,facing)*(1-strike),-w*(.286+.107*strike),1,attach);
+    const sweep=bloom?.313*windup-.197*follow:gloam?.262*windup-.468*strike:
+      tide?.311*windup-.436*follow:dune?.167*strike:0;
+    const arc=bloom?-.177*windup+.116*strike:gloam?.236*(1-strike):
+      tide?.143*pulse-.12*windup:dune?-.476*windup+.261*strike:0;
+    const wrist=gloam?.378+.154*windup:tide?.254*pulse+.462*follow:dune?-.164*windup:0;
+    pose(null,w*(.467+.092*windup),.713+.163*windup,.46+strike*.272-.114*windup,w*(sweep-.476*strike),
+      .431+strike*.986+.074*pulse+.272*Math.max(0,facing)*(1-strike)+arc,-w*(.286+.107*strike+wrist),1,attach);
     attach.multiply(local.makeRotationY(-w*.838*Math.abs(facing)));
     if(tint.g) attach.scale(scale.set(.721,.844,.67));
     place(g.weapon,tmp.multiplyMatrices(torso,attach));
@@ -159,14 +256,41 @@ function footsoldier(g,u,idle,walk,lift,strike,lean,look,turn,facing,fall,factio
 
 // Strides are measured in world units. The shell glides, the frog bounds,
 // and both six-legged mounts move in alternating tripods.
-const pace=[2.46,2.36,4.37,3.424],footWidth=[.52,.768,.959,1,.991,.833,.58];
-function cavalry(g,u,idle,walk,lift,drive,spin,strike,lean,look,turn,faction) {
+const pace=[2.46,2.36,3.72,3.424],stride=[4.76,4.13,3.14,3.96],breath=[3.22,2.21,2.49,1.97];
+const footWidth=[.52,.768,.959,1,.991,.833,.58];
+function cavalry(g,u,idle,walk,lift,drive,spin,lean,look,turn,faction,style,point) {
+  const {strike,windup,follow}=point;
   const w=(u.side&1)?1:-1;
+  const tide=style===2,beetle=style===3;
   const jump=faction===1?Math.max(0,.317*drive-.683*walk):0;
-  const bob=.02*Math.sin(idle)+.453*jump+.034*Math.abs(lift);
-  const pitch=faction===1?-.213*jump*lift:faction===3?-.059*lift:.023*walk;
-  const sway=faction===2?.071*walk:0;
-  pose(base,sway,bob,.218*strike,.034*walk,pitch+.074*strike,.029*walk-sway,1,torso);
+  const pulse=Math.sin(idle);
+  let bob=.02*pulse+.453*jump+.034*Math.abs(lift);
+  let pitch=faction===1?-.213*jump*lift:faction===3?-.059*lift:.023*walk;
+  let sway=faction===2?.071*walk:0;
+  let bank=.029*walk-sway,yaw=.034*walk;
+  if(style===0) {
+    bob+=.044*pulse+.061*walk*walk+.054*strike;
+    pitch+=.073*walk-.086*windup;
+    bank+=.041*lift;
+  } else if(style===1) {
+    pitch+=.065*(1-jump)-.093*windup+.072*strike;
+    bank+=.071*lift;
+    bob+=.079*strike;
+  } else if(tide) {
+    // The crab banks into the swell. Its rider looks up the lane, shifts
+    // the flail out for balance and follows through over the opposite claw.
+    const wave=Math.sin(spin)*drive;
+    sway=.123*wave+.04*pulse;
+    bank=-.159*wave-.053*pulse+w*(.092*windup-.079*follow);
+    pitch=-.061*lift-.043*drive+.054*strike;
+    yaw=.128*wave+w*(.11*windup-.164*strike);
+    bob=.049*Math.cos(idle)+.067*lift*lift;
+  } else if(beetle) {
+    bob=.021*pulse+.077*lift*lift-.023*strike;
+    pitch-=.121*windup;
+    yaw+=w*(.138*windup-.171*strike);
+  }
+  pose(base,sway,bob,.218*strike,yaw,pitch+.074*strike,bank,1,torso);
   place(g.body,torso);
   if(!faction) {
     // The sole rolls from tail to head. Keep its underside on the path
@@ -176,18 +300,20 @@ function cavalry(g,u,idle,walk,lift,drive,spin,strike,lean,look,turn,faction) {
       const width=footWidth[k]*(1+.117*wave);
       pose(base,.039*wave,.211+.044*wave,.299*k-.981+.19*strike);
       place(g.foot,tmp.scale(scale.set(width,1+.183*wave,1)));
+      if(k===3)contact(point,tmp,-.19,0);
     }
     for(const i of sides) {
       place(g.stalk,pose(torso,.192*i,.854,.932,0,-.16+.127*Math.cos(idle*1.85+i)+.223*lift-.317*strike,
         -i*(.304+.079*Math.cos(idle+i))+.108*walk));
     }
   } else if(faction>=2) {
-    const beetle=faction===3;
+    const scarab=faction===3;
     for(const i of sides) for(let j=-1;j<=1;j++) {
       const tripod=i*(j===0?1:-1),raise=Math.max(0,tripod*lift);
-      place(g.leg,pose(base,(beetle?.479:.566)*i+sway,.448+.078*raise,
-        (beetle?.372:.286)*j-.182-.044*walk*tripod+.212*strike,
-        i*(1.572-j*(beetle?.727:.59)+.435*walk*tripod),-.19*raise));
+      place(g.leg,pose(base,(scarab?.479:.566)*i+sway,.448+(beetle?.147:.078)*raise,
+        (scarab?.372:.286)*j-.182-.044*walk*tripod+.212*strike,
+        i*(1.572-j*(scarab?.727:.59)+.435*walk*tripod),-.19*raise));
+      if(!j && i===(lift>0?-1:1))contact(point,tmp,-.425,scarab?.683:.437);
     }
   } else {
     // Kick both webbed hind feet back on takeoff. Reach with the front
@@ -195,22 +321,25 @@ function cavalry(g,u,idle,walk,lift,drive,spin,strike,lean,look,turn,faction) {
     const kick=Math.max(0,lift)*(.24+.76*jump),reach=Math.min(0,lift)*jump;
     for(const i of sides) {
       place(g.leg,pose(torso,i*.482,.461,.41-.122*reach,i*.217,.207*jump+.649*reach));
+      if(i===(lift>0?-1:1))contact(point,tmp,-.353,.417);
       place(g.leg,pose(torso,i*.482,.497,-.514-.254*kick,i*.236,1.582*kick+.81*reach,0,1.152));
     }
   }
-  place(g.head,pose(torso,0,2.048-.062*jump,-.045,turn+.064*Math.sin(idle),
-    look*.872+lean+.18*strike-.65*pitch,-.051*walk,.592));
+  place(g.head,pose(torso,0,2.048-.062*jump,-.045,turn+.064*pulse-(tide?yaw:0),
+    look*.872+lean+.18*strike-.65*pitch,-.051*walk-(tide?.67*bank:0),.592));
   // Lead the weight with the wrist. The chain circles outside the mount's
   // shoulder, extends through contact, then trails the hand back to guard.
   const orbit=Math.sin(spin)*drive,near=Math.max(0,w*turn);
-  const x=w*(.465+.093*drive),y=1.783-.231*strike-.069*orbit,z=.492+.369*strike+.065*orbit+.06*tint.g;
+  const x=w*(.465+.093*drive+(tide?.301*drive:0));
+  const y=1.783-.231*strike-.069*orbit+.169*windup-(tide?.144*drive:0);
+  const z=.492+.369*strike+.065*orbit+.06*tint.g-.142*windup;
   sleeve(g,w*.267,1.697,-.038,x,y,z);
   sleeve(g,-w*.267,1.697,-.038,-w*.276,1.444,.414);
   place(g.weapon,pose(torso,x,y,z,-w*.141*strike,.051*lift+.223*strike,w*.069,1,attach));
   const arc=(1.191+.817*orbit+.089*Math.sin(idle))*(1-.96*Math.abs(turn));
   const whip=-.811+.30*near+drive*(.33+.632*Math.cos(spin))+.078*Math.cos(idle*1.792);
-  place(g.flail,pose(attach,0,.238,.212,w*(arc*(1-strike)-.166*strike),
-    whip*(1-strike)+.351*strike,.299*Math.sin(idle)+strike*1.12+.53*orbit,tint.g?.819:1));
+  place(g.flail,pose(attach,0,.238,.212,w*(arc*(1-strike)-.166*strike-.55*follow),
+    whip*(1-strike)+.351*strike-.241*windup,.299*pulse+strike*1.12+.53*orbit,tint.g?.819:1));
   const streamer=(faction===1 || faction===3)?.371:0;
   place(g.scarf,pose(torso,0,1.769,-.282,.126*Math.sin(idle*1.234)-.137*lift+streamer*w,
     .083+.213*drive+.128*Math.sin(idle*1.935)+.11*walk-streamer*.651,w*(.411+.193*Math.cos(idle))));
@@ -225,7 +354,7 @@ function wield(g,side,x,y,z,yaw,pitch,roll) {
 
 // Heroes move independently of squad gear. The queen swims with six
 // moving arms under her skirt and two raised arms, including the wand.
-function heroPose(g,u,idle,walk,lift,drive,strike,lean,look,turn,facing) {
+function heroPose(g,u,idle,walk,lift,drive,strike,lean,look,turn,facing,point) {
   const cat=u.type==="vesper",queen=u.type==="marina",stag=u.type==="briar";
   const jackal=u.type==="khepri";
   const w=(u.side&1)?-1:1,hop=Math.abs(lift),pulse=Math.sin(idle);
@@ -252,6 +381,7 @@ function heroPose(g,u,idle,walk,lift,drive,strike,lean,look,turn,facing) {
       const step=walk*i*(cat?.682:.534)+i*w*lead*((cat?.32:jackal?.221:.166)*(1-drive)+.278*strike);
       place(g.leg,pose(base,i*.209,rise+.56+.112*Math.max(0,lift*i)-.057*strike,
         -.089*step,i*.254,step,i*((cat?.283:jackal?.197:.137)+.043*strike)));
+      if(i===(lift>0?-1:1))contact(point,tmp,-.941,.075);
     }
     if(cat) place(g.tail,pose(torso,0,.517,-.318,-.574-.441*Math.sin(idle*1.227),
       .223*walk-.227*strike,.376*Math.cos(idle)));
@@ -282,7 +412,7 @@ function heroPose(g,u,idle,walk,lift,drive,strike,lean,look,turn,facing) {
   }
 }
 
-function titan(g,u,idle,walk,hop,strike,lean,look,turn) {
+function titan(g,u,idle,walk,hop,strike,lean,look,turn,point) {
   const w=(u.side&1)?1:-1;
   // Weight settles on the leading foot as the hammer comes down.
   const blow=strike*strike,near=Math.max(0,w*turn);
@@ -292,6 +422,7 @@ function titan(g,u,idle,walk,hop,strike,lean,look,turn) {
   for(const i of sides) {
     const step=.533*walk*i-.161*i*w;
     place(g.leg,pose(base,i*.319,.756+.107*Math.max(0,-step),-.086*step,.179*i,step,.097*i));
+    if(step>=0)contact(point,tmp,-.726,.111);
   }
   place(g.head,pose(torso,0,1.703,.164,turn-w*.246*strike,look*.827+.19*strike,.06*walk,.721));
   place(g.weapon,pose(torso,w*(.968+.249*near),.832-.239*near+.203*strike,.91+.214*near+.167*blow,
@@ -456,13 +587,17 @@ export function troops(scene,world) {
   const groups=SEAT_COLORS.map(()=>({})),factions=[],meshes=new Set(),people=new Map();
   const {shadows,rings,sunlight}=groundMarks(scene);
   const falling=[];
-  let currentBattle,slots=[];
+  let currentBattle,gold,slots=[];
   // Allocate only the squads this match actually sees.
   function assemble(side,type,faction) {
     const group=groups[side][type]={};
+    const fury=faction===3 && !ROSTER[type].shot ? furyAttribute(MAX_SQUADS*ROSTER[type].count) : null;
     for(const [part,geo] of Object.entries(creature(side,type,faction,slots[side]))) {
       const capacity=MAX_SQUADS*ROSTER[type].count*copies(type,part,faction);
-      const mesh=group[part]=new T.InstancedMesh(geo,material,capacity);
+      const inlay=fury && (part==="body" || part==="head");
+      if(inlay)geo.setAttribute("fury",fury);
+      const paint=inlay?(gold??=furyPaint(material)):material;
+      const mesh=group[part]=new T.InstancedMesh(geo,paint,capacity);
       mesh.count=0;mesh.frustumCulled=false;
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
       mesh.setColorAt(0,tint);
@@ -473,6 +608,7 @@ export function troops(scene,world) {
     return group;
   }
   return function update(battle,time,dt,selection,portrait=false) {
+    const reduced=world?.reduceMotion?.matches;
     if(currentBattle!==battle) {
       currentBattle=battle;
       people.clear();
@@ -529,7 +665,12 @@ export function troops(scene,world) {
         type==="bow" ? u.arrow??upgrades?.arrow??0 : 0;
       tint.setRGB(clamp(u.hit/.19,0,1)*.74,weapon,hero||type==="bow"?0:u.armor??upgrades?.armor??0);
       const faction=factions[side],g=groups[side][type]??assemble(side,type,faction);
+      const fury=g.body.geometry.attributes.fury;
+      const wounded=fury && u.hp>0 && u.hp<u.max*.5;
       const mounted=type==="horse";
+      const basic=mounted||type==="sword"||type==="pike"||type==="bow";
+      const style=basic&&!reduced&&!u.knockdown&&!u.stun?faction:-1;
+      const cadence=type==="smith"?2.986:mounted?pace[faction]:basic?stride[faction]:5.13;
       const poses=hero?solo:layouts[type], n=u.lastPose?.points.length??members(u);
       const moving=u.moving?1:0;
       // Rest side-on so a portrait camera can see the hero's face and
@@ -568,7 +709,7 @@ export function troops(scene,world) {
       let glow=0;
       if(left>0) {
         const age=MAGIC.kindle.duration-left;
-        glow=world?.reduceMotion?.matches ? .87 :
+        glow=reduced ? .87 :
           (.87+.08*Math.cos(age*3.6))*clamp(Math.min(age/.16,left/.36),0,1);
       }
       for(let j=u.lastPose?.first??0;j<n;j++) {
@@ -588,13 +729,20 @@ export function troops(scene,world) {
         prev.height=bodyHeight(type,y);
         const r=hero?1.25:radii[type];
         prev.radius=r;
-        const phase=record.walk*(type==="smith"?2.986:mounted?pace[faction]:5.13)+j*4.04+u.id*7;
-        const idle=time*2.85+j*45+u.id*29;
-        const strike=prev.strike=swing(u,j,battle.time);
+        // Half strides cross multiples of PI. Keep the actual planted foot
+        // available to ground effects even while the squad is turning.
+        const phase=prev.phase=record.walk*cadence+j*4.04+u.id*7;
+        prev.floor=y;prev.footX=px;prev.footZ=pz;
+        const idle=time*(basic?reduced?1.6:breath[faction]:2.85)+j*45+u.id*29;
+        const strike=prev.strike=swing(u,j,battle.time,style,prev);
         const lean=u.knockdown>0?0:u.stun>0?-.274:u.moving?.089:0;
         const facingAngle=angle+.032*Math.sin(idle*.412);
         const vanish=u.lastPose?ease((time-u.start-.33-.09*fraction(j*.618034))/.21):0;
         if(vanish>=1) continue;
+        if(fury) {
+          const strength=wounded ? reduced?.93:.86+.14*Math.sin(time*4.32+j*.84+u.id) : 0;
+          fury.setX(g.body.count,strength);
+        }
         const size=(hero?1.075:amount[type])*(1-vanish);
         pose(null,px,y,pz,facingAngle,0,0,size,base);
         pose(base,.069,.073,-.06).scale(scale.set(r*2.25,1,r*(mounted?3.5:2.62)));
@@ -638,19 +786,19 @@ export function troops(scene,world) {
         }
         const drive=record.drive*(1-prev.fall);
         const walk=drive*Math.cos(phase),lift=drive*Math.sin(phase);
-        if(hero) heroPose(g,u,idle,walk,lift,record.drive,strike,lean,look,glance,facing);
+        if(hero) heroPose(g,u,idle,walk,lift,record.drive,strike,lean,look,glance,facing,prev);
         else if(flying){
           // A smooth altitude independent of the cliffs and banks below.
           base.elements[13]=0;
           flier(g,u,idle,u.walk,strike,clamp(-turn*.32,-.37,.37),glance,facing);
-        } else if(mounted) cavalry(g,u,idle,walk,lift,record.drive,record.walk*1.678+j*2.053+u.id,strike,lean,look,glance,faction);
+        } else if(mounted) cavalry(g,u,idle,walk,lift,record.drive,record.walk*1.678+j*2.053+u.id,lean,look,glance,faction,style,prev);
         else if(type==="jelly") jelly(g,idle,walk,strike,glance,facing);
         else if(type==="leviathan") swim(g,u,idle,strike,glance,facing,battle.map);
         else if(type==="smith") {
           base.scale(scale.setScalar(1.556));
-          titan(g,u,idle,walk,Math.abs(walk),strike,lean,look,glance);
+          titan(g,u,idle,walk,Math.abs(walk),strike,lean,look,glance,prev);
         }
-        else footsoldier(g,u,idle,walk,lift,strike,lean,look,glance,facing,prev.fall,faction);
+        else footsoldier(g,u,idle,walk,lift,lean,look,glance,facing,faction,style,prev);
       }
     }
     for(const u of people.keys()) if(!active.has(u)) people.delete(u);
@@ -660,6 +808,7 @@ export function troops(scene,world) {
       if(!mesh.visible) continue;
       mesh.instanceMatrix.needsUpdate=true;
       if(mesh.instanceColor) {
+        if(mesh.geometry.attributes.fury)mesh.geometry.attributes.fury.needsUpdate=true;
         equip(mesh.geometry,mesh.userData.rank);
         mesh.instanceColor.needsUpdate=true;
       }

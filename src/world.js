@@ -1,6 +1,7 @@
 import * as T from "three";
 import {meadows,water} from "./land.js";
 import {lanterns} from "./lanterns.js";
+import {footwork} from "./footwork.js";
 import {wilds} from "./wilds.js";
 import {strongholds,crossings} from "./structures.js";
 import {Resolution} from "./resolution.js";
@@ -41,6 +42,7 @@ export class World {
     const scene=this.scene=new T.Scene();
     this.actors=new T.Group();
     scene.add(this.actors);
+    this.footwork=footwork(this);
     scene.background=new T.Color(0x18092d);
     this.camera=new T.OrthographicCamera(-35,35,25,-25,.5,230);
     const sky=new T.HemisphereLight(0xe1efff,0xffdfa6,1.92);
@@ -177,7 +179,8 @@ export class World {
   pickPost(x,y,touch=false) {
     return this.crossings.pickPost(this,x,y,touch);
   }
-  render(t,battle,showcase=false) {
+  render(t,battle,showcase=false,people) {
+    this.footwork(battle,people,t);
     this.waterClock.value=this.reduceMotion.matches?0:t;
     this.lanterns(t,this.portrait,battle);
     this.castles.forEach(c=>c.animate(t,battle,this.portrait,showcase));

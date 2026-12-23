@@ -82,7 +82,11 @@ try {
         u.id=4+row;u.angle=(side?-1:1)*[1.153,1.365,.127][row];
         pose(b,2.25,.1,new Set());
         // Ground rings and shadows belong to the map, not the transparent icon.
-        for(const mesh of soldiers.children) if(!mesh.instanceColor) mesh.visible=false;
+        for(const mesh of soldiers.children) {
+          if(!mesh.instanceColor) mesh.visible=false;
+          // The one-member crop should show the armor at full strength.
+          mesh.geometry.attributes.fury?.setX(0,0);
+        }
         render(soldiers,row,col);
       }
       const keep=keeps[faction];

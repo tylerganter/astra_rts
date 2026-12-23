@@ -2,6 +2,8 @@ import {paletteSlots} from "./team-colors.js";
 import {showKeep} from "./visibility.js";
 import * as T from "three";
 import {stage} from "./stages.js";
+import {ease} from "./fortify.js";
+import {KEEP_FALL} from "./keep-fall.js";
 import {keepPicker} from "./keep-picking.js";
 import {outpost} from "./outposts.js";
 import {grove} from "./groves.js";
@@ -12,30 +14,47 @@ const reduce=matchMedia("(prefers-reduced-motion: reduce)");
 function castle(scene,side,faction,map) {
   const keepGroup=new T.Group(),root=new T.Group(),{x,z}=map.starts[side];
   root.position.z=z;
-  keepGroup.add(root,contactShadow(x,z,5.66,.89,5.28,map));
+  const shadow=contactShadow(x,z,5.66,.89,5.28,map);
+  keepGroup.add(root,shadow);
   keepGroup.visible=false;
   scene.add(keepGroup);
   const lights=stage(root,faction),contains=keepPicker(root);
-  let keep;
+  let keep,fall=null,level=0,work=0;
   const animate=(time,battle,portrait,showcase=false)=>{
-    keep=battle.keeps[side];
-    keepGroup.visible=showcase || showKeep(battle,keep);
+    const next=battle.keeps[side],seen=keep===next && keepGroup.visible;
+    const visible=showcase || showKeep(battle,next),dead=!showcase && next.hp===0;
+    // A defeated seat disappears from sight immediately. Animate only a
+    // witnessed loss, using the last visible walls even on a guest snapshot.
+    if(!dead || next!==keep) fall=null;
+    if(dead && !fall && (seen || visible)) fall={x,z,side,start:time};
+    keep=next;
+    const f=fall?(time-fall.start)/KEEP_FALL:0;
+    keepGroup.visible=dead?!!fall && f<1:visible;
     if(!keepGroup.visible) return;
     // The start screen previews both keeps before any upgrades.
-    const level=showcase?0:Math.round((keep.max-KEEP_HP)/BUFF.castle);
-    const job=showcase?null:battle.research[side];
-    const work=side===battle.player && job?.type==="castle" ? 1-job.remaining/job.duration : 0;
+    if(!dead || !seen) {
+      level=showcase?0:Math.round((keep.max-KEEP_HP)/BUFF.castle);
+      const job=showcase?null:battle.research[side];
+      work=side===battle.player && job?.type==="castle" ? 1-job.remaining/job.duration : 0;
+    }
     root.rotation.y=portrait?-Math.PI/2+direction(side)*.195:direction(side)*.257;
     // The near keep projects into its own garrison in the rotated view.
     // Clear the soldiers without making them start farther from home.
     const foreground=portrait && x<0;
     const growth=level+(reduce.matches?0:work);
     root.position.x=x-(foreground?1.48+growth*.49:0);
-    root.scale.y=keep.hp?(foreground?.875-.037*growth:portrait?1-.043*growth:1):Math.max(.12,root.scale.y*.84);
+    if(fall) fall.x=root.position.x;
+    const drop=fall && reduce.matches?1:ease((f-.09)/.51);
+    root.visible=drop<1;
+    shadow.material.opacity=1-ease((f-.32)/.57);
+    if(!root.visible) return;
+    root.position.y=-4.3*drop;
+    root.rotation.z=direction(side)*.14*Math.sin(drop*Math.PI);
+    root.scale.y=(foreground?.875-.037*growth:portrait?1-.043*growth:1)*(1-.65*drop);
     const missile=level>0 && battle.shots?.find(s=>s.side===side && s.kind==="stone");
-    lights(time,level,portrait,work,battle.time,missile);
+    lights(time,level,portrait,work,battle.time,missile,1-ease(f/.21));
   };
-  return {animate,muzzle:lights.muzzle,pick:(world,x,y,touch,modelOnly)=>
+  return {animate,get fall(){return keepGroup.visible?fall:null},muzzle:lights.muzzle,pick:(world,x,y,touch,modelOnly)=>
     keepGroup.visible && keep.hp>0 && contains(world,keep,x,y,touch,modelOnly)?keep:null};
 }
 
@@ -94,8 +113,11 @@ export function crossings(scene,map,shade) {
         // production pulse or progress. An undiscovered one has no model.
         const visible=battle.siteVisible(battle.player,site);
         const slot=visible && site.side!==null?slots[site.side]:null;
+        // A mirror opponent changes the enamel but keeps its faction's tower.
+        const faction=slot===null?null:battle.factions[site.side];
         tower.animate(time,visible?site:{side:null,x:site.x,z:site.z},portrait,
-          battle.knownSite(site),battle.siteInSight(battle.player,site),slot,site.side===battle.player);
+          battle.knownSite(site),battle.siteInSight(battle.player,site),slot,
+          site.grove?site.side===battle.player:faction);
       });
     },
     pickPost:(world,x,y,touch)=>towers.findIndex(tower=>tower.pick(world,x,y,touch))

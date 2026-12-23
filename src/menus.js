@@ -7,6 +7,7 @@ import {drawLayout,mapFor,partnerSeat,supportsTeams} from "./maps.js";
 import {teamLights} from "./team-colors.js";
 import {guideBody} from "./guide.js";
 import {fullscreenButton} from "./fullscreen.js";
+import {triumph} from "./triumph.js";
 import {Tutorial} from "./tutorial.js";
 
 const $=id=>document.getElementById(id);
@@ -294,7 +295,7 @@ export function finished(game,time) {
   if(game.tutorial) {
     const won=b.winner===b.player;
     const result=won?t("The crossing is lit!","Il passaggio brilla!"):t("Try again","Riprova");
-    show(game,`<div class="round medallion">${crest(0)}</div>
+    show(game,`<div class="round medallion">${won?triumph(0):""}${crest(0)}</div>
       <h2>${result}</h2>
       <p>Tutorial · ${time}</p>
       <p class="dim">${t("In a real battle, your rival recruits too. Claim the groves early and defend the bridge to keep the gold coming.",
@@ -318,7 +319,9 @@ export function finished(game,time) {
       :winner+t(" controls the crossing."," controlla il guado.");
   const board=multi?`<ul class="commanders">${playerCards(b.factions,b.player,i=>
     (i===b.player?t("You · ","Tu · "):"")+b.kills[i],b.teams)}</ul>`:"";
-  show(game,`<div class="round medallion">${tied?icon("sword"):crest(b.factions[b.winner])}</div>
+  // In 2v2 the winning seat may be our ally. Celebrate the faction we led.
+  const realm=b.factions[won?b.player:b.winner];
+  show(game,`<div class="round medallion">${won?triumph(realm):""}${tied?icon("sword"):crest(realm)}</div>
     <h2>${heading}</h2>
     <p>${result}</p>
     <p class="dim">${time} &nbsp; · &nbsp; ${multi?t("Enemy squads defeated","Squadre nemiche sconfitte"):tally}</p>

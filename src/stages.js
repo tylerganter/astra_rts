@@ -71,7 +71,7 @@ export function stage(parent,side) {
   const halo=bloom(parent,0,6.44,.337,7.31,washes[side][2],.252);
   const beams=[-1,1].map(sign=>fan(parent,side,sign));
   const trim=[-1,1].map(s=>bloom(parent,s*2.48,4.43,-1.31,2.524,washes[side][3],.6));
-  const view=(t,level,portrait,work=0,clock=t,missile)=>{
+  const view=(t,level,portrait,work=0,clock=t,missile,power=1)=>{
     const pose=buildPose(level,work);
     guns.animate(pose,portrait,clock,missile,lowMotion.matches);
     sculpt(t,level,portrait,work);
@@ -80,10 +80,10 @@ export function stage(parent,side) {
     const wave=Math.sin(t*1.29+side);
     beacon.visible=pose.lift>.68;
     beacon.position.y=10.62+pose.spireY;
-    beacon.material.opacity=pose.lift*(.38+.065*wave);
+    beacon.material.opacity=power*pose.lift*(.38+.065*wave);
     const ascension=lowMotion.matches?0:Math.sin(Math.PI*pose.lift);
     beacon.scale.setScalar(4+ascension*5);
-    halo.material.opacity=ascension*.29+.258+wave*.032+.034*level;
+    halo.material.opacity=power*(ascension*.29+.258+wave*.032+.034*level);
     for(let i=0;i<2;i++) {
       const beam=beams[i];
       // The lamps sit in the middle spires as their supporting walls grow.
@@ -91,9 +91,9 @@ export function stage(parent,side) {
       beam.position.set((i?1:-1)*reach,y,-.48);
       trim[i].position.set((i?1:-1)*reach,y+.22,.04);
       beam.material.rotation=(i? -1:1)*(.358+.188*Math.sin(t*.612+side*Math.PI));
-      beam.material.opacity=(side?.865:.686)+.064*wave+.068*level;
+      beam.material.opacity=power*((side?.865:.686)+.064*wave+.068*level);
       beam.scale.set(8.64+level*.38,7.35+level*.52,1);
-      trim[i].material.opacity=.52+.19*wave;
+      trim[i].material.opacity=power*(.52+.19*wave);
     }
   };
   view.muzzle=guns.muzzle;

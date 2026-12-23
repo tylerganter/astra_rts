@@ -182,6 +182,13 @@ dialog .row .portrait {width:52px;height:52px;flex:none;border-radius:14px;borde
 #realms strong {font:400 19px var(--serif);color:#68f3cd}
 #realms button+button strong {color:#ff9cc9}
 #realms small {font-weight:500;font-size:13px}
+dialog .triumph {position:absolute;width:min(421%,82vw);height:auto;overflow:visible;pointer-events:none}
+@media(prefers-reduced-motion:no-preference) {
+  .triumph .wing {animation:unfurl .67s cubic-bezier(.19,1.35,.4,1) both}
+  .triumph .glint {animation:glint .87s ease-out calc(.09s * var(--i) + .25s) both}
+  @keyframes unfurl {from {transform:scale(.17,.3) rotate(22deg);opacity:0}}
+  @keyframes glint {from {transform:scale(0) rotate(-55deg)}55% {transform:scale(1.42) rotate(15deg)}}
+}
 dialog .medallion {display:grid;place-items:center;margin:0 auto 15px;width:76px;height:76px;position:relative}
 #menu .dim {color:#e8ccef;font-size:14px}
 .purse {display:flex;justify-content:center;align-items:center;gap:.3em;margin-bottom:18px;color:var(--gold)}

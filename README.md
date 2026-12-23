@@ -21,6 +21,8 @@ Every army fields swordsmen, pikemen, archers and cavalry. Each also has two exc
 | Tide | Ground squads move 12% faster | Bell jelly chains lightning between two enemies | Leviathan swims 65% faster in open water and stops cavalry charges with waves |
 | Dune | Melee squads hit 25% harder below half health and deal 10% more damage to castles | Sunbird burns nearby enemies on a fast, close flyby | Mesa Titan stuns groups, smashes gates and deals double damage to site defenses |
 
+You can read those traits on the field. Daisies sprout around recovering Bloom squads. Moths mark a Gloam scout’s discovery. Tide cavalry ride a breaking wave, and gold seams appear on wounded Dune melee fighters when their damage bonus kicks in. Watchtowers carry the owner’s color and the faction’s own silhouette, even in mirror matches.
+
 **Prism Crossing** offers a direct rainbow bridge and two outer crossings. **Split Falls** forces a choice between the two flanks. **Moonlit Isle** has two staggered rivers and four bridges. Its moon dial records each discovery.
 
 As Tide, choose **Watch Jelly** at 200 combat points to place a floating lookout. It reveals a nine-tile radius, including hidden groves. Enemies can target its bell or eye badge to destroy it. It has 120 HP, costs no squad slot and cannot capture sites. Casting again after 34 seconds replaces the old jelly.
@@ -151,6 +153,7 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:watch` | Deploy a Watch Jelly, inspect it and destroy it on desktop and a phone layout |
 | `npm run test:champions` | Pick champions and order river crossings with a mouse or touch |
 | `npm run test:density` | High-density phones, adaptive resolution and offscreen drawing in a 40-squad battle |
+| `npm run test:factions` | Faction movement, recovery, low-health armor, castle effects, fog, reduced motion and victory crests |
 | `npm run test:art` | 24 squad models, equipment, formations and arrow proportions across upgrades |
 | `npm run test:heroes` | Recruit and revive each hero, compare two clients and check badges, effects and touch controls |
 | `npm run test:hero-public` | Play Easy to the end using regular desktop and touch controls on the static build |

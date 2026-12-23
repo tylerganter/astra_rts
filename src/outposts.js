@@ -5,6 +5,7 @@ import {Ink,arc,ink,plum,cream,mint} from "./ink.js";
 import {postZ} from "./sites.js";
 import {TOWER} from "./battle.js";
 import {modelPicker} from "./keep-picking.js";
+import {towerArt} from "./tower-art.js";
 
 const amber="#ffde62",dark="#362154";
 const calm=matchMedia("(prefers-reduced-motion: reduce)");
@@ -207,7 +208,8 @@ function makeTower(parent,tints) {
   });
   const light=bloom(mast,0,0,-.32,4.91,"#ffffff");
   const core=bloom(mast,0,0,.71,2.24,"#ffffff");
-  return (site,progress,hit,inSight,slot,time)=>{
+  const decorate=towerArt(mast);
+  return (site,progress,hit,inSight,slot,time,faction)=>{
     body.visible=slot!==null && progress>0;
     if(!body.visible) return;
     paint(slot);
@@ -233,6 +235,7 @@ function makeTower(parent,tints) {
     core.material.opacity=(.55+wave*.103+kick*.39)*rise;
     core.position.y=wave*.039-kick*.11;
     core.visible=tiers[1].gem.visible;
+    decorate(faction,rise,calm.matches?0:time);
   };
 }
 
@@ -261,7 +264,7 @@ export function outpost(scene,{x,z},players=2) {
   });
   frame.ring("#ffce71",0,2.12,0,1.12,.086,Math.PI/2);
   const scaffold=frame.finish(root);
-  const animate=(time,site,portrait,known=true,inSight=true,slot=site.side)=>{
+  const animate=(time,site,portrait,known=true,inSight=true,slot=site.side,faction=null)=>{
     root.visible=known;
     if(!known) return;
     root.position.set(x,0,postZ(z,portrait));
@@ -274,7 +277,7 @@ export function outpost(scene,{x,z},players=2) {
     flag.rotation.y=calm.matches?0:.154*Math.sin(2.02*time+z);
     const hit=protect(site,inSight,slot);
     pole.rotation.z=-hit*.109;
-    watch(site,progress,hit,inSight,slot,time);
+    watch(site,progress,hit,inSight,slot,time,faction);
   };
   const contains=modelPicker(root);
   return {animate,pick:(...args)=>root.visible && contains(...args)};

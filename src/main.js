@@ -628,7 +628,7 @@ class Game {
     }
     const people=this.troops(b,this.now,dt,this.selected,this.w.portrait);
     this.luce.draw(b,this.now,dt);
-    this.w.render(this.now,b);
+    this.w.render(this.now,b,false,people);
     this.overlay.draw(b,this.now,this.selected,this.aim,this.cursor,this.box,people,this.gesture);
     this.tutorial?.draw(this);
   }

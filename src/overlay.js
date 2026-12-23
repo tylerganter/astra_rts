@@ -1,5 +1,7 @@
 import {heroEffect} from "./hero-fx.js";
 import {towerHealEffects} from "./tower-heal-fx.js";
+import {losses,parting,scoutWings} from "./parting.js";
+import {drawKeepFall,KEEP_FALL} from "./keep-fall.js";
 import {breach} from "./breach.js";
 import {nativeScale} from "./resolution.js";
 import {teamColors,teamLights,teamShades} from "./team-colors.js";
@@ -29,7 +31,7 @@ paths.gem=new Path2D("M12 0L20 12L12 24L4 12Z");
 paths.star=new Path2D("M12 0Q13 10 23 12Q13 14 12 24Q11 14 1 12Q11 10 12 0Z");
 // Keep selection and neutral territory legible even beside Dune's yellow.
 const selection="#ffffff",neutral="#d9cbee";
-const liveKeep=(b,k)=>!b.eliminated?.[k.side] && showKeep(b,k);
+const liveKeep=(b,k)=>k.hp>0 && !b.eliminated?.[k.side] && showKeep(b,k);
 const gold="#ffd46b";
 const fine="#fff3c8";
 const friendlyPowers=new Set(["heal","scout","watch","ward","siege","current","tidepool","kindle"]);
@@ -178,6 +180,7 @@ export class Overlay {
     this.map=map;
     this.markers=[];
     this.towerHeal=towerHealEffects();
+    this.losses=losses();
     this.fx=[];
     this.fog=document.createElement("canvas");
     this.miniFog=document.createElement("canvas");
@@ -878,6 +881,7 @@ export class Overlay {
       const target=s.to.type||s.kind==="meteor"?s.to:b.units.find(same)||b.keeps.find(same)||b.jellies.find(same);
       projectile(c,w,s,f,time,b.factions[s.side],target);
     }
+    if(people) this.losses(people,e=>this.push(e,time));
     this.effects(time,b);
     if (aim==="rally" && cursor) {
       const [x,y]=w.screen(cursor.x,cursor.z,.3);
@@ -886,6 +890,10 @@ export class Overlay {
     else if (aim && cursor) aura(c,w,cursor,MAGIC[aim].radius,friendlyPowers.has(aim)?"#83ffd4":"#ffae6c");
     const recipients=aim && cursor && aim!=="rally" ? b.powerTargets(aim,cursor) : null;
     this.makeMarkers(b,selected,time,people,aim,recipients);
+    for(const castle of w.castles??[]) {
+      const e=castle.fall;
+      if(e) drawKeepFall(c,w,b,e,clamp((time-e.start)/KEEP_FALL,0,1));
+    }
     if(this.pointer && !aim && !gesture && !box) this.hover(b,selected,time);
     else this.hovered=null;
     if(gesture) this.preview(gesture,b);
@@ -967,6 +975,7 @@ export class Overlay {
     if(pulse<0) return;
     const r=size*(1.1+1.05*pulse);
     c.globalAlpha=.9*Math.sin(Math.PI*pulse);
+    if(b.factions[e.side]===1) return scoutWings(c,x,y,size,pulse);
     circle(c,x,y,r,null,gold,1.6);
     for(let i=0;i<5;i++) {
       const a=i*TAU/5+.27*pulse;
@@ -978,6 +987,7 @@ export class Overlay {
     this.fx=this.fx.filter(e=>{
       const f=(time-e.start)/e.duration;
       if(f>1 || !showEvent(b,e)) return false;
+      if(e.kind==="fall") return parting(c,w,b,e,f);
       if(e.kind==="lost")return breach(c,w,b,e,f);
       if(e.kind==="hero") {heroEffect(c,w,e,f);return true}
       const hit=e.kind==="hit";
@@ -1042,7 +1052,7 @@ export class Overlay {
   push(e,start) {
     if(["bow","capture","incoming"].includes(e.kind)) return;
     const duration=e.kind==="lost"?(e.built?.83:.62):e.kind==="hero"?(e.action==="skill"?.85:1.25):
-      ({discover:1.16,meteor:.88,upgrade:1.37,pulse:.74,heal:1.14,trample:1.05,impale:1.05,hammer:.8,float:1.02,order:.78,spawn:.65,fall:.43})[e.kind]||.26;
+      ({discover:1.16,meteor:.88,upgrade:1.37,pulse:.74,heal:1.14,trample:1.05,impale:1.05,hammer:.8,float:1.02,order:.78,spawn:.65,fall:e.single?.48:.88})[e.kind]||.26;
     this.fx.push({...e,start,duration});
   }
 }

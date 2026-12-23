@@ -13,7 +13,7 @@
     "playwright-core": "^1.56.1"
   },
   "name": "wildwave-rts",
-  "version": "5.14.0",
+  "version": "5.15.0",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
@@ -90,6 +90,7 @@
     "test:picker": "node tests/solo-picker.mjs",
     "test:large-picker": "node tests/large-picker.mjs",
     "test:camera": "node tests/large-camera.mjs",
+    "test:factions": "node tests/faction-motion.mjs && node tests/keep-fall.mjs && node tests/faction-effects.mjs",
     "test:art": "node tests/faction-models.mjs && node tests/arrow-art.mjs",
     "test:maps": "node tests/maps.mjs",
     "test:tip": "node tests/territory-tip.mjs"

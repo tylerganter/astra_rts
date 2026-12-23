@@ -1,9 +1,122 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
-import {Battle, KNOCKDOWN, MAGIC, MAX_SQUADS, members} from "../src/battle.js";
+import {ATTACK_TIME, Battle, KNOCKDOWN, MAGIC, MAX_SQUADS, members, ROSTER, TYPES} from "../src/battle.js";
 import {floorAt} from "../src/land.js";
 import {troops} from "../src/troops.js";
+
+test("four courts keep independent wind-ups, contact beats and recovery within one simulation hit",()=>{
+  const draw=troops(new T.Scene()),empty=new Set();
+  for(const type of TYPES) {
+    const timing=new Set();
+    for(let faction=0;faction<4;faction++) {
+      const b=new Battle(0,1,true,{factions:[faction,1]});
+      b.units=[];
+      const u=b.spawn(0,type,-12,0);
+      u.id=5;
+      const frames=[];
+      for(let frame=0;frame<=13;frame++) {
+        b.time=frame/30;
+        const attack=u.attack=Math.max(0,ATTACK_TIME-b.time);
+        const {points}=draw(b,b.time,1/30,empty).get(u);
+        assert.equal(u.attack,attack);
+        frames.push(points.map(({windup,strike,follow})=>({windup,strike,follow})));
+      }
+      const peaks=frames[0].map((_,j)=>{
+        const peak=name=>{
+          const values=frames.map(frame=>frame[j][name]);
+          assert.equal(values[0],0);
+          assert.equal(values.at(-1),0);
+          assert.ok(values.every(x=>x>=0&&x<=1));
+          const maximum=Math.max(...values);
+          if(name==="strike")assert.ok(maximum>.88,type+" "+faction+" member "+j);
+          return values.indexOf(maximum);
+        };
+        const at=peak("strike");
+        assert.ok(peak("windup")<at && at<peak("follow"));
+        return at;
+      });
+      assert.ok(new Set(peaks).size>=3,type+" of faction "+faction+" all hit together");
+      timing.add(peaks.join(","));
+      if(faction===2&&type==="bow") {
+        const order=[3,1,0,2,4].map(j=>peaks[j]);
+        const forward=order[0]<order.at(-1);
+        assert.ok(order.slice(1).every((tick,i)=>forward?tick>=order[i]:tick<=order[i]),
+          "Tide archers should release across the formation");
+      }
+    }
+    assert.equal(timing.size,4,type+" should have a distinct rhythm for each court");
+  }
+});
+
+test("foot contacts follow the visible formation through a turn without moving selection rings",()=>{
+  const scene=new T.Scene(),draw=troops(scene);
+  const b=new Battle(0,1,true,{map:7,factions:[0,1,2,3]});
+  b.units=[];b.visible=()=>true;
+  for(const side of b.seats)for(const type of TYPES) {
+    const u=b.spawn(side,type,side*3-4,0);
+    u.moving=true;
+  }
+  const ring=scene.children.find(m=>m.geometry.type==="RingGeometry");
+  const selected=new Set(b.army(0)),previous=new Map();
+  for(let tick=0;tick<20;tick++) {
+    b.time=tick/30;
+    for(const u of b.units) {
+      u.angle+=.074;
+      u.walk+=ROSTER[u.type].speed/30;
+      u.x+=.05;
+    }
+    const people=draw(b,b.time,1/30,selected,tick>9);
+    let i=0;
+    for(const u of b.units)for(const p of people.get(u).points) {
+      assert.equal(p.floor,Math.max(-.13,floorAt(p.renderX,p.renderZ,b.map)));
+      assert.ok(Number.isFinite(p.phase)&&p.phase>(previous.get(p)??-Infinity));
+      previous.set(p,p.phase);
+      const offset=Math.hypot(p.footX-p.renderX,p.footZ-p.renderZ);
+      assert.ok(offset<(u.type==="horse"?1.5:.8),u.type+" misplaced a foot");
+      if(selected.has(u)) {
+        const m=ring.instanceMatrix.array;
+        assert.ok(Math.abs(m[16*i+12]-p.renderX)<1e-5);
+        assert.ok(Math.abs(m[16*i+14]-p.renderZ)<1e-5);
+        i++;
+      }
+    }
+    assert.equal(ring.count,i);
+  }
+});
+
+test("only visible, living Dune melee below half strength carry gold seams, steady under reduced motion",()=>{
+  const scene=new T.Scene(),options={inFrame:()=>true,reduceMotion:{matches:true}};
+  const draw=troops(scene,options),b=new Battle(0,1,true,{factions:[0,3]});
+  b.units=[];
+  const wounded=b.spawn(1,"sword",8,0),healthy=b.spawn(1,"sword",11,0);
+  healthy.hp=healthy.max/2;
+  let seen=true;
+  b.visible=(_,u)=>seen || u!==wounded;
+  const controls=[b.spawn(0,"sword",-7,0),b.spawn(1,"bow",13,0),b.spawn(1,"phoenix",15,0)];
+  for(const u of controls)u.hp=1;
+  const values=time=>{
+    draw(b,time,1,new Set());
+    const marked=scene.children.filter(m=>m.count&&m.geometry.attributes.fury);
+    assert.equal(marked.length,2);
+    const attr=marked[0].geometry.attributes.fury;
+    assert.equal(marked[1].geometry.attributes.fury,attr);
+    assert.equal(marked[0].count,marked[1].count);
+    return [...attr.array.slice(0,marked[0].count)];
+  };
+  assert.ok(values(0).every(x=>!x));
+  wounded.hp=wounded.max/2-.1;
+  const lit=values(.5);
+  assert.equal(lit.filter(Boolean).length,members(wounded));
+  assert.deepEqual(values(.74),lit);
+  options.reduceMotion.matches=false;
+  assert.notDeepEqual(values(.8),lit);
+  seen=false;
+  assert.deepEqual(values(.9),Array(members(healthy)).fill(0));
+  seen=true;
+  wounded.hp=wounded.max/2;
+  assert.ok(values(1).every(x=>!x));
+});
 
 test("four full mounted armies can charge, strike and leave the camera without clipping their batches",()=>{
   const scene=new T.Scene(), selected=new Set();

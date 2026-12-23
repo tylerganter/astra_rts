@@ -1,5 +1,14 @@
 # Bloom vs Gloam releases
 
+## V5.15.0 · Four armies in motion
+
+The rollback points are game `4a64fc6e049e6b827b934d3a90778af9888baf81` and blog `955f6ef480fe4f3fb4e2efb048d236fa8c1e5b2f`.
+
+- Each faction has its own marching rhythm, attack poses and watchtower. Vine-covered lanterns, floating crescents, curling waves and sandstone obelisks retain the owner’s colors in mirror matches.
+- Bloom flowers mark healing. Gloam moths announce a newly discovered grove. Tide riders throw up spray. Dune troops kick up sand and wounded melee fighters show gold cracks below half health.
+- Fallen troops scatter petals, moths, bubbles or sandstone. Each keep has its own collapse. Victory unfolds a crest for the faction you played, including when an ally wins the match.
+- Controls, counters, resource rates, combat timing and multiplayer protocol 24 are unchanged. The effects follow existing sight and reduced-motion settings.
+
 ## V5.14.0 · Faction arrows
 
 The rollback points are game `063f67ba82427ab76a7836112a0a275d60e42880` and blog `04863bbb4eb399ebfb96d53d12edb49ef6b28d17`.
