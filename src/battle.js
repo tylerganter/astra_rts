@@ -1,5 +1,6 @@
 import {mapFor,clearings,partnerSeat,supportsTeams,navigation,DEFAULT_MAP,KEEP_X,KEEP_RADIUS,onMap,crossesWater} from "./maps.js";
 import {HERO_TYPES,HEROES,heroLevel,heroHealth,heroDamage,REVIVAL_COST,REVIVAL_TIME,heroEvent,blossom,rewardHero,signatureStrike,secondLife} from "./heroes.js";
+import {arrowStats,BURN_DPS} from "./arrows.js";
 export {KEEP_X,KEEP_RADIUS,onMap,crossesWater};
 
 // Fixed-step, renderer-independent battle simulation. Coordinates are in the XZ plane.
@@ -39,7 +40,7 @@ export const DRAW=-1;
 export const BASE_INCOME=6, SITE_INCOME=1.5;
 export const GROVES=[{x:-9,z:-8},{x:9,z:8}];
 export const DUNE_FURY=25;
-export const BUFF={weapon:35,armor:30,arrow:25,acid:6,acidDuration:3,castle:450,bolt:6,reach:1,training:10};
+export const BUFF={weapon:35,armor:30,castle:450,bolt:6,reach:1,training:10};
 // A locked card previews its time at the first rank that can train it.
 // Both upgrades save a share of the original time, without compounding.
 export function squadTrainingTime(type,castle=0) {
@@ -51,7 +52,7 @@ export function squadTrainingTime(type,castle=0) {
 // than researching the upgrade, even with income from several sites.
 export const UPGRADES = {
   weapon:{name:"Melee", costs:[360,700], times:[12,24], hint:`Melee squads except heroes deal ${BUFF.weapon}% more damage per level.`},
-  arrow:{name:"Arrows", costs:[340,680], times:[12,24], hint:`Spark arrows deal ${BUFF.arrow}% more damage. Acid arrows deal ${2*BUFF.arrow}% more and corrode troops for ${BUFF.acidDuration} seconds.`},
+  arrow:{name:"Arrows", costs:[340,680], times:[12,24], hint:"Improve archer damage and unlock your faction’s special arrows."},
   armor:{name:"Armor", costs:[360,700], times:[12,24], hint:`All squads except archers and heroes gain ${BUFF.armor}% more health per level.`},
   castle:{name:"Castle", costs:[440,820], times:[15,30], hint:`Add catapults and unlock your specialist, then raise a lookout and unlock your champion. Each level cuts squad training time by ${BUFF.training}% of its base time and adds ${BUFF.castle} health, sight and stronger defensive fire.`}
 };
@@ -304,7 +305,7 @@ export class Battle {
     const unit={
       id:this.nextId++, side,type,x,z,hp,max:hp,lowest:1,
       angle:Math.atan2(this.map.starts[side].dx,this.map.starts[side].dz),order:null, target:null,hold:false,
-      cooldown:0, hit:0, attack:0, stun:0, knockdown:0, slow:0, acid:0, burn:0, lastHurt:-10, run:0, walk:0, moving:false,
+      cooldown:0, hit:0, attack:0, stun:0, knockdown:0, slow:0, acid:0, hex:0, burn:0, lastHurt:-10, run:0, walk:0, moving:false,
       brace:0, stalled:0, pushX:0, pushZ:0, headingX:0, headingZ:0, response:null,
       nextPulse:0, lastPulse:-10, recovering:false
     };
@@ -680,7 +681,7 @@ export class Battle {
           if (x<front-2*radius*span/duration-.7 || x>front+.7) continue;
         }
         if (name==="tidepool") {
-          u.acid=u.burn=u.slow=0;
+          u.acid=u.burn=u.hex=u.slow=0;
           u.hp=Math.min(u.max,u.hp+MAGIC.tidepool.healing*span);
         } else if (name==="anvil") {
           this.hurt(u,130,true,false,z.side);
@@ -819,6 +820,31 @@ export class Battle {
     if (left.every(side=>this.allied(left[0],side))) this.winner=left[0]??DRAW;
     if (!this.active(this.enemy)) this.enemy=this.nearestRival(this.player)?.side??this.enemy;
   }
+  arrowHit(s) {
+    const t=s.to,a=arrowStats(this.factions[s.side],s.arrow);
+    // Tide can arc from a killing hit. The second hit is a bolt, never
+    // another volley, and targets troops only (no towers, allies or slow).
+    if (a.arc) {
+      const next=near(this.rivals(s.side).filter(u=>u!==t),t);
+      if (next && distance(next,t)<=a.reach) this.shots.push({
+        kind:"arc",side:s.side,shooter:s.shooter,start:this.time,end:this.time+.16,
+        from:{x:t.x,z:t.z},to:next,damage:a.arc
+      });
+      return;
+    }
+    if (!t.hp) return;
+    // A weaker volley can't replace or prolong a stronger status.
+    // Dune arrows share the burn timer with Sand Veil and the Sunbird.
+    if (a.poison && (!t.acid || a.poison>=t.poisonDamage)) {
+      t.acid=a.venomTime;t.poisonDamage=a.poison;t.acidSide=s.side;
+    }
+    if (a.weakness && (!t.hex || a.weakness>=t.weakness)) {
+      t.hex=a.hexTime;t.weakness=a.weakness;
+    }
+    if (a.burnTime && a.burnTime>=t.burn) {
+      t.burn=a.burnTime;t.burnSide=s.side;
+    }
+  }
   impact(s) {
     if (s.kind==="meteor") {
       for (const u of this.rivals(s.side)) if (distance(u,s.to)<=MAGIC.meteor.radius) {
@@ -846,8 +872,7 @@ export class Battle {
               start:this.time,end:this.time+.16,from:{x:s.to.x,z:s.to.z},to:next,damage:s.damage*.9,chain:true});
           }
         }
-        // Multiple acid volleys refresh the same effect on a living squad.
-        if (s.arrow===2 && s.to.hp>0 && s.to.type!=="keep") { s.to.acid=BUFF.acidDuration;s.to.acidSide=s.side; }
+        if (s.kind==="arrows" && s.arrow && s.to.type!=="keep") this.arrowHit(s);
       }
       // Stones scatter chips among nearby ground troops. Defensive fire
       // grants no combat points, including on secondary hits.
@@ -896,7 +921,10 @@ export class Battle {
     // Damage, effects and visual appearance are fixed when the arrow leaves.
     if (u.type==="bow") {
       shot.arrow=this.upgrades[u.side].arrow;
-      shot.damage*=1+BUFF.arrow*shot.arrow/100;
+      const a=arrowStats(this.factions[u.side],shot.arrow);
+      const building=t.type==="keep" || t.type==="site";
+      const bonus=a.bonus+(building ? a.structure??0 : 0);
+      shot.damage*=1+bonus/100;
     }
     this.shots.push(shot);
     this.event("bow",u,{side:u.side});
@@ -1011,6 +1039,7 @@ export class Battle {
     }
     u.lastDecoy=null;
     if (this.hostileZone("swarm",u.side,u) || this.hostileZone("eclipse",u.side,u)) damage*=.55;
+    else if (u.hex>0) damage*=1-u.weakness/100;
     if (t.type==="keep") {
       damage*=spec.shot ? (u.type==="bow" ? .7 : .76) : u.type==="horse" ? .94 : 1.46;
       // Rank is earned in combat. The bonus applies while the player is
@@ -1612,13 +1641,13 @@ export class Battle {
       const order=rangedArmy ? ["castle","armor","weapon"] : ["castle","weapon","armor"];
       if (archers>0) order.splice(favorArrows ? 1 : 2,0,"arrow");
       // A ranged army can specialize before buying the entire first tier.
-      const acid=level>0 && archers>0 && upgrades.arrow===1 &&
+      const advancedArrows=level>0 && archers>0 && upgrades.arrow===1 &&
         (favorArrows || (upgrades.weapon && upgrades.armor));
       // Bank for a champion after one equipment upgrade or a long siege.
       // Easy has a fixed delay between the two castle projects instead.
       const equipped=upgrades.weapon || upgrades.armor || upgrades.arrow;
       const lookout=castle===1 && (!level || this.time>=155 || (this.time>=90 && equipped));
-      const kind=lookout ? "castle" : acid ? "arrow" : order.find(k=>!upgrades[k]) || order.find(k=>this.upgradeCost(side,k));
+      const kind=lookout ? "castle" : advancedArrows ? "arrow" : order.find(k=>!upgrades[k]) || order.find(k=>this.upgradeCost(side,k));
       if (kind && (!underAttack || units.length>=4 || this.gold[side]>=this.upgradeCost(side,kind)+ROSTER.bow.cost)) {
         if (this.upgrade(side,kind)) plan.nextUpgrade=this.time+[95,48,24][level];
         // A full garrison can bank gold instead of spending every last coin
@@ -1811,16 +1840,17 @@ export class Battle {
     this.advancePowers(dt);
     // Tick before resolving this frame's projectiles so a new hit always
     // lasts the full duration. Only the initial strike flashes the target.
+    for (const u of this.units) if (u.hex>0) u.hex=u.hex<=dt+1e-8 ? 0 : u.hex-dt;
     for (const u of this.units) if (u.acid>0 && u.hp>0) {
       const elapsed=Math.min(dt,u.acid);
-      this.hurt(u,BUFF.acid*elapsed,false,false,u.acidSide);
+      this.hurt(u,(u.poisonDamage??arrowStats(0,2).poison)*elapsed,false,false,u.acidSide);
       u.acid-=elapsed;
       if (u.acid<1e-8) u.acid=0;
     }
     for (const u of this.units) if (u.burn>0 && u.hp>0) {
       const elapsed=Math.min(dt,u.burn);
-      this.hurt(u,10*elapsed,false,false,u.burnSide);
-      u.burn=Math.max(0,u.burn-elapsed);
+      this.hurt(u,BURN_DPS*elapsed,false,false,u.burnSide);
+      u.burn=u.burn<=dt+1e-8 ? 0 : u.burn-elapsed;
     }
     for (const j of this.jellies) j.hit=Math.max(0,j.hit-dt);
     for (const cds of this.cooldownsBySide) {

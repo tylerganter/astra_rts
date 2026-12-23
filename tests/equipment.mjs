@@ -78,7 +78,8 @@ try {
         b.upgrades[side][branch]=level;
         const u=b.spawn(side,["sword","bow","pike"][row],0,0);
         u.hp=1; // Show one member, still using the game's actual formation pose.
-        u.id=4+row;u.angle=(side?-1:1)*[1.153,1.438,.127][row];
+        // Keep the cut of the bow limbs and both quiver flights in profile.
+        u.id=4+row;u.angle=(side?-1:1)*[1.153,1.365,.127][row];
         pose(b,2.25,.1,new Set());
         // Ground rings and shadows belong to the map, not the transparent icon.
         for(const mesh of soldiers.children) if(!mesh.instanceColor) mesh.visible=false;

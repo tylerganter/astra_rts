@@ -4,11 +4,12 @@ import { Battle, DRAW, REALMS, ROSTER, rosterFor, MAX_SQUADS, KEEP_HP, BUFF, TOW
 import {HERO_TYPES,HERO_XP,REVIVAL_TIME,heroLevel,heroHealth} from "./heroes.js";
 import {MAPS,mapFor,mapLayouts,partnerSeat,supportsTeams,drawLayout as nextLayout} from "./maps.js";
 import {t} from "./i18n.js";
+import {arrowStats} from "./arrows.js";
 import {showEvent, showShot, showZone} from "./visibility.js";
 
 // Increment when a snapshot or order becomes incompatible. Public peer IDs
 // and same-tab invite channels also carry this version before a seat is taken.
-export const DUEL_VERSION=23;
+export const DUEL_VERSION=24;
 export const versionError="These games use different versions. Refresh both games and create a new invite.";
 export const versionMessage=()=>t(versionError,"Le versioni del gioco sono diverse. Ricaricate entrambe le pagine e create un nuovo invito.");
 export const validMap=id=>Number.isInteger(id) && id>=0 && id<MAPS.length;
@@ -89,7 +90,7 @@ const spellSchools=REALMS.map((_,faction)=>powerChoices(faction).flat());
 // faction's roster without requiring the shooter to appear in this frame.
 const shotKinds=REALMS.map((_,faction)=>{
   const units=[...rosterFor(faction),HERO_TYPES[faction]];
-  return new Set(["tower","bolt","stone","meteor",...units.map(type=>ROSTER[type].shot).filter(Boolean)]);
+  return new Set(["tower","bolt","stone","meteor",...(faction===2?["arc"]:[]),...units.map(type=>ROSTER[type].shot).filter(Boolean)]);
 });
 const validSource=(f,side,kind)=>validSeat(side,f.map) && shotKinds[f.factions[side]].has(kind);
 const teammate=(f,side,other)=>f.teams && side!==undefined && partnerSeat(side)===other;
@@ -174,7 +175,7 @@ function validEvent(e,side,f) {
   if (e.kind==="upgrade") return validSeat(e.side,f.map) && (side===undefined || side===e.side)
     && typeof e.upgrade==="string" && Object.prototype.hasOwnProperty.call(UPGRADES,e.upgrade)
     && rank(e.level) && e.level>0;
-  if (e.kind==="hit") return validSource(f,e.side,e.source) && (e.arrow===undefined || rank(e.arrow));
+  if (e.kind==="hit") return validSource(f,e.side,e.source) && (e.arrow===undefined || e.source==="arrows" && rank(e.arrow));
   if (e.kind==="fall" && e.trampled!==undefined) {
     return validSeat(e.side,f.map) && validRally(e.x,e.z,f.map) &&
       Number.isSafeInteger(e.trampled) && e.trampled>0 && !f.units.some(row=>row[0]===e.trampled) &&
@@ -211,7 +212,7 @@ function validDefense(row,site) {
     timer(row[1]) && row[1]<=.19 && timer(row[2]) && row[2]<=.24;
 }
 function validUnit(row,f) {
-  if (!Array.isArray(row) || row.length!==25 || !validSeat(row[1],f.map) || f.eliminated?.[row[1]] ||
+  if (!Array.isArray(row) || row.length!==26 || !validSeat(row[1],f.map) || f.eliminated?.[row[1]] ||
       !fieldable(f.factions[row[1]],row[2])) return false;
   const spec=ROSTER[row[2]],level=row[22];
   if (spec.hero ? !validLevel(level) || row[15]!==heroHealth(spec,level) || row[18] || row[19] || row[20] : level!==0)
@@ -220,9 +221,9 @@ function validUnit(row,f) {
   return Number.isSafeInteger(row[0]) && row[0]>0 && row.slice(3,14).every(Number.isFinite)
     && Number.isFinite(row[15]) && row[15]>=1 && row[5]>0 && row[5]<=row[15]
     && (order===null || Number.isSafeInteger(order) || Array.isArray(order) && order.length===2 && order.every(Number.isFinite))
-    && timer(row[16]) && timer(row[17]) && rank(row[18]) && rank(row[19]) && rank(row[20])
+    && timer(row[16]) && timer(row[17]) && row[17]<=arrowStats(0,2).venomTime && rank(row[18]) && rank(row[19]) && rank(row[20])
     && timer(row[21]) && row[21]<=3 && timer(row[23]) && row[23]<=4
-    && (row[24]===0 || row[24]===1);
+    && (row[24]===0 || row[24]===1) && timer(row[25]) && row[25]<=arrowStats(1,2).hexTime;
 }
 // The private record is sent to its commander alone. Other seats only see
 // the level worn by a hero currently in sight, never a respawn queue or XP.
@@ -485,7 +486,7 @@ export function frame(b,countdown,view) {
         remaining(u.stun),round(u.walk),+u.moving,+(own && u.hold),own?targetId(u.target):0,
         order?(order.target?targetId(order.target)||null:xy(order)):null,u.max,remaining(u.slow||0),
         remaining(u.acid||0),melee?rank.weapon:0,hero||u.type==="bow"?0:rank.armor,u.type==="bow"?(rank.arrow||0):0,
-        Math.min(3,remaining(u.burn||0)),u.level||0,remaining(u.veil||0),u.recovering?1:0
+        Math.min(3,remaining(u.burn||0)),u.level||0,remaining(u.veil||0),u.recovering?1:0,remaining(u.hex||0)
       ];
     }).sort((a,b)=>a[0]-b[0]),
     jellies:jellies.map(j=>[view.id(j),j.side,...xy(j),positive(j.hp),remaining(j.hit)]),
@@ -570,9 +571,9 @@ export function applyFrame(b,f) {
   // Snapshots replace all statuses, including on a lost sighting or death.
   for(const u of b.units) if(u.effects) u.effects=undefined;
   const targets=new Map([...b.keeps,...b.towers.filter(s=>s.snapshotVisible)].map(k=>[k.id,k]));
-  b.units=f.units.map(([id,side,type,x,z,hp,angle,hit,attack,stun,walk,moving,hold,,,max,slow,acid,weapon,armor,arrow,burn,level,veil,recovering])=>{
+  b.units=f.units.map(([id,side,type,x,z,hp,angle,hit,attack,stun,walk,moving,hold,,,max,slow,acid,weapon,armor,arrow,burn,level,veil,recovering,hex])=>{
     const u=existing.get(id)||b.createUnit(side,type,x,z,level);
-    Object.assign(u,{id,x,z,hp,max,angle,hit,attack,stun,knockdown:0,walk,slow,acid,weapon,armor,arrow,burn,level,veil,recovering:!!recovering,moving:!!moving,hold:!!hold});
+    Object.assign(u,{id,x,z,hp,max,angle,hit,attack,stun,knockdown:0,walk,slow,acid,weapon,armor,arrow,burn,level,veil,hex,recovering:!!recovering,moving:!!moving,hold:!!hold});
     targets.set(id,u);
     existing.delete(id);
     return u;

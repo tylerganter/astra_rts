@@ -1122,31 +1122,32 @@ test("melee boosts include charges and impales, arrows boost archers, and neithe
     assert.ok(normal>0);
     const melee=["sword","horse","pike"].includes(type);
     assert.ok(Math.abs(damage("weapon")-normal*(melee?1.35:1))<.001,type);
-    assert.ok(Math.abs(damage("arrow")-normal*(type==="bow"?1.25:1))<.001,type);
+    assert.ok(Math.abs(damage("arrow")-normal*(type==="bow"?[1.15,1.25][side]:1))<.001,type);
   }
 });
 
-test("spark and acid arrows keep their appearance and damage from launch through impact",()=>{
+test("Bloom arrows keep their appearance and damage from launch through impact",()=>{
   const b=field(),archer=b.spawn(0,"bow",-4,0),victim=b.spawn(1,"pike",4,0);
   for (let level=0;level<=2;level++) {
     b.attack(archer,victim);
     const shot=b.shots.shift();
     assert.equal(shot.kind,"arrows");
     assert.equal(shot.arrow,level);
-    assert.ok(Math.abs(shot.damage-ROSTER.bow.damage*(1+BUFF.arrow*level/100))<.001);
+    assert.ok(Math.abs(shot.damage-ROSTER.bow.damage*[1,1.15,1.4][level])<.001);
     if (level<2) equip(b,0,"arrow");
     const before=victim.hp;
     b.impact(shot);
     assert.equal(victim.hp,before-shot.damage);
     assert.equal(b.events.at(-1).kind,"hit");
     assert.equal(b.events.at(-1).arrow,level);
-    assert.equal(victim.acid,level===2?3:0);
+    assert.equal(victim.acid,level?3:0);
+    if (level) assert.equal(victim.poisonDamage,level*3);
   }
   assert.equal(b.upgrades[1].arrow,0);
   b.attack(archer,b.keeps[1]);
   const bolt=b.shots.shift();
   b.impact(bolt);
-  assert.ok(Math.abs(bolt.damage-ROSTER.bow.damage*1.5*.7)<.001);
+  assert.ok(Math.abs(bolt.damage-ROSTER.bow.damage*1.4*.7)<.001);
   assert.equal(b.keeps[1].acid,undefined);
 });
 
@@ -1170,10 +1171,10 @@ test("a queued archer uses the latest arrows and a volley survives its shooter's
   assert.ok(victim.acid>2.9);
   advance(b,3);
   assert.equal(victim.acid,0);
-  assert.ok(Math.abs(victim.hp-(victim.max-ROSTER.bow.damage*1.5-18))<.0001);
+  assert.ok(Math.abs(victim.hp-(victim.max-ROSTER.bow.damage*1.4-18))<.0001);
 });
 
-test("corrosion refreshes for three seconds, never stacks and never grants vision",()=>{
+test("Bloom venom refreshes for three seconds, never stacks and never grants vision",()=>{
   const b=field(),a=b.spawn(0,"bow",-4,0),c=b.spawn(0,"bow",-4,3),t=b.spawn(1,"sword",4,0);
   equip(b,0,"arrow");
   equip(b,0,"arrow");
@@ -1187,7 +1188,7 @@ test("corrosion refreshes for three seconds, never stacks and never grants visio
   const hp=t.hp;
   advance(b,1);
   assert.ok(Math.abs(t.hp-(hp-6))<.0001);
-  assert.ok(t.hit<=0,"the initial hit flash fades while acid remains active");
+  assert.ok(t.hit<=0,"the initial hit flash fades while poison remains active");
   assert.ok(Math.abs(t.acid-2)<.0001);
   strike(a);
   assert.equal(t.acid,3);
@@ -1202,8 +1203,9 @@ test("corrosion refreshes for three seconds, never stacks and never grants visio
   assert.equal(t.hp,final);
 });
 
-test("corrosion can finish a retreating squad and credits its defeat exactly once",()=>{
+test("poison can finish a retreating squad and credits its defeat exactly once",()=>{
   const b=field(),a=b.spawn(1,"bow",4,0),t=b.spawn(0,"sword",-4,0);
+  b.factions=[1,0];
   equip(b,1,"arrow");
   equip(b,1,"arrow");
   b.attack(a,t);
@@ -1217,9 +1219,10 @@ test("corrosion can finish a retreating squad and credits its defeat exactly onc
   assert.equal(b.army(0).length,0);
 });
 
-test("even acid archers need a screen against charging cavalry",()=>{
-  for (const side of [0,1]) {
+test("fully upgraded archers from every faction need a screen against charging cavalry",()=>{
+  for (const faction of [0,1,2,3]) for (const side of [0,1]) {
     const b=field(),x=side?5:-5;
+    b.factions[side]=faction;
     const archers=b.spawn(side,"bow",x,0),cavalry=b.spawn(1-side,"horse",-x,0);
     equip(b,side,"arrow");
     equip(b,side,"arrow");
@@ -1233,7 +1236,7 @@ test("even acid archers need a screen against charging cavalry",()=>{
   }
 });
 
-test("bots prioritize arrow upgrades against spotted fliers and can reach acid arrows",()=>{
+test("bots prioritize arrow upgrades against spotted fliers and can reach the second arrow rank",()=>{
   for (const visible of [true,false]) {
     const b=new Battle(0,2);
     b.spawn(1,"bow",16,4);

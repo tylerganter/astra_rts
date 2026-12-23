@@ -2,6 +2,7 @@ import {paletteSlots} from "../src/team-colors.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Battle,BUFF,CASTLE_SIGHT,POWER_TIERS,MAX_SQUADS,REALMS,ROSTER,TOWER,UPGRADES,TYPES,rosterFor,squadTrainingTime} from "../src/battle.js";
+import {arrowStats} from "../src/arrows.js";
 import {guideBody} from "../src/guide.js";
 import {getLanguage,setLanguage} from "../src/i18n.js";
 import {magicName,stageName,unitHint,unitName,upgradeName} from "../src/terms.js";
@@ -51,6 +52,31 @@ test("training times follow your own castle but never reveal an enemy upgrade",c
   assert.match(guide(),/5,2 s<br>/);
 });
 
+function checkArrows(html,faction,it) {
+  const names=it ? [["Frecce spinose","Frecce avvelenate"],["Frecce lunari","Frecce maledette"],
+    ["Frecce elettriche","Frecce folgoranti"],["Frecce di brace","Frecce di fuoco"]] :
+    [["Thorn arrows","Venom arrows"],["Moon arrows","Hex arrows"],
+      ["Static arrows","Lightning arrows"],["Ember arrows","Fire arrows"]];
+  const [first,second]=names[faction];
+  const line=html.split("<p>").find(p=>p.includes("<strong>"+first+"</strong>"))?.split("</p>")[0];
+  assert.ok(line,first);
+  assert.ok(line.includes("<strong>"+second+"</strong>"),second);
+  for(const [other,pair] of names.entries()) if(other!==faction)
+    for(const name of pair) assert.ok(!html.includes(name),name);
+  const a=arrowStats(faction,1),b=arrowStats(faction,2);
+  const num=n=>it?String(n).replace(".",","):String(n);
+  const time=n=>num(n)+(it?" s":"s");
+  const effects=[
+    [a.poison+(it?" o ":" or ")+b.poison+(it?" PV/s":" HP/s"),time(a.venomTime),it?"senza sommare":"one dose"],
+    [a.weakness+"%",b.weakness+"%",time(a.hexTime),it?"più forte":"strongest"],
+    [num(a.reach)+(it?" caselle":" tiles"),a.arc+(it?" o ":" or ")+b.arc,it?"senza rallentarlo":"speed unchanged"],
+    [(a.bonus+a.structure)+"%",(b.bonus+b.structure)+"%",a.burn+(it?" PV/s":" HP/s"),time(a.burnTime),time(b.burnTime)]
+  ];
+  for(const term of [a.bonus+"%",b.bonus+"%",...effects[faction]]) assert.ok(line.includes(term),line+" missing "+term);
+  assert.ok(line.indexOf(first)<line.indexOf(a.bonus+"%") && line.indexOf(a.bonus+"%")<line.indexOf(second) &&
+    line.indexOf(second)<line.indexOf(b.bonus+"%"));
+}
+
 function checkGuide(b,player,enemy,map,touch,it) {
   const html=guideBody({b});
   assert.ok(html.startsWith(it?"<h2>Guida</h2>":"<h2>Field guide</h2>"));
@@ -82,7 +108,7 @@ function checkGuide(b,player,enemy,map,touch,it) {
   assert.match(html,it?/ingranaggio/:/gear/);
   assert.match(html,it?/Sfida un amico.*Crea stanza.*codice QR.*Entra in battaglia/:/Play a friend.*Create room.*QR code.*Join battle/);
   assert.match(html,it?/recuperare tutto l’oro.*punto di raduno/:/full refund.*rally point/);
-  assert.match(html,it?/Frecce scintillanti.*Frecce acide/:/Spark arrows.*Acid arrows/);
+  checkArrows(html,player,it);
   const keyboard=it?"Scorciatoie da tastiera":"Keyboard shortcuts";
   assert.equal(html.includes(keyboard),!touch);
   for(const key of ["1–4",it?"Maiusc + 1–4":"Shift + 1–4","Z X C V B N","M","G","WASD","Q E T Y",it?"Backspace / Canc":"Backspace / Delete"])
@@ -107,7 +133,7 @@ function checkGuide(b,player,enemy,map,touch,it) {
     assert.ok(html.includes(unlock+strong(unitName(order[i]))));
     assert.ok(html.includes(price+(it?" oro":" gold")));
   }
-  for(const term of [BUFF.weapon+"%",BUFF.armor+"%",BUFF.arrow+"%",2*BUFF.arrow+"%",CASTLE_SIGHT.join(" → "),
+  for(const term of [BUFF.weapon+"%",BUFF.armor+"%",CASTLE_SIGHT.join(" → "),
     UPGRADES.castle.costs[0],MAX_SQUADS+(it?" squadre":" squads"),TOWER.cost,TOWER.build+(it?" secondi":" seconds"),
     upgradeName("armor"),upgradeName("weapon"),POWER_TIERS.join(" / "),magicName("meteor"),it?"Poteri":"Powers",it?"bosco":"grove"]) {
     assert.ok(html.includes(term),String(term));
@@ -147,6 +173,7 @@ for(const language of ["en","it"]) test("Free-for-all field guide · "+language,
       assert.ok(html.includes(unitName(rosterFor(f)[5])));
     }
     assert.ok(html.includes(stageName(b.factions[side])));
+    checkArrows(html,b.factions[side],language==="it");
     assert.ok(html.includes(language==="it"?"Sfida gli amici":"Invite friends"));
     assert.ok(guideBody({b,session:{}}).includes(language==="it"?"La partita continua":"The battle continues"));
     assert.doesNotMatch(html,/undefined|NaN/);

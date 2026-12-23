@@ -1,6 +1,7 @@
 // Exercise the single-file build as a player. Run "node tests/upgrade.mjs"
 // after building. Set SCREENSHOTS to an output directory for visual checks.
 import {HERO_TYPES} from "../src/heroes.js";
+import {arrowStats} from "../src/arrows.js";
 import {SEAT_COLORS} from "../src/team-colors.js";
 import {startSolo} from "./start-solo.mjs";
 import assert from "node:assert/strict";
@@ -19,6 +20,10 @@ const factions=[
   {name:"Gloam",stage:"Roseglass Hall",beast:"moth",unit:"Moon moth",support:"spore",hint:/Sporeling.*spores/i},
   {name:"Tide",stage:"Pearlspire",beast:"leviathan",unit:"Leviathan",support:"jelly",hint:/Bell jelly.*lightning/i},
   {name:"Dune",stage:"Sunstone Mesa",beast:"smith",unit:"Mesa Titan",support:"phoenix",hint:/Sunbird.*ablaze/i}
+];
+const arrows=[
+  ["Thorn arrows","Venom arrows"],["Moon arrows","Hex arrows"],
+  ["Static arrows","Lightning arrows"],["Ember arrows","Fire arrows"]
 ];
 const errors=[];
 const browser=await launchChrome(["--enable-unsafe-swiftshader"]);
@@ -167,17 +172,18 @@ async function queuedProjects(p) {
   await startSaving(p);
   await defend(p);
   const {costs,times}=UPGRADES.arrow,total=costs[0]+costs[1];
+  const [first,second]=arrows[0];
   await save(p,total);
   const wallet=await amount(p);
   await button(p,"upgrades");
   await buy(p,"arrow",1);
   await button(p,"upgrades");
-  assert.equal(await text(p,"researchCurrent"),"Spark arrows");
-  assert.equal(await p.locator('[data-row="arrow"] strong').innerText(),"Acid arrows");
-  assert.match(await p.locator("#upgrade-arrow").getAttribute("aria-label"),new RegExp("Queue Acid arrows for "+costs[1]+" gold"));
+  assert.equal(await text(p,"researchCurrent"),first);
+  assert.equal(await p.locator('[data-row="arrow"] strong').innerText(),second);
+  assert.match(await p.locator("#upgrade-arrow").getAttribute("aria-label"),new RegExp("Queue "+second+" for "+costs[1]+" gold"));
   await shot(p,"queue-open");
   for(const [id,name,cost,duration] of [
-    ["arrow","Acid arrows",costs[1],times[1]],["armor","Armor I",UPGRADES.armor.costs[0],UPGRADES.armor.times[0]]
+    ["arrow",second,costs[1],times[1]],["armor","Armor I",UPGRADES.armor.costs[0],UPGRADES.armor.times[0]]
   ]) {
     await button(p,"upgrade-"+id);
     assert.ok(await p.locator("#menu").isHidden());
@@ -185,8 +191,9 @@ async function queuedProjects(p) {
     assert.match(await text(p,"upgrades"),/\+1/);
     await button(p,"upgrades");
     assert.equal(await text(p,"treasury"),String(wallet-costs[0]-cost));
-    assert.equal(await text(p,"researchCurrent"),"Spark arrows");
+    assert.equal(await text(p,"researchCurrent"),first);
     assert.equal(await text(p,"researchNext"),name);
+    assert.ok((await p.locator("#upgrades").getAttribute("data-tip")).includes(first+" in progress · Up next · "+name));
     assert.equal(await text(p,"researchETA"),"Ready in "+(times[0]+duration)+"s");
     assert.equal(await p.locator(".upgradeRow button:disabled").count(),4);
     assert.equal(await p.locator('[data-row="'+id+'"] .levels .waiting').count(),1);
@@ -199,17 +206,17 @@ async function queuedProjects(p) {
   }
   await button(p,"upgrade-arrow");
   await advance(p,times[0]+.2);
-  assert.equal(await text(p,"toast"),"Spark arrows equipped!");
+  assert.equal(await text(p,"toast"),first+" equipped!");
   assert.doesNotMatch(await text(p,"upgrades"),/\+1/);
   await button(p,"upgrades");
-  assert.equal(await text(p,"researchCurrent"),"Acid arrows");
+  assert.equal(await text(p,"researchCurrent"),second);
   assert.ok(await p.locator("#refundUpgrade").isHidden());
   assert.ok(await p.locator("#upgrade-arrow").isDisabled());
   assert.equal(await p.locator(".upgradeRow button:disabled").count(),1);
   assert.equal(await p.locator('[data-row="arrow"] .full').count(),1);
   await button(p,"forgeBack");
   await advance(p,times[1]);
-  assert.equal(await text(p,"toast"),"Acid arrows equipped!");
+  assert.equal(await text(p,"toast"),second+" equipped!");
   assert.equal(await p.locator("#upgrades").getAttribute("data-job"),"idle");
   console.log("Queued upgrade prices, countdowns, refunds and automatic promotion passed.");
 }
@@ -380,11 +387,21 @@ async function upgrades(p,faction) {
   await newBattle(p,faction);
   await startSaving(p);
   await defend(p);
-  for(const [i,label] of ["Spark arrows","Acid arrows"].entries()) {
+  for(const [i,label] of arrows[faction].entries()) {
     await save(p,UPGRADES.arrow.costs[i]);
     await button(p,"upgrades");
     assert.equal(await p.locator('[data-row="arrow"] strong').innerText(),label);
+    const info=await p.locator('[data-row="arrow"] p').innerText(),a=arrowStats(faction,i+1);
+    const effects=[
+      ["Poison",a.poison+" HP/s",a.venomTime+"s"],
+      [a.weakness+"% less damage",a.hexTime+"s"],
+      ["second squad",a.reach+" tiles",a.arc+" damage"],
+      ["+"+(a.bonus+a.structure)+"% vs buildings",a.burn+" HP/s",a.burnTime+"s"]
+    ];
+    assert.ok(info.startsWith("+"+a.bonus+(i?"% total archer damage":"% archer damage")),info);
+    for(const term of effects[faction]) assert.ok(info.includes(term),info+" missing "+term);
     await buy(p,"arrow",i+1);
+    assert.ok((await p.locator("#upgrades").getAttribute("aria-label")).includes(label+" in progress"));
     await advance(p,UPGRADES.arrow.times[i]+.2);
     assert.equal(await text(p,"toast"),label+" equipped!");
     assert.equal(await p.locator("#upgrades").getAttribute("data-job"),"idle");
@@ -393,7 +410,7 @@ async function upgrades(p,faction) {
   assert.equal(await p.locator('[data-row="arrow"] .full').count(),2);
   assert.equal(await p.locator('[data-row="weapon"] .full').count(),0);
   assert.ok(await p.locator("#upgrade-arrow").isDisabled());
-  await shot(p,support+"-acid");
+  await shot(p,support+"-arrows");
   await button(p,"forgeBack");
   await save(p,ROSTER.bow.cost);
   await button(p,"bow");

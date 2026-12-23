@@ -521,7 +521,7 @@ async function runMatch() {
       assert.equal(seen.shot[8],2);
       assert.ok(seen.acid[17]>0);
       assert.deepEqual(seen.latest.upgrades,[0,0,0,0]);
-      console.log("Hidden equipment, first sight, acid arrows and target corrosion passed.");
+      console.log("Hidden equipment, first sight, venom arrows and target poison passed.");
     }
     console.log("Guest victory, accurate outcomes, accepted rematch and independent new round passed.");
   }

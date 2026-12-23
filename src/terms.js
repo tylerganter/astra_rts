@@ -7,7 +7,7 @@ export const seconds=value=>t(value+"s",String(value).replace(".",",")+" s");
 // Keep the simulation and duel protocol language independent. Resolve labels
 // when drawing the UI so a language change never requires restarting a match.
 const units={
-  briar:["Briar","Cura gli alleati vicini. Al livello 3 rimuove acido e fuoco. Al 5 intrappola i nemici tra i rovi."],
+  briar:["Briar","Cura gli alleati vicini. Al livello 3 rimuove veleno, fuoco e maledizioni delle frecce. Al 5 intrappola i nemici tra i rovi."],
   vesper:["Vesper","Colpisce fino a tre nemici. Al livello 3 ruba vita ai feriti. Al 5 sfugge alla morte una volta per reclutamento."],
   marina:["Marina","Nuota e intrappola un nemico in una bolla. Al livello 3 ne cattura tre. Al 5 evoca un vortice."],
   khepri:["Khepri","Protegge gli alleati con la sabbia. Al livello 3 abbatte le mura. Al 5 evoca una tempesta solare."],
@@ -40,7 +40,7 @@ const spells={
   eclipse:["Eclissi totale","Silence enemy towers and castles. Weaken troops in the dark.","Ferma il fuoco di torri e castelli nemici. Indebolisce le truppe nel buio."],
   current:["Corrente","Marked allies move 60% faster and attack 20% faster anywhere.","Gli alleati si muovono il 60% più in fretta e attaccano il 20% più spesso."],
   undertow:["Risacca","Drag ground troops inward, slowing and damaging them.","Trascina le truppe di terra al centro, rallentandole e ferendole."],
-  tidepool:["Fonte di perle","Stay by the spring for 19 HP/s and relief from acid, fire and slows.","Resta alla fonte per 19 PV/s e per eliminare acido, fuoco e rallentamenti."],
+  tidepool:["Fonte di perle","The spring heals 19 HP/s and clears poison, burns, arrow curses and slows.","La fonte cura 19 PV/s e rimuove veleno, ustioni, maledizioni delle frecce e rallentamenti."],
   tempest:["Maelstrom","Drown out enemy towers and castle bolts. Slow and hurt their troops.","Blocca il fuoco di torri e castelli. Rallenta e ferisce le truppe nemiche."],
   kindle:["Forgia solare","Allies you mark deal 35% more damage, even on the move.","Gli alleati potenziati infliggono il 35% di danni in più ovunque."],
   cinders:["Velo di sabbia","Scorch enemies with hot sand. The burn lingers as they flee.","La sabbia rovente brucia i nemici anche durante la fuga."],
@@ -49,6 +49,12 @@ const spells={
   siege:["Coro d’assedio","Marked allies carry the chorus and deal 2.7× damage to castles.","Il coro segue gli alleati e moltiplica per 2,7 i danni ai castelli."]
 };
 const upgrades={weapon:"Corpo a corpo",arrow:"Frecce",armor:"Armatura",castle:"Castello"};
+const arrows=[
+  [["Thorn arrows","Frecce spinose"],["Venom arrows","Frecce avvelenate"]],
+  [["Moon arrows","Frecce lunari"],["Hex arrows","Frecce maledette"]],
+  [["Static arrows","Frecce elettriche"],["Lightning arrows","Frecce folgoranti"]],
+  [["Ember arrows","Frecce di brace"],["Fire arrows","Frecce di fuoco"]]
+];
 
 export const colorName=(b,side)=>[t("green","verde"),t("pink","rosa"),t("blue","blu"),t("yellow","giallo")][paletteSlots(b.factions)[side]];
 export const unitName=type=>t(ROSTER[type].name,units[type][0]);
@@ -79,6 +85,7 @@ export const magicCue=id=>({
 export const magicName=id=>t(MAGIC[id].name,spells[id][0]);
 export const magicHint=id=>t(spells[id][1],spells[id][2]);
 export const upgradeName=id=>t(UPGRADES[id].name,upgrades[id]);
+export const arrowName=(faction,level)=>t(...arrows[faction][level-1]);
 export const goldNeeded=n=>t("Need "+n+" more gold",n===1?"Ti manca 1 moneta":"Ti mancano "+n+" monete");
 
 export function recruitMessage(message) {

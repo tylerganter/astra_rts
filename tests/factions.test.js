@@ -223,20 +223,20 @@ test("Undertow pulls and slows ground troops each tick, respecting banks and fli
   assert.ok(air.slow<=0);
 });
 
-test("Pearl Spring removes burns, acid and slow before the first damage tick and never resurrects",()=>{
+test("Pearl Spring removes burns, poison, hex and slow before the first damage tick and never resurrects",()=>{
   const b=field(1,2),ally=b.spawn(1,"pike",1,0),dead=b.spawn(1,"bow",0,0);
   const far=b.spawn(1,"pike",9,0),other=b.spawn(0,"pike",-3,0);
   for(const u of [ally,far,other]) {
     u.hold=true;u.hp=50;
-    u.burn=u.acid=u.slow=2;
+    u.burn=u.acid=u.hex=u.slow=2;u.weakness=24;
   }
   b.hurt(dead,dead.max);
   cast(b,"tidepool",center,1);
   const {duration,healing}=MAGIC.tidepool;
   tick(b);
   close(ally.hp,50+healing*dt);
-  assert.ok(!ally.acid && !ally.burn && ally.slow<=0);
-  assert.ok(far.hp<50 && other.hp<50);
+  assert.ok(!ally.acid && !ally.burn && !ally.hex && ally.slow<=0);
+  assert.ok(far.hp<50 && other.hp<50 && far.hex>0 && other.hex>0);
   tick(b,duration*30);
   close(ally.hp,50+duration*healing);
   close(dead.hp,0);

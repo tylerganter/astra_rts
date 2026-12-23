@@ -1,8 +1,9 @@
 import {reinforcements} from "./reinforce.js";
 import {BUFF,CASTLE_SIGHT,UPGRADES,REALMS,rosterFor} from "./battle.js";
+import {arrowStats} from "./arrows.js";
 import {icon} from "./icons.js";
-import {getLanguage,t} from "./i18n.js";
-import {goldNeeded,stageName,unitName,upgradeName} from "./terms.js";
+import {decimal,getLanguage,t} from "./i18n.js";
+import {arrowName,goldNeeded,seconds,stageName,unitName,upgradeName} from "./terms.js";
 import {startHint} from "./field-text.js";
 
 const $=id=>document.getElementById(id);
@@ -11,24 +12,38 @@ const levels=["","I","II"];
 const steps=(rank,active,queued)=>[1,2].map(n=>'<i class="'+(rank>=n?"full":
   active && n===rank+1?"pending":queued && n===rank+1+Number(active)?"waiting":"")+'"></i>').join("");
 const nextLevel=(b,side,id)=>b.upgradeIndex(side,id)+1;
-const unlock=(side,level)=>unitName(rosterFor(side)[3+level]);
+const unlock=(faction,level)=>unitName(rosterFor(faction)[3+level]);
 const trainingBonus=level=>t("Squad training time","Tempi di addestramento")+" −"+level*BUFF.training+"%"+
   (level===2?t(" total"," in totale"):"");
-export const techName=(id,level)=>id==="arrow"
-  ? level===1?t("Spark arrows","Frecce scintillanti"):t("Acid arrows","Frecce acide")
+export const techName=(id,level,faction)=>id==="arrow"
+  ? arrowName(faction,level)
   : upgradeName(id)+" "+levels[level];
 
-function describe(id,side,level) {
+function describeArrows(faction,level) {
+  const a=arrowStats(faction,level);
+  const base="+"+a.bonus+"%"+(level===1?t(" archer damage"," danni degli arcieri"):
+    t(" total archer damage"," danni totali degli arcieri"));
+  switch(faction) {
+    case 0: return base+t(`. Poison drains ${a.poison} HP/s for ${seconds(a.venomTime)}.`,
+      `. Il veleno toglie ${a.poison} PV/s per ${seconds(a.venomTime)}.`);
+    case 1: return base+t(`. Cursed troops deal ${a.weakness}% less damage for ${seconds(a.hexTime)}.`,
+      `. Per ${seconds(a.hexTime)} le truppe colpite infliggono il ${a.weakness}% di danni in meno.`);
+    case 2: return base+t(`. A bolt hits a second squad within ${decimal(a.reach)} tiles for ${a.arc} damage.`,
+      `. Una seconda squadra entro ${decimal(a.reach)} caselle subisce ${a.arc} danni.`);
+    case 3: return base+t(` (+${a.bonus+a.structure}% vs buildings). Troops lose ${a.burn} HP/s to fire for ${seconds(a.burnTime)}.`,
+      ` (+${a.bonus+a.structure}% contro gli edifici). Fuoco da ${a.burn} PV/s per ${seconds(a.burnTime)}.`);
+  }
+}
+
+function describe(id,faction,level) {
   const total=level===2?t(" total"," totali"):"";
   switch(id) {
     case "weapon": return "+"+level*BUFF.weapon+"%"+t(total+" damage for melee squads. Excludes heroes.",
       " danni"+total+" alle squadre da mischia. Eroi esclusi.");
     case "armor": return "+"+level*BUFF.armor+"%"+t(total+" health for squads except archers and heroes."," PV"+total+" alle squadre tranne arcieri ed eroi.");
-    case "arrow": return level===1 ? "+"+BUFF.arrow+t("% archer damage.","% danni degli arcieri.") :
-      "+"+2*BUFF.arrow+t("% total damage. Acid burns for "+BUFF.acid+" HP/s for "+BUFF.acidDuration+"s.",
-        "% danni totali. L’acido infligge "+BUFF.acid+" danni/s per "+BUFF.acidDuration+"s.");
+    case "arrow": return describeArrows(faction,level);
     case "castle": return (level===1?t("Catapults","Catapulte"):t("Lookout","Vedetta"))+
-      " + "+unlock(side,level)+". "+
+      " + "+unlock(faction,level)+". "+
       "+"+level*BUFF.castle+t(total+" HP, sight "," PV"+total+", visuale ")+CASTLE_SIGHT[level]+". "+trainingBonus(level)+".";
   }
 }
@@ -51,36 +66,36 @@ export function researchHUD(b) {
     return cost!==null && cost<=b.gold[side];
   });
   button.classList.toggle("ready",affordable);
-  const hint=job?techName(id,b.upgrades[side][id]+1)+t(" in progress"," in corso")+
-    (next?t(" · Up next · "," · In coda · ")+techName(next.type,nextLevel(b,side,next.type)):
+  const hint=job?techName(id,b.upgrades[side][id]+1,b.factions[side])+t(" in progress"," in corso")+
+    (next?t(" · Up next · "," · In coda · ")+techName(next.type,nextLevel(b,side,next.type),b.factions[side]):
       affordable?t(" · Queue an upgrade"," · Aggiungi alla coda"):""):
     affordable?t("Upgrade available · U","Potenziamento disponibile · U"):
       t("Improve melee weapons, arrows, armor and castle · U","Migliora armi da mischia, frecce, armatura e castello · U");
   if(button.dataset.tip!==hint) button.dataset.tip=hint;
-  const accessible=next?label+" · "+hint:label;
+  const accessible=next || id==="arrow"?label+" · "+hint:label;
   if(button.getAttribute("aria-label")!==accessible) button.setAttribute("aria-label",accessible);
 }
 
 export function upgradeComplete(game,event) {
-  const {upgrade:id,level}=event,side=game.b.factions[event.side];
-  const label=techName(id,level);
+  const {upgrade:id,level}=event,faction=game.b.factions[event.side];
+  const label=techName(id,level,faction);
   const result=id!=="castle"?t(" equipped!"," · Potenziamento attivo!"):
-    t(" · "+unlock(side,level)+" unlocked!"," · Ora puoi reclutare "+unlock(side,level)+"!")+" "+trainingBonus(level);
+    t(" · "+unlock(faction,level)+" unlocked!"," · Ora puoi reclutare "+unlock(faction,level)+"!")+" "+trainingBonus(level);
   game.notify(label+result,id==="castle"?3200:2300);
 }
 
 // Keep the refund button stable as the clocks tick in online games. Only
 // refund the specific waiting project that the player saw when they tapped.
 function researchPlan(game,job,next,finished) {
-  const {b}=game,side=b.player,plan=$("researchPlan");
+  const {b}=game,side=b.player,faction=b.factions[side],plan=$("researchPlan");
   plan.hidden=!job;
   if(!job) return;
   const level=next && nextLevel(b,side,next.type);
-  const key=[getLanguage(),job.type,b.upgrades[side][job.type],next?.id].join("-");
+  const key=[getLanguage(),faction,job.type,b.upgrades[side][job.type],next?.id].join("-");
   if(plan.dataset.state!==key) {
     plan.dataset.state=key;
-    const current=techName(job.type,b.upgrades[side][job.type]+1);
-    const name=next?techName(next.type,level):t("Choose below","Scegli qui sotto");
+    const current=techName(job.type,b.upgrades[side][job.type]+1,faction);
+    const name=next?techName(next.type,level,faction):t("Choose below","Scegli qui sotto");
     $("researchNext").parentElement.hidden=finished;
     $("researchCurrent").textContent=current;
     $("researchNext").textContent=name;
@@ -108,7 +123,7 @@ function researchPlan(game,job,next,finished) {
 }
 
 export function forgeUI(game) {
-  const {b}=game,side=b.player, ranks=b.upgrades[side], job=b.research[side],next=b.queuedResearch[side];
+  const {b}=game,side=b.player,faction=b.factions[side],ranks=b.upgrades[side],job=b.research[side],next=b.queuedResearch[side];
   const finished=Object.keys(UPGRADES).every(id=>b.upgradeCost(side,id)===null);
   researchPlan(game,job,next,finished);
   for(const id of Object.keys(UPGRADES)) {
@@ -118,16 +133,16 @@ export function forgeUI(game) {
     // Normally preview the next purchase, even if tier I is in progress.
     // With both slots occupied, show the actual queued and active tiers.
     const running=active && !queued && (!!next || rank===1);
-    const level=running?rank+1:Math.min(nextLevel(b,side,id),2), label=techName(id,level);
-    const state=[getLanguage(),rank,cost,job?.type,next?.type].join("-");
+    const level=running?rank+1:Math.min(nextLevel(b,side,id),2), label=techName(id,level,faction);
+    const state=[getLanguage(),faction,rank,cost,job?.type,next?.type].join("-");
     if(row.dataset.state!==state) {
       row.dataset.state=state;
-      row.style.setProperty("--column",(b.factions[side]*2+level-1)*100/7+"%");
+      row.style.setProperty("--column",(faction*2+level-1)*100/7+"%");
       row.classList.toggle("working",running);
       row.classList.toggle("waiting",queued);
       row.querySelector("strong").textContent=label;
       row.querySelector(".levels").innerHTML=steps(rank,active,queued);
-      row.querySelector("p").textContent=describe(id,b.factions[side],level);
+      row.querySelector("p").textContent=describe(id,faction,level);
       button.dataset.level=level;
       button.setAttribute("aria-label",queued?label+t(" queued"," in coda"):
         running?label+t(" in progress"," in corso"):

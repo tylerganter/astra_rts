@@ -84,7 +84,8 @@ try {
     await p.locator("#upgrades")[click]();
     assert.equal(await p.locator(".upgradeRow").count(),4);
     await p.locator("#upgrade-arrow")[click]();
-    assert.equal(await p.locator('[data-row="arrow"] strong').innerText(),"Spark arrows");
+    assert.equal(await p.locator('[data-row="arrow"] strong').innerText(),"Thorn arrows");
+    assert.match(await p.locator('[data-row="arrow"] p').innerText(),/Poison/);
     assert.match(await p.locator("#forgeMessage").innerText(),/Need \d+ more gold/);
     assert.equal(await p.locator(".levels .full").count(),0);
     await p.locator("#forgeBack")[click]();

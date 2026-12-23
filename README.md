@@ -50,7 +50,7 @@ Tap the last card again to center your hero and see their health. A broken heart
 
 | Hero | First ability | Level 3 | Level 5 |
 | --- | --- | --- | --- |
-| **Briar** · Bloom | Heals nearby allies | Cleanses acid and fire | Traps up to four enemies in a thorn cage |
+| **Briar** · Bloom | Heals nearby allies | Cleanses poison, hexes and burns | Traps up to four enemies in a thorn cage |
 | **Vesper** · Gloam | Slashes three nearby foes | Drains life from wounded enemies | Survives a lethal hit once per deployment |
 | **Marina** · Tide | Swims across rivers and snares a foe in a bubble | Traps up to three enemies | Summons a whirlpool that slows and stuns up to five |
 | **Khepri** · Dune | Protects nearby allies with a veil of sand | Shatters defenses with extra siege damage | Calls a solar storm around the front line |
@@ -66,7 +66,7 @@ Choose **Tutorial** beside the faction heading for a guided Bloom mission. Follo
 - On a phone, drag a selected soldier or badge to preview a move, attack or capture. Release to give the order, or slide back to cancel. Drag open ground to pan. On large maps you can pan even at minimum zoom, or use two fingers to move the view without moving a selected squad.
 - Tap or drag the minimap to look around. The yellow frame on a large map shows your current view. Tap your faction crest or press **Home** to return to your castle. These controls preserve your selection and orders.
 - Use the portraits to train squads. Keys **Z X C V** train swordsmen, pikemen, archers and cavalry in that order. Hover or press and hold to inspect a unit. Tap the squad count to refund a recruit or choose **Set rally point**. You can do this from anywhere. Pan, pinch or use the minimap to frame your destination, then tap the ground. Only new recruits head there.
-- Swords counter pikes, pikes stop cavalry and cavalry trample swords. Protect archers behind the line. They always have 158 HP, even at maximum armor. Spark arrows add gold glints to the bow and volley. Acid arrows leave green droplets and corrode troops. The shafts stay the same length at both ranks.
+- Swords counter pikes, pikes stop cavalry and cavalry trample swords. Protect archers behind the line. They always have 158 HP, even at maximum armor. The feathers on the bow and the volley show your faction’s arrow upgrade.
 - **Charge through a line** by giving cavalry a straight run at swords or archers and choosing ground beyond them. Target a squad directly to turn back for survivors. A charge knocks infantry down for 1.15 seconds. Wounded riders do less damage, while a full squad with both melee upgrades can wipe out unarmored swordsmen. Braced pikes stop the charge.
 - Your castle starts with 2,150 HP and makes 6 gold per second. Each side starts with zero gold and one sword squad. Your first 70 gold takes about 12 seconds at base income. Online, income starts after the countdown. The tutorial provides its own budget. Every uncontested grove or bridge flag adds 1.5 gold per second. A claim gives 9.5 tiles of vision. A watchtower extends it to 14. Send a squad to hold a site alone for three seconds to claim it. Raids interrupt income immediately.
 - Tap the gold counter for an income breakdown. If a raid interrupts income, the rate turns orange. Select troops, tap the threatened grove, flag or tower, then choose **Defend here** (the shield on narrow screens). Tap a captured bridge flag to build a watchtower. A claimed grove or flag has a 100 HP guard. A watchtower costs 120 gold and takes eight uncontested seconds to build. It has 360 HP. Three lanterns rise over the crossing and fire bolts in your color. The tower also heals nearby troops. Order a squad to attack an enemy site to break its defenses and move in to claim it. Holding position lets archers fire without moving in. Defenses repair 5 HP per second after nine quiet seconds.
@@ -101,6 +101,19 @@ Choose **Tutorial** beside the faction heading for a guided Bloom mission. Follo
 | Escape / Space | Cancel, open Settings |
 | Shift + 1–4 | Save the selected squads in that group |
 | 1–4 | Select the surviving members without issuing an order |
+
+## Archer upgrades
+
+Every faction gets its first special arrows for 340 gold. A second purchase costs 680 gold and strengthens the same effect. The percentages below show total bonuses to direct hits at ranks I and II.
+
+| Faction | Arrows I → II | Damage | What changes in a fight |
+| --- | --- | --- | --- |
+| Bloom | Thorn → Venom | +15% → +40% | Poison drains 3 → 6 HP per second for 3 seconds. Spread volleys across targets to poison more squads. |
+| Gloam | Moon → Hex | +25% → +50% | The target deals 12% → 24% less attack damage for 2.5 seconds. Focus the most dangerous enemy. |
+| Tide | Static → Lightning | +15% → +40% | A bolt jumps to the nearest other enemy within 4.25 tiles for 5 → 10 damage. Look for crowded crossings. |
+| Dune | Ember → Fire | +15% → +40% | Troops burn for 5 → 12 damage over 0.5 → 1.2 seconds. Direct hits against castles and occupied sites gain +30% → +60% in total. |
+
+Poison, hexes and burns can follow a retreating squad. Repeated hits refresh the same effect without stacking. Pearl Spring or a level 3 Briar can clear all three.
 
 ## Build and publish
 

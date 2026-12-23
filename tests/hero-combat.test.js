@@ -80,10 +80,12 @@ test("Briar waits for a wound, cleanses at 3, then snags four foes instead of he
     friend.hp-=70;
     friend.acid=outside.acid=2;
     friend.burn=outside.burn=2;
+    friend.hex=outside.hex=2;friend.weakness=outside.weakness=12;
     b.step(1/30);
     assert.equal(friend.acid===0,level>=3);
     assert.equal(friend.burn===0,level>=3);
-    assert.ok(outside.acid>0 && outside.burn>0);
+    assert.equal(friend.hex===0,level>=3);
+    assert.ok(outside.acid>0 && outside.burn>0 && outside.hex>0);
     assert.ok(friend.hp>friend.max-50);
     assert.deepEqual(actions(b),level===5?["skill","ultimate"]:["skill"]);
     const trapped=[enemy,...more].filter(u=>u.stun>0);
@@ -104,12 +106,12 @@ test("Vesper's crescent drains once per slash and the second life cannot award e
     b.attack(hero,victims[0]);
     assert.equal(hero.hp,hero.max-(level>=3?25:70));
     assert.equal(victims.filter(u=>u.hp<.4*u.max).length,3);
-    Object.assign(hero,{burn:1,slow:1,acid:1,stun:1});
+    Object.assign(hero,{burn:1,slow:1,acid:1,stun:1,hex:1,weakness:12});
     const original=b.points[1];
     b.hurt(hero,5000,true,true,1);
     if(level===5) {
       assert.equal(hero.hp,Math.ceil(hero.max*.32));
-      assert.equal(hero.acid+hero.burn+hero.slow+hero.stun,0);
+      assert.equal(hero.acid+hero.burn+hero.slow+hero.stun+hero.hex,0);
       assert.equal(b.kills[1],0);
       assert.equal(b.heroes[0].fallen,false);
       close(b.points[1]-original,ROSTER.vesper.bounty*.5);

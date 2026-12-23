@@ -257,10 +257,10 @@ try {
   assert.deepEqual(view.latest.upgrades,[0,0,0,0]);
   await host.tap("#all");
   await host.tap("#attack");
-  await waitForFrame(guest,s=>s.acid,"acid arrows");
-  assert.equal(view.bow?.[20],2,"acid arrows visible on first contact");
+  await waitForFrame(guest,s=>s.acid,"venom arrows");
+  assert.equal(view.bow?.[20],2,"venom arrows visible on first contact");
   assert.equal(view.shot?.[8],2,"the launched arrow retains the correct rank");
-  assert.ok(view.acid?.[17]>0,"the target receives a corrosion timer");
+  assert.ok(view.acid?.[17]>0,"the target receives a poison timer");
   assert.deepEqual(view.latest.upgrades,[0,0,0,0]);
   // Sight is valid on empty ground. Each player sees only their own lantern.
   await aimCombatPowers(host,guest,["scout","scout"]);

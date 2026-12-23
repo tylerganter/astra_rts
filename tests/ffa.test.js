@@ -179,7 +179,7 @@ test("a Sunbird burns two enemy factions, never its ally, and kills accrue to th
 });
 
 test("archer venom and direct blows credit the firing commander, including a fourth seat",()=>{
-  const b=start();
+  const b=start(7,{factions:[3,1,2,0]});
   const [a,victim,,archer]=b.units;
   victim.hp=2;
   b.impact({kind:"arrows",side:3,to:victim,damage:1,arrow:2,from:archer});

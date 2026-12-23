@@ -1,7 +1,7 @@
 import * as T from "three";
 import {
   Form,PI,TAU,sides,quat,matrix,dark,ink,violet,milk,sun,mango,jade,hot,
-  palettes,W1,W2,A1,A2,W1ONLY,W0,alloy,pearl,gold,acid,poison,lime,
+  palettes,W1,W2,A1,A2,W1ONLY,W0,alloy,pearl,gold,
   eye,ringEye,frond,cap,shoes,overcoat,plate,mantle,shield,helmet,largeHelm,blade,star
 } from "./creature-kit.js";
 import {face,steed} from "./court-kin.js";
@@ -166,6 +166,27 @@ function hood(h,fabric,trim) {
     h.ball(milk,i*.113,.028,.424,.022);
   }
 }
+// Outer limb profiles in local Z,Y. Repeat each cut on the quiver flights
+// so an archer turning away still shows the faction and research rank.
+const bowTrims=[
+  [ // Bloom • thorn, venom
+    ["#11bb71","#8fff75",[[.077,.209],[.266,.283],[.312,.368],[.387,.564],[.176,.49],[.041,.359]]],
+    ["#41e340","#d4ff42",[[.068,.204],[.232,.253],[.378,.39],[.28,.386],[.349,.622],[.228,.568],[.115,.473],[.08,.6],[.014,.401]]]
+  ],
+  [ // Gloam • crescent, hex
+    ["#9757e9","#eddaff",[[.342,.163],[.223,.264],[.197,.38],[.24,.521],[.341,.606],[.158,.551],[.067,.434],[.075,.314],[.167,.208]]],
+    ["#6f34ff","#ffc5ff",[[.335,.145],[.189,.295],[.154,.402],[.201,.53],[.322,.658],[.119,.565],[.015,.414],[.086,.266],[.163,.201]]]
+  ],
+  [ // Tide • static, lightning
+    ["#2289ef","#8beaff",[[.063,.215],[.268,.288],[.241,.366],[.372,.389],[.147,.624],[.187,.467],[.044,.419]]],
+    ["#075bff","#30fff7",[[.053,.165],[.34,.324],[.263,.376],[.406,.451],[.125,.677],[.19,.494],[.023,.431],[.132,.338]]]
+  ],
+  [ // Dune • ember, fire
+    ["#ff6f29","#ffc343",[[.055,.234],[.169,.208],[.266,.248],[.315,.341],[.285,.422],[.322,.567],[.197,.505],[.09,.431]]],
+    ["#ff3035","#ff9918",[[.058,.224],[.237,.217],[.359,.341],[.388,.489],[.306,.413],[.291,.533],[.316,.662],[.157,.556],[.127,.446],[.053,.523],[.036,.377]]]
+  ]
+];
+
 function leafArcher(model,pal,w) {
   const {body:b,head:h,weapon:s,leg}=model;
   shoes(leg,pal);overcoat(b,pal,false);
@@ -191,8 +212,9 @@ function leafArcher(model,pal,w) {
   // The nock, shaft and point stay the same size on every bow. Color the
   // point, then put the enchantment on the limbs and quiver instead.
   s.line(milk,[0,0,-.398],[0,0,.667],.032);
-  for(const [tier,color] of [[W0,pal.edge],[W1ONLY,sun],[W2,acid]])
-    s.jewel(color,0,0,.694,.082,.066,.191,0,0,0,.015,tier);
+  const trims=bowTrims[pal.faction];
+  const point=(color,tier)=>s.jewel(color,0,0,.694,.082,.066,.191,0,0,0,.015,tier);
+  point(pal.edge,W0);
   s.ball(pal.base,0,-.083,.149,.119,.107,.136,0,0,0,.025);
   s.ball(pal.light,0,0,-.386,.088,.101,.102,0,0,0,.016);
   s.curve(pal.base,[[0,-.693,-.18],[0,-.428,.089],[0,0,.152],[0,.446,.087],[0,.697,-.18]],.061,.025,W0);
@@ -209,36 +231,55 @@ function leafArcher(model,pal,w) {
     }
   }
 
-  b.line(pal.enamel,[-w*.22,.417,-.236],[-w*.51,1.046,-.581],.136,.191,.024,W1);
-  for(const [tier,edge,fill] of [[W1ONLY,gold,sun],[W2,poison,acid]]) {
-    const spark=tier===W1ONLY;
+  // Tide's shell helmet overhangs the shoulders. Cant the quiver outward
+  // to leave the forked flights visible above its rim.
+  const offset=pal.faction===2?.2:0;
+  b.line(pal.enamel,[-w*.22,.417,-.236],[-w*.51,1.046,-.581-offset],.136,.191,.024,W1);
+  for(const [rank,[edge,fill,vane]] of trims.entries()) {
+    const tier=rank?W2:W1ONLY;
+    point(fill,tier);
     // A folded plume and paired flights keep the upgrade visible from behind.
-    b.line(edge,[-w*.458,.923,-.517],[-w*.515,1.06,-.598],.196,.2,.014,tier);
+    b.line(edge,[-w*.458,.923,-.517-offset*.8],[-w*.515,1.06,-.598-offset],.196,.2,.014,tier);
     frond(h,[0,.241,-.275],[0,.506,-.522],[0,.722,-.859],.16,edge,fill,[1,0,0],.017,tier);
     for(const i of sides) {
-      const x=-w*(.578+i*.081),z=-.702+i*.114;
-      b.line(milk,[-w*.5,1.012,-.574],[x,1.363,z],.031,.031,.009,tier);
-      b.jewel(fill,x,1.329,z,.076,.151,.081,-.415,0,w*.261,.013,tier);
-      // The string meets the inside of the recurve. A sun ray or a
-      // curled leaf follows the outside edge without filling the gap.
+      const x=-w*(.578+i*.081),z=-.702+i*.114-offset*1.45;
+      b.line(milk,[-w*.5,1.012,-.574-offset],[x,1.363+offset*.6,z],.031,.031,.009,tier);
+      b.group(x,1.329+offset*.6,z,0,-.415,w*.261,()=>{
+        blade(b,vane.map(([z,y])=>[(z-.186)*.68,(y-.386)*.65]),.107,fill,.013,tier);
+      });
+      // The string meets the inside of the recurve. Keep the ornaments on
+      // the outer edge so the gap between the string and limb stays open.
       s.sweep([[0,.018*i,.149,.062,pal.enamel],[0,.216*i,.174,.091,edge],
         [0,.384*i,.132,.079,fill],[0,.54*i,.028,.067,edge],
         [0,.664*i,-.162,.05],[0,.756*i,-.146,.056,fill],
         [0,.788*i,-.042,.016,pearl]],[1,0,0],.83,.019,tier);
-      const vane=spark?[[.1,.211],[.233,.25],[.344,.535],[.19,.45],[.138,.608],[.034,.434]]:
-        [[.105,.221],[.289,.388],[.25,.415],[.324,.662],[.072,.494],[.01,.424]];
-      blade(s,vane.map(([z,y])=>[z,i*y]),.092,edge,.015,tier);
-      s.jewel(fill,0,.391*i,.177,.077,.184,.081,i*.29,0,0,0,tier);
+      blade(s,vane.map(([z,y])=>[z,i*y]),.11,edge,.015,tier);
+      blade(s,vane.map(([z,y])=>[.055+z*.683,(.1+y*.738)*i]),.142,fill,0,tier);
+      s.jewel(pal.faction===3?sun:pearl,0,.343*i,.167,.091,.107,.036,.26*i,0,0,0,tier);
+      if(pal.faction===1 && rank) s.jewel(fill,0,.391*i,.309,.076,.121,.083,0,0,0,.012,tier);
       s.jewel(pearl,0,.599*i,-.061,.069,.067,.073,0,0,0,0,tier);
     }
   }
-  // A pinpoint flash above the string and a bead caught on the acid tip.
+  // Small catches of light on the arrowhead and lower string.
   s.group(0,.721,-.167,w*PI*.5,-.68,.11,()=>star(s,0,0,0,.117,pearl,0,W1ONLY));
-  s.group(0,.071,.641,w*PI*.5,-.68,-.18,()=>star(s,0,0,0,.081,sun,0,W1ONLY));
+  s.group(0,.071,.641,w*PI*.5,-.68,-.18,()=>star(s,0,0,0,.081,trims[0][1],0,W1ONLY));
+  const [edge,fill]=trims[1];
   for(const [z,y] of [[.676,-.031],[-.162,-.698]]) {
-    s.sweep([[0,y,z,.022,lime],[0,y-.107,z,.057,acid],
-      [0,y-.159,z,.049,poison],[0,y-.185,z,.01]],[1,0,0],.95,.009,W2);
-    s.ball(lime,w*.039,y-.098,z,.021,.034,.019,0,0,0,0,W2);
+    if(!pal.faction) {
+      s.sweep([[0,y,z,.022,pearl],[0,y-.107,z,.057,fill],
+        [0,y-.159,z,.049,edge],[0,y-.185,z,.01]],[1,0,0],.95,.009,W2);
+      s.ball(pearl,w*.039,y-.098,z,.021,.034,.019,0,0,0,0,W2);
+    } else if(pal.faction===1) {
+      s.jewel(edge,0,y-.09,z,.062,.091,.066,0,0,0,.009,W2);
+      s.jewel(fill,0,y-.09,z,.074,.058,.035,0,0,0,0,W2);
+    } else if(pal.faction===2) {
+      blade(s,[[z+.061,y],[z-.069,y-.095],[z,y-.095],[z-.033,y-.181],
+        [z+.085,y-.064],[z+.016,y-.064]],.061,fill,.008,W2);
+    } else {
+      s.sweep([[0,y,z,.056,edge],[0,y+.08,z-.056,.046,fill],
+        [0,y+.136,z-.092,.008,sun]],[1,0,0],.94,.009,W2);
+      s.jewel(sun,0,y+.154,z-.158,.034,.046,.028,0,0,0,0,W2);
+    }
   }
 }
 

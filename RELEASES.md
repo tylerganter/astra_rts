@@ -1,5 +1,15 @@
 # Bloom vs Gloam releases
 
+## V5.14.0 · Faction arrows
+
+The rollback points are game `063f67ba82427ab76a7836112a0a275d60e42880` and blog `04863bbb4eb399ebfb96d53d12edb49ef6b28d17`.
+
+- Archers gain their faction’s signature effect with the first upgrade. The second strengthens it. Recruitment, research times and prices stay the same.
+- Bloom poisons troops, Gloam weakens their attacks, Tide chains lightning to one nearby enemy and Dune burns troops and hits buildings harder.
+- Each rank changes the bow, quiver, feathers and impact. The arrow shafts stay short. The forge, research queue and field guide explain both ranks in English and Italian.
+- Briar at level 3 and Pearl Spring clear poison, burns and arrow curses.
+- Multiplayer uses protocol 24 to show lightning and curses on visible squads. Everyone should refresh and start with a fresh invitation.
+
 ## V5.13.1 · Sun Forge
 
 The rollback points are game `24e35f1a96c40ec5684bff47e69c10fd16d0348c` and blog `6b5d26642f81f831e14b7f1cb6f8a3f133d6c5f3`.

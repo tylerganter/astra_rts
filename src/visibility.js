@@ -27,6 +27,8 @@ function visibleImpact(b,side,point,canHitSite=false) {
 export function showShot(b,s,side=b.player) {
   if(s.kind==="meteor") return showZone(b,{name:"meteor",side:s.side,x:s.to.x,z:s.to.z},side);
   if(s.kind==="bolt" || s.kind==="stone") return b.keepVisible(side,b.keeps[s.side]) && b.visible(side,s.to);
+  // The lightning originates at an enemy, who can already be back in fog.
+  if(s.kind==="arc") return b.visible(side,s.from) && b.visible(side,s.to);
   if(s.kind==="tower") return visibleSite(b,side,s.from) && b.visible(side,s.to);
   return (b.allied(side,s.side) || b.visible(side,s.from)) && visibleImpact(b,side,s.to,true);
 }

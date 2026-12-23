@@ -13,7 +13,7 @@ import {weapons} from "./icons.js";
 import {TAU} from "./geometry.js";
 import {clamp, MAGIC, TOWER, SITE_INCOME, CASTLE_SIGHT, KEEP_HP, BUFF, ROSTER, distance} from "./battle.js";
 import {floorAt,riverX,riverRadius} from "./land.js";
-import {projectile,impact,ailments} from "./missiles.js";
+import {projectile,impact,ailments,arrowLight} from "./missiles.js";
 import {drawPowers,drawStampedeAim} from "./power-fx.js";
 import {unitMagic,unitRune,unitPowerHint} from "./unit-power-fx.js";
 
@@ -876,7 +876,7 @@ export class Overlay {
       // Network snapshots provide a visible endpoint without a target ID.
       const same=u=>u.x===s.to.x && u.z===s.to.z;
       const target=s.to.type||s.kind==="meteor"?s.to:b.units.find(same)||b.keeps.find(same)||b.jellies.find(same);
-      projectile(c,w,s,f,time,target);
+      projectile(c,w,s,f,time,b.factions[s.side],target);
     }
     this.effects(time,b);
     if (aim==="rally" && cursor) {
@@ -929,7 +929,7 @@ export class Overlay {
   equipment(b,event,f) {
     const {upgrade:id,side,level}=event,c=this.c,w=this.w;
     if(side!==b.player || w.reduceMotion.matches) return;
-    const color=id==="armor"?teamLights(b)[side]:id==="arrow" && level===2?"#caff43":"#fff56b";
+    const color=id==="armor"?teamLights(b)[side]:id==="arrow"?arrowLight(b.factions[side],level):"#fff56b";
     c.save();
     for(const u of b.units) {
       if(u.side!==side || u.hp<=0) continue;
@@ -993,7 +993,7 @@ export class Overlay {
       if(hit) {
         const rank=e.arrow && (e.side===b.player || b.units.some(u=>
           u.side===e.side && u.type==="bow" && b.visible(b.player,u)))?e.arrow:0;
-        impact(c,w,e,x,y,f,rank);
+        impact(c,w,e,x,y,f,rank,b.factions[e.side]);
       } else if(e.kind==="discover") {
         this.discovery(b,e,f);
       } else if(e.kind==="upgrade" && e.upgrade==="castle") {

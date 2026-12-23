@@ -1,4 +1,5 @@
 import {HERO_TYPES,HEROES,REVIVAL_COST,REVIVAL_TIME} from "./heroes.js";
+import {arrowStats} from "./arrows.js";
 import {SIEGE_BONUS,POWER_TIERS,CAMP,SITE_INCOME,BASE_INCOME,REALMS,CASTLE_SIGHT,TYPES,ROSTER,rosterFor,squadTrainingTime,MAGIC,MAX_SQUADS,UPGRADES,TOWER,BUFF} from "./battle.js";
 import {decimal,t} from "./i18n.js";
 import {colorName,seconds,unitName,unitHint,stageName,magicName,upgradeName} from "./terms.js";
@@ -130,20 +131,45 @@ function heroes(player,opponents) {
     }).join("");
 }
 
+function arrowGuide(faction) {
+  const first=strong(techName("arrow",1,faction)),second=strong(techName("arrow",2,faction));
+  const a=arrowStats(faction,1),b=arrowStats(faction,2);
+  const damage=t(`${first} give archers +${a.bonus}% direct damage. ${second} raise the bonus to +${b.bonus}%.`,
+    `Le ${first} aumentano del ${a.bonus}% i danni diretti degli arcieri. Le ${second} portano il bonus al ${b.bonus}%.`);
+  let effect;
+  switch(faction) {
+    case 0:
+      effect=t(`Poison drains ${a.poison} or ${b.poison} HP/s from troops and heroes for ${seconds(a.venomTime)}. Only one dose applies. Hits of equal strength refresh it.`,
+        `Il veleno toglie ${a.poison} o ${b.poison} PV/s a truppe ed eroi per ${seconds(a.venomTime)}. I colpi di pari forza rinnovano l’effetto senza sommare i danni.`);
+      break;
+    case 1:
+      effect=t(`The curse cuts the attack damage of troops and heroes by ${a.weakness}% or ${b.weakness}% for ${seconds(a.hexTime)}. Only the strongest reduction applies.`,
+        `Per ${seconds(a.hexTime)} gli attacchi di truppe ed eroi colpiti infliggono il ${a.weakness}% o il ${b.weakness}% di danni in meno. Vale solo la riduzione più forte.`);
+      break;
+    case 2:
+      effect=t(`A bolt jumps from a squad or hero to one more within ${decimal(a.reach)} tiles for ${a.arc} or ${b.arc} damage. The bolt leaves movement speed unchanged.`,
+        `Una scarica passa da una squadra o da un eroe a un altro nemico entro ${decimal(a.reach)} caselle, infliggendogli ${a.arc} o ${b.arc} danni senza rallentarlo.`);
+      break;
+    case 3:
+      effect=t(`Against buildings the total bonus is +${a.bonus+a.structure}% or +${b.bonus+b.structure}%. Troops and heroes burn for ${a.burn} HP/s over ${seconds(a.burnTime)} or ${seconds(b.burnTime)}.`,
+        `Contro gli edifici il bonus totale è del ${a.bonus+a.structure}% o del ${b.bonus+b.structure}%. Il fuoco toglie ${a.burn} PV/s a truppe ed eroi per ${seconds(a.burnTime)} o ${seconds(b.burnTime)}.`);
+      break;
+  }
+  return paragraph(damage+" "+effect);
+}
+
 function upgrades(player) {
   const [special,champion]=signature(player),beast=strong(unitName(champion)),expert=strong(unitName(special));
   const [cost,finalCost]=UPGRADES.castle.costs,price=ROSTER[champion].cost;
   const second=strong(techName("castle",2));
   const weapon=strong(upgradeName("weapon")),armor=strong(upgradeName("armor"));
-  const spark=strong(techName("arrow",1)),acid=strong(techName("arrow",2));
   const castle=strong(upgradeName("castle")),first=strong(techName("castle",1)),sight=CASTLE_SIGHT.join(" → ");
   return heading("Upgrades","Potenziamenti")+
     paragraph("Research runs alongside recruitment. Prepay one more upgrade, even the next level of the same branch. Cancel it before it starts for a full refund. Equipment applies to current and future squads. Heroes improve by leveling up.",
       "La ricerca continua mentre recluti. Puoi pagare in anticipo un altro potenziamento, anche il livello successivo dello stesso ramo. Annullalo prima che inizi per riavere tutto l’oro. L’equipaggiamento vale per le squadre attuali e future. Gli eroi migliorano salendo di livello.")+
     paragraph(`${weapon} adds ${BUFF.weapon}% damage per level to melee squads except heroes. ${armor} adds ${BUFF.armor}% health per level to all squads except archers and heroes.`,
       `Ogni livello di ${weapon} aumenta del ${BUFF.weapon}% i danni in mischia delle squadre, esclusi gli eroi. Ogni livello di ${armor} aumenta del ${BUFF.armor}% i punti vita di tutte le squadre tranne arcieri ed eroi.`)+
-    paragraph(`${spark} boost archer damage by ${BUFF.arrow}%. ${acid} raise the bonus to ${2*BUFF.arrow}% and deal ${BUFF.acid} extra damage per second for ${BUFF.acidDuration} seconds to troops. Each hit restarts the timer.`,
-      `Le ${spark} aumentano del ${BUFF.arrow}% i danni degli arcieri. Le ${acid} portano il bonus al ${2*BUFF.arrow}% e infliggono alle truppe ${BUFF.acid} danni extra al secondo per ${BUFF.acidDuration} secondi. Ogni colpo rinnova l’effetto.`)+
+    arrowGuide(player)+
     paragraph(`${castle} adds ${BUFF.castle} health, ${BUFF.bolt} damage and ${BUFF.reach} range per level. The first level adds twin catapults that hit nearby ground troops. The second raises a lookout. Sight increases at both levels (${sight}).`,
       `Ogni livello di ${castle} aggiunge ${BUFF.castle} punti vita, ${BUFF.bolt} danni per colpo e ${BUFF.reach} di gittata. Il primo aggiunge due catapulte che colpiscono anche i nemici a terra vicini. Il secondo innalza una torre di vedetta. La visuale aumenta a ogni livello (${sight}).`)+
     paragraph(`${first} cuts squad training time by ${BUFF.training}%. ${second} cuts it by ${2*BUFF.training}% in total. Queued squads get the bonus immediately and keep their progress. Hero summons and revivals take the same time as before.`,
@@ -167,8 +193,8 @@ function towersAndSpells(touch,tide) {
     paragraph(`Fall back to a tower to recover. After ${TOWER.quiet} seconds without taking damage, squads resting within ${TOWER.healRadius} tiles regain ${TOWER.heal} HP per second. Fighting, contesting the tower or hitting it interrupts recovery. Archers can attack from beyond its range.`,
       `Ripiega su una torre per recuperare. Dopo ${TOWER.quiet} secondi senza subire danni, le squadre a riposo entro ${TOWER.healRadius} caselle recuperano ${TOWER.heal} PV al secondo. Il recupero si interrompe in combattimento o se la torre è contesa o sotto attacco. Gli arcieri possono colpirla da fuori portata.`)+
     heading("Powers &amp; recovery","Poteri e recupero")+
-    paragraph("Squads earn points for damaging and defeating enemy troops. Healing never increases a squad’s point value. The other side gets a quarter of those points. Spells, defensive fire and lingering burns or acid earn none.",
-      "Le squadre guadagnano punti quando feriscono o eliminano truppe nemiche. Le cure non aumentano il valore di una squadra. L’avversario riceve un quarto dei punti. Gli incantesimi, il fuoco difensivo e i danni prolungati di acido o fuoco non danno punti.")+
+    paragraph("Squads earn points for damaging and defeating enemy troops. Healing never increases a squad’s point value. The other side gets a quarter of those points. Spells, defensive fire, burns and poison earn none.",
+      "Le squadre guadagnano punti quando feriscono o eliminano truppe nemiche. Le cure non aumentano il valore di una squadra. L’avversario riceve un quarto dei punti. Gli incantesimi, il fuoco difensivo, le ustioni e il veleno non danno punti.")+
     paragraph(`At ${POWER_TIERS.join(" / ")} points, open <strong>Powers</strong> and pick one of two spells. Your choice lasts for the battle. You can cast again after a cooldown. Each tier adds ${SIEGE_BONUS}% damage against castles.`,
       `A ${POWER_TIERS.join(" / ")} punti, apri <strong>Poteri</strong> e scegli uno dei due incantesimi. La scelta dura tutta la battaglia. Puoi riutilizzarlo dopo la ricarica. Ogni livello aggiunge il ${SIEGE_BONUS}% di danni ai castelli.`)+
     paragraph(`Choose a spell, then its target area. When the orange ring appears, you have ${seconds(MAGIC.meteor.duration)} to escape ${strong(magicName("meteor"))}. It takes troops to destroy a castle.`,

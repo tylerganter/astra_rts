@@ -15,6 +15,10 @@ const glyph={
   spark:new Path2D("M0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Q-1-1 0-9Z"),
   dart:new Path2D("M6 0L-3 3.5L-1 0L-3-3.5Z"),
   flight:new Path2D("M-8 0L-12-2.3H-15L-13 0L-15 2.3H-12Z"),
+  thorn:new Path2D("M8-6Q6 2-1 5L0 2Q-4 6-8 6Q-7 0-2-4L-2-1Q0-5 8-6Z"),
+  hex:new Path2D("M0-10L3-4 7 0 3 4 0 10-3 4-7 0-3-4ZM0-4L-2 0 0 4 2 0Z"),
+  fork:new Path2D("M6-10L0-2 7-4-6 10-2 2-8 4-2-7-2-2Z"),
+  cinder:new Path2D("M1-9Q2-3 6 0L5-4C12 7 1 10-4 6Q-9 3-4-5L-3-1Z"),
   prism:new Path2D("M9 0L0-5.5-10 0 0 5.5Z"),
   leaf:new Path2D("M1 0Q-6-8-17-5Q-11 3 1 0Z"),
   bud:new Path2D("M0-5C3-10 8-6 6-2C11 0 8 6 4 5C4 10-4 10-4 5C-8 6-11 0-6-2C-8-6-3-10 0-5Z"),
@@ -52,24 +56,36 @@ function streak(c,len,width,tint) {
   c.fillStyle=g;
   c.beginPath();c.moveTo(-len,0);c.lineTo(0,-width);c.lineTo(0,width);c.fill();
 }
-function arrow(c,rank,phase,center) {
-  const tint=rank===1?gold:rank===2?acid:ivory;
+// Edge, light, and the small fleck shed by the center arrow and its impact.
+// The two ranks match the feathers fitted to each faction's own bows.
+const arrowArt=[
+  [["#11bb71","#8fff75",glyph.thorn,4],["#41e340","#d4ff42",glyph.drop,4]],
+  [["#9757e9","#eddaff",glyph.crescent,4],["#6f34ff","#ffc5ff",glyph.hex,5]],
+  [["#2289ef","#8beaff",glyph.sting,4],["#075bff","#30fff7",glyph.fork,5]],
+  [["#ff6f29","#ffc343",glyph.spark,5],["#ff3035","#ff9918",glyph.cinder,4]]
+];
+const arrowStyle=(faction,rank)=>(arrowArt[faction]??arrowArt[0])[rank-1];
+export const arrowLight=(faction,rank)=>arrowStyle(faction,rank)[1];
+const lightning=arrowArt[2][1],hexLight=arrowArt[1][1][1];
+function arrow(c,style,phase,center,rank) {
+  const tint=style?.[1]??ivory;
   // The shaft, point and trail keep the same length on every flight.
   // Leave the bright fletching clear of the dark outline at phone scale.
   const pulse=sin(phase);
-  if(center && rank) shine(c,-6,0,9+.8*pulse,rank===1?amber:leaf);
-  streak(c,22,rank?2.65:1.86,tint);
+  if(center && style) shine(c,-6,0,9+.8*pulse,style[0]);
+  streak(c,22,style?2.65:1.86,style?style[0]:ivory);
   c.beginPath();c.moveTo(-14,0);c.lineTo(1,0);
-  c.lineWidth=3.15;c.strokeStyle=rank?"#30124280":"#301242ae";c.stroke();
+  c.lineWidth=3.15;c.strokeStyle=style?"#30124280":"#301242ae";c.stroke();
   c.lineWidth=1.6;c.strokeStyle=tint;c.stroke();
   icon(c,glyph.dart,0,0,.96,tint,ink);
-  if(rank) {c.fillStyle=tint;c.fill(glyph.flight)}
-  if(rank===1) {
-    icon(c,glyph.spark,-.4,0,.47+.07*pulse,ivory);
-    if(center) icon(c,glyph.spark,-16,-2.4,.37-.09*pulse,gold,0,.28);
-  } else if(rank===2) {
-    dot(c,.35,-.25,1.1,ivory);
-    dot(c,-16.7,1.6,1.05+.22*pulse,leaf);
+  if(!style) return;
+  c.strokeStyle=style[0];c.lineWidth=1.55;c.stroke(glyph.flight);
+  c.fillStyle=tint;c.fill(glyph.flight);
+  dot(c,.35,-.25,1.1,ivory);
+  // One fleck per rank keeps the upgrades distinct against bright bridges.
+  if(center) {
+    icon(c,style[2],-17,-2.6+.91*pulse,.43,tint,ink,.22*pulse);
+    if(rank===2) icon(c,style[2],-15.6,3.4-.63*pulse,.32,tint,ink,-.22*pulse);
   }
 }
 
@@ -100,17 +116,18 @@ function moon(c,phase) {
   icon(c,glyph.crescent,.34,0,.97,blue,ink,PI+.2*sin(phase));
   icon(c,glyph.spark,-4,-.21,.49,ivory);
 }
-function sting(c,phase) {
-  shine(c,0,0,18,blue);
+function sting(c,phase,chain=false) {
+  const edge=chain?lightning[0]:"#3981ef",light=chain?lightning[1]:mint;
+  shine(c,0,0,18,chain?light:blue);
   c.beginPath();
   c.moveTo(-35,0);
   for(let i=0;i<5;i++) c.lineTo(-31+i*6,(i%2?-1:1)*(2+2.3*sin(phase+i)));
   c.lineTo(0,0);
-  c.strokeStyle="#3981ef";c.lineWidth=4.3;c.stroke();
-  c.strokeStyle=mint;c.lineWidth=2.14;c.stroke();
-  icon(c,glyph.sting,0,0,1.19,mint,ink,.141*cos(phase));
+  c.strokeStyle=edge;c.lineWidth=4.3;c.stroke();
+  c.strokeStyle=light;c.lineWidth=2.14;c.stroke();
+  icon(c,glyph.sting,0,0,1.19,light,ink,.141*cos(phase));
   icon(c,glyph.sting,.31,0,.79,ivory,0,.141*cos(phase));
-  icon(c,glyph.spark,-18,-4.7,.58,gold);
+  icon(c,chain?glyph.fork:glyph.spark,-18,-4.7,.58,chain?ivory:gold);
 }
 function surge(c,phase) {
   shine(c,-3,0,26,blue);
@@ -205,14 +222,14 @@ const launch={
   // height, forward offset from the source, arc relative to ground distance
   arrows:[1.028,.84,.164], bolt:[4.16,.79,.083], stone:[5,0,.34], tower:[3.48,0,.061], breath:[2.68,2.08,.045],
   moon:[2.77,1,.108], sage:[2.01,.86,.122], spores:[1.16,.64,.362], meteor:[15,0,0],
-  sting:[1.72,.78,.046], surge:[1.48,1.18,.06], flare:[2.27,.84,.126],
+  sting:[1.72,.78,.046], arc:[1.02,.12,.046], surge:[1.48,1.18,.06], flare:[2.27,.84,.126],
   bud:[2.16,1.41,.089], pearl:[2.09,1.37,.161]
 };
 const scale=w=>clamp(w.ppu/18,.63,2.15);
 
 // Project into screen space once per salvo. The derivative of the parabola
 // orients the glyphs along their course in both camera orientations.
-export function projectile(c,w,s,progress,time,target=s.to) {
+export function projectile(c,w,s,progress,time,faction=0,target=s.to) {
   const {kind,to}=s;
   const origin=kind==="stone" && w.castles?.[s.side]?.muzzle(s.arm);
   const from=origin || (kind==="tower"?{x:s.from.x,z:postZ(s.from.z,w.portrait)}:s.from);
@@ -233,14 +250,11 @@ export function projectile(c,w,s,progress,time,target=s.to) {
   c.save();c.translate(x,y);c.scale(r,r);c.rotate(a);
   c.lineJoin="round";c.lineCap="round";
   if(kind==="arrows") {
+    const style=arrowStyle(faction,s.arrow);
     for(let i=-1;i<=1;i++) {
       c.save();c.translate(i===0?0:i===1?-8:-5,i*8.96);c.scale(i===0?1:.764,i===0?1:.764);
-      arrow(c,s.arrow,phase+i*2,!i);
+      arrow(c,style,phase+i*2,!i,s.arrow);
       c.restore();
-    }
-    if(s.arrow===2) {
-      c.translate(-18,-3);c.rotate(-a);
-      icon(c,glyph.drop,0,1.5*sin(phase*.53),.34,acid,ink);
     }
   } else if(kind==="tower") {
     const tint=shotTint(w,s.side);
@@ -262,6 +276,7 @@ export function projectile(c,w,s,progress,time,target=s.to) {
   else if(kind==="breath") dragonFire(c,phase);
   else if(kind==="moon") moon(c,phase);
   else if(kind==="sting") sting(c,phase);
+  else if(kind==="arc") sting(c,phase,true);
   else if(kind==="surge") surge(c,phase);
   else if(kind==="flare") flare(c,phase);
   else if(kind==="spores") spores(c,phase);
@@ -274,15 +289,15 @@ export function projectile(c,w,s,progress,time,target=s.to) {
 
 const impacts={
   bud:[peony,petal,glyph.petal,5],pearl:[opal,lilac,glyph.spark,6],
-  arrows:[ivory,amber,glyph.dart,3], spark:[gold,ivory,glyph.spark,5],
-  acid:[leaf,acid,glyph.drop,4], moon:[blue,pink,glyph.crescent,4],
+  arrows:[ivory,amber,glyph.dart,3], arc:lightning, moon:[blue,pink,glyph.crescent,4],
   breath:[ember,fire,glyph.fire,5], spores:[pink,lilac,null,6],
   sting:[mint,ivory,glyph.sting,4], surge:[blue,mint,glyph.drop,7], flare:[fire,gold,glyph.feather,5],
   sage:[mint,ivory,glyph.spark,4], bolt:[ivory,null,glyph.bolt,3], tower:[ivory,null,glyph.prism,3], stone:[amber,null,glyph.spark,8]
 };
-export function impact(c,w,e,x,y,f,rank) {
-  const kind=e.source==="arrows" && rank ? rank===2?"acid":"spark" : e.source;
-  const [color,accent,shape,count]=impacts[kind]||impacts.arrows;
+export function impact(c,w,e,x,y,f,rank,faction=0) {
+  const kind=e.source;
+  const style=kind==="arrows" && arrowStyle(faction,rank);
+  const [color,accent,shape,count]=style||impacts[kind]||impacts.arrows;
   const hue=accent||shotTint(w,e.side),spread=kind==="stone"||kind==="breath"||kind==="spores"||kind==="surge"||kind==="flare"?1.75:1;
   const reach=Math.sqrt(f)*spread;
   c.save();c.translate(x,y);c.scale(scale(w),scale(w));
@@ -307,9 +322,11 @@ export function impact(c,w,e,x,y,f,rank) {
     if(kind==="pearl") bubble(c,dx,dy,7.21*r,tint);
     else if(kind==="bud") icon(c,shape,dx,dy,r,i===2?mint:tint,ink,a+.791*f);
     else if(kind==="spores") dot(c,dx,dy,5*r,tint,ink);
-    else if(kind==="acid"||kind==="surge") {
+    else if(shape===glyph.drop || shape===glyph.cinder) {
       icon(c,shape,dx,dy,r,tint,ink,-sin(a)*.46);
-      dot(c,dx-.47,dy,1.7*r,ivory);
+      dot(c,dx-.47,dy,1.7*r,shape===glyph.cinder?gold:ivory);
+    } else if(style || kind==="arc") {
+      icon(c,shape,dx,dy,r,tint,ink,shape===glyph.crescent?-.35+.6*f:a);
     } else {
       const angle=a+(kind==="moon"?f*2:0);
       icon(c,shape,dx,dy,kind==="breath"?r*.459:r,tint,null,angle);
@@ -338,7 +355,7 @@ function sandVeil(c,w,u,t,phase,r,wide) {
 // These orbit the actual affected squad, not the point of impact. Called
 // only from the visible-marker loop, so no particles survive a lost sighting.
 export function ailments(c,w,u,x,y,time) {
-  if(!(u.acid>0 || u.slow>0 || u.burn>0 || u.veil>0)) return;
+  if(!(u.acid>0 || u.hex>0 || u.slow>0 || u.burn>0 || u.veil>0)) return;
   const t=w.reduceMotion?.matches?0:time,phase=u.id*.628;
   const r=scale(w),wide=ROSTER[u.type].flying?1.26:1;
   c.save();c.translate(x,y);c.scale(r,r);
@@ -362,6 +379,12 @@ export function ailments(c,w,u,x,y,time) {
       dot(c,dx,dy,size,acid,"#116930");
       dot(c,dx-.61,dy-.76,size*.339,ivory);
     }
+  }
+  if(u.hex>0) {
+    const dx=17*wide,dy=-12+1.7*sin(t*2.7+phase);
+    c.globalAlpha=Math.min(1,u.hex*3);
+    icon(c,glyph.crescent,dx,dy,.74,hexLight,ink,-.35);
+    icon(c,glyph.spark,dx+3,dy-2.4,.32,ivory);
   }
   if(u.burn>0) {
     for(let i=0;i<4;i++) {

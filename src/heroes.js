@@ -12,7 +12,7 @@ export const heroDamage=(spec,level)=>spec.damage*(1+.105*(level-1));
 const hero={hero:true,count:1,cost:520,build:36,bounty:270,sight:13};
 export const HEROES={
   briar:{...hero,name:"Briar",hp:450,speed:2.95,reach:6.7,damage:39,period:1.42,shot:"bud",
-    hint:"Heals nearby allies. At level 3 clears acid and fire. At 5 traps enemies in thorns."},
+    hint:"Heals nearby allies. At level 3 clears poison, arrow curses and fire. At 5 traps enemies in thorns."},
   vesper:{...hero,name:"Vesper",hp:470,speed:3.85,reach:2.75,damage:35,period:.94,
     hint:"Slashes up to three foes. At level 3 drains wounded enemies. At 5 cheats death once per life."},
   marina:{...hero,name:"Marina",hp:420,speed:2.62,reach:7.2,damage:40,period:1.45,shot:"pearl",amphibious:true,swimSpeed:1.55,
@@ -57,13 +57,13 @@ export function rewardHero(b,side,at,value,capture=false) {
 export function blossom(b,u) {
   if(b.time<u.nextPulse) return;
   const friends=b.friends(u.side).filter(a=>close(u,a,5.8));
-  if(!friends.some(a=>a.hp<=a.max-24 || u.level>=3 && (a.acid>0 || a.burn>0))) {
+  if(!friends.some(a=>a.hp<=a.max-24 || u.level>=3 && (a.acid>0 || a.burn>0 || a.hex>0))) {
     u.nextPulse=b.time+.35;
     return;
   }
   for(const a of friends) {
     a.hp=Math.min(a.max,a.hp+25+3*u.level);
-    if(u.level>=3) a.acid=a.burn=0;
+    if(u.level>=3) a.acid=a.burn=a.hex=0;
   }
   u.nextPulse=b.time+9;
   heroEvent(b,u,"skill",u,5.8);
@@ -73,7 +73,7 @@ export function secondLife(b,u) {
   if(u.type!=="vesper" || u.level<5 || u.spent) return false;
   u.spent=true;
   u.hp=Math.ceil(u.max*.32);
-  u.acid=u.burn=u.slow=u.stun=0;
+  u.acid=u.burn=u.hex=u.slow=u.stun=0;
   heroEvent(b,u,"ultimate");
   return true;
 }

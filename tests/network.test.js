@@ -186,7 +186,7 @@ test("orders, purchases, spells and effects behind fog leave no wire trace",()=>
   }
 });
 
-test("equipment appears on first sight, with independent projectile rank and corrosion",()=>{
+test("equipment appears on first sight, with independent projectile rank, poison and hex",()=>{
   for (const side of [0,1]) {
     const enemy=1-side,b=new Battle(0,1,true),view=new CommanderView(side),local=client(side);
     b.started=true;
@@ -219,7 +219,8 @@ test("equipment appears on first sight, with independent projectile rank and cor
     assert.equal(local.shots[0].arrow,1,"in-flight arrows retain the technology at launch");
     b.impact(b.shots.pop());
     applyFrame(local,wire(b,view));
-    assert.equal(local.army(side)[0].acid,0);
+    assert.equal(local.army(side)[0].acid,enemy===0?3:0);
+    assert.equal(local.army(side)[0].hex,enemy===1?2.5:0);
     assert.equal(local.events.at(-1).arrow,1);
     b.shoot(archer,scout,20);
     applyFrame(local,wire(b,view));
@@ -235,7 +236,8 @@ test("equipment appears on first sight, with independent projectile rank and cor
     const hit=wire(b,view);
     assert.equal(Object.hasOwn(hit.events.at(-1),"arrow"),false);
     applyFrame(local,hit);
-    assert.equal(local.army(side)[0].acid,3);
+    assert.equal(local.army(side)[0].acid,enemy===0?3:0);
+    assert.equal(local.army(side)[0].hex,enemy===1?2.5:0);
     assert.ok(!local.army(enemy).some(u=>u.type==="bow"));
     assert.ok(local.army(enemy).every(u=>u.arrow===0));
     archer.x=scout.x*.5;
