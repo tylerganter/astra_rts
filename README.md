@@ -2,7 +2,7 @@
 
 [Play the published game](https://tylerganter.com/blog/assets/bloom-vs-gloam.html) · [Read the post and see the original](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/)
 
-An original real-time strategy game built with Three.js. Lead one of four factions in a duel, free-for-all or 2v2 battle. Pick your faction, battlefield, opponent and difficulty on the opening screen, then press **Start battle**. In solo play, send your starting swords to a grove to start the clock and earn gold. For a different matchup, open **Settings → New battle**.
+An original real-time strategy game built with Three.js. Lead one of four factions in a duel, free-for-all or 2v2 battle. Pick your faction, battlefield, opponent and difficulty on the opening screen, then press **Start battle**. You always start on the left in solo duels. Three- and four-player maps let you choose your starting position. In solo play, send your starting swords to a grove to start the clock and earn gold. For a different matchup, open **Settings → New battle**.
 
 Choose **Play a friend** on the opening screen to bring your map and faction into the QR lobby. The host picks the map. Each player picks their own faction, including mirror matches. Share a single invite with up to three friends. The room starts when full. On a larger battlefield the host can also fill empty seats with bots. A QR invite opens the join screen directly. Backing out returns you to your previous choices.
 
@@ -12,16 +12,16 @@ The animated models render at up to three device pixels per CSS pixel. On a slow
 
 ## Armies and maps
 
-Every army fields swordsmen, pikemen, archers and cavalry. Each also has two exclusive units, one hero, four signature powers and a faction trait. Bloom starts in neon green, Gloam in pink, Tide in blue and Dune in yellow. The first seat of each faction gets its usual color. Duplicate picks get an unused color. In solo mirror matches your army keeps its usual color. The castles on the opening screen show how they look before research.
+Every army fields swordsmen, pikemen, archers and cavalry. Each also has two exclusive units, one hero, four signature powers and a faction trait. Bloom starts in neon green, Gloam in pink, Tide in blue and Canta in yellow. The first seat of each faction gets its usual color. Duplicate picks get an unused color. In solo mirror matches your army keeps its usual color. The castles on the opening screen show how they look before research.
 
 | Faction | Advantage | Specialist after Castle I | Champion after Castle II |
 | --- | --- | --- | --- |
 | Bloom | Recover 4 HP per second in the field after five seconds without damage | Toad sage costs 150 gold and heals nearby allies | Sun dragon flies over rivers and burns packed formations |
 | Gloam | See two tiles farther and reveal hidden groves at greater range | Sporelings hit clusters | Moon moth slows pursuers and captures undefended sites twice as fast |
 | Tide | Ground squads move 12% faster | Bell jelly chains lightning between two enemies | Leviathan swims 65% faster in open water and stops cavalry charges with waves |
-| Dune | Melee squads hit 25% harder below half health and deal 10% more damage to castles | Sunbird burns nearby enemies on a fast, close flyby | Mesa Titan stuns groups, smashes gates and deals double damage to site defenses |
+| Canta | Melee squads hit 25% harder below half health and deal 10% more damage to castles | Sunbird burns nearby enemies on a fast, close flyby | Mesa Titan stuns groups, smashes gates and deals double damage to site defenses |
 
-You can read those traits on the field. Daisies sprout around recovering Bloom squads. Moths mark a Gloam scout’s discovery. Tide cavalry ride a breaking wave, and gold seams appear on wounded Dune melee fighters when their damage bonus kicks in. Watchtowers carry the owner’s color and the faction’s own silhouette, even in mirror matches.
+You can read those traits on the field. Daisies sprout around recovering Bloom squads. Moths mark a Gloam scout’s discovery. Tide cavalry ride a breaking wave, and gold seams appear on wounded Canta melee fighters when their damage bonus kicks in. Watchtowers carry the owner’s color and the faction’s own silhouette, even in mirror matches.
 
 **Prism Crossing** offers a direct rainbow bridge and two outer crossings. **Split Falls** forces a choice between the two flanks. **Moonlit Isle** has two staggered rivers and four bridges. Its moon dial records each discovery.
 
@@ -55,7 +55,7 @@ Tap the last card again to center your hero and see their health. A broken heart
 | **Briar** · Bloom | Heals nearby allies | Cleanses poison, hexes and burns | Traps up to four enemies in a thorn cage |
 | **Vesper** · Gloam | Slashes three nearby foes | Drains life from wounded enemies | Survives a lethal hit once per deployment |
 | **Marina** · Tide | Swims across rivers and snares a foe in a bubble | Traps up to three enemies | Summons a whirlpool that slows and stuns up to five |
-| **Khepri** · Dune | Protects nearby allies with a veil of sand | Shatters defenses with extra siege damage | Calls a solar storm around the front line |
+| **Khepri** · Canta | Protects nearby allies with a veil of sand | Shatters defenses with extra siege damage | Calls a solar storm around the front line |
 
 ## Play
 
@@ -113,7 +113,7 @@ Every faction gets its first special arrows for 340 gold. A second purchase cost
 | Bloom | Thorn → Venom | +15% → +40% | Poison drains 3 → 6 HP per second for 3 seconds. Spread volleys across targets to poison more squads. |
 | Gloam | Moon → Hex | +25% → +50% | The target deals 12% → 24% less attack damage for 2.5 seconds. Focus the most dangerous enemy. |
 | Tide | Static → Lightning | +15% → +40% | A bolt jumps to the nearest other enemy within 4.25 tiles for 5 → 10 damage. Look for crowded crossings. |
-| Dune | Ember → Fire | +15% → +40% | Troops burn for 5 → 12 damage over 0.5 → 1.2 seconds. Direct hits against castles and occupied sites gain +30% → +60% in total. |
+| Canta | Ember → Fire | +15% → +40% | Troops burn for 5 → 12 damage over 0.5 → 1.2 seconds. Direct hits against castles and occupied sites gain +30% → +60% in total. |
 
 Poison, hexes and burns can follow a retreating squad. Repeated hits refresh the same effect without stacking. Pearl Spring or a level 3 Briar can clear all three.
 
@@ -201,7 +201,7 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:music` and `npm run test:river` | Audio and river motion checks |
 | `npm run preview` and `npm run look` | Screenshots and late-game layouts under test-output |
 | `npm run test:castles` | Side-by-side 3D comparison of all castle ranks |
-| `npm run record:castles` and `npm run record:river` | Construction time-lapse and water preview with ffmpeg. Set `PAIR=tidal` for Tide and Dune |
+| `npm run record:castles` and `npm run record:river` | Construction time-lapse and water preview with ffmpeg. Set `PAIR=tidal` for Tide and Canta |
 
 After changing the troop models or castle geometry, run `npm run art:equipment` and then `npm run build` to update the thumbnails in the forge. Use `npm run test:castles` for a standalone view of every castle rank without moving scouts in the live game.
 

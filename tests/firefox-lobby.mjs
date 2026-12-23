@@ -99,8 +99,8 @@ try {
     assert.match(c.message,/privacy/i);
   }
   const [en,it]=report.cases;
-  assert.deepEqual(en.chosen,["Split Falls","Dune","Right"]);
-  assert.deepEqual(it.chosen,["Cascate gemelle","Dune","Destra"]);
+  assert.deepEqual(en.chosen,["Split Falls","Canta","Right"]);
+  assert.deepEqual(it.chosen,["Cascate gemelle","Canta","Destra"]);
   assert.deepEqual([en.title,en.retry,en.back],["Room unavailable","Try again","Back"]);
   assert.deepEqual([it.title,it.retry,it.back],["Stanza non disponibile","Riprova","Indietro"]);
   assert.match(it.message,/non è disponibile/);

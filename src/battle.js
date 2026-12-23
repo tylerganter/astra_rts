@@ -98,7 +98,7 @@ export const MAGIC = {
   volcano: {name:"Sandstorm",radius:8,cd:62,duration:11},
   siege: {name:"Siege Chorus",kind:"buff",radius:8,cd:55,duration:14}
 };
-export const REALMS = ["Bloom", "Gloam", "Tide", "Dune"];
+export const REALMS = ["Bloom", "Gloam", "Tide", "Canta"];
 export const STAGES = ["Thornsong Keep", "Roseglass Hall", "Pearlspire", "Sunstone Mesa"];
 export const LANES = [-11.6, 0, 11.6];
 export const MAX_SQUADS = 10, EDGE = 4.55;
@@ -834,7 +834,7 @@ export class Battle {
     }
     if (!t.hp) return;
     // A weaker volley can't replace or prolong a stronger status.
-    // Dune arrows share the burn timer with Sand Veil and the Sunbird.
+    // Canta arrows share the burn timer with Sand Veil and the Sunbird.
     if (a.poison && (!t.acid || a.poison>=t.poisonDamage)) {
       t.acid=a.venomTime;t.poisonDamage=a.poison;t.acidSide=s.side;
     }

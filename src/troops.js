@@ -33,7 +33,7 @@ const attach=new T.Matrix4(),spine=new T.Matrix4(),tint=new T.Color(),sides=[-1,
 const fraction=x=>x-Math.floor(x);
 // Time within an individual fighter's movement, after their stagger. The
 // shorter bow draw leaves room for a long recoil while the volley is flying.
-// Tide ripples across a rank, Dune pauses overhead before a decisive drop.
+// Tide ripples across a rank, Canta pauses overhead before a decisive drop.
 const cuts=[
   // stagger, end of wind-up, contact
   [.158,.195,.478],[.161,.171,.361],[.18,.133,.524],[.137,.352,.603]

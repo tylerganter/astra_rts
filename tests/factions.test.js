@@ -131,7 +131,7 @@ test("Leviathan breaks charging enemies in a wave without interrupting allied ca
   for(const u of [friend,far]) assert.ok(u.run===4 && !u.slow && u.hp===u.max);
 });
 
-test("Dune melee gains fury below half health and deals extra siege damage",()=>{
+test("Canta melee gains fury below half health and deals extra siege damage",()=>{
   const hit=(faction,type,power,siege)=>{
     const b=field(faction),u=b.spawn(0,type,5,0),t=siege?b.keeps[1]:b.spawn(1,"sword",7,0);
     u.hp=u.max*power;

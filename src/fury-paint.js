@@ -1,6 +1,6 @@
 import {InstancedBufferAttribute,DynamicDrawUsage,ShaderMaterial} from "three";
 
-// Only Dune's melee bodies and heads use this material variant. Both
+// Only Canta's melee bodies and heads use this material variant. Both
 // batches contain one joint per living member, in the same order. Share
 // the attribute so no extra geometry or transparent layer is necessary.
 export function furyAttribute(capacity) {

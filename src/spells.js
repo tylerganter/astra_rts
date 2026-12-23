@@ -281,7 +281,7 @@ spellIcons.tempest=disc("#a163ff","#20418a",`
   <path d="M22 34 16 43M78 44 69 58M28 22 21 30" stroke="#eafff0" fill="none"/>
   ${spark(26,59,10)}${spark(73,24,10,"white")}
 `);
-// Dune's sun discs, copperwork and ribbons of sand share the colors of
+// Canta's sun discs, copperwork and ribbons of sand share the colors of
 // the Mesa Titan. Each spell keeps a distinct silhouette at button size.
 spellIcons.kindle=disc("#ee8354","#781951",`
   <path fill="#ffa531" d="M48 3 54 17 70 9 68 26 87 27 75 40 89 52 66 56 48 70 28 55 7 52 20 39 9 26 28 26 26 10 42 17Z"/>

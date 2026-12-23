@@ -71,7 +71,7 @@ try {
     assert.equal(await advance(13),null);
     const site=await advance(1.1);
     assert.ok(site?.grove && !site.hidden && site.side===null);
-    assert.ok((f%2?1:-1)*site.x>0);
+    assert.ok(site.x<0,"The closest neutral grove belongs on the left of a solo duel");
     assert.match(await p.innerText("#toast"),lang==="en"?/gold grove.*\+1\.5 gold/:/bosco.*\+1,5 oro/);
     const pos=await p.evaluate(arr=>{
       const [x,y]=game.w.screen(...arr).map(Math.round);

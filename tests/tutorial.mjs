@@ -278,7 +278,7 @@ async function play(page,touch,lang,tag,shot) {
   assert.deepEqual(await page.evaluate(()=>{
     const {b}=game;
     return [b.mapId,b.player,b.factions,b.difficulty,b.bots,b.started,b.army(0).length];
-  }),[4,1,[2,3],2,[0],false,1]);
+  }),[4,0,[3,2],2,[1],false,1]);
   await press("#pause");
   assert.ok(await page.isHidden("#tutorialRestart"));
   await press("#resume");

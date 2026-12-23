@@ -77,7 +77,7 @@ export function plant(base,mesh,p,i,stance,shift,heave,reach,hero=false) {
 }
 
 // Keep all deformations in one auxiliary shader. The untouched joints,
-// including Dune's animated gold inlays, retain the smaller vertex path.
+// including Canta's animated gold inlays, retain the smaller vertex path.
 export const articulationShader=`
 #ifdef ARTICULATED
   attribute vec4 articulation;

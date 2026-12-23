@@ -97,7 +97,7 @@ async function solo() {
   assert(await p.locator(".crest .faction1").count());
   await waitForArmy(p,1);
   await visibleTeams(p,[false,true]);
-  await openCastle(p,1);
+  await openCastle(p,0);
   await click("all");
   await p.waitForSelector("#orders");
   await shot(p,"hold-before");

@@ -19,7 +19,7 @@ const factions=[
   {name:"Bloom",stage:"Thornsong Keep",beast:"dragon",unit:"Sun dragon",support:"sage",hint:/Toad sage.*heals/i},
   {name:"Gloam",stage:"Roseglass Hall",beast:"moth",unit:"Moon moth",support:"spore",hint:/Sporeling.*spores/i},
   {name:"Tide",stage:"Pearlspire",beast:"leviathan",unit:"Leviathan",support:"jelly",hint:/Bell jelly.*lightning/i},
-  {name:"Dune",stage:"Sunstone Mesa",beast:"smith",unit:"Mesa Titan",support:"phoenix",hint:/Sunbird.*ablaze/i}
+  {name:"Canta",stage:"Sunstone Mesa",beast:"smith",unit:"Mesa Titan",support:"phoenix",hint:/Sunbird.*ablaze/i}
 ];
 const arrows=[
   ["Thorn arrows","Venom arrows"],["Moon arrows","Hex arrows"],
@@ -126,8 +126,7 @@ async function buy(p,id,tier,mobile=false) {
   const wallet=await amount(p);
   const row=p.locator('[data-row="'+id+'"]');
   const select=row.locator("button");
-  // Verify the actual equipment/castle preview, including the second
-  // variant for each faction that shares a player seat.
+  // Both tiers of every faction use distinct equipment and castle artwork.
   const preview=await row.locator(".sigil").evaluate(el=>{
     const css=getComputedStyle(el);
     return {faction:Number(document.body.dataset.faction),size:css.backgroundSize,
@@ -290,7 +289,7 @@ async function champion(p,faction,mobile=false) {
     await p.locator("#toast.show").waitFor({state:"hidden"});
     if(!mobile) {
       // Center the keep's gate and the newly deployed champion.
-      await p.mouse.move(faction%2?1160:206,faction%2?370:325);
+      await p.mouse.move(206,325);
       await p.mouse.wheel(0,-525);
       await p.mouse.move(1220,200);
     }
@@ -308,10 +307,13 @@ async function champion(p,faction,mobile=false) {
   console.log(name+" "+(mobile?"touch":"desktop")+" castle, "+unit+" and one-champion limit passed.");
 }
 
+// At 1366×768 the player starts on the left. The lower crossing is
+// opposite the bot's opening scout, regardless of the player's faction.
+const quietCrossing=[683,539];
+
 async function claimTower(p,faction) {
   await newBattle(p,faction);
-  // At 1366×768, the outer bridge opposite the bot's opening scout.
-  const x=683,y=faction%2?163:539;
+  const [x,y]=quietCrossing;
   await p.mouse.click(x,y);
   assert.match(await text(p,"toast"),/flag.*3s.*gold/i);
   await key(p,"g");
@@ -423,7 +425,7 @@ async function orders(p,faction) {
   // Fund the entire keyboard queue from the quiet outer crossing. A squad
   // holding the castle alone can fall to the first raid while saving.
   await key(p,"g");
-  await p.mouse.click(683,faction%2?163:539);
+  await p.mouse.click(...quietCrossing);
   await advance(p,12);
   assert.equal(await text(p,"income"),"+"+(BASE_INCOME+SITE_INCOME)+"/s");
   const queue=["sword","pike","bow","horse"];
@@ -502,8 +504,8 @@ async function touch(p,faction) {
 
   const before=await friendlySpan(p,faction);
   assert.ok(before>50,"Friendly keep and starting squad are both visible");
-  const y=faction%2?192:520;
-  const fingers=d=>[{x:195-d,y,id:1},{x:195+d,y,id:2}];
+  // The left keep appears at the bottom in portrait orientation.
+  const fingers=d=>[{x:195-d,y:520,id:1},{x:195+d,y:520,id:2}];
   await gesture("touchStart",fingers(45));
   for(const d of [46,54,67,80,95,109]) await gesture("touchMove",fingers(d));
   await gesture("touchEnd");

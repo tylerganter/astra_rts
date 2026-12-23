@@ -152,6 +152,8 @@ dialog:has(.choicePanel) {width:min(536px,95vw);padding:22px 20px 20px;max-heigh
   #soloSetup h2 {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
   #soloSetup:has(#fullscreen) .choicePanel>h3:first-child {padding-left:35px}
   #menu #soloSetup .mapHead {margin-right:36px}
+  /* Keep the three map tabs clear of Settings and Close, including Italian. */
+  #menu #soloSetup .mapHead #mapSizes button {padding-inline:1px;font-size:11px}
   #menu #soloSetup .mapHead h3 {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
   #menu:has(#soloSetup) #back {top:0;right:5px;height:29px;width:44px}
 }

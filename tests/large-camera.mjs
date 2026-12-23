@@ -50,7 +50,7 @@ async function keyboardPan(p,tag,scale,unchanged) {
   });
   await keyboard.press("g");
   await p.mouse.move(...sword);
-  const panKey=await p.evaluate(()=>game.w.portrait?"s":"d");
+  const panKey=await p.evaluate(()=>game.w.portrait?"w":"d");
   await keyboard.down(panKey);
   await p.mouse.down();
   assert.deepEqual(await advance(),[0,0],tag+" drift while selecting");
@@ -148,7 +148,7 @@ try {
       game.draw(0);
       const {b,w,selected,aim}=game,u=b.army(b.player)[0];
       const mini=game.overlay.map;
-      return {cx:w.cx,cz:w.cz,zoom:w.zoom,scale:w.scale,portrait:w.portrait,
+      return {player:b.player,cx:w.cx,cz:w.cz,zoom:w.zoom,scale:w.scale,portrait:w.portrait,
         rotated:mini.height>mini.width,selected:selected.has(u),started:b.started,aim,
         order:u.order,rally:b.rallies[b.player],enemy:b.keepVisible(b.player,b.keeps[b.enemy]),
         keep:w.screen(b.keeps[b.player].x,0),sword:w.screen(u.x,u.z),mid:w.centerY};
@@ -164,12 +164,13 @@ try {
     await press('#mapChoices [data-map="'+map+'"]');
     await press("#start");
     await press("#all");
-    const home=await unchanged("start"),sign=faction%2?-1:1;
+    const home=await unchanged("start");
+    assert.equal(home.player,0,tag+" left solo seat");
     const field=([x,y])=>x>0 && x<width && y>0 && y<height;
     assert.equal(home.zoom,1);
     assert.equal(home.scale,classic,tag+" retained unit scale");
     assert.equal(home.rotated,home.portrait);
-    assert.ok(home.cx*sign<0 && field(home.keep) && field(home.sword),tag+" home");
+    assert.ok(home.cx<0 && field(home.keep) && field(home.sword),tag+" home");
     const {portrait}=home;
     if(width===1440 || width===768) await keyboardPan(p,tag,home.scale,unchanged);
     const overview=await p.locator("#mini").boundingBox();
@@ -187,10 +188,10 @@ try {
       });
     },touch);
     assert.ok(start,tag+" needs a clear patch of ground");
-    const end=portrait?[start[0],home.mid+sign*height*.16]:[start[0]-width*.15*sign,home.mid];
+    const end=portrait?[start[0],home.mid+height*.16]:[start[0]-width*.15,home.mid];
     await drag(start,end,"right");
     const pan=await unchanged("pan");
-    assert.ok((pan.cx-home.cx)*sign>2,tag+" failed to pan");
+    assert.ok(pan.cx-home.cx>2,tag+" failed to pan");
     if(touch) {
       await fingers("touchStart",[start[0]-32,start[1]],[start[0]+32,start[1]]);
       await fingers("touchMove",[start[0]-50,start[1]+7],[start[0]+50,start[1]+7]);
@@ -202,9 +203,9 @@ try {
     }
     const zoomed=await unchanged("zoom");
     assert.ok(zoomed.zoom>1.1);
-    await drag(mini(-sign*34,0),mini(sign*45,25));
+    await drag(mini(-34,0),mini(45,25));
     const far=await unchanged("overview drag");
-    assert.ok(sign*far.cx>25 && far.cz>12,tag+" overview drag "+JSON.stringify(far));
+    assert.ok(far.cx>25 && far.cz>12,tag+" overview drag "+JSON.stringify(far));
     assert.equal(far.zoom,zoomed.zoom);
     if(touch) await press("#homeView");
     else await p.keyboard.press("Home");
@@ -212,7 +213,7 @@ try {
     assert.deepEqual([returned.cx,returned.cz,returned.zoom],[home.cx,home.cz,1]);
     await press("#supply");
     await press("#setRally");
-    const target=[-sign*39,21];
+    const target=[-39,21];
     await tap(mini(...target));
     const placing=await unchanged("aim and pan");
     assert.equal(placing.aim,"rally");
@@ -223,7 +224,7 @@ try {
     const placed=await read();
     assert.ok(placed.rally && Math.hypot(placed.rally.x-target[0],placed.rally.z-target[1])<.3,tag+" "+JSON.stringify(placed));
     assert.ok(!placed.started && !placed.order && placed.selected);
-    const flag=MAPS[map].sites[faction%2];
+    const flag=MAPS[map].sites[0];
     await tap(mini(flag.x,flag.z));
     await read();
     await tap(await screen([flag.x,flag.z]));
@@ -233,14 +234,14 @@ try {
     await press("#homeView");
     assert.deepEqual((await read()).order,ordered.order);
     // Let the first squad walk to its flag without the bot contesting it.
-    const captured=await p.evaluate(index=>{
+    const captured=await p.evaluate(()=>{
       const {b}=game;
       b.pvp=true;
-      for(let i=0;i<30*60 && b.towers[index].side===null;i++) b.step(1/30);
+      for(let i=0;i<30*60 && b.towers[0].side===null;i++) b.step(1/30);
       game.updateUI();game.draw(0);
-      return b.towers[index].side;
-    },faction%2);
-    assert.equal(captured,faction%2,tag+" flag capture after camera return");
+      return b.towers[0].side;
+    });
+    assert.equal(captured,home.player,tag+" flag capture after camera return");
     await tap(mini(flag.x,flag.z));
     await read();
     await p.screenshot({path:out+"/"+tag+".png"});

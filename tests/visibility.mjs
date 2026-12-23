@@ -40,11 +40,11 @@ async function run(mobile) {
   const order=(selector,shortcut)=>mobile?p.tap("#"+selector):key(shortcut);
   const advance=n=>p.evaluate(n=>window.advanceFrames(n),n);
   await advance(1);
-  for(const side of [0,1]) {
-    const sign=direction(side),stage=(mobile?["Rocca di Thornsong","Sala di Roseglass"]:STAGES)[1-side];
+  for(const faction of [0,1]) {
+    const sign=direction(0),stage=(mobile?["Rocca di Thornsong","Sala di Roseglass"]:STAGES)[1-faction];
     await order("pause","Space");
     await p[action]("#new");
-    await p.locator("#realms button").nth(side)[action]();
+    await p.locator("#realms button").nth(faction)[action]();
     await p.locator("#level button").first()[action]();
     await p[action]("#start");
     const atlas=await p.locator("#mini").boundingBox();

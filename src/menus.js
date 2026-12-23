@@ -44,20 +44,20 @@ export function nextLayout(map,b) {
   return b.started ? drawLayout(map,b.layout) : b.layout;
 }
 function startSeat(draft,map) {
-  // First seat keeps the faction's default color in a mirror duel.
-  if(map.players===2) return draft.faction===draft.opponent?0:draft.faction%2;
+  // Solo duels always start at the left keep, independent of team color.
+  if(map.players===2) return 0;
   return draft.side<map.players?draft.side:0;
 }
 
 export function sides(draft,map=draft.map) {
   const {faction,opponent}=draft,m=mapFor(map);
-  if(m.players===2) return startSeat(draft,m)?[opponent,faction]:[faction,opponent];
+  if(m.players===2) return [faction,opponent];
   const opponents=(draft.order??[...REALMS.keys()]).filter(id=>id!==faction);
   opponents.splice(startSeat(draft,m),0,faction);
   return opponents.slice(0,m.players);
 }
 
-function soloBattle(draft,previous) {
+export function soloBattle(draft,previous) {
   const {map,difficulty}=draft;
   const player=startSeat(draft,mapFor(map));
   return new Battle(player,difficulty,false,{map,teams:draft.teams,layout:nextLayout(map,previous),factions:sides(draft)});

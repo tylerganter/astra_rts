@@ -1,4 +1,4 @@
-// Render the real upgrade clock at accelerated speed. Set PAIR=tidal for Tide and Dune.
+// Render the real upgrade clock at accelerated speed. Set PAIR=tidal for Tide and Canta.
 import {startSolo} from "./start-solo.mjs";
 import {launchChrome} from "./peer-browser.mjs";
 import {UPGRADES} from "../src/battle.js";

@@ -16,7 +16,7 @@ const palettes=[
   {accent:"#73ffe2",edge:"#4797ff",enamel:"#15317c",steel:"#b5eeff",silk:"#264fc1",gem:"#5cfff7"},
   {accent:"#ff8942",edge:"#ffbc29",enamel:"#853437",steel:"#fff2bc",silk:"#d97320",gem:"#fff9a4"}
 ].map((trim,i)=>({...trim,base:SEAT_COLORS[i],glow:SEAT_COLORS[i],shade:SEAT_SHADES[i],light:SEAT_LIGHTS[i]}));
-// The stone and woven cloth of Dune use the same palette on either team.
+// The stone and woven cloth of Canta use the same palette on either team.
 // Keep the player color on coats, banners and the metal edge of upgrades.
 export const dune={
   mulberry:"#54214b",clay:"#be5050",ochre:"#ea8538",sand:"#ffce84",

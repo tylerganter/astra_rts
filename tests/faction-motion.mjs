@@ -105,5 +105,5 @@ try{
     const {solid,changed}=item;
     assert.ok(solid>70&&changed>=4&&changed<solid*.33,JSON.stringify(item));
   }
-  console.log(samples.length,"Dune threshold comparisons. Bright pixels per pose",samples.map(s=>s.changed).join(", "));
+  console.log(samples.length,"Canta threshold comparisons. Bright pixels per pose",samples.map(s=>s.changed).join(", "));
 }finally{await browser.close()}

@@ -87,7 +87,7 @@ test("Tide's lightning slows two squads and Leviathan's wider surge breaks charg
   assert.ok(hp-other.hp>=ROSTER.leviathan.damage*.5);
 });
 
-test("Dune's close-range burn and hammer can punish a spread formation",()=>{
+test("Canta's close-range burn and hammer can punish a spread formation",()=>{
   const b=field(3), bird=b.spawn(0,"phoenix",-3,0), titan=b.spawn(0,"smith",-2,0);
   const target=b.spawn(1,"sword",0,0), edge=b.spawn(1,"sword",0,3.55);
   b.attack(bird,target);

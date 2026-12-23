@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V5.17.1 · Canta
+
+Every solo duel starts at the left keep, including rematches. Multiplayer seats and starting positions on three- and four-player maps remain selectable. The compact Italian map picker leaves more space for the Settings button.
+
+The desert faction takes its new name from the Enchanted Tower, the inspiration for Sunstone Mesa. Canta keeps its gold crest, roster, powers and seat in existing multiplayer matches. The previous game is `8ed2f4fb8ea5aeb23c272e285bf1c9855dd3d3c2` and the blog is `41a04ee7ca8e655b037f311be97118cdeec30b05`.
+
 ## V5.17.0 · Light in the canopy
 
 The rollback points are game `a74cbb703ce111abf928364939b24042477b14e8` and blog `fac2e07e89f2b816fcf3c73e6950e6aad89f4896`.

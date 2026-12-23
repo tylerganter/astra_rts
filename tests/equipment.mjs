@@ -72,7 +72,7 @@ try {
       sheet.drawImage(sample.canvas,l,t,width,height,x,y,w,h);
     }
     // Rows are Melee, Arrows, Armor and Castle. Columns are the two ranks
-    // for each faction in order, Bloom, Gloam, Tide, Dune.
+    // for each faction in order, Bloom, Gloam, Tide, Canta.
     for(let col=0;col<8;col++) {
       const faction=col>>1,side=faction%2,level=col%2+1;
       for(const [row,branch] of ["weapon","arrow","armor"].entries()) {

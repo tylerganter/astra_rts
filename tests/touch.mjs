@@ -243,7 +243,7 @@ async function check(page,session,width) {
   await up();await verify("ac","ac");
 
   // On Split Falls and Moonlit Isle the flag may be off-center. Start
-  // Dune in the left seat to decouple the army's identity from its color.
+  // Canta in the left seat to decouple the army's identity from its color.
   for(const map of [1,2]) {
     const {smith,foe,flag}=await page.evaluate(map=>{
       const b=new game.b.constructor(0,1,true,{factions:[3,1],map});

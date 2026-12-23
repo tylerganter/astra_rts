@@ -1,4 +1,4 @@
-// Dune's court wears the same lapis cloth, sun disks and turquoise settings
+// Canta's court wears the same lapis cloth, sun disks and turquoise settings
 // as its guardian statues. Color at the sash still identifies the player.
 export {smith} from "./mesa-titan.js";
 import {PI,sides,ink,dark,gold,pearl,hot,A1,A2,

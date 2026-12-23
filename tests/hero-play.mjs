@@ -22,6 +22,7 @@ async function setup(page,width,height,faction,lang){
     if(heroCard?.dataset.mode!=="locked" || !heroCard.dataset.tip.includes("200"))
       throw Error("Hero card missing unlock instructions");
     if(b.heroes[0].unlocked || b.recruit(0,hero))throw Error("Hero available on turn one");
+    // Alternate the unlock path while keeping the same local player.
     if(faction%2){
       b.earn(0,200);
     }else{
@@ -251,7 +252,7 @@ async function lifecycle(page,info,activate){
 
 try{
   const labels=new Map();
-  for(const [lang,touch] of [["en",true],["it",true],["en",false]]){
+  for(const [lang,touch,opening] of [["en",true,1],["it",true,3],["en",false,0]]){
     const p=await browser.newPage({hasTouch:touch,isMobile:touch});
     p.setDefaultTimeout(16000);
     p.on("pageerror",e=>errors.push(e.message));
@@ -261,7 +262,10 @@ try{
     },lang);
     await p.route("**/*",r=>r.fulfill({body:html,contentType:"text/html"}));
     await p.goto("https://heroes.invalid/");
+    await p.locator('#realms [data-faction="'+opening+'"]')[touch?"tap":"click"]();
     await startSolo(p);await p.evaluate(()=>document.fonts.ready);
+    assert.deepEqual(await p.evaluate(()=>[game.b.player,document.querySelector("#cards .heroCard").id]),
+      [0,names[opening]],"Solo hero must match the chosen faction on the left");
     const sizes=touch?[[320,568],[390,844],[844,390],[568,320]]:[[1440,900]];
     for(const [i,[width,height]] of sizes.entries()){
       const info=await setup(p,width,height,i,lang);

@@ -50,7 +50,7 @@ test("arrow ranks use the shooter's faction and equipment at launch, even agains
   }
 });
 
-test("Bloom poison and Dune fire have different ticks and durations, no stacking or passive power income",()=>{
+test("Bloom poison and Canta fire have different ticks and durations, no stacking or passive power income",()=>{
   for(const f of [0,3]) for(const rank of [1,2]) {
     const {b,target,volley}=arena(f,rank);
     volley();volley();

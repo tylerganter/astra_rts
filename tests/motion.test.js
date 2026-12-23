@@ -85,7 +85,7 @@ test("foot contacts follow the visible formation through a turn without moving s
   }
 });
 
-test("only visible, living Dune melee below half strength carry gold seams, steady under reduced motion",()=>{
+test("only visible, living Canta melee below half strength carry gold seams, steady under reduced motion",()=>{
   const scene=new T.Scene(),options={inFrame:()=>true,reduceMotion:{matches:true}};
   const draw=troops(scene,options),b=new Battle(0,1,true,{factions:[0,3]});
   b.units=[];

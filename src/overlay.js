@@ -29,7 +29,7 @@ paths.flag=new Path2D("M3 1h2v21H3z M6 3Q10 1 14 3T23 3L19 9L23 15Q18 17 14 15T6
 paths.watch=new Path2D("M0 12Q12 -4 24 12Q12 28 0 12ZM4 12Q12 22 20 12Q12 2 4 12ZM16 12A4 4 0 1 0 8 12A4 4 0 1 0 16 12Z");
 paths.gem=new Path2D("M12 0L20 12L12 24L4 12Z");
 paths.star=new Path2D("M12 0Q13 10 23 12Q13 14 12 24Q11 14 1 12Q11 10 12 0Z");
-// Keep selection and neutral territory legible even beside Dune's yellow.
+// Keep selection and neutral territory legible even beside Canta's yellow.
 const selection="#ffffff",neutral="#d9cbee";
 const liveKeep=(b,k)=>k.hp>0 && !b.eliminated?.[k.side] && showKeep(b,k);
 const gold="#ffd46b";

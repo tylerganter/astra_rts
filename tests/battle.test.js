@@ -886,7 +886,7 @@ test("an empty treasury blocks the old opening rush until the castle earns each 
 });
 
 test("saving from the opening unlocks one champion per army after both castle projects",()=>{
-  assert.deepEqual(REALMS,["Bloom","Gloam","Tide","Dune"]);
+  assert.deepEqual(REALMS,["Bloom","Gloam","Tide","Canta"]);
   for(const side of [0,1]) for(const faction of REALMS.keys()) {
     const rival=(faction+1)%REALMS.length;
     const b=new Battle(side,1,true,{factions:side?[rival,faction]:[faction,rival]});
