@@ -52,11 +52,13 @@ for (const {id:map,name:title,sites,layout} of variants) {
       for (const host of [0,1]) {
         const match=createPeerRound(host,1,setup);
         // Let both players earn castle and specialist gold at the base rate.
-        const saving=Math.ceil(UPGRADES.castle.costs[0]/BASE_INCOME);
+        const specialists=factions.map(faction=>rosterFor(faction)[4]);
+        const price=Math.max(...specialists.map(type=>ROSTER[type].cost));
+        const saving=Math.ceil((UPGRADES.castle.costs[0]+price)/BASE_INCOME);
         for (let i=0;i<90+30*saving;i++) match.advance();
         for (const side of [0,1]) match.order(side,{kind:"upgrade",type:"castle"});
         for (let i=0;i<30*UPGRADES.castle.times[0];i++) match.advance();
-        for (const side of [0,1]) match.order(side,{kind:"recruit",type:rosterFor(factions[side])[4]});
+        for (const side of [0,1]) match.order(side,{kind:"recruit",type:specialists[side]});
         for (let i=0;i<240;i++) match.advance();
         for (const [index,state] of match.states().entries()) {
           const side=host^index;
@@ -65,7 +67,7 @@ for (const {id:map,name:title,sites,layout} of variants) {
           assert.equal(state.map,map);
           assert.equal(state.layout,layout);
           assert.equal(state.upgrades[2],1);
-          assert.equal(state.units.at(-1)[2],rosterFor(factions[side])[4]);
+          assert.equal(state.units.at(-1)[2],specialists[side]);
         }
         const next=nextLayout(map,match.layout);
         assert.equal(next,mapLayouts(map)===2?1-layout:0);

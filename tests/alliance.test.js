@@ -100,7 +100,7 @@ test("A shared capture preserves the first claimant and never shares the owner's
   assert.equal(b.queues[0].length,0);
   assert.equal(b.research[0],null);
   assert.equal(b.rallies[0],null);
-  b.advanceResearch(2,30);
+  b.advanceResearch(2,b.research[2].duration);
   assert.ok(partner.max>own.max);
   const index=b.towers.findIndex(t=>t.home===2),grove=b.towers[index];
   at(partner,grove);

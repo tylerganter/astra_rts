@@ -13,7 +13,7 @@ function prepared(faction=0) {
   return b;
 }
 
-test("Even with unlimited savings, five minutes cannot buy a fully upgraded army",()=>{
+test("Prepaid research finishes all eight upgrades in 153 seconds for 4,400 gold",()=>{
   // Try a rush straight to lookout as well as a spread of first-tier choices.
   for(const order of [
     ["castle","castle","armor","weapon","arrow","weapon","armor","arrow"],
@@ -27,7 +27,8 @@ test("Even with unlimited savings, five minutes cannot buy a fully upgraded army
     assert.ok(b.upgrade(0,order[0]));
     for(const [index,kind] of order.entries()) {
       assert.equal(b.research[0].type,kind);
-      const duration=b.research[0].duration;
+      const duration=UPGRADES[kind].times[b.upgrades[0][kind]];
+      assert.ok(Math.abs(b.research[0].remaining-duration)<1e-7);
       if(index+1<order.length) assert.ok(b.upgrade(0,order[index+1]));
       for(const other in UPGRADES) assert.ok(!b.upgrade(0,other));
       advance(b,duration-dt);
@@ -40,11 +41,32 @@ test("Even with unlimited savings, five minutes cannot buy a fully upgraded army
     }
     assert.equal(b.research[0],null);
     assert.equal(start+seconds*b.income(0)-b.gold[0],4400);
-    assert.equal(seconds,327);
-    assert.ok(b.time>300);
+    assert.equal(seconds,153);
+    assert.ok(Math.abs(b.time-seconds)<1e-7);
     assert.equal(castle.max,3050);
     for(const kind in UPGRADES) assert.equal(b.upgrades[0][kind],2);
   }
+});
+
+test("Five minutes of two-site income buys only the five cheapest upgrades from a zero start",()=>{
+  const b=new Battle(0,1,true);
+  b.command(b.army(0),null,null,true);
+  b.towers[0].side=b.towers[1].side=0;
+  assert.equal(b.gold[0],0);
+  assert.equal(b.income(0),9);
+  // Hold both sites from the first tick and spend everything on the forge.
+  const order=["arrow","armor","weapon","castle","arrow","weapon","armor","castle"];
+  let bought=0;
+  for(let i=0;i<300*30;i++) {
+    b.step(dt);
+    if(b.upgrade(0,order[bought])) bought++;
+  }
+  assert.equal(bought,5);
+  assert.deepEqual(b.upgrades[0],{arrow:2,armor:1,weapon:1,castle:1});
+  assert.equal(b.research[0],null);
+  assert.equal(b.queuedResearch[0],null);
+  assert.equal(b.gold[0],520);
+  for(const kind in UPGRADES) assert.equal(b.upgrade(0,kind),false);
 });
 
 test("A first-tier investment is feasible early, and winning never requires a tech tier",()=>{
@@ -56,7 +78,7 @@ test("A first-tier investment is feasible early, and winning never requires a te
   assert.equal(b.upgrade(0,"castle"),false);
   assert.ok(b.upgrade(0,"weapon"));
   assert.equal(b.gold[0],0);
-  advance(b,24);
+  advance(b,UPGRADES.weapon.times[0]);
   assert.equal(b.upgrades[0].weapon,1);
   assert.equal(b.recruit(0,"briar"),null);
   b.hurt(b.keeps[1],KEEP_HP);
@@ -86,10 +108,13 @@ for(const [faction,hero] of HERO_TYPES.entries()) {
     assert.deepEqual(local.queues[0].map(q=>q.type),[hero,"horse","sword"]);
     assert.equal(perform(b,0,{kind:"cancel",index:1,id},view),false);
     assert.equal(b.army(0).at(-1).type,"bow");
-    advance(b,18);
-    assert.ok(b.upgrades[0].armor);
+    advance(b,UPGRADES.armor.times[0]-b.time);
+    applyFrame(local,read());
+    assert.equal(local.upgrades[0].armor,1);
+    assert.deepEqual(local.queues[0].map(q=>q.type),[hero,"sword"]);
+    advance(b,local.queues[0].at(-1).remaining);
     assert.deepEqual(b.army(0).map(u=>u.type),["sword","bow","horse","sword"]);
-    advance(b,12-dt);
+    advance(b,ROSTER[hero].build-b.time-dt);
     assert.ok(!b.army(0).some(u=>u.type===hero));
     b.step(dt);
     assert.equal(b.army(0).at(-1).type,hero);

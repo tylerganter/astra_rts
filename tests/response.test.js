@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 
-const {Battle,ROSTER,TOWER,distance,direction,groundPoint}=await import(
+const {Battle,POWER_TIERS,ROSTER,TOWER,distance,direction,groundPoint}=await import(
   process.env.BATTLE ? pathToFileURL(resolve(process.env.BATTLE)) : new URL("../src/battle.js",import.meta.url)
 );
 function field() {
@@ -217,7 +217,7 @@ test("a tower shot still in flight after dismantling cannot lure guards",()=>{
 
 test("a meteor does not manufacture a target or issue a movement order",()=>{
   const b=field(),guard=b.spawn(0,"sword",-4,0);
-  b.earn(1,500);
+  b.earn(1,POWER_TIERS[1]);
   assert.ok(b.learn(1,"mirage") && b.learn(1,"meteor"));
   assert.ok(b.cast("meteor",guard,1));
   advance(b,3);

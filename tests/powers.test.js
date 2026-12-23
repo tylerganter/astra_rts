@@ -15,7 +15,7 @@ function learn(b,side,name) {
   const tiers=powerChoices(side);
   const i=tiers.findIndex(row=>row.includes(name));
   assert.ok(i!==-1,"unavailable power "+name);
-  b.earn(side,POWER_TIERS[i]);
+  if(b.points[side]<POWER_TIERS[i]) b.earn(side,POWER_TIERS[i]-b.points[side]);
   while(b.powers[side].length<i) assert.ok(b.learn(side,tiers[b.powers[side].length][0]));
   assert.ok(b.learn(side,name));
 }
@@ -103,6 +103,25 @@ test("passive fire, spells, secondary corrosion and siege damage cannot generate
   assert.deepEqual(b.points,[0,0]);
 });
 
+test("the hero and first power unlock at 200, with steeper thresholds for each later choice",()=>{
+  assert.deepEqual(POWER_TIERS,[200,600,1400,3000]);
+  const b=skirmish(),hero=b.heroType(0);
+  b.gold[0]=ROSTER[hero].cost;
+  for(const [i,threshold] of POWER_TIERS.entries()) {
+    const spell=b.choices(0)[i][0];
+    b.earn(0,threshold-1-b.points[0]);
+    assert.equal(b.learn(0,spell),false);
+    assert.equal(b.events.filter(e=>e.kind==="unlock").length,i);
+    if(i===0) assert.equal(b.recruit(0,hero),null);
+    b.earn(0,1);
+    assert.equal(b.events.at(-1).kind,"unlock");
+    assert.equal(b.events.at(-1).tier,i+1);
+    if(i===0) assert.ok(b.recruit(0,hero));
+    assert.ok(b.learn(0,spell));
+    assert.equal(b.points[0],threshold);
+  }
+});
+
 test("points unlock each tier once and never let a player learn both branches or skip ahead",()=>{
   for(const side of [0,1]){
     const b=skirmish(side), choices=powerChoices(side), p={x:0,z:0};
@@ -137,9 +156,11 @@ test("an unlocked tier raises direct siege damage even before picking a spell",(
     b.attack(u,k);
     const base=KEEP_HP-k.hp;
     for(const [i,threshold] of POWER_TIERS.entries()) {
-      b.earn(side,threshold-b.points[side]);
-      const prev=k.hp;b.attack(u,k);
-      close(prev-k.hp,base*(1+SIEGE_BONUS*(i+1)/100));
+      for(const [points,rank] of [[threshold-1,i],[threshold,i+1]]) {
+        b.earn(side,points-b.points[side]);
+        const prev=k.hp;b.attack(u,k);
+        close(prev-k.hp,base*(1+SIEGE_BONUS*rank/100));
+      }
     }
   }
 });
@@ -161,7 +182,7 @@ test("Hard scouts the approach before a siege using a legal point for either fac
     const b=new Battle(1-side,2);
     const army=b.army(side);
     b.command(army,null,b.keeps[1-side]);
-    b.earn(side,200);b.castForBot(army,[]);
+    b.earn(side,POWER_TIERS[0]);b.castForBot(army,[]);
     assert.equal(b.zones[0]?.name,"scout");
     assert.ok(b.keepVisible(side,b.keeps[1-side]));
   }

@@ -183,19 +183,36 @@ async function effects(page,side,mobile,faction) {
   await page.setViewportSize({width:w,height:h});
   await wait(page,width=>game.w.width===width,w);
   await page.emulateMedia({reducedMotion:"no-preference"});
-  // The second spell in each tier is shared by all four factions.
+  const earn=points=>page.evaluate(points=>{
+    game.b.earn(game.b.player,points);
+    game.updateUI();
+  },points);
+  // Exercise the shared spells once per language. Tide's Watch Jelly has
+  // its own targeting and destruction checks in watch-jelly.mjs.
   for (let path=0;path<(faction===side?2:1);path++) {
     await page.evaluate(({side,faction})=>{
       const b=new game.b.constructor(side,1,true,{factions:[faction,faction]});
       game.reset(b);
       b.started=true;
-      b.earn(side,1600);
       game.frame(game.last+150);
     },{side,faction});
+    // Bank all points for the shared spells. Check each faction spell
+    // one point short and again at its exact unlock threshold.
+    if(path) await earn(POWER_TIERS.at(-1));
     for (const [tier,options] of powerChoices(faction).entries()) {
-      const id=options[path];
+      const id=options[path],threshold=POWER_TIERS[tier];
+      if(!path) {
+        await earn(threshold-(POWER_TIERS[tier-1]??0)-1);
+        assert.equal(await text(page,"#powerPoints"),(threshold-1)+"/"+threshold);
+        assert.ok(!await page.isVisible("#powers.ready"));
+      }
       if(mobile) await press(page,"#powers");
       else await page.keyboard.press("p");
+      if(!path) {
+        assert.equal(await page.locator("[data-learn]:disabled").count(),2);
+        await earn(1);
+        assert.equal(await text(page,"#combatPoints"),String(threshold));
+      }
       assert.ok(await page.locator('[data-learn="'+id+'"]').isEnabled());
       await press(page,'[data-learn="'+id+'"]');
       assert.equal(await page.locator("#spells button").count(),tier+1);

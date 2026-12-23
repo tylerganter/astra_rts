@@ -1,5 +1,22 @@
 # Battle balance and controls
 
+## V5.12 · Research and combat rewards
+
+Equipment takes 12/24 seconds and castle projects take 15/30 seconds. With unlimited savings the forge completes all eight in 153 seconds, down from 327. Their combined price is still 4,400 gold. At 9 gold per second a player holding two sites from the first tick can buy at most five upgrades in five minutes.
+
+Each new choice needs twice as many **additional** points as the last. Tier four alone costs as much fighting as all four tiers used to. These ranks also control the bonus against castles.
+
+| Tier | Old total | New total | Old median unlock | New median unlock | Scripted players reaching it, before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| I | 200 | 200 | 1m10s | 1m10s | 348 → 348 |
+| II | 500 | 600 | 1m47s | 1m58s | 339 → 335 |
+| III | 1,000 | 1,400 | 3m00s | 4m03s | 267 → 214 |
+| IV | 1,600 | 3,000 | 4m37s | 7m28s | 173 → 96 |
+
+We replayed 360 scripted matches per version against the three bot difficulties. The sample combines 216 solo openings (six strategies, six runs, both seats) with 144 expansion and siege games across the six duel maps. Each median includes only players who reached that tier. The fourth power was available before six minutes in 3 games, down from 153. It was cast in 54 games, down from 127.
+
+Completed games lasted a median of 5m52s, previously 5m12s. Scripted wins dropped from 143 to 126, and four games reached the 20-minute cutoff, up from three. Human play may differ, especially for strategies built around an early finishing power.
+
 ## V5.11 · Opening tempo and 2v2
 
 Each commander gets a sword squad and zero gold. Castle income alone buys the next sword squad at 11.7 seconds and a second one at 23.3 seconds, before training time. Send the starter to a grove to accelerate that schedule. Team members have separate treasuries.

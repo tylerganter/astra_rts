@@ -60,7 +60,7 @@ test("Gear does not stack on heroes, including heroes who deploy after completin
     b.gold[0]=8000;
     for(const kind of ["armor","weapon","arrow"]) {
       assert.ok(b.upgrade(0,kind));
-      b.advanceResearch(0,60);
+      b.advanceResearch(0,b.research[0].duration);
     }
     assert.equal(hero.hp,hp);
     close(hit(),plain);

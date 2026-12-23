@@ -33,7 +33,7 @@ test("one reservation is prepaid, fully refundable and cannot steal progress or 
     assert.ok(b.upgrade(0,kind));
     const first=b.queuedResearch[0];
     assert.equal(b.gold[0],0);
-    assert.equal(first.duration,kind==="castle"?60:55);
+    assert.equal(first.duration,UPGRADES[kind].times[1]);
     b.gold[0]=9999;
     assert.equal(b.upgrade(0,"weapon"),false);
     assert.equal(b.cancelUpgrade(0,first.id+1),false);
@@ -83,10 +83,11 @@ test("queued research is private, survives a reconnect and ignores repeated netw
   assert.equal(b.gold[2],paid+820);
   assert.ok(send({kind:"upgrade",type:"armor",level:1}));
   assert.ok(!send({kind:"cancelUpgrade",id}));
-  b.advanceResearch(2,30);
+  b.advanceResearch(2,UPGRADES.castle.times[0]);
   applyFrame(client,read(b,view));
   assert.equal(client.upgrades[2].castle,1);
   assert.equal(client.research[2].type,"armor");
+  assert.equal(client.research[2].remaining,UPGRADES.armor.times[0]);
   assert.equal(client.queuedResearch[2],null);
   assert.equal(client.gold[2],paid+820-360);
   assert.ok(send({kind:"upgrade",type:"weapon",level:1}));

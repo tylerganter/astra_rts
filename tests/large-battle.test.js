@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {Battle,KEEP_RADIUS,KEEP_X,ROSTER,direction,distance,onMap} from "../src/battle.js";
+import {Battle,KEEP_RADIUS,KEEP_X,POWER_TIERS,ROSTER,direction,distance,onMap} from "../src/battle.js";
 import {MAPS,mapLayouts,mapFor} from "../src/maps.js";
 
 const large=MAPS.filter(m=>m.scale===2 && m.players===2);
@@ -52,7 +52,7 @@ test("ground orders, flying orders, rallies and powers reach the full perimeter"
     assert.deepEqual(beast.order,other);
     advance(b,33);
     assert.ok(distance(beast,other)<.36);
-    b.earn(side,200);
+    b.earn(side,POWER_TIERS[0]);
     assert.ok(b.learn(side,"scout"));
     assert.equal(b.cast("scout",{x:52.01,z:30},side),false);
     assert.equal(b.cast("scout",{x:52,z:-30.01},side),false);

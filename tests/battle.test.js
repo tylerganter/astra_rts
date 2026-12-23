@@ -889,20 +889,31 @@ test("saving from the opening unlocks one champion per army after both castle pr
   for(const side of [0,1]) for(const faction of REALMS.keys()) {
     const rival=(faction+1)%REALMS.length;
     const b=new Battle(side,1,true,{factions:side?[rival,faction]:[faction,rival]});
-    const beast=rosterFor(faction).at(-1),enemy=rosterFor(rival).at(-1);
+    const [specialist,beast]=rosterFor(faction).slice(-2),enemy=rosterFor(rival).at(-1);
     const initial=b.gold[side];
     assert.match(b.recruitError(side,beast),/castle/i);
     assert.equal(b.recruit(side,beast),null);
     assert.equal(b.gold[side],initial);
     b.command(b.army(side),null,null,true);
     const {costs,times}=UPGRADES.castle;
+    // With no sites, the new unit unlocks before its training price is saved.
+    const saveFor=type=>{
+      const price=ROSTER[type].cost;
+      assert.match(b.recruitError(side,type),/gold/);
+      advance(b,(price-b.gold[side])/b.income(side)-dt);
+      assert.equal(b.recruit(side,type),null);
+      b.step(dt);
+      assert.equal(b.gold[side],price);
+      assert.equal(b.recruitError(side,type),null);
+    };
     advance(b,(costs[0]-initial)/b.income(side));
     assert.equal(b.gold[side],costs[0]);
     assert.ok(b.upgrade(side,"castle"));
     advance(b,times[0]-dt);
+    assert.match(b.recruitError(side,specialist),/castle/i);
     assert.match(b.recruitError(side,beast),/castle/i);
     b.step(dt);
-    assert.equal(b.recruitError(side,rosterFor(faction)[4]),null);
+    saveFor(specialist);
     assert.match(b.recruitError(side,beast),/castle/i);
     advance(b,(costs[1]-b.gold[side])/b.income(side)-dt);
     assert.equal(b.upgrade(side,"castle"),false);
@@ -912,9 +923,7 @@ test("saving from the opening unlocks one champion per army after both castle pr
     advance(b,times[1]-dt);
     assert.match(b.recruitError(side,beast),/castle/i);
     b.step(dt);
-    // Saving through the longer lookout job pays for the first champion.
-    assert.ok(b.gold[side]>=ROSTER[beast].cost);
-    assert.equal(b.recruitError(side,beast),null);
+    saveFor(beast);
     const before=b.gold[side];
     const order=b.recruit(side,beast);
     assert.ok(ROSTER[order.type].elite);
@@ -949,7 +958,7 @@ test("research charges once, takes the stated time and applies only at completio
   assert.equal(b.started,false);
   for(const kind of Object.keys(UPGRADES)) {
     for(const [rank,cost] of UPGRADES[kind].costs.entries()) {
-      const duration=(kind==="castle"?[30,60]:[24,55])[rank];
+      const duration=(kind==="castle"?[15,30]:[12,24])[rank];
       assert.equal(b.upgradeCost(0,kind),cost);
       assert.equal(b.upgradeTime(0,kind),duration);
       b.gold[0]=cost-.01;

@@ -24,6 +24,9 @@ for (const side of [0,1]) {
         b.earn(side,POWER_TIERS[i]-b.points[side]);
         assert.ok(!cast(b,side,name,home),"unspent points cannot cast");
         assert.ok(learn(b,side,name));
+        const learned=packet(b,side);
+        assert.ok(validState(learned,side));
+        assert.ok(!validState({...learned,points:POWER_TIERS[i]-1},side),"unearned tier in snapshot");
         assert.ok(!learn(b,side,name));
         assert.ok(cast(b,side,name,home));
         assert.ok(!cast(b,side,name,home),"cooldown");

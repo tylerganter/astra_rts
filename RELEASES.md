@@ -1,5 +1,14 @@
 # Bloom vs Gloam releases
 
+## V5.12.0 · Faster research and a later final power
+
+The rollback points are game `2d8bd57fa7cc8459a8b9018cd26cd8fd519b195d` and blog `db4186c2975a4cde421ac12cef9d3b82bc92f8c6`.
+
+- Equipment now takes 12 and 24 seconds per rank. Castle projects take 15 and 30 seconds. All gold prices stay the same.
+- Each power takes twice as many new combat points as the previous one. Choose at 200, 600, 1,400 and 3,000 points. The same thresholds increase siege damage.
+- On the large duel maps, bots keep an extra squad in play before saving for the castle or a champion.
+- Room protocol 22 checks the new unlocks and research timers. Everyone should reload and use a fresh invite after updating.
+
 ## V5.11.1 · Fullscreen on tablets
 
 Entering fullscreen in WebKit could hide Settings behind the battlefield while the game stayed paused. The open menu now stays above the game so you can tap Resume. Your faction, map and match stay intact.

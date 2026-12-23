@@ -47,12 +47,13 @@ export function squadTrainingTime(type,castle=0) {
   return unit.build*(100-BUFF.training*level)/100;
 }
 // One forge, independent of recruitment. Early specialization is affordable.
-// A prepaid project can wait its turn. All eight still need 5m27s.
+// Only one project may wait in the queue. Saving gold should take longer
+// than researching the upgrade, even with income from several sites.
 export const UPGRADES = {
-  weapon:{name:"Melee", costs:[360,700], times:[24,55], hint:`Melee squads except heroes deal ${BUFF.weapon}% more damage per level.`},
-  arrow:{name:"Arrows", costs:[340,680], times:[24,55], hint:`Spark arrows deal ${BUFF.arrow}% more damage. Acid arrows deal ${2*BUFF.arrow}% more and corrode troops for ${BUFF.acidDuration} seconds.`},
-  armor:{name:"Armor", costs:[360,700], times:[24,55], hint:`All squads except archers and heroes gain ${BUFF.armor}% more health per level.`},
-  castle:{name:"Castle", costs:[440,820], times:[30,60], hint:`Add catapults and unlock your specialist, then raise a lookout and unlock your champion. Each level cuts squad training time by ${BUFF.training}% of its base time and adds ${BUFF.castle} health, sight and stronger defensive fire.`}
+  weapon:{name:"Melee", costs:[360,700], times:[12,24], hint:`Melee squads except heroes deal ${BUFF.weapon}% more damage per level.`},
+  arrow:{name:"Arrows", costs:[340,680], times:[12,24], hint:`Spark arrows deal ${BUFF.arrow}% more damage. Acid arrows deal ${2*BUFF.arrow}% more and corrode troops for ${BUFF.acidDuration} seconds.`},
+  armor:{name:"Armor", costs:[360,700], times:[12,24], hint:`All squads except archers and heroes gain ${BUFF.armor}% more health per level.`},
+  castle:{name:"Castle", costs:[440,820], times:[15,30], hint:`Add catapults and unlock your specialist, then raise a lookout and unlock your champion. Each level cuts squad training time by ${BUFF.training}% of its base time and adds ${BUFF.castle} health, sight and stronger defensive fire.`}
 };
 export const CAMP={cost:180,build:10,charges:3};
 export const CATAPULT={radius:2.75,splash:.32};
@@ -61,7 +62,8 @@ export const TOWER = {
   radius:3.05,capture:3,wardHP:100,hp:360,repairDelay:9,repair:5,
   healRadius:6,heal:6,quiet:4
 };
-export const POWER_TIERS=[200,500,1000,1600];
+// Each new power costs twice the previous step in additional combat points.
+export const POWER_TIERS=[200,600,1400,3000];
 export const SIEGE_BONUS=40;
 export const siegeRank=points=>POWER_TIERS.reduce((n,tier)=>n+Number(points>=tier),0);
 const CALDERA_PULSES=[1,4.5,8];
@@ -1476,7 +1478,10 @@ export class Battle {
     const queue=this.queues[side],total=units.length+queue.length;
     const count=type=>units.filter(u=>u.type===type).length+queue.filter(q=>q.type===type).length;
     const archers=count("bow"),fliers=rivals.some(u=>ROSTER[u.type].flying);
-    const garrison=level===2 && this.time<90 ? 4 : 2;
+    // Large duel maps double the distance between bases. Keep an extra squad
+    // in the field before saving for a castle upgrade or champion.
+    const large=this.map.scale>1;
+    const garrison=level===2 && this.time<90 ? 4 : large && !this.multi ? 3 : 2;
     const castle=upgrades.castle, championTier=ROSTER[beast].castle;
     const wantsBeast=this.time>=plan.nextBeast && !count(beast);
     const hero=this.heroType(side);
@@ -1530,8 +1535,6 @@ export class Battle {
         else if (!underAttack && total>=(kind==="castle"?garrison:3) && !(fliers && archers<2)) return;
       }
     }
-    // Raiders several bridges away can't reach the gate in time to defend it.
-    const large=this.map.scale>1;
     // Spend surplus gold on a foothold only when it saves a long march.
     // Keep enough in reserve to replace the main line if the grove falls.
     if (large && level>0 && !camp && !underAttack && !breach && castle &&
@@ -1541,6 +1544,7 @@ export class Battle {
         distance(s,target)+15<distance(this.keeps[side],target)),target);
       if(post) this.buildCamp(side,this.towers.indexOf(post));
     }
+    // Raiders several bridges away can't reach the gate in time to defend it.
     const emergency=underAttack && (large
       ? level>0 && units.filter(u=>distance(u,this.keeps[side])<14).length<2
       : level===2 && units.length<2);

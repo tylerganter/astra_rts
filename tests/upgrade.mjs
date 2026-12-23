@@ -107,8 +107,7 @@ async function startSaving(p,mobile=false) {
   assert.match(await text(p,"toast"),/holding position/i);
 }
 
-// With longer research, an army that only saves is overrun before the
-// lookout opens. Buy a small garrison through the normal recruit controls.
+// Keep a small garrison at the castle while saving for expensive projects.
 async function defend(p,mobile=false) {
   for(let i=0;i<2;i++){
     await save(p,ROSTER.bow.cost);
@@ -350,17 +349,20 @@ async function upgrades(p,faction) {
   await buy(p,"weapon",1);
   await key(p,"b");
   await training(p,null,support);
-  await advance(p,3);
+  // Sample between whole seconds so a single 30 Hz tick cannot change
+  // the rounded countdown.
+  const elapsed=3.2,duration=UPGRADES.weapon.times[0],trainingTime=squadTrainingTime(support,1);
+  await advance(p,elapsed);
   await training(p,null,support);
-  assert.match(await text(p,"upgrades"),/Melee 2[12]s/);
+  assert.equal(await text(p,"upgrades"),"Melee "+Math.ceil(duration-elapsed)+"s");
   const research=await p.locator("#upgrades").evaluate(el=>parseFloat(el.style.getPropertyValue("--done")));
   const trainingProgress=await p.locator("#"+support+" .meter span").evaluate(el=>new DOMMatrix(el.style.transform).a);
-  assert.ok(Math.abs(research-300/UPGRADES.weapon.times[0])<1);
-  assert.ok(Math.abs(trainingProgress-3/squadTrainingTime(support,1))<.01);
+  assert.ok(Math.abs(research-100*elapsed/duration)<1);
+  assert.ok(Math.abs(trainingProgress-elapsed/trainingTime)<.01);
   await button(p,"upgrades");
   await checkBusy(p,"weapon");
   await shot(p,support+"-parallel");
-  await advance(p,Math.max(UPGRADES.weapon.times[0],squadTrainingTime(support,1))-3+.2);
+  await advance(p,Math.max(duration,trainingTime)-elapsed+.2);
   await training(p,null);
   assert.equal(await p.locator("#upgrades").getAttribute("data-job"),"idle");
   await save(p,UPGRADES.armor.costs[0]);
