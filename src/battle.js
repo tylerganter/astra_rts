@@ -9,7 +9,7 @@ export const ROSTER = {
   sword: { name: "Swordsmen", cost: 70, build: 3, hp: 240, count: 6, speed: 2.65, reach: 2.45, damage: 19, period: 1, sight: 16, strong: "pike", bonus: 2.35, hint: "Cheap, fragile scouts. Cut through pikemen and avoid cavalry charges." },
   pike:  { name: "Pikemen", cost: 90, build: 4, hp: 275, count: 6, speed: 2.25, reach: 3.15, damage: 26, period: 1.28, sight: 11, strong: "horse", bonus: 3.05, hint: "Impale charging cavalry and strike low fliers. Vulnerable to swordsmen." },
   horse: { name: "Cavalry", cost: 140, build: 6, hp: 355, count: 3, speed: 4.65, reach: 2.65, damage: 31, period: 1.12, sight: 12, strong: "sword", bonus: 1.88, hint: "Ride through swords and archers to knock them down. Avoid pikes." },
-  bow:   { name: "Archers", cost: 100, build: 5, hp: 158, count: 5, speed: 2.5, reach: 8.8, damage: 34, period: 1.62, sight: 11.5, shot:"arrows", hint: "Shoot down fliers from afar. Protect archers from melee attacks." },
+  bow:   { name: "Archers", cost: 100, build: 5, hp: 158, count: 5, speed: 2.5, reach: 8.8, damage: 34, period: 1.62, sight: 11.5, shot:"arrows", structureRate:.25, hint: "Strong against fliers, weak against buildings. Keep behind the front line." },
   sage:  { name: "Toad sage", castle: 1, cost: 150, build: 7, hp: 230, count: 1, speed: 2.35, reach: 6.5, damage: 30, period: 1.7, sight: 11, shot:"sage", hint: "Spits magic and heals nearby allies every four seconds, except other sages." },
   dragon:{ name: "Sun dragon", castle: 2, cost: 320, build: 10, hp: 560, count: 1, speed: 3.8, reach: 6.25, damage: 68, period: 1.5, sight: 13, shot:"breath", flying:true, elite:true, hint: "Flies over the river and breathes fire on groups. Avoid archers." },
   spore: { name: "Sporeling", castle: 1, cost: 165, build: 7, hp: 245, count: 3, speed: 2.5, reach: 7.1, damage: 43, period: 1.69, sight: 11, shot:"spores", hint: "Lob bursting spores into packed formations. Keep cavalry away." },
@@ -1041,7 +1041,7 @@ export class Battle {
     if (this.hostileZone("swarm",u.side,u) || this.hostileZone("eclipse",u.side,u)) damage*=.55;
     else if (u.hex>0) damage*=1-u.weakness/100;
     if (t.type==="keep") {
-      damage*=spec.shot ? (u.type==="bow" ? .7 : .76) : u.type==="horse" ? .94 : 1.46;
+      damage*=spec.structureRate ?? (spec.shot ? .76 : u.type==="horse" ? .94 : 1.46);
       // Rank is earned in combat. The bonus applies while the player is
       // deciding on a branch and never deals damage without a real attack.
       damage*=1+SIEGE_BONUS*siegeRank(this.points[u.side])/100;
@@ -1053,7 +1053,7 @@ export class Battle {
       // should hit masonry harder than a long-range volley.
       if (u.type==="leviathan") damage*=1.45;
     }
-    if (t.type==="site") damage*=spec.dismantleRate ?? (spec.shot ? .85 : 1);
+    if (t.type==="site") damage*=spec.dismantleRate ?? spec.structureRate ?? (spec.shot ? .85 : 1);
     if (u.type==="bow" && ROSTER[t.type]?.flying) damage*=2.3;
     if (spec.hero) signatureStrike(this,u,t);
     if (spec.shot) {

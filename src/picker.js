@@ -15,7 +15,7 @@ export const trait=id=>[
   t("Ground troops move 12% faster. Marina swims across rivers and summons whirlpools.","Truppe di terra +12% velocità. Marina nuota e crea vortici."),
   t(`Melee hits ${DUNE_FURY}% harder below half health and 10% harder vs. castles. Khepri shields allies in sand.`,`Mischia +${DUNE_FURY}% sotto metà vita, +10% ai castelli. Khepri protegge le truppe.`)
 ][id];
-export const crestClass=id=>"magic faction"+id+(id===0?" lion":id===1?" wolf":"");
+export const crestClass=id=>"magic faction"+id;
 const portrait=(id,type)=>'<i class="portrait '+type+'Art" data-faction="'+id+'" aria-hidden="true"></i>';
 
 const palettes={

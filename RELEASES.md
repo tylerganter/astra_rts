@@ -1,5 +1,14 @@
 # Bloom vs Gloam releases
 
+## V5.15.1 · Bloom and siege balance
+
+The rollback points are game `c2ece78736f11a365be9e8c0afb67b248f57f597` and blog `a154e149b16d76fae7b25cb19531f95a0fc3eaa0`.
+
+- Bloom wears a coral flower wrapped in vines. Its old sun marks the game tab. The blog preview shows the new crest and current controls.
+- Each hero costs 420 gold on the first summon, down from 520. Training still takes 36 seconds. A revival costs 360 gold and takes 28 seconds.
+- Archers deal 25% of base damage to castles, towers and other defended sites before bonuses. Dune retains its fire arrow bonus. Damage to troops and Watch Jellies is unchanged.
+- Multiplayer uses protocol 25 so players see and pay the same hero price. Refresh both games before creating a new invitation.
+
 ## V5.15.0 · Four armies in motion
 
 The rollback points are game `4a64fc6e049e6b827b934d3a90778af9888baf81` and blog `955f6ef480fe4f3fb4e2efb048d236fa8c1e5b2f`.

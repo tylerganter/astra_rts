@@ -38,7 +38,7 @@ button:disabled {opacity:.67;cursor:default}
 .magic {position:absolute;inset:0;border-radius:50%}
 .swordArt {background-position:0 0}.pikeArt {background-position:50% 0}.horseArt {background-position:100% 0}
 .bowArt {background-position:0 50%}.sageArt {background-position:50% 50%}.dragonArt {background-position:100% 50%}
-.sporeArt {background-position:0 100%}.mothArt,.wolf {background-position:50% 100%}.lion {background-position:100% 100%}
+.sporeArt {background-position:0 100%}.mothArt {background-position:50% 100%}
 header {position:absolute;top:0;left:0;width:100%;pointer-events:none}
 header>* {position:absolute;top:var(--top);pointer-events:auto}
 nav {right:var(--right);display:flex;gap:clamp(6px,.67vw,12px);align-items:center}

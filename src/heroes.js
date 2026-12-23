@@ -9,7 +9,7 @@ export const heroHealth=(spec,level)=>Math.round(spec.hp*(1+.085*(level-1)));
 export const heroDamage=(spec,level)=>spec.damage*(1+.105*(level-1));
 // Hero kills are worth a champion, even on a second life. The summoning
 // premium should never buy two power tiers for the opposing army.
-const hero={hero:true,count:1,cost:520,build:36,bounty:270,sight:13};
+const hero={hero:true,count:1,cost:420,build:36,bounty:270,sight:13};
 export const HEROES={
   briar:{...hero,name:"Briar",hp:450,speed:2.95,reach:6.7,damage:39,period:1.42,shot:"bud",
     hint:"Heals nearby allies. At level 3 clears poison, arrow curses and fire. At 5 traps enemies in thorns."},

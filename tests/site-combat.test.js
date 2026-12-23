@@ -81,7 +81,9 @@ test("a focused archer breaks a tower from range then closes to claim it",()=>{
   assert.equal(s.hp,s.max,"damage starts on impact");
   advance(b,.5);
   assert.ok(s.hp<s.max && s.hit>0);
-  until(b,()=>s.side===null,30);
+  advance(b,60);
+  assert.equal(s.side,1,"a lone archer needs over a minute to break a full tower");
+  until(b,()=>s.side===null,12);
   assert.ok(distance(archer,s)>TOWER.range);
   assert.equal(archer.hp,archer.max);
   assert.equal(s.progress,0);
@@ -112,7 +114,8 @@ test("holding archers fire automatically but never walk into the site",()=>{
   const a=b.spawn(0,"bow",-8,s.z);
   b.command([a],null,null,true);
   advance(b,15);
-  assert.equal(s.side,null);
+  assert.equal(s.side,1,"an unfortified flag withstands the first ten volleys");
+  until(b,()=>s.side===null,5);
   assert.equal(a.x,-8);
   assert.equal(a.hold,true);
   assert.equal(s.progress,0);

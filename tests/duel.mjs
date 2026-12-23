@@ -214,8 +214,8 @@ try {
   }
   assert.equal(guest.url(),base);
   await verifyLiveSettings(guest,host);
-  assert.equal(await host.locator(".crest .lion").count(),1);
-  assert.equal(await guest.locator(".crest .wolf").count(),1);
+  assert.equal(await host.locator(".crest .faction0").count(),1);
+  assert.equal(await guest.locator(".crest .faction1").count(),1);
   for(const p of [host,guest])assert.equal(await p.textContent("#squadCount"),"1");
   await setRallyAndRefund(guest,host);
   assert.ok(guest.observations.latest.rally);

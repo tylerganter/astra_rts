@@ -155,7 +155,10 @@ function arrowGuide(faction) {
         `Contro gli edifici il bonus totale è del ${a.bonus+a.structure}% o del ${b.bonus+b.structure}%. Il fuoco toglie ${a.burn} PV/s a truppe ed eroi per ${seconds(a.burnTime)} o ${seconds(b.burnTime)}.`);
       break;
   }
-  return paragraph(damage+" "+effect);
+  const rate=ROSTER.bow.structureRate*100;
+  return paragraph(`Arrows deal ${rate}% of base damage to castles, watchtowers and other sites before bonuses.`,
+    `Contro castelli, torri e altri siti le frecce infliggono il ${rate}% dei danni base prima dei bonus.`)+
+    paragraph(damage+" "+effect);
 }
 
 function upgrades(player) {

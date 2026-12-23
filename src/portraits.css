@@ -1,6 +1,6 @@
 /* An explicit faction on a guide or lobby portrait overrides the player's.
    Bloom and Gloam specialists use the original illustrated bestiary. */
-.magic.faction0 {background-position:100% 100%}
+.magic.faction0 {background-image:url(@bloom);background-size:100% 100%}
 .magic.faction1 {background-position:50% 100%}
 :is(body[data-faction="1"] .portrait:not([data-faction]),.portrait[data-faction="1"]):is(.swordArt,.pikeArt,.horseArt,.bowArt) {
   background-image:url(@factions);

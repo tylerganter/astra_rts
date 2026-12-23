@@ -146,15 +146,15 @@ test("Tide's jump has a hard reach limit and never targets structures",()=>{
   assert.equal(b.shots[0].to,far);
 });
 
-test("only Dune gets the extra siege bonus and no arrows apply statuses to buildings or Watch Jellies",()=>{
+test("archers deal quarter damage to buildings before upgrades, with full damage against Watch Jellies",()=>{
   for(const f of [0,1,2,3]) for(const rank of [0,1,2]) {
-    const {b,bow}=arena(f,rank);
+    const {b,volley}=arena(f,rank);
     const site=Object.assign(b.towers[0],{side:0,hp:180}),jelly={x:0,z:0,side:0,hp:150,type:"watch"};
     for(const obj of [site,b.keeps[0],jelly]) {
       const hp=obj.hp;
-      b.shoot(bow,obj,50);
-      b.impact(b.shots.pop());
-      close(hp-obj.hp,50*damageBonus(f,rank,obj!==jelly));
+      volley(obj);
+      const base=ROSTER.bow.damage*(obj===jelly?1:.25);
+      close(hp-obj.hp,base*damageBonus(f,rank,obj!==jelly));
       assert.ok(!obj.burn && !obj.acid && !obj.hex);
       assert.equal(b.shots.length,0);
     }

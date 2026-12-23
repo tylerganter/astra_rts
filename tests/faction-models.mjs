@@ -143,6 +143,7 @@ try {
   const original=sprites.slice(sprites.indexOf(".magic,.portrait"),sprites.indexOf("header {"));
   const art=original+await readFile("src/portraits.css","utf8");
   const css=art.replaceAll("@bestiary","data:image/jpeg;base64,"+(await readFile("assets/bestiary.jpg")).toString("base64"))
+    .replaceAll("@bloom","data:image/webp;base64,"+(await readFile("assets/bloom.webp")).toString("base64"))
     .replaceAll("@elements","data:image/webp;base64,"+(await readFile("assets/tide-cinder.webp")).toString("base64"))
     .replaceAll("@factions","data:image/webp;base64,"+(await readFile("assets/gloam.webp")).toString("base64"));
   await page.setViewportSize({width:1064,height:608});
@@ -164,6 +165,13 @@ try {
       const crest=document.createElement("i");crest.className="magic faction"+i;
       document.body.append(crest);
       crests.add(key(crest));
+      if(i===0) {
+        const style=getComputedStyle(crest),image=new Image();
+        image.src=style.backgroundImage.slice(5,-2);
+        await image.decode();
+        if(image.naturalWidth!==image.naturalHeight || image.naturalWidth<192 || style.backgroundSize!=="100% 100%")
+          throw Error("Bloom should use the whole flower portrait");
+      }
       for(const type of b.roster(0)) {
         const el=document.createElement("div");
         el.className="portrait "+type+"Art";

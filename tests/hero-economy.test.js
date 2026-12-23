@@ -15,7 +15,16 @@ for (const faction of REALMS.keys()) {
     assert.equal(b.recruit(side,type),null);
     assert.equal(b.recruit(side,b.heroType(0)),null);
     b.earn(side,1);
-    assert.equal(b.price(side,type),spec.cost);
+    assert.equal(b.price(side,type),420);
+    b.gold[side]=419;
+    assert.equal(b.recruit(side,type),null);
+    b.gold[side]++;
+    const order=b.recruit(side,type);
+    assert.equal(order.remaining,36);
+    assert.equal(b.gold[side],0);
+    assert.ok(b.cancelTraining(side,0,order.id));
+    assert.equal(b.gold[side],420);
+    b.gold[side]=1000;
     assert.ok(b.recruit(side,type));
     assert.equal(b.recruit(side,type),null);
     assert.equal(b.gold[side],1000-spec.cost);
@@ -31,7 +40,8 @@ for (const faction of REALMS.keys()) {
     const earned=b.heroes[side].xp;
     b.hurt(first,first.max,true,true,1);
     assert.ok(b.heroes[side].fallen);
-    assert.equal(b.price(side,type),REVIVAL_COST);
+    assert.equal(b.price(side,type),360);
+    assert.equal(b.buildTime(side,type),28);
     const budget=b.gold[side],refund=b.recruit(side,type);
     assert.equal(b.gold[side],budget-REVIVAL_COST);
     assert.ok(b.cancelTraining(side,0,refund.id));

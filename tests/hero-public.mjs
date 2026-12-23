@@ -58,7 +58,7 @@ async function run({width,height,grove,flag,bridge,enemy}){
     await when("#briar:not(.locked)");
     assert.equal(await read("#income"),"+7.5/s");
     assert.equal(await read("#powerPoints"),"0/200");
-    assert.equal(await read("#briar .price"),"520");
+    assert.equal(await read("#briar .price"),"420");
     await log("Grove secured, hero unlocked before combat");
     await land(flag);
     await press("#clear");

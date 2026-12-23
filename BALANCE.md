@@ -1,5 +1,12 @@
 # Battle balance and controls
 
+## V5.15.1 · First summons and siege damage
+
+A first hero costs 420 gold, down from 520. Revival stays at 360. Archers now deal 25% of base damage to structures before bonuses. Their damage against units is unchanged.
+
+- `LEVELS=0,1,2 LIMIT=3600 node tests/balance-heroes.mjs` ran 684 matched bot games per build, all of which finished. On Normal, 438 of 600 commanders fielded a hero, up from 322. Among buyers the median first order moved from 4m50s to 3m07s. Median Normal game length fell from 11m10s to 10m35s. These are bot decisions and timings. Human play may differ.
+- `node tests/balance-sieges.mjs` ran 972 scenarios per build. In six mirrored attacks against a base castle with no defending troops, three archer squads took an average of 10.2% of its health, down from 28.6%. Three sword squads still took 73%. The mixed five-squad attack destroyed the castle in all six runs.
+
 ## V5.12.1 · Helping nearby squads
 
 An enemy hit alerts idle allies within 4.75 tiles. This reaches a diagonal neighbor in a normal formation without alerting the second row behind it. The first four seconds let the helper close on the attacker. The pursuit stays within ten tiles of the original hit. Helpers use shared sight, yield to orders and drop the target when it disappears. A ranged helper can fire across water without detouring to a bridge.

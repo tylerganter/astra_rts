@@ -19,6 +19,7 @@ css+=await read("src/picker.css");
 css+=await read("src/hero.css");
 css+=await read("src/control-groups.css");
 css+=await read("src/tutorial.css");
+css=css.replaceAll("@bloom",await asset("assets/bloom.webp","image/webp"));
 css=css.replaceAll("@heroes",await asset("assets/heroes.webp","image/webp"));
 css=css.replaceAll("@factions",await asset("assets/gloam.webp","image/webp"));
 css=css.replaceAll("@elements",await asset("assets/tide-cinder.webp","image/webp"));
@@ -32,7 +33,8 @@ const licenses=await Promise.all(["three","@fontsource/shrikhand","@fontsource/l
 const peerLicenses=await Promise.all(["qrcode/license","dijkstrajs/LICENSE.md","peerjs/LICENSE","@msgpack/msgpack/LICENSE",
   "eventemitter3/LICENSE","peerjs-js-binarypack/LICENSE","webrtc-adapter/LICENSE.md","sdp/LICENSE"]
   .map(async file=>file+"\n"+await read("node_modules/"+file)));
-const shell=await read("src/shell.html");
+const sun=await asset("assets/sun.png","image/png");
+const shell=(await read("src/shell.html")).replace("<!--icon-->",`<link rel="icon" type="image/png" sizes="32x32" href="${sun}">`);
 const lobbyStyles=await read("src/lobby.css");
 async function compile(out,duels) {
   const code=await build({

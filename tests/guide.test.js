@@ -108,6 +108,7 @@ function checkGuide(b,player,enemy,map,touch,it) {
   assert.match(html,it?/ingranaggio/:/gear/);
   assert.match(html,it?/Sfida un amico.*Crea stanza.*codice QR.*Entra in battaglia/:/Play a friend.*Create room.*QR code.*Join battle/);
   assert.match(html,it?/recuperare tutto l’oro.*punto di raduno/:/full refund.*rally point/);
+  assert.ok(html.includes(it?"25% dei danni base":"25% of base damage"));
   checkArrows(html,player,it);
   const keyboard=it?"Scorciatoie da tastiera":"Keyboard shortcuts";
   assert.equal(html.includes(keyboard),!touch);

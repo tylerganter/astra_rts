@@ -12,6 +12,9 @@ for(const [map,side,built,mixed] of [[0,0,true,false],[2,1,true,true],[6,0,false
       b.gold[enemy]=TOWER.cost;
       assert.ok(b.buildTower(enemy,side));
       b.capture(TOWER.build);
+      // Use a damaged tower for the all-archer column so both sentries
+      // survive to obstruct the passage after the breach.
+      if(!mixed) b.hurt(s,s.hp/2,true,false,side);
     }
     b.units.length=b.events.length=0;
     // Both files are held just outside the ring. Neither archer should

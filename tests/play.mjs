@@ -94,7 +94,7 @@ async function solo() {
   await p.locator("#level button").first().click();
   await shot(p,"new");
   await click("start");
-  assert(await p.locator(".crest .wolf").count());
+  assert(await p.locator(".crest .faction1").count());
   await waitForArmy(p,1);
   await visibleTeams(p,[false,true]);
   await openCastle(p,1);

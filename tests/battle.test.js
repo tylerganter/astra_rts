@@ -776,7 +776,8 @@ test("unopposed bot pressure increases with difficulty and defeats a passive kee
         assert.ok(firstHit<60);
         hits[level]+=firstHit;
         const remaining=b.keeps[side].hp;
-        advance(b,135);
+        // Even with reduced arrow damage, a passive castle must fall within four minutes.
+        advance(b,150);
         assert.equal(b.winner,1-side);
         assert.equal(b.keeps[side].hp,0);
         assert.ok(b.events.some(e=>e.kind==="capture" && e.side===1-side));
@@ -1147,7 +1148,7 @@ test("Bloom arrows keep their appearance and damage from launch through impact",
   b.attack(archer,b.keeps[1]);
   const bolt=b.shots.shift();
   b.impact(bolt);
-  assert.ok(Math.abs(bolt.damage-ROSTER.bow.damage*1.4*.7)<.001);
+  assert.ok(Math.abs(bolt.damage-ROSTER.bow.damage*1.4*.25)<.001);
   assert.equal(b.keeps[1].acid,undefined);
 });
 

@@ -4,6 +4,24 @@ The troop portrait atlas [bestiary.jpg](bestiary.jpg) was created with the built
 
 [courts.jpg](courts.jpg) is the original pair of illustrated courts. Each of the four keeps on the battlefield has a separate 3D model. [equipment.webp](equipment.webp) contains thirty-two transparent views of the actual weapons, armor and keeps. Regenerate those frames with `npm run art:equipment` after a model change.
 
+## Bloom crest
+
+The built-in image generation tool made [Bloom’s flower](bloom.webp). The coral petals echo the sword squad, the leaf curls follow the watchtower and the iris keeps the sun’s upward glance. Both editions embed the full 256 px square as WebP at quality 0.88. The original sun in the last cell of the bestiary now appears in the browser tab. [Its 32 px PNG](sun.png) is a capture of the original circular portrait on a transparent page.
+
+<details>
+<summary>Bloom illustration prompt</summary>
+
+```text
+Use case: stylized-concept.
+Asset type: one square illustrated faction portrait for a tiny circular RTS game icon, full bleed.
+Primary request: Design the original Bloom crest as a very clear, weird, delightful garden cyclops. A single enormous upward-right gazing psychedelic eye is the whole heart of a simple coral-red and watermelon pink flower with 7 plump round petals. Thin mint rim around the eye. Cream sclera, concentric lemon, coral, vivid green and dark plum pupil with a single highlight. NO mouth. Two large lush green leaves cradle the flower and two twisting fern-green vines spiral up around it, with big pointed lime leaf sprays radiating out behind the petals. Green should dominate the image, like a wild green pinwheel around a single coral blossom. A couple of little four-point yellow cartoon sparkles fill the gaps.
+Composition: tightly framed and almost radial. The blossom spans 65 percent of the image width. Eye spans 40 percent. Leaves and curling vines reach right out to the edges, tips can crop, full silhouette fills a circular crop. Deep grape purple background extending to every edge and into the four corners. No drawn border or containment circle.
+Style: lovingly hand-inked 1970s psychedelic garden cartoon, supple jaunty contours, heavy consistent very dark aubergine ink outline around every shape, simple flat vibrant blacklight candy screen-print colors with subtle paper grain and minimal cel shadows. Neon spring green, acid lime and turquoise foliage, raspberry highlights. Big bold shapes legible at 32px. A little eccentric, cheery, curious.
+One single picture, NO grid, lettering, typography, additional eyes, faces, body, sun rays, UI, graffiti, glossy 3D, gradients or fine fussy detailing.
+```
+
+</details>
+
 ## Image prompt
 
 Use case: stylized-concept. Use the attached illustration as a STYLE AND COLOR reference for entirely original surreal creature designs. Produce a single SQUARE 3x3 sprite sheet of nine different tiny fantasy creature portraits, 9 perfectly equal square cells, 3 columns by 3 rows exactly, edge to edge solid backgrounds, no margins no frames, NO LETTERS or captions. Each creature features originally hand-drawn slightly wobbly thick dark plum ink outlines, flat luminous matte cel colors, very subtle printed grain, a whimsical surreal psychedelic indie comic / zine character design with a hint of folk art, bizarre expressions, huge hypnotic high contrast eyes. Very simple bold graphic silhouettes with faces taking up MOST of each square, immediately readable as 65px icons. Intense chromatic color scheme of coral, blueberry violet, sunny acid lemon, pink, mint and deep eggplant. No shiny armor, NO gradients except sparse risograph texture, no game icon frames or bevels, absolutely no 3D or realism. No writing anywhere. Closely match the playful weirdness of the reference. Each square is a head & shoulders portrait seen in 3/4, facing right. TWO LITTLE FOUR POINT STAR SPARKS visible on the solid vivid color background behind each. Keep the key subject center.
