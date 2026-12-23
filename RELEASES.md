@@ -1,5 +1,9 @@
 # Bloom vs Gloam releases
 
+## V5.11.1 · Fullscreen on tablets
+
+Entering fullscreen in WebKit could hide Settings behind the battlefield while the game stayed paused. The open menu now stays above the game so you can tap Resume. Your faction, map and match stay intact.
+
 ## V5.11.0 · Echo Basin teams and a slower opening
 
 The rollback points are game `8d8b2e20c68d147bcccedeff59397778ee003c7a` and blog `c3c6422255c69e069266a3f83033b87ea414aaab`.

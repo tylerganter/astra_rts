@@ -162,6 +162,7 @@ Run `npm test` for the simulation and protocol tests. The browser scripts use Ch
 | `npm run test:groups` | Save, select, replace and remove groups on desktop and touch screens |
 | `npm run test:tutorial` | Play the guided mission from setup to victory, replay and return to a normal battle |
 | `npm run test:charge` | Check the rendered swings, charge, knockdown and recovery on desktop and phone |
+| `npm run test:fullscreen:webkit` | Test tablet-sized touch controls across fullscreen changes in WebKit. Install the test browser once with `npx playwright-core install webkit` |
 | `npm run test:fullscreen` | Enter and exit fullscreen in setup and play using an isolated Firefox profile. Set `FIREFOX_BIN` for a custom installation |
 | `npm run test:visibility` | Shrouded castles and scouting, including zoom, minimap and mobile |
 | `npm run test:layout` | Mobile, embedded and desktop controls |

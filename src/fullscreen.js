@@ -32,7 +32,19 @@ export function installFullscreen(menu) {
     else button.setAttribute("aria-pressed",!!document.fullscreenElement);
     button.innerHTML=contents(compact);
   }
-  document.addEventListener("fullscreenchange",refresh);
+  document.addEventListener("fullscreenchange",()=>{
+    // WebKit can put the fullscreen page above an already-open dialog.
+    // Raise the same dialog in one task so play stays paused and the
+    // current setup, scroll position and controls survive the switch.
+    if(document.fullscreenElement===document.documentElement && menu.open) {
+      const focus=document.activeElement, scroll=menu.scrollTop;
+      menu.close();
+      menu.showModal();
+      if(menu.contains(focus)) focus.focus({preventScroll:true});
+      menu.scrollTop=scroll;
+    }
+    refresh();
+  });
   menu.addEventListener("click",async event=>{
     const button=event.target.closest("#fullscreen");
     if(!button || changing) return;
