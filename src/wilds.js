@@ -1,5 +1,10 @@
+import {mooncaps} from "./mooncap.js";
+import {forestMaterial} from "./terrain-leaves.js";
+import {groveLights} from "./terrain-lights.js";
+import {margins} from "./terrain-stones.js";
 import {TAU,randomStream} from "./geometry.js";
-import {Ink,acid,pop,cream,mint,arc} from "./ink.js";
+import {moonflower,turnFlowers} from "./moonflower.js";
+import {Ink,acid,pop,cream,mint} from "./ink.js";
 import {height as terrainHeight,shore as bank,roadDistance,riverX,riverRadius} from "./land.js";
 import {forest} from "./forest.js";
 import {clearings} from "./maps.js";
@@ -32,16 +37,20 @@ function springs(k,channel) {
 
 // Thick clusters of dream flora, arranged like the borders of a screenprint.
 // The clumps share a mesh, including their thin outline pass.
-export function wilds(scene,shade,map) {
+export function wilds(scene,shade,map,lights=groveLights(map)) {
   const rng=randomStream(91247);
+  const caps=mooncaps(scene,lights);
   // Let Three cull distant banks as the camera pans across the larger maps.
   const {scale,maxX,maxZ}=map,large=scale>1,clusters=new Map();
+  const nearGate=(x,z)=>x<-maxX-1 && Math.abs(z)<6;
+  const shifted={position:{x:0,z:0}};
   function cluster(x,z) {
-    const key=large?Math.floor(x/21)+10*Math.floor(z/18):0;
+    const foreground=nearGate(x,z);
+    const key=foreground?"gate":large?Math.floor(x/21)+10*Math.floor(z/18):0;
     if(!clusters.has(key)) clusters.set(key,new Ink());
     return clusters.get(key);
   }
-  const forestView=forest(scene,shade,map);
+  const forestView=forest(scene,shade,map,lights);
   const height=(x,z)=>terrainHeight(x,z,map),shore=(x,z)=>bank(x,z,map);
   const pockets=clearings(map),sites=map.sites.filter(s=>!s.hidden).concat(pockets);
   // Clear the canopy silhouette behind *every* possible grove in both
@@ -74,36 +83,36 @@ export function wilds(scene,shade,map) {
     shade(x,z,1.45*s,.59);
   }
   function cap(x,z,h,colors,eye=false) {
-    const b=cluster(x,z);
     const y=height(x,z), turn=rng()-.5;
     shade(x,z,h*.73,.71);
+    if(h>.55) lights.spot(x,z+.29*h,1.99*h,1.77*h,colors[1],.65,nearGate(x,z)?shifted:null);
+    if(eye) {
+      shade(x-.05*h,z,.35*h,.79);
+      return caps.place(x,y,z,h,turn,colors,nearGate(x,z));
+    }
+    const b=cluster(x,z);
     b.group(x,y,z,turn,()=>{
       b.pen=.056;
       b.stem(colors[0],[[0,-.08,0],[-.107,.443,0],[.01,.872,0]],.196,.139,7,5);
       b.orb(cream,0,.8,0,.694,.214,.702);
       b.orb(colors[1],0,.918,0,.742,.412,.71,-.035,0,turn*.413,12);
-      if(eye) b.eye(0,1.164,.47,.244,colors[0]);
-      else {
-        for(let i=0;i<5;i++){
-          const a=i*TAU/5, r=i%2?.088:.125;
-          b.orb(colors[2],Math.sin(a)*.496,1.21+Math.sin(a)*turn*.156,Math.cos(a)*.472,r,.047,r,.55,a,0,7);
-        }
-        b.orb(colors[2],-.09,1.33,0,.162,.043,.149,.05,0,turn*.6,8);
+      for(let i=0;i<5;i++){
+        const a=i*TAU/5, r=i%2?.088:.125;
+        b.orb(colors[2],Math.sin(a)*.496,1.21+Math.sin(a)*turn*.156,Math.cos(a)*.472,r,.047,r,.55,a,0,7);
       }
+      b.orb(colors[2],-.09,1.33,0,.162,.043,.149,.05,0,turn*.6,8);
     },h);
   }
+  const flowers=[];
   function sprout(x,z,h,c) {
     const b=cluster(x,z);
     const y=height(x,z), sign=rng()>.5?1:-1;
     shade(x,z,h*.36,.56);
-    b.group(x,y,z,rng()*.76-.35,()=>{
-      b.pen=.048;
-      const points=[[0,-.09,0],[-sign*.178,.31,0],[sign*.126,.71,0],[0,1,0]];
-      b.stem(c,points,.125,.085,7,8);
-      arc(8,t=>b.orb(pick([acid,pop]),Math.sin(t)*.304,1+Math.cos(t)*.293,-Math.cos(t)*.087,.092,.165,.123,-.23,0,-t,7));
-      b.orb("#833298",0,1,0,.25,.258,.24);
-      b.eye(0,1.073,.122,.231,c);
-    },h);
+    lights.spot(x,z,1.29*h,1.35*h,c,.59,nearGate(x,z)?shifted:null);
+    const turn=rng()*.76-.35,petals=Array.from({length:8},()=>pick([acid,pop]));
+    const start=b.positions.length;
+    b.group(x,y,z,turn,()=>moonflower(b,sign,c,petals),h);
+    flowers.push({x,z,start,end:b.positions.length,b});
   }
   for(let i=0;i<(large?410:150);i++) {
     const x=(rng()-.5)*(2*maxX+18.4),z=(rng()-.5)*(2*maxZ+12);
@@ -179,7 +188,27 @@ export function wilds(scene,shade,map) {
     shade(x,z,r*1.46,.48);
   }
   if(map.slug==="fork") springs(cluster(0,0),map.channels[0]);
-  for(const b of clusters.values()) b.finish(scene);
-  forestView(false);
-  return forestView;
+  const enamel=forestMaterial(lights,true);
+  let gate;
+  for(const [key,b] of clusters) {
+    const group=b.finish(scene);
+    if(key==="gate") gate=group;
+    const [plant,edge]=group.children;
+    for(const plantHead of flowers) if(plantHead.b===b) {
+      plantHead.geometry=plant.geometry;
+      delete plantHead.b;
+    }
+    plant.material=enamel;
+    plant.castShadow=plant.receiveShadow=true;
+    const width=edge.geometry.attributes.weight;
+    for(let i=0;i<width.count;i++) width.setX(i,width.getX(i)*.68);
+  }
+  margins(scene,shade,map,lights);
+  const turn=turnFlowers(flowers);
+  return portrait=>{
+    turn(portrait);
+    if(gate) gate.position.x=shifted.position.x=portrait?-3.42:0;
+    caps.view(portrait);
+    forestView(portrait);
+  };
 }

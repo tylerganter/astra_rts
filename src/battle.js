@@ -54,10 +54,10 @@ export const UPGRADES = {
   weapon:{name:"Melee", costs:[360,700], times:[12,24], hint:`Melee squads except heroes deal ${BUFF.weapon}% more damage per level.`},
   arrow:{name:"Arrows", costs:[340,680], times:[12,24], hint:"Improve archer damage and unlock your faction’s special arrows."},
   armor:{name:"Armor", costs:[360,700], times:[12,24], hint:`All squads except archers and heroes gain ${BUFF.armor}% more health per level.`},
-  castle:{name:"Castle", costs:[440,820], times:[15,30], hint:`Add catapults and unlock your specialist, then raise a lookout and unlock your champion. Each level cuts squad training time by ${BUFF.training}% of its base time and adds ${BUFF.castle} health, sight and stronger defensive fire.`}
+  castle:{name:"Castle", costs:[440,820], times:[15,30], hint:`The first level unlocks your specialist and adds twin arrow towers. Their volleys also hit nearby ground troops. The second level unlocks your champion and adds a lookout. Each level cuts squad training time by ${BUFF.training}% of its base time and adds ${BUFF.castle} health, sight and stronger defensive fire.`}
 };
 export const CAMP={cost:180,build:10,charges:3};
-export const CATAPULT={radius:2.75,splash:.32};
+export const KEEP_VOLLEY={radius:2.75,splash:.32};
 export const TOWER = {
   cost:120,build:8,range:7.5,sight:14,siteSight:9.5,damage:20,period:1.8,
   radius:3.05,capture:3,wardHP:100,hp:360,repairDelay:9,repair:5,
@@ -874,12 +874,12 @@ export class Battle {
         }
         if (s.kind==="arrows" && s.arrow && s.to.type!=="keep") this.arrowHit(s);
       }
-      // Stones scatter chips among nearby ground troops. Defensive fire
+      // Extra arrows hit nearby ground troops. Defensive fire
       // grants no combat points, including on secondary hits.
       if (s.kind==="stone" && !ROSTER[s.to.type]?.flying) {
         for(const u of this.rivals(s.side)) {
-          if (u===s.to || ROSTER[u.type].flying || distance(u,s.to)>CATAPULT.radius) continue;
-          this.hurt(u,s.damage*CATAPULT.splash,true,false,s.side);
+          if (u===s.to || ROSTER[u.type].flying || distance(u,s.to)>KEEP_VOLLEY.radius) continue;
+          this.hurt(u,s.damage*KEEP_VOLLEY.splash,true,false,s.side);
           this.onRangedHit(u,s);
         }
       }
@@ -913,6 +913,7 @@ export class Battle {
       end:this.time+.17+distance(u,t)*.048,from:{x:u.x,z:u.z},to:t,damage,shooter:u.id};
     if (t.type==="site") shot.generation=t.generation;
     if (u.type==="keep" && this.upgrades[u.side].castle>0) {
+      // Keep the previous wire name so older guests can read the same shot.
       shot.kind="stone";
       shot.arm=u.lastArm===1?-1:1;
       u.lastArm=shot.arm;

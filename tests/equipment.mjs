@@ -10,7 +10,8 @@ const bundle=await build({
     import {Battle} from "./src/battle.js";
     import {troops} from "./src/troops.js";
     import {stage} from "./src/stages.js";
-    window.models={T,Battle,troops,stage};
+    import {makeArchitectural} from "./src/ink.js";
+    window.models={T,Battle,troops,stage,makeArchitectural};
   `,loader:"js",resolveDir:process.cwd()},
   bundle:true,write:false,target:"es2020",format:"iife"
 });
@@ -19,7 +20,7 @@ try {
   const page=await browser.newPage({reducedMotion:"no-preference"});
   await page.addScriptTag({content:bundle.outputFiles[0].text});
   const {atlas,preview}=await page.evaluate(async()=>{
-    const {T,Battle,troops,stage}=window.models;
+    const {T,Battle,troops,stage,makeArchitectural}=window.models;
     const cell=160,pad=6,source=cell*6;
     const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});
     renderer.setSize(source,source,false);
@@ -28,7 +29,11 @@ try {
     const keeps=[0,1,2,3].map(faction=>{
       const scene=new T.Scene(),root=new T.Group();
       scene.add(root);root.rotation.y=faction%2?-.257:.257;
-      return {scene,pose:stage(root,faction)};
+      const sky=new T.HemisphereLight(0xb7c8ff,0xd5baf2,1.82);
+      const key=new T.DirectionalLight(0xf7e6ff,3.2);
+      key.position.set(-42,50,-27);
+      scene.add(sky,key,key.target);
+      return {scene,pose:stage(root,faction),light:makeArchitectural(root,faction)};
     });
     function canvas(width,height=width) {
       const surface=document.createElement("canvas");
@@ -91,8 +96,9 @@ try {
       }
       const keep=keeps[faction];
       keep.pose(1.44,level,false);
+      keep.light(level,false,0,0,1.44);
       // Suppress additive stage lights intended for the dark map background.
-      keep.scene.traverse(o=>{if(o.isSprite) o.visible=false});
+      keep.scene.traverse(o=>{if(o.isSprite || o.material?.blending===T.AdditiveBlending) o.visible=false});
       render(keep.scene,3,col);
     }
     renderer.dispose();

@@ -1,7 +1,8 @@
 // All four crowns share the lantern's sloping mast. The central panes and
 // the rampart below them stay clear so the commander's color is readable.
 import * as T from "three";
-import {Ink,arc,cream} from "./ink.js";
+import {arc,cream} from "./ink.js";
+import {SiteMetal as Ink} from "./site-metal.js";
 
 const sides=[-1,1],white="#fffdf0",gold="#ffcc3d";
 function open(progress,start,end) {
@@ -13,13 +14,12 @@ function open(progress,start,end) {
 function unfold(group,anchor,g) {
   group.visible=g>0;
   if(!g) return;
-  const width=g*(2-g);
-  group.scale.set(width,g,width);
+  group.rotation.x=.985*(1-g);
   group.position.y=anchor*(1-g);
 }
-function pop(group,scale) {
-  group.visible=scale>0;
-  if(group.visible) group.scale.setScalar(scale);
+function pop(group,progress) {
+  group.visible=progress>0;
+  if(group.visible) group.rotation.x=1.22*(1-progress);
 }
 function bead(k,color,x,y,z,r) {
   k.orb(color,x,y,z,r,r,r,0,0,0,r>.18?8:6);
@@ -58,7 +58,7 @@ function garden(root) {
   bloom.position.set(-.83,1.46,.382);
   return (rise,t)=>{
     unfold(vines,-1.94,open(rise,.18,.89));
-    pop(bloom,open(rise,.7,1)*(.98+.032*Math.sin(2*t)));
+    pop(bloom,open(rise,.7,1));
     bloom.rotation.z=.09*Math.sin(t*1.7);
   };
 }
@@ -132,7 +132,6 @@ function tide(root) {
   return (rise,t)=>{
     unfold(root,-1.62,open(rise,.18,.94));
     const heave=Math.sin(t*1.98),roll=Math.cos(t*1.64);
-    crest.scale.y=1+heave*.045;
     crest.position.y=heave*.068;
     crest.rotation.z=roll*.047;
     tail.position.y=-heave*.116;
@@ -191,8 +190,8 @@ function dune(root) {
   return (rise,t)=>{
     const spread=open(rise,.25,.73),fan=open(rise,.36,.83),hover=Math.sin(t*1.57);
     right.visible=left.visible=spread>0;
-    right.scale.set(spread*(.48+.52*fan),spread,spread);
-    left.scale.set(-right.scale.x,spread,spread);
+    left.scale.x=-1;
+    right.rotation.x=left.rotation.x=1.14*(1-spread);
     right.rotation.z=.26*(1-fan)+.021*hover;
     left.rotation.z=-right.rotation.z;
     pop(clasp,open(rise,.28,.59));

@@ -1,5 +1,7 @@
 import {SEAT_COLORS,SEAT_SHADES} from "./team-colors.js";
-import {Ink, arc, cream, ink} from "./ink.js";
+import {arc, cream, ink} from "./ink.js";
+import {SiteMetal as Ink} from "./site-metal.js";
+import {Masonry,IRON,ROUGH,PLAIN,OAK} from "./masonry.js";
 import {enamel,ward} from "./outposts.js";
 import {modelPicker} from "./keep-picking.js";
 import {groveAnchor, FRUIT_HEIGHT} from "./sites.js";
@@ -19,12 +21,15 @@ function leaves(root,tint,shade) {
       k.stem(tint,[[s*.88,-.34,-.21],[s*1.54,.34,-.14],[s*1.72,.95,-.14],[s*1.51,1.13,-.14]],.39,.024,8,9);
       k.stem(tint,[[s*.46,.56,-.33],[s*.83,1.17,-.36],[s*1.2,1.55,-.31]],.36,.014,7,7);
       k.stem(shade,[[s*.52,-.9,.03],[s*1.13,-1.16,.04],[s*1.5,-.97,.04]],.23,.017,7,6);
+      // Raised veins branch across the leaf instead of ending in a flat rim.
+      k.stem(shade,[[s*.53,.59,.024],[s*.798,1.061,.02],[s*1.157,1.518,-.266]],.037,.008,5,6);
+      k.stem(tint,[[s*.603,-.546,.092],[s*1.14,-.449,.147],[s*1.735,-.115,-.06]],.034,.011,4,6);
       k.stem(lemon,[[s*1.34,.01,.159],[s*1.54,.34,.176],[s*1.68,.67,.045]],.068,.019,5,5);
     }
     k.stem(tint,[[0,.57,-.3],[-.11,1.22,-.24],[.16,1.85,-.29]],.4,.017,8,8);
   },1,-.79);
   arc(6,a=>k.orb(tint,Math.sin(a)*.87,.25,Math.cos(a)*.87,.27,.22,.56,-.32,a));
-  return k.finish(root);
+  return k.finish(root,true);
 }
 
 // A suspended sunfruit echoes the diamond-stamped coin on the HUD.
@@ -37,6 +42,11 @@ function sunfruit(root) {
   k.drum(honey,0,0,.16,.665,.71,.078,24,Math.PI/2);
   k.ring(lemon,0,0,.16,.815,.102,0,0,0,24);
   k.stem(cream,[[-.8,.1,.26],[-.62,.54,.26],[-.24,.78,.26]],.027,.067,6,8);
+  arc(20,(a,i)=>{
+    k.group(0,0,0,0,()=>{
+      k.box(i%5===0?cream:amber,0,.652,.228,.039,i%5===0?.131:.068,.026);
+    },1,0,a);
+  });
   k.group(0,0,.21,0,()=>{
     k.drum(cream,0,.27,0,.002,.375,.54,4);
     k.drum(lemon,0,-.27,0,.375,.002,.54,4);
@@ -61,7 +71,23 @@ export function grove(scene,point,shade,players=2) {
     k.orb(honey,s*1.52,1.17,.38,.16,.24,.16);
     k.orb(cream,s*1.49,1.29,.49,.054);
   }
-  const root=k.finish(scene);
+  const root=k.finish(scene,true);
+  const bed=new Masonry(80412+Math.round(point.x*19+point.z*61));
+  // A tangle of mineral roots and amber pods connects the blossom to its
+  // clearing. It is part of the hidden model, never baked onto the ground.
+  arc(8,(a,i)=>bed.group(0,0,0,a,()=>{
+    const x=bed.random()*.2-.1,r=bed.random()*.19+.226;
+    bed.rock(i%2?"#583161":"#74466a",x,.084,1.079,r,.186+r*.149,.418,bed.random()*3);
+    bed.rod("#653155",[0,.36,.142],[x,.017,1.337],.194,.046,6,OAK);
+    bed.rod("#ac6357",[0,.426,.399],[x+.028,.033,1.267],.049,.012,5,OAK);
+    bed.drum(amber,x,.243,1.092,.088,.061,.118,5,IRON);
+    bed.drum(lemon,x,.344,1.092,.005,.077,.149,5,PLAIN);
+    for(let j=0;j<4;j++) {
+      const X=x-.268+bed.random()*.474,Z=.89+bed.random()*.49,H=.243+bed.random()*.368;
+      bed.face(j%2?"#722185":"#ac51ab",[[X-.104,.1,Z],[X+.076,.113,Z],[X-.044,H,Z+.211],[X-.118,H*.759,Z-.149]],ROUGH);
+    }
+  }));
+  bed.mesh(root,"sunfruit-roots",true);
   const [pale,deep]=players>2?["#d8e1e8","#6c7995"]:["#b99ee0","#775ca9"];
   const crown=leaves(root,pale,deep);
   const paint=enamel(crown,[pale,...SEAT_COLORS],pale);
@@ -86,12 +112,11 @@ export function grove(scene,point,shade,players=2) {
       const hand=portrait?(site.z<0?1:-1):Math.sign(x-site.x);
       camp.animate(site,visible?slot:null,hand,still.matches,owned);
     }
-    const hit=protect(site,inSight,slot);
-    crown.rotation.z=.086*hit;
+    protect(site,inSight,slot);
     const beat=owner && !site.contested && !still.matches?Math.sin(2*time+site.z):0;
     // Lift the coin clear of the curved leaves along the view axis.
-    fruit.position.set(0,FRUIT_HEIGHT+.57+.1*beat-.22*hit,.49);
-    fruit.rotation.y=.15*beat;
+    fruit.position.set(0,FRUIT_HEIGHT+.57,.49);
+    fruit.rotation.y=.101*beat;
   };
   const contains=modelPicker(root);
   return {animate,pick:(...args)=>root.visible && (contains(...args) || !!camp?.pick(...args))};

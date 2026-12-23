@@ -1,12 +1,10 @@
 // Dune's court wears the same lapis cloth, sun disks and turquoise settings
 // as its guardian statues. Color at the sash still identifies the player.
-import {BoxGeometry} from "three";
-import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
-import {mergeVertices} from "three/addons/utils/BufferGeometryUtils.js";
-import {PI,sides,quat,matrix,ink,dark,gold,pearl,hot,W0,W1,W2,W1ONLY,A1,A2,
+export {smith} from "./mesa-titan.js";
+import {PI,sides,ink,dark,gold,pearl,hot,A1,A2,
   ringEye,frond,largeHelm,cap} from "./creature-kit.js";
 
-const cream="#fff3d4",sand="#ffd587",clay="#b75436",honey="#fda53e",light="#fff175",
+const umber="#aa4c3e",cream="#fff3d4",sand="#ffd587",clay="#b75436",honey="#fda53e",light="#fff175",
       rose="#ff3483",pink="#ff8eaa",indigo="#352253",lapis="#2648a6",blue="#116998",
       teal="#12cdbf",aqua="#84ffde",ochre="#dd7639",brass="#ffbf31",blush="#f87958";
 
@@ -216,112 +214,6 @@ export function scarab({body:b,leg},pal) {
     [0,.177,.37,.095,teal],[0,.099,.466,.112,aqua],[0,-.171,.519,.084,teal],
     [0,-.412,.61,.047,blue],[0,-.425,.683,.013,indigo]],[1,0,0],.782,.018,0,5);
   leg.ball(brass,0,.157,.361,.094,.089,.088);
-}
-
-// Small inlays and cuffs are cut square. Use the rounded bevel only on
-// the large slabs and mallet, where a chipped corner catches the light.
-const slab=mergeVertices(new RoundedBoxGeometry(2,2,2,1,.227).deleteAttribute("uv"));
-const tile=new BoxGeometry(2,2,2);
-const stone="#f7ab50",limestone="#ffe39e",umber="#aa4c3e";
-function block(f,x,y,z,w,h,d,hue=stone,roll=0,tier=0,stroke=.017) {
-  f.add(w*h*d<.026?tile:slab,matrix(x,y,z,w,h,d,quat(0,0,roll)),hue,stroke,tier);
-}
-function glyph(f,x,y,z,r,dir,hue,tier=0) {
-  const shape=[[-.94,-.78],[-.94,.74],[.721,.74],[.721,-.599],[-.358,-.599],[-.358,.146],[.109,.146]];
-  f.sweep(shape.map(([u,v],j)=>[x+dir*r*u,y+r*v,z,r*.137,j?null:hue]),[0,0,1],.693,0,tier,4);
-}
-
-export function smith({body:b,head:h,leg,weapon:s},pal) {
-  // Broad stepped sandstone pauldrons with bands of glazed tile.
-  block(b,0,.864,-.089,.624,.538,.486,ochre);
-  block(b,0,.534,.039,.596,.196,.49,stone);
-  block(b,0,.748,.142,.614,.093,.432,teal,0,0,.012);
-  block(b,0,.988,.076,.681,.243,.497,limestone);
-  block(b,0,1.227,-.088,.644,.164,.438,stone);
-  b.jewel(brass,0,.983,.592,.464,.388,.131,0,0,0,.024);
-  b.jewel(blue,0,.974,.689,.287,.281,.093);
-  b.jewel(pal.base,0,.991,.736,.236,.245,.093);
-  b.jewel(pearl,-.051,1.053,.812,.066,.102,.034);
-  block(b,0,.974,-.544,.446,.418,.131,limestone);
-  for(const i of sides) {
-    glyph(b,.196*i,1.004,-.681,.174,i,ochre);
-    block(b,.419*i,.784,.449,.153,.377,.154,stone,-.257*i);
-    b.jewel(pal.base,.462*i,.786,.61,.114,.239,.073,0,0,-.257*i,.011);
-    block(b,.769*i,.821,-.054,.329,.443,.396,ochre,-i*.196);
-    block(b,.827*i,.668,.257,.353,.255,.293,limestone,-i*.281);
-    block(b,.832*i,1.09,.007,.42,.271,.458,pal.base,-i*.186);
-    block(b,.794*i,1.306,-.064,.358,.147,.409,limestone,-i*.18);
-    glyph(b,.856*i,1.073,.476,.218,i,pal.enamel);
-    b.group(1.221*i,1.038,0,i*PI*.5,0,0,()=>glyph(b,0,0,0,.222,i,pal.enamel));
-    b.jewel(teal,1.146*i,.829,.174,.105,.136,.101,0,0,0,.015);
-    // Enamel bands, then carved winged shoulder arches at full armor.
-    block(b,.846*i,1.207,.002,.431,.122,.517,pal.enamel,-i*.203,A1);
-    block(b,.824*i,1.349,-.094,.387,.143,.435,pal.base,-i*.176,A1);
-    b.jewel(pal.base,.87*i,1.249,.493,.204,.16,.085,0,0,0,.019,A1);
-    for(let k=0;k<2;k++) {
-      const x=(.879+.167*k)*i,y=1.498-.184*k;
-      b.sweep([[x-.086*i,y-.178,-.141,.159,brass],[x,y,-.123,.183,gold],
-        [x+.177*i,y+.188,-.164,.152,pal.gem],[x+.338*i,y+.341,-.227,.022,cream]],
-        [0,0,1],1.173,.018,A2,5);
-    }
-  }
-  // Stacked sandstone greaves with a floating keystone over each knee.
-  block(leg,0,-.094,.015,.224,.226,.222,ochre);
-  block(leg,0,-.248,.016,.266,.076,.274,teal);
-  block(leg,0,-.414,-.023,.237,.169,.248,limestone);
-  block(leg,0,-.489,.014,.27,.044,.277,brass);
-  block(leg,0,-.63,.111,.287,.144,.396,stone);
-  leg.jewel(brass,0,-.309,.294,.186,.211,.084,0,0,0,.014);
-  leg.jewel(teal,0,-.302,.339,.114,.16,.077,0,0,0,.009);
-
-  // A stepped nemes, two heavy lintels over the eyes and a fluted chin.
-  block(h,0,.039,-.033,.568,.456,.526,stone);
-  block(h,0,.027,.286,.584,.271,.257,umber);
-  block(h,0,.327,-.092,.576,.199,.525,limestone);
-  block(h,0,.542,-.162,.419,.151,.431,stone);
-  for(const i of sides) {
-    block(h,.551*i,.077,-.13,.196,.349,.467,limestone,-i*.12);
-    block(h,.521*i,-.204,.128,.176,.18,.384,stone,i*.177);
-    ringEye(h,.271*i,.078,.528,.222,i*.296,.126);
-    block(h,.265*i,.274,.624,.337,.122,.154,limestone,.295*i);
-    block(h,.536*i,.159,.393,.101,.222,.171,stone);
-    block(h,.498*i,.591,-.064,.145,.116,.326,honey);
-    h.jewel(pal.base,.639*i,.112,.475,.09,.122,.081,0,0,.086*i,.009);
-  }
-  h.jewel(ochre,0,-.033,.601,.109,.148,.144);
-  block(h,0,-.346,.453,.467,.167,.26,ochre);
-  for(let k=-1;k<=1;k++) block(h,.286*k,-.296,.602,.143,.166,.142,
-    k===0?limestone:sand,-.107*k,0,.011);
-  h.jewel(cream,0,.445,.507,.331,.391,.209,0,0,0,.016);
-  amulet(h,0,.469,.718,.212,pal.base);
-  largeHelm(h,pal,.632,.001,.718);
-
-  s.line(ochre,[0,.017,-.58],[0,0,0],.228,.212,.028);
-  s.line(honey,[0,-.416,0],[0,1.121,0],.104,.128,.021);
-  for(let j=0;j<3;j++) s.line(j===1?lapis:teal,[0,.274+j*.118,0],[0,.34+j*.118,0],.121,.135);
-  block(s,0,0,0,.246,.224,.231,stone,.051);
-  for(let j=-1;j<=1;j++) block(s,.136*j,.015,.192,.074,.146,.099,sand,.092);
-  // Wide hammer faces point along the swing axis, with carved side panels.
-  for(const [tier,r,hue] of [[W0,.937,limestone],[W1ONLY,1.073,pal.steel],[W2,1.192,teal]]) {
-    const y=1.036;
-    block(s,0,y,0,.316*r,.334*r,.673*r,hue,0,tier,.028);
-    s.group(0,y+.341*r,0,PI*.5,-PI*.5,0,()=>{
-      for(const d of sides) glyph(s,d*.307*r,0,0,.138*r,d,tier===W0?ochre:lapis,tier);
-      s.jewel(blue,0,0,.014,.172*r,.24*r,.069,0,0,0,.009,tier);
-      s.jewel(pal.glow,0,0,.043,.123*r,.187*r,.056,0,0,0,0,tier);
-    });
-    for(const i of sides) {
-      block(s,0,y,.545*i*r,.343*r,.36*r,.097*r,tier===W0?stone:gold,0,tier);
-      s.group(i*.325*r,y,0,i*PI*.5,0,0,()=>{
-        for(const d of sides) glyph(s,d*.297*r,0,0,.14*r,d,tier===W0?ochre:lapis,tier);
-        s.jewel(blue,0,0,.01,.172*r,.261*r,.082,0,0,0,.012,tier);
-        s.jewel(pal.glow,0,0,.049,.137*r,.212*r,.077,0,0,0,0,tier);
-      });
-    }
-  }
-  for(const i of sides) s.jewel(pal.glow,0,1.036,.792*i,.243,.232,.209,0,0,0,.029,W2);
-  s.jewel(gold,0,1.463,0,.253,.339,.165,0,0,0,.022,W1);
-  s.jewel(pal.gem,0,1.663,0,.187,.217,.154,0,0,0,.019,W2);
 }
 
 // The Sun Falcon keeps the original network type. A golden disk rises

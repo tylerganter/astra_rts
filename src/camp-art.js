@@ -1,5 +1,8 @@
 import * as T from "three";
-import {Ink,ink,cream,mint} from "./ink.js";
+import {ink,cream,mint} from "./ink.js";
+import {SiteMetal as Ink} from "./site-metal.js";
+import {Masonry,OAK,IRON,COURT,LOOM,ROUGH} from "./masonry.js";
+import {pair,radial} from "./stonecraft.js";
 import {enamel} from "./outposts.js";
 import {modelPicker} from "./keep-picking.js";
 import {SEAT_COLORS,SEAT_SHADES} from "./team-colors.js";
@@ -101,6 +104,26 @@ export function forwardCamp(parent) {
   const model=k.finish(parent);
   model.name="forward-camp";
   const geometry=model.children[0].geometry;
+  const gear=new Masonry();
+  // Pitch the colored awning over an anchored frame. Pegs, guy ropes and
+  // baggage remain fixed while the pennant and supply lamps change.
+  radial(gear,10,1.009,i=>{
+    if(!i) return;
+    gear.drum("#774552",0,.789,0,.042,.069,1.522,6,OAK);
+    gear.drum(brass,0,1.22,0,.082,.076,.089,6,IRON);
+    gear.beam("#ebc176",[0,1.69,.142],[0,.139,.462],.021,.023,LOOM);
+    gear.box("#62384b",0,.064,.463,.075,.301,.088,OAK,0,-.257);
+    gear.box(brass,0,.187,.443,.093,.062,.097,IRON);
+    gear.box("#744064",0,.043,.072,.492,.161,.216,ROUGH);
+  });
+  for(const s of pair) {
+    gear.box("#42213f",s*.458,.092,1.162,.152,.212,.713,OAK);
+    gear.box(brass,s*.462,.198,1.169,.146,.044,.691,IRON);
+    for(let i=0;i<3;i++) gear.box(i%2?brass:"#ffc36a",s*.325,.229-.052*i,1.022+.172*i,.112,.063,.106,COURT);
+    gear.box("#613b4a",s*.892,.21,.764,.422,.382,.328,OAK,.271*s);
+    for(const side of pair) gear.box(brass,s*.892+side*.125,.21,.764,.048,.411,.374,IRON,.271*s);
+  }
+  const pitched=gear.mesh(model,"field-camp-supports",true);
   const paint=enamel(model,SEAT_COLORS),trim=enamel(model,SEAT_SHADES,shade);
   const lamps=bulbs.map(swatch=>enamel(model,["#705487","#bc682b","#fff477"],swatch));
   const animate=(site,slot,hand,calm,owned)=>{
@@ -110,7 +133,10 @@ export function forwardCamp(parent) {
     const progress=raising?(calm?.5:1-site.campTime/CAMP.build):1;
     const rise=progress*progress*(3-2*progress);
     model.position.set(hand*2.49,0,.24);
-    model.scale.set(-hand,.18+.82*rise,1);
+    // The canopy slides up the fixed pole as the crew raises it.
+    const lift=.18+.82*rise;
+    model.scale.set(-hand,lift,1);
+    pitched.scale.y=1/lift;
     paint(slot);trim(slot);
     // Raids are visible to both sides. A voluntary pause is private.
     const idle=site.contested || (owned && site.campPaused);

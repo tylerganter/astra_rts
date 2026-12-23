@@ -27,7 +27,8 @@ function sample({side,faction,rank,zoom}) {
   const b=new Battle(side,0,true,{factions:[faction,faction]});
   const keep=b.keeps[side],tier=Math.floor(rank);
   w.setMap(b.map,b.factions);
-  w.keeps.traverse(m=>{if(m.isMesh && !m.material.transparent) m.layers.enable(1)});
+  // Quartz transmits light, but occupies a solid, selectable volume.
+  w.keeps.traverse(m=>{if(m.isMesh && (!m.material.transparent || m.name==="rose-quartz")) m.layers.enable(1)});
   keep.hp=keep.max+=tier*BUFF.castle;
   if(rank>tier) b.research[side]={type:"castle",duration:1,remaining:1-(rank-tier)};
   w.resize();w.zoom=zoom;w.cx=keep.x;w.cameraUpdate();

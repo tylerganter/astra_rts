@@ -3,6 +3,8 @@ import {trailDistance,soil,forestLitter} from "./trails.js";
 import {clamp} from "./battle.js";
 import {DEFAULT_MAP} from "./maps.js";
 import {TAU,randomStream} from "./geometry.js";
+import {groveLights} from "./terrain-lights.js";
+import {meadowMaterial,terrainGrain} from "./terrain-grain.js";
 import {murals,islands,fireflies} from "./frontier-art.js";
 
 const rng=randomStream(7172), noiseTable=Float32Array.from({length:65536},()=>rng()*2-1);
@@ -37,12 +39,19 @@ export function shore(x,z,map=DEFAULT_MAP) {
   for(const c of map.channels) d=Math.min(d,Math.abs(x-riverX(z,c))-riverRadius(z,c));
   return d+.21*noise(x*1.6,z*1.6);
 }
-export function height(x,z,map=DEFAULT_MAP) {
+export function height(x,z,map=DEFAULT_MAP,distance=shore(x,z,map)) {
   const margin=smooth(Math.max((Math.abs(x)-24*map.scale)/9,(Math.abs(z)-14.8*map.scale)/7));
   const valley=.102*noise(x*.32,z*.32)+.063*noise(x*.69,z*.69);
-  const bank=smooth((shore(x,z,map)+.86)/1.55);
+  const bank=smooth((distance+.86)/1.55);
   const rise=1.36+1.33*noise(x*.26,z*.22)+1.12*noise(x*.13,z*.12);
-  return -.91+bank*(.91+valley+margin*(map.scale>1?Math.max(.28,rise):rise));
+  const floor=-.91+bank*(.91+valley+margin*(map.scale>1?Math.max(.28,rise):rise));
+  // In portrait the western stair extends into the rising scenery. Give
+  // the outermost step a level landing wholly outside the playable field.
+  if(map.scale===1 && x<-map.maxX && x>-33 && Math.abs(z)<4.5) {
+    const landing=smooth((-x-map.maxX)/1.6)*smooth((x+33)/3)*smooth((4.5-Math.abs(z))/2);
+    return floor*(1-landing);
+  }
+  return floor;
 }
 export const bridgeHeight=(x,z,c=base)=>z===0?.19+.7*Math.cos(clamp((x-c.x)/c.edge,-1,1)*Math.PI/2):.16;
 export function floorAt(x,z,map=DEFAULT_MAP) {
@@ -124,14 +133,21 @@ function groundMesh(size,depth,terrain) {
     values.push(extent/2);
     return values;
   };
-  const xs=samples(size,x=>terrain.channels.some(c=>Math.abs(x-c.x)<c.edge+1)?.25:
+  const small=terrain.scale===1;
+  const xs=samples(size,x=>terrain.channels.some(c=>Math.abs(x-c.x)<c.edge+1)?(small?.17:.25):
     Math.abs(x)<terrain.maxX+4?.65:1.78);
-  const zs=samples(depth,z=>Math.abs(z)<terrain.maxZ+4?.375:1.16);
+  const zs=samples(depth,z=>Math.abs(z)<terrain.maxZ+4?(small?.22:.375):1.16);
   const geo=new T.PlaneGeometry(size,depth,xs.length-1,zs.length-1);
+  // Interpolate signed distance, not the bright border colour itself.
+  // The narrow line keeps its shape even above the atlas resolution.
+  const edge=new T.BufferAttribute(new Float32Array(xs.length*zs.length),1);
+  geo.setAttribute("riverEdge",edge);
   // X goes east and Z south, so the triangle winding faces the camera.
   let i=0;
   for(const z of zs) for(const x of xs) {
-    geo.attributes.position.setXYZ(i,x,height(x,z,terrain),z);
+    const distance=shore(x,z,terrain);
+    edge.setX(i,distance);
+    geo.attributes.position.setXYZ(i,x,height(x,z,terrain,distance),z);
     geo.attributes.uv.setXY(i,.5+x/size,.5-z/depth);
     i++;
   }
@@ -169,9 +185,15 @@ export function meadows(terrain=DEFAULT_MAP) {
       for(let b=1;b<banks.length;b++) bank=Math.min(bank,Math.abs(x-banks[b].x)-banks[b].r);
       const edge=bank+n*.25;
       let r=base[0]+paint+warm*sun[0],g=base[1]+paint*.68+warm*sun[1],b=base[2]+paint*1.22+warm*sun[2];
-      if (edge<.79) {
-        const c=edge<.24?[35,14,77]:edge<.35?glow:edge<.55?rim:[64,25,99];
-        r=c[0];g=c[1];b=c[2];
+      // Paint fractional coverage of each shoreline band. A hard cut
+      // leaves a visible staircase when the camera follows a crossing.
+      if(edge<.86) {
+        const aa=density*.58;
+        const a=smooth((edge-.24)*aa+.5),u=smooth((edge-.35)*aa+.5);
+        const v=smooth((edge-.55)*aa+.5),w=smooth((edge-.79)*aa+.5);
+        r=35*(1-a)+glow[0]*(a-u)+rim[0]*(u-v)+64*(v-w)+r*w;
+        g=14*(1-a)+glow[1]*(a-u)+rim[1]*(u-v)+25*(v-w)+g*w;
+        b=77*(1-a)+glow[2]*(a-u)+rim[2]*(u-v)+99*(v-w)+b*w;
       }
       data[i]=r;data[i+1]=g;data[i+2]=b;data[i+3]=255;
       if(edge>.53 && Math.abs(x)<24*scale && Math.abs(z)<terrain.maxZ) soil(data,i,x,z,grain,noise,terrain);
@@ -212,145 +234,110 @@ export function meadows(terrain=DEFAULT_MAP) {
     }
     ctx.stroke();
   }
+  const lights=groveLights(terrain);
   const shade=paintShade.bind(null,ctx);
   function create(scene) {
     const map=new T.CanvasTexture(canvas);
     map.colorSpace=T.SRGBColorSpace;
     map.anisotropy=4;
-    const geo=large?groundMesh(size,depth,terrain):new T.PlaneGeometry(size,depth,180,240);
-    if(!large) {
-      geo.rotateX(-Math.PI/2);
-      const p=geo.attributes.position;
-      for(let i=0;i<p.count;i++) {
-        const u=p.getX(i)/50;
-        const x=50*(.34*u+.66*u*u*u);
-        p.setXYZ(i,x,height(x,p.getZ(i),terrain),p.getZ(i));
-        geo.attributes.uv.setX(i,.5+x/size);
-      }
-      geo.computeVertexNormals();
-    }
-    const grass=new T.Mesh(geo,new T.MeshBasicMaterial({map}));
+    const geo=groundMesh(size,depth,terrain);
+    const grass=new T.Mesh(geo,meadowMaterial(map,lights,rim,glow));
+    grass.material.addEventListener("dispose",lights.dispose);
+    grass.name="Meadow";
     grass.receiveShadow=true;
     scene.add(grass);
   }
-  return {shade,create,canvas};
+  return {shade,create,canvas,lights};
 }
 
+const valleys={
+  prism:{water:0x2745a2,foam:0x49f1e5},
+  fork: {water:0x2448a9,foam:0x49f1db},
+  isle: {water:0x3738a4,foam:0x4beef4},
+  fen:  {water:0x134491,foam:0x4ae9bd},
+  crown:{water:0x4d38ac,foam:0x95afff},
+  rift: {water:0x343996,foam:0x6abbff},
+  delta:{water:0x543887,foam:0x7bd1ff},
+  basin:{water:0x1c4896,foam:0x43dbef}
+};
+// Advect two independent bands of short wind ripples along the channel.
+// Project only the central current into curved river coordinates. Fixed
+// shallows and the stones at the bottom stay put under the moving skin.
 export function water(scene,terrain=DEFAULT_MAP) {
-  const geo=new T.PlaneGeometry(12,terrain.scale>1?110:100,1,1);
-  geo.rotateX(-Math.PI/2);
-  const time={value:0};
+  const geo=new T.PlaneGeometry(12,terrain.scale>1?110:100,1,1).rotateX(-Math.PI/2);
+  const time={value:0},valley=valleys[terrain.slug]||valleys.prism;
   if(terrain.scale>1) islands(scene,terrain,riverX);
   if(terrain.slug==="fen") fireflies(scene,time);
-  const wash={
-    delta:[[.08,.027,.22],[.37,.67,.94],[1.,.79,.44]],
-    basin:[[.013,.054,.19],[.08,.76,.86],[.64,.93,.92]],
-    fen:[[.006,.059,.174],[.017,.85,.64],[.64,1.,.54]],
-    crown:[[.077,.031,.23],[.43,.46,.99],[1.,.73,.52]],
-    rift:[[.028,.021,.24],[.218,.54,.99],[.83,.67,.99]]
-  }[terrain.slug];
-  const shader={
-    vertexShader:`
-      varying vec2 world;
-      void main(){
-        world=position.xz;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      }`,
-    fragmentShader:`
-      varying vec2 world;
-      uniform float time;
-      uniform vec2 crossings;
-      #ifdef FRONTIER
-        uniform float decks[5];
-        uniform vec3 cool;
-        uniform vec3 heart;
-        uniform vec3 foam;
-      #endif
-      // A soft crest with a narrow lip. Filter the lip before it falls
-      // below a pixel on the phone's overview camera.
-      float crest(float p, float width) {
-        float aa=clamp(.62*fwidth(p),.012,.46);
-        return (1.-smoothstep(width-aa,width+aa,abs(fract(p+.5)-.5)))
-             *min(1.,width/aa);
-      }
-      void main(){
-        float z=world.y;
-        float x=world.x-1.32*sin(z*.53)-.44*sin(z*.94)-.27*sin(z*1.66);
-        float radius=2.52+.38*cos(z*.8)+.22*sin(z*1.72)+.12*sin(z*3.3);
-        float bank=radius-abs(x);
-        // Every space between crossings has its own heart. Nothing scrolls
-        // along the river. The surface expands and winds back around it.
-        float spacing=crossings.y-crossings.x;
-        float relative=z-crossings.x;
-        float cell=floor(relative/spacing);
-        float local=(relative/spacing-cell-.5)*11.6;
-        float lag=sin(cell*2.39+.63);
-        float t=time*.855+lag*.68+.16*sin(time*.39+cell);
-        float inhale=sin(t-.21*cos(t));
-        float lagged=sin(t-.94);
-        float swell=1.+.236*inhale+.043*lagged;
-        float fade=smoothstep(.16,1.,bank)*(1.-smoothstep(3.72,5.45,abs(local)));
-
-        vec2 p=vec2((x+.24*sin(z*1.66)) / (radius*.49+1.1),local*.39);
-        p-=vec2(.104*sin(t-.8)+lag*.13,.106*lagged);
-        p+=.071*sin(3.2*p.yx+vec2(1.24*lagged,1.17*inhale)+cell*2.15);
-        float r=length(p);
-        float a=atan(p.y,p.x+.00001);
-        // Turn the inner petals farther than the outer ones. A small
-        // delay in the twist keeps the folds alive at the end of a breath.
-        float s=1.-2.*mod(cell,2.);
-        float angle=s*a-3.21*r+.96*lagged/(1.+r*r*2.)+.12*sin(t+3.2*r);
-        float petal=sin(5.*angle+.58*sin(3.*angle+1.5*lagged));
-        float fold=r*(1.+.113*petal+.044*sin(3.*angle-.82*inhale));
-        float dist=fold/(1.+(swell-1.)/(1.+.48*r*r));
-        float field=dist*3.17+.12*sin(2.*angle+2.8*dist+lag)*smoothstep(.1,.55,r);
-        float wave=.5+.5*cos(6.2831853*(field-.16));
-        float vein=crest(field,.068);
-        float echo=crest(2.*field+.086*petal,.085);
-        float rim=.16+.075*sin(4.18*z+.96*lagged)+.22*(inhale+1.);
-        float edge=bank-.12*sin(3.2*z+.78*inhale+sin(x*3.))-.12*lagged;
-        #ifdef FRONTIER
-          vec3 deep=heart, cyan=cool;
-        #else
-          vec3 deep=vec3(.013,.033,.23), cyan=vec3(.024,.77,.83);
-        #endif
-        vec3 color=mix(cyan,deep,smoothstep(-.14,1.34+rim,edge));
-        vec3 pool=deep+vec3(.012,.115,.20)*wave+vec3(.043,.29,.29)*vein;
-        pool+=vec3(.024,.099,.15)*echo+vec3(.022,.052,.067)*(.5+.5*petal);
-        color=mix(color,pool,fade*smoothstep(.21,1.36,bank)*.94);
-        color+=vec3(.035,.145,.145)*crest((edge-rim)*2.41+.15*sin(z*3.6+lagged),.081)
-             *(1.-smoothstep(.43,1.55,bank));
-        #ifdef FRONTIER
-          color=mix(color,foam,1.-smoothstep(.10,.31,edge));
-          // These bridges can be staggered or separated by two eddies.
-          // Draw a shadow only under an actual span.
-          float bridge=100.;
-          for(int i=0;i<5;i++) {
-            bridge=min(bridge,abs(z-decks[i])-(decks[i]==0.?2.:1.56));
-          }
-        #else
-          color=mix(color,vec3(.48,.98,.79),1.-smoothstep(.10,.31,edge));
-          float bridge=min(abs(local-5.8),abs(local+5.8))*spacing/11.6-1.56;
-          if(spacing<12.) bridge=min(bridge,abs(z)-2.);
-        #endif
-        color*=.61+.39*smoothstep(-.32,.65,bridge);
-        gl_FragColor=vec4(color,1.);
-        #include <colorspace_fragment>
-      }`
-  };
+  function current(shader,channel) {
+    shader.uniforms.time=time;
+    shader.uniforms.foamColor={value:new T.Color(valley.foam)};
+    const [a,b]=channel.lanes;
+    const spacing=terrain.scale===1?b.z-a.z:12;
+    shader.uniforms.period={value:new T.Vector2(a.z,spacing)};
+    shader.uniforms.grain={value:terrainGrain()};
+    shader.vertexShader='varying vec2 river;\n'+shader.vertexShader.replace("#include <begin_vertex>",`
+      #include <begin_vertex>
+      river=position.xz;`);
+    shader.fragmentShader='varying vec2 river;uniform float time;uniform sampler2D grain;uniform vec3 foamColor;uniform vec2 period;\n'+
+      shader.fragmentShader.replace("#include <map_fragment>",`
+      float t=time,z=river.y;
+      float offset=1.32*sin(z*.53)+.44*sin(z*.94)+.27*sin(z*1.66);
+      float radius=2.52+.38*cos(z*.8)+.22*sin(z*1.72)+.12*sin(z*3.3);
+      vec4 bed=texture2D(grain,river*.193);
+      float shore=radius-abs(river.x-offset)+.32*(bed.b-.5)+.18*(bed.g-.5);
+      vec2 current=vec2(river.x-.31*offset,z);
+      vec2 drift=texture2D(grain,river*.059-vec2(.004,.021)*t).ba-.5;
+      vec4 ripples=texture2D(grain,current*vec2(.082,.191)+.029*drift-vec2(.005,.091)*t);
+      vec4 crossing=texture2D(grain,river*vec2(.064,.368)+.046*drift-vec2(-.016,.084)*t);
+      float r=ripples.b*.46+crossing.a*.29+crossing.b*.25;
+      float shallow=1.-smoothstep(-.18,1.31,shore+drift.y*.64+(r-.5)*.42);
+      vec3 pool=diffuse*(.48+.34*r+.41*drift.y);
+      vec3 wash=foamColor*(.53+.38*bed.g+.21*(bed.b-.5));
+      vec3 surface=mix(pool,wash,shallow);
+      // Each reach has its own slowly breathing five-fold eddy. Fold
+      // it into the scattered reflections, keeping the outer rim clear.
+      float cell=floor((z-period.x)/period.y);
+      float local=(fract((z-period.x)/period.y)-.5)*11.6;
+      float lag=sin(cell*2.39+.63),breath=t*.81+lag*.68;
+      float inhale=sin(breath-.21*cos(breath));
+      vec2 p=vec2((river.x-offset+.24*sin(z*1.66))/(radius*.49+1.1),local*.39);
+      p-=vec2(.104*sin(breath-.8)+lag*.13,.106*sin(breath-.94));
+      p+=.071*sin(3.2*p.yx+vec2(1.24*sin(breath-.94),1.17*inhale)+cell*2.15);
+      p+=.066*drift+.03*(ripples.ba-.5);
+      float dist=length(p);
+      float angle=(1.-2.*mod(cell,2.))*atan(p.y,p.x+.00001)-3.21*dist
+        +.96*sin(breath-.94)/(1.+dist*dist*2.)+.12*sin(breath+3.2*dist);
+      float fold=sin(5.*angle+.58*sin(3.*angle+1.5*inhale));
+      float field=dist*(1.+.113*fold+.044*sin(3.*angle-.82*inhale));
+      field=field*3.17/(1.+(.213*inhale+.043*sin(breath-.94))/(1.+.5*dist*dist));
+      field+=.13*sin(2.*angle+2.8*dist+lag)*smoothstep(.1,.55,dist);
+      float aa=clamp(fwidth(field),.001,1.);
+      float vein=abs(fract(field+.5)-.5);
+      float ribbon=(1.-smoothstep(.035-.27*aa,.118+.5*aa,vein))*(1.-aa);
+      float wave=.5+.5*cos(6.2831853*(field-.16));
+      float life=(1.-smoothstep(3.72,5.45,abs(local)))*smoothstep(.07,1.21,shore);
+      float corona=smoothstep(.61,.96,wave)*(1.-aa);
+      surface+=life*foamColor*(.131*wave+.29*ribbon+.091*corona+.017*fold)*(.55+.93*r);
+      surface+=.027*life*vec3(.89,.22,1.)*(fold+.87);
+      float sky=smoothstep(.44,.87,r+.19*drift.x);
+      surface+=vec3(.048,.107,.15)*sky;
+      // Along the banks, torn strips of foam advance and disperse.
+      float curl=shore-.19+.14*sin(z*2.3+t*.83)+.38*(ripples.a-.5);
+      float foam=(1.-smoothstep(.016,.31,abs(curl)))*smoothstep(.25,.72,ripples.a+.27*crossing.b);
+      foam+=.54*(1.-smoothstep(.048,.16,abs(curl-.24)))*smoothstep(.57,.78,r);
+      float glint=smoothstep(.73,.84,r+.087*drift.y+.048*crossing.g);
+      surface=mix(surface,vec3(.41,.97,.87),.77*foam);
+      surface+=glint*vec3(.94,.91,.77);
+      diffuseColor.rgb=surface;`);
+  }
   for(const c of terrain.channels) {
-    const [a,b]=c.lanes;
-    const uniforms={time,crossings:{value:new T.Vector2(a.z,b.z)}};
-    if(wash) {
-      uniforms.crossings.value.y=a.z+12;
-      uniforms.decks={value:Array.from({length:5},(_,i)=>c.lanes[i]?.z??100)};
-      uniforms.heart={value:new T.Vector3(...wash[0])};
-      uniforms.cool={value:new T.Vector3(...wash[1])};
-      uniforms.foam={value:new T.Vector3(...wash[2])};
-    }
-    const mesh=new T.Mesh(geo,new T.ShaderMaterial({...shader,uniforms,defines:wash?{FRONTIER:1}:{}}));
+    const material=new T.MeshLambertMaterial({color:valley.water});
+    material.onBeforeCompile=shader=>current(shader,c);
+    const mesh=new T.Mesh(geo,material);
+    mesh.name="River";
     mesh.position.set(c.x,-.34,0);
     mesh.scale.x=widthScale(c);
+    mesh.receiveShadow=true;
     scene.add(mesh);
   }
   return time;

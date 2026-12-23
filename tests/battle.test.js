@@ -3,7 +3,7 @@ import {clearings} from "../src/maps.js";
 import assert from "node:assert/strict";
 import {
   Battle, DRAW, POWER_TIERS, TYPES, ROSTER, MAX_SQUADS, MAGIC, KEEP_X, EDGE, LANES, distance, groundPoint,
-  REALMS, UPGRADES, TOWER, BUFF, KEEP_HP, rosterFor, CATAPULT
+  REALMS, UPGRADES, TOWER, BUFF, KEEP_HP, rosterFor, KEEP_VOLLEY
 } from "../src/battle.js";
 
 const dt=1/30;
@@ -1718,12 +1718,12 @@ test("simultaneous sieges can draw after castle expansion",()=>{
   assert.deepEqual(b.kills,[1,1]);
 });
 
-test("catapults alternate and scatter chips against enemy ground formations only",()=>{
+test("castle towers alternate and spread their volleys across enemy ground formations only",()=>{
   for(const side of [0,1]) {
     const b=field(),keep=b.keeps[side],enemy=1-side;
     const x=keep.x+(side?-7:7);
     const target=b.spawn(enemy,"sword",x,0),close=b.spawn(enemy,"pike",x,2);
-    const far=b.spawn(enemy,"bow",x,-CATAPULT.radius-.1);
+    const far=b.spawn(enemy,"bow",x,-KEEP_VOLLEY.radius-.1);
     const friend=b.spawn(side,"pike",x,-1),bird=b.spawn(enemy,"dragon",x,1);
     b.shoot(keep,target,27);
     equip(b,side,"castle");
@@ -1734,7 +1734,7 @@ test("catapults alternate and scatter chips against enemy ground formations only
     assert.ok(stone.end>bolt.end);
     b.impact(stone);
     assert.equal(target.hp,target.max-33);
-    assert.ok(Math.abs(close.hp-(close.max-CATAPULT.splash*33))<.0001);
+    assert.ok(Math.abs(close.hp-(close.max-KEEP_VOLLEY.splash*33))<.0001);
     for(const u of [friend,far,bird]) assert.equal(u.hp,u.max);
     assert.deepEqual(b.points,[0,0]);
     const hp=target.hp;

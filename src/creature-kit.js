@@ -2,6 +2,7 @@
 // part bakes down to one indexed geometry, including its reversed ink shell.
 import {SEAT_COLORS,SEAT_LIGHTS,SEAT_SHADES} from "./team-colors.js";
 import * as T from "three";
+import {articulationShader} from "./unit-motion.js";
 import {mergeVertices} from "three/addons/utils/BufferGeometryUtils.js";
 
 const PI=Math.PI, TAU=2*PI, sides=[-1,1];
@@ -40,7 +41,7 @@ const alloy="#97e3ff", pearl="#faffef", gold="#ffca24",
 
 class Form {
   constructor() {
-    this.p=[];this.c=[];this.n=[];this.fx=[];this.i=[];this.gear=new Map();this.frame=new T.Matrix4();
+    this.p=[];this.c=[];this.n=[];this.fx=[];this.forms=[];this.i=[];this.gear=new Map();this.frame=new T.Matrix4();
   }
   group(x,y,z,yaw,pitch,roll,draw) {
     const old=this.frame;
@@ -52,6 +53,7 @@ class Form {
     const {position,normal:n,color:paintStops}=geo.attributes, count=position.count,index=geo.index;
     if(tier&&!this.gear.has(tier)) this.gear.set(tier,[]);
     const indices=tier?this.gear.get(tier):this.i;
+    const startVertex=this.p.length/3;
     m.premultiply(this.frame);
     normals.getNormalMatrix(m);color.set(paint);
     for(let outline=0;outline<=(stroke?1:0);outline++) {
@@ -61,7 +63,10 @@ class Form {
         if(outline) {
           const k=(start-count+j)*3;
           this.p.push(this.p[k],this.p[k+1],this.p[k+2]);
-          this.n.push(this.n[k],this.n[k+1],this.n[k+2]);
+          if(geo.userData.outline) {
+            normal.fromBufferAttribute(geo.userData.outline,j).applyMatrix3(normals).normalize();
+            this.n.push(Math.round(normal.x*32767),Math.round(normal.y*32767),Math.round(normal.z*32767));
+          } else this.n.push(this.n[k],this.n[k+1],this.n[k+2]);
           this.c.push(this.c[k],this.c[k+1],this.c[k+2]);
         } else {
           v.fromBufferAttribute(position,j).applyMatrix4(m);
@@ -78,6 +83,45 @@ class Form {
         indices.push(start+a,start+(outline?c:b),start+(outline?b:c));
       }
     }
+    // Bake local creases between neighboring pieces of a joint. Hidden
+    // upgrades never cast onto the base model or the painted eyes.
+    this.forms.push({start:startVertex,end:startVertex+count,tier,eye:fill<0,
+      rock:geo.userData.rock,polish:fill<0?.86:geo.type==="BoxGeometry"||geo.type==="ExtrudeGeometry"?.61:
+        tier&&tier!==W0?.55:geo===prism?.44:paint===gold||paint===sun?.28:.08});
+  }
+  surface() {
+    const {forms,p,n}=this,attr=new Uint8Array(p.length);
+    const volumes=[];
+    for(const part of forms) {
+      if(part.eye || part.tier && part.tier!==W0)continue;
+      let ax=Infinity,ay=Infinity,az=Infinity,bx=-ax,by=-ay,bz=-az;
+      for(let k=3*part.start;k<3*part.end;k+=3) {
+        ax=Math.min(ax,p[k]);ay=Math.min(ay,p[k+1]);az=Math.min(az,p[k+2]);
+        bx=Math.max(bx,p[k]);by=Math.max(by,p[k+1]);bz=Math.max(bz,p[k+2]);
+      }
+      const w=bx-ax,h=by-ay,d=bz-az;
+      const radius2=Math.min(.236*w*w,.236*h*h,.236*d*d,.34);
+      if(radius2>.008)volumes.push({x:(ax+bx)*.5,y:(ay+by)*.5,z:(az+bz)*.5,radius2,part});
+    }
+    volumes.sort((a,b)=>b.radius2-a.radius2);
+    const count=Math.min(22,volumes.length);
+    for(const part of forms)for(let j=part.start;j<part.end;j++) {
+      let ao=0;
+      if(!part.eye)for(let k=0;k<count;k++) {
+        const q=volumes[k];
+        if(q.part===part||q.part.tier && part.tier!==q.part.tier)continue;
+        const i=j*3;
+        const x=q.x-p[i],y=q.y-p[i+1],z=q.z-p[i+2];
+        const dist=x*x+y*y+z*z+.001;
+        if(dist>8*q.radius2)continue;
+        const dot=(x*n[i]+y*n[i+1]+z*n[i+2])/(32767*Math.sqrt(dist));
+        ao+=Math.max(0,dot+.17)*Math.min(1,q.radius2/dist-.125);
+      }
+      attr[3*j]=Math.round(255/(1+.54*Math.min(1.57,ao)));
+      attr[3*j+1]=Math.round(part.polish*255);
+      attr[3*j+2]=part.rock?255:0;
+    }
+    return new T.Uint8BufferAttribute(attr,3,true);
   }
   ball(p,x,y,z,w,h=w,d=w,pitch=0,yaw=0,roll=0,stroke=0,tier=0) {
     const r=Math.max(w,h,d), shape=r>.62?globe:r>.28?sphere:r>.14?bean:pebble;
@@ -156,6 +200,7 @@ class Form {
     g.setAttribute("normal",new T.Int16BufferAttribute(this.n,3,true));
     g.setAttribute("color",new T.Int16BufferAttribute(this.c,3,true));
     g.setAttribute("detail",new T.Float16BufferAttribute(this.fx,2));
+    g.setAttribute("surface",this.surface());
     return g;
   }
 }
@@ -186,7 +231,7 @@ const lenses=[orb(10,5),orb(12,7)];
 for(const lens of lenses) lens.setAttribute("color",lens.getAttribute("normal"));
 function eye(f,x,y,z,r,iris,turn=0,up=.4,star=false) {
   const lens=lenses[r>.25?1:0];
-  const style=star?-2:iris===sun?-3:-1;
+  const style=star?-2:iris===sun?-3:iris==="mesa"?-4:-1;
   f.add(lens,matrix(x,y,z,r,r*1.04,r*.912,quat(-up,turn)),milk,r*.086,0,style);
 }
 function ringEye(f,x,y,z,r,turn=0,up=.2) {
@@ -390,26 +435,35 @@ function star(f,x,y,z,r,hue=sun,rotation=0,tier=0) {
   f.jewel(hue,x,y,z,r*.26,r*.64,r*.32,0,0,rotation+PI*.25,0,tier);
 }
 
-// Reversed hull ink keeps a constant world weight under scene zoom. The
-// left-to-right cel ramp stays legible as the camera changes orientation.
+// Keep the original drawn contour and painted irises. Light in world space
+// so sunlit edges stay on the same side in landscape and portrait modes.
 export function creaturePaint() {
   return new T.ShaderMaterial({
     uniforms:{time:{value:0}},
-    vertexShader:`
+    vertexShader:articulationShader+`
       uniform float time;
       attribute vec3 color;
       attribute vec2 detail;
-      varying vec3 tint, face;
+      varying vec3 tint,face;
+      attribute vec3 surface;
+      varying vec3 finish,localStone;
       varying float ink,flash;
       void main(){
-        vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);
-        vec3 n=normalMatrix*mat3(instanceMatrix)*normal;
-        face=normalize(n);
+        vec3 point=position,axis=normal;
+        #ifdef ARTICULATED
+          articulate(point,axis);
+        #endif
+        vec4 p=modelViewMatrix*instanceMatrix*vec4(point,1.);
+        mat3 m=mat3(instanceMatrix);
+        vec3 size=vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]));
+        face=normalize(normalMatrix*m*(axis/max(vec3(.00001),size)));
+        vec3 n=face*min(1.,pow(max(.00001,size.x*size.y*size.z),.166667));
+        finish=surface;localStone=position;
         ink=detail.x;
         if(ink>0.) {
           // Spread the silhouette in the view plane. A small depth bias
           // lets the line survive where adjacent parts overlap.
-          p.xy+=n.xy*(ink*1.53+.01);
+          p.xy+=n.xy*(ink*1.05+.005);
           p.z-=.25*ink;
         }
         // The instance carries flash intensity and both equipment tiers.
@@ -420,11 +474,12 @@ export function creaturePaint() {
         tint=color;
         if(detail.y!=0. && detail.y>-1.5){
           float glint=max(0.,sin(time*3.+p.x*2.-p.y*4.));
-          tint+=color*glint*glint*.54;
+          tint+=color*glint*glint*.185;
         }
       }`,
     fragmentShader:`
       varying vec3 tint,face;
+      varying vec3 finish,localStone;
       varying float ink,flash;
       const vec3 plum=vec3(.051,.005,.044);
       vec3 irisPaint(vec3 lens) {
@@ -432,6 +487,17 @@ export function creaturePaint() {
         vec3 q=normalize(lens)-vec3(.075,.213,.974);
         float d=length(q);
         float feather=clamp(.53*fwidth(d),.013,.18);
+        if(ink < -3.5) {
+          // The guardstone brow eclipses the upper iris. A smaller
+          // rainbow against the light sclera keeps the eyes readable.
+          float r=length(normalize(lens)-vec3(.028,.092,.995));
+          float edge=clamp(.51*fwidth(r),.011,.093);
+          vec3 iris=mix(vec3(.016,.562,.496),vec3(1.,.751,.016),smoothstep(.204-edge,.204+edge,r));
+          iris=mix(iris,vec3(1.,.009,.236),smoothstep(.339-edge,.339+edge,r));
+          iris=mix(iris,vec3(1.,.912,.686),smoothstep(.511-edge,.511+edge,r));
+          iris=mix(iris,plum,smoothstep(1.175-edge,1.175+edge,r));
+          return mix(iris,vec3(1.),1.-smoothstep(.056,.12,length(q-vec3(-.092,.012,-.014))));
+        }
         if(ink < -2.5) {
           vec3 hue=mix(vec3(.99,.129,.058),vec3(1.,.895,.035),smoothstep(.415-feather,.415+feather,d));
           return mix(vec3(1.),hue,smoothstep(.107-feather,.107+feather,length(q-vec3(-.162,.18,-.06))));
@@ -452,22 +518,52 @@ export function creaturePaint() {
         hue=mix(vec3(1.),hue,smoothstep(.107-feather,.107+feather,gleam));
         return mix(hue,plum,smoothstep(1.27-feather,1.27+feather,d));
       }
+      float sandstone(vec3 p){
+        vec3 f=fract(floor(p)*vec3(.1031,.11369,.13787));
+        f+=dot(f,f.yzx+19.19);
+        return fract((f.x+f.y)*f.z);
+      }
       vec3 surfacePaint(){
         vec3 n=normalize(face);
-        float l=dot(n,vec3(-.44,.72,.52));
-        float bright=mix(.08,.93,smoothstep(.02,.446,l))+.072*l;
-        vec3 paint=mix(ink<0. ? irisPaint(tint) : tint,vec3(1.,.98,.75),flash);
-        vec3 shaded=mix(paint*vec3(.67,.44,.65)+vec3(.018,.0,.033),paint,bright);
-        shaded+=max(0.,l-.87)*.091;
-
-        // Surface ink supplements the hull where rounded pieces overlap.
-        // Leave flat blade faces and subpixel details uninked.
-        float bend=fwidth(n.z);
-        float broad=smoothstep(.002,.021,bend)*(1.-smoothstep(.23,.61,bend));
-        float lift=max(0.,.37-abs(n.z-.515))*max(0.,n.y-.46*n.x);
-        shaded+=vec3(.118,.048,.12)*lift*broad;
-        float rim=1.-smoothstep(.17,.405,abs(n.z));
-        return mix(shaded,plum,.964*rim*broad);
+        vec3 sun=mat3(viewMatrix)*vec3(-.670,.615,-.418);
+        float l=dot(n,sun),sky=dot(n,viewMatrix[1].xyz)*.5+.5;
+        float rim=pow(1.-abs(n.z),2.4);
+        float light=.29*smoothstep(-.2,.33,l)+.47*max(l,0.);
+        vec3 hemisphere=mix(vec3(.323,.196,.396),vec3(.648,.702,.941),sky);
+        vec3 illumination=hemisphere+vec3(1.,.867,1.)*light+.138*max(n.z,0.);
+        float gloss=finish.y;
+        float reflected=max(0.,dot(n,normalize(sun+vec3(0.,0.,1.))));
+        float sheen=pow(reflected,12.+gloss*28.);
+        if(ink<0.) {
+          vec3 eye=irisPaint(tint);
+          return mix(eye*(.75+.25*illumination)+sheen*.28,vec3(1.,.96,.79),flash);
+        }
+        vec3 paint=tint*illumination*finish.x;
+        if(finish.z>.5){
+          // Grain is fixed in each carved block, never in the sky or
+          // screen. Fade it gently when a fleck falls below a pixel.
+          float closeUp=1.-smoothstep(.008,.042,length(fwidth(localStone)));
+          float fine=sandstone(localStone*44.);
+          float rough=sandstone(localStone*19.);
+          float flecks=.225*(fine-.5)+.095*(rough-.5)-.181*step(.954,fine);
+          paint*=1.+closeUp*flecks;
+        }
+        paint+=sheen*(.02+.57*gloss)*vec3(1.,.938,.965);
+        paint+=rim*(.024+.14*gloss+.15*light)*vec3(.8,.804,1.);
+        // Violet bounce from the ground, and a cool rim from the sky.
+        paint+=.022*(1.-sky)*vec3(.719,.224,1.);
+        float edge=smoothstep(.54,.97,l)*(1.-smoothstep(.126,.642,n.z));
+        paint+=edge*vec3(.117,.086,.143);
+        // Ultraviolet bounce on shaded edges picks up the luminous court
+        // gardens. The crest and uniform remain in their own team palette.
+        vec3 spill=mix(vec3(.94,.008,.569),vec3(.013,.85,1.),smoothstep(-.52,.614,n.x));
+        paint+=spill*(.039*rim+.047*edge)*(1.-.47*finish.z);
+        paint+=vec3(.062,.963,.368)*rim*(1.-sky)*.035;
+        // Compress the three channels together to protect saturated team
+        // colors on upward-facing plates in the brightest part of a glint.
+        float peak=max(max(paint.r,paint.g),paint.b);
+        paint/=max(1.,.916*peak);
+        return mix(paint,vec3(1.,.912,.69),flash);
       }
       void main(){
         gl_FragColor=vec4(ink>0.?plum:surfacePaint(),1.);

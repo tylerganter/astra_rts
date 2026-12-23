@@ -9,6 +9,7 @@ import {forge,forgeUI,researchHUD,upgradeComplete} from "./upgrade.js";
 import {hasInvite} from "./lobby.js";
 import {Battle, CAMP, DRAW, KEEP_X, SITE_INCOME, ROSTER, REALMS, TOWER, clamp, distance, crossesWater, trainingSchedule} from "./battle.js";
 import {World} from "./world.js";
+import {KEEP_FALL} from "./keep-fall.js";
 import {troops} from "./troops.js";
 import {Overlay} from "./overlay.js";
 import {icon} from "./icons.js";
@@ -657,7 +658,11 @@ class Game {
     if(!this.nextUI || this.now>=this.nextUI) {this.updateUI();this.nextUI=this.now+.085}
     this.draw(dt);
     if(b.winner!==null && !this.shown) {
-      if(!this.endTime) {this.endTime=this.now+1.14;this.sound.play(b.winner===DRAW?"draw":b.allied(b.winner,b.player)?"victory":"defeat")}
+      if(!this.endTime) {
+        const finish=!this.w.reduceMotion.matches && this.w.castles.some(c=>c.fall);
+        this.endTime=this.now+(finish?KEEP_FALL+.16:1.14);
+        this.sound.play(b.winner===DRAW?"draw":b.allied(b.winner,b.player)?"victory":"defeat");
+      }
       if(this.now>=this.endTime) {this.shown=true;finished(this,clock(b.time))}
     }
   }

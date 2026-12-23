@@ -4,10 +4,12 @@ import * as T from "three";
 import {stage} from "./stages.js";
 import {ease} from "./fortify.js";
 import {KEEP_FALL} from "./keep-fall.js";
+import {fracture} from "./fracture.js";
 import {keepPicker} from "./keep-picking.js";
 import {outpost} from "./outposts.js";
 import {grove} from "./groves.js";
-import {Ink, acid, cream, ink, plum} from "./ink.js";
+import {makeArchitectural} from "./ink.js";
+import {bridges} from "./bridges.js";
 import {KEEP_HP, BUFF, direction} from "./battle.js";
 import {bridgeHeight,contactShadow} from "./land.js";
 const reduce=matchMedia("(prefers-reduced-motion: reduce)");
@@ -18,18 +20,28 @@ function castle(scene,side,faction,map) {
   keepGroup.add(root,shadow);
   keepGroup.visible=false;
   scene.add(keepGroup);
-  const lights=stage(root,faction),contains=keepPicker(root);
-  let keep,fall=null,level=0,work=0;
+  const lights=stage(root,faction);
+  const illuminate=makeArchitectural(root,faction);
+  const contains=keepPicker(root);
+  let keep,debris,fall=null,level=0,work=0;
   const animate=(time,battle,portrait,showcase=false)=>{
     const next=battle.keeps[side],seen=keep===next && keepGroup.visible;
+    if(keep!==next) lights.reset();
     const visible=showcase || showKeep(battle,next),dead=!showcase && next.hp===0;
     // A defeated seat disappears from sight immediately. Animate only a
     // witnessed loss, using the last visible walls even on a guest snapshot.
-    if(!dead || next!==keep) fall=null;
+    if(!dead || next!==keep) {
+      if(fall) debris?.(-1);
+      fall=null;
+    }
     if(dead && !fall && (seen || visible)) fall={x,z,side,start:time};
     keep=next;
-    const f=fall?(time-fall.start)/KEEP_FALL:0;
-    keepGroup.visible=dead?!!fall && f<1:visible;
+    // In reduced motion the stage and its light rig go dark together.
+    // Keep the witnessed loss on its own timer for the static dust overlay.
+    if(fall && reduce.matches) fall.settled=true;
+    const elapsed=fall?Math.min(1,(time-fall.start)/KEEP_FALL):0;
+    const f=fall?.settled?1:elapsed;
+    keepGroup.visible=dead?!!fall:visible;
     if(!keepGroup.visible) return;
     // The start screen previews both keeps before any upgrades.
     if(!dead || !seen) {
@@ -44,17 +56,25 @@ function castle(scene,side,faction,map) {
     const growth=level+(reduce.matches?0:work);
     root.position.x=x-(foreground?1.48+growth*.49:0);
     if(fall) fall.x=root.position.x;
-    const drop=fall && reduce.matches?1:ease((f-.09)/.51);
-    root.visible=drop<1;
-    shadow.material.opacity=1-ease((f-.32)/.57);
-    if(!root.visible) return;
-    root.position.y=-4.3*drop;
-    root.rotation.z=direction(side)*.14*Math.sin(drop*Math.PI);
-    root.scale.y=(foreground?.875-.037*growth:portrait?1-.043*growth:1)*(1-.65*drop);
+    if(!fall) root.visible=true;
+    shadow.material.opacity=1-.25*ease((f-.38)/.51);
+    root.scale.y=foreground?.875-.037*growth:portrait?1-.043*growth:1;
+    // The dust settles on a witnessed ruin without exposing hidden seats.
+    // Its animated overlay expires separately from the low rubble.
+    if(fall?.done) return;
     const missile=level>0 && battle.shots?.find(s=>s.side===side && s.kind==="stone");
     lights(time,level,portrait,work,battle.time,missile,1-ease(f/.21));
+    illuminate(level,portrait,work,fall?Math.max(.001,f):0,reduce.matches?0:time);
+    if(fall) {
+      if(!debris) {
+        root.updateWorldMatrix(true,true);
+        debris=fracture(root,faction);
+      }
+      debris(f);
+      fall.done=elapsed===1;
+    }
   };
-  return {animate,get fall(){return keepGroup.visible?fall:null},muzzle:lights.muzzle,pick:(world,x,y,touch,modelOnly)=>
+  return {animate,get fall(){return keepGroup.visible && !fall?.done?fall:null},muzzle:lights.muzzle,pick:(world,x,y,touch,modelOnly)=>
     keepGroup.visible && keep.hp>0 && contains(world,keep,x,y,touch,modelOnly)?keep:null};
 }
 
@@ -64,46 +84,12 @@ export function strongholds(scene,map,factions) {
 
 export function crossings(scene,map,shade) {
   // Keep the same indices as Battle.towers for direct model picking.
-  const towers=map.sites.map(p=>p.grove?grove(scene,p,shade,map.players):outpost(scene,p,map.players));
-  const k=new Ink();
-  const sidePanels={
-    isle:["#929bea","#8867d2"],fork:["#f0888e","#b4669e"],
-    fen:["#74ddbb","#4badb2"],crown:["#ed967b","#e3be7f"],rift:["#a991f2","#717edd"],
-    delta:["#ff9a78","#ffca89"],basin:["#65e6ce","#729bcf"]
-  };
-  for(const c of map.channels) for(const {z:lane,main} of c.lanes) {
-    const width=main?3.9:3.1, n=main?13:Math.round(c.width*1.6), step=c.width/n;
-    const colors=main?["#ff889e","#ffa078","#fbd266","#ffe88e","#9bf1ae","#4defd2","#54c8f9"]:
-      sidePanels[map.slug]||["#c880dd","#9664c9"];
-    shade(c.x,lane,c.edge+1.55,.77,width*.86);
-    k.pen=.056;
-    for (let i=0;i<n;i++) {
-      const x=c.x-c.edge+step*(i+.5);
-      const color=colors[main?Math.min(i,n-i-1):i%2];
-      const tilt=main?-.243*Math.sin((x-c.x)/c.edge*Math.PI/2):0;
-      const y=bridgeHeight(x,lane,c);
-      k.box(plum,x,y-.336,lane,step,.51,width+.235,0,0,tilt);
-      k.box(color,x,y-.101,lane,step-.018,.223,width,0,0,tilt);
-      for(const s of [-1,1]) {
-        k.orb(main?cream:"#ffae90",x,y+.066,lane+s*(width/2-.16),.093);
-      }
-    }
-    for(const s of [-1,1]) {
-      const z=lane+s*width*.5;
-      const pts=Array.from({length:11},(_,i)=>{
-        const x=c.x+(i-5)/5*(c.edge-.12);return [x,bridgeHeight(x,lane,c)+.41,z];
-      });
-      k.stem(main?cream:"#ffacb0",pts,.095,.095,6,18);
-      for(const j of [-1,1]) {
-        const x=c.x+j*(c.edge-.12);
-        k.drum(ink,x,.277,z,.15,.188,1.224);
-        k.orb(acid,x,.94,z,.229);
-      }
-    }
-    // On the wide maps the majority of bridges can be outside the view.
-    if(map.scale>1) k.finish(scene);
-  }
-  if(map.scale===1) k.finish(scene);
+  const towers=map.sites.map(p=>{
+    if(p.grove) return grove(scene,p,shade,map.players);
+    const c=map.channels.find(channel=>channel.x===p.x);
+    return outpost(scene,p,map.players,c?bridgeHeight(p.x,p.z,c):.16);
+  });
+  bridges(scene,map,shade);
   return {
     animate(time,battle,portrait){
       const slots=paletteSlots(battle.factions);

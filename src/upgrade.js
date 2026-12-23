@@ -42,7 +42,7 @@ function describe(id,faction,level) {
       " danni"+total+" alle squadre da mischia. Eroi esclusi.");
     case "armor": return "+"+level*BUFF.armor+"%"+t(total+" health for squads except archers and heroes."," PV"+total+" alle squadre tranne arcieri ed eroi.");
     case "arrow": return describeArrows(faction,level);
-    case "castle": return (level===1?t("Catapults","Catapulte"):t("Lookout","Vedetta"))+
+    case "castle": return (level===1?t("Twin arrow towers","Due torri d’arcieri"):t("Lookout","Vedetta"))+
       " + "+unlock(faction,level)+". "+
       "+"+level*BUFF.castle+t(total+" HP, sight "," PV"+total+", visuale ")+CASTLE_SIGHT[level]+". "+trainingBonus(level)+".";
   }

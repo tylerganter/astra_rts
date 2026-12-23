@@ -1,5 +1,14 @@
 # Bloom vs Gloam releases
 
+## V5.17.0 · Light in the canopy
+
+The rollback points are game `a74cbb703ce111abf928364939b24042477b14e8` and blog `fac2e07e89f2b816fcf3c73e6950e6aad89f4896`.
+
+- All eight maps have new terrain detail, canopy lighting, shadows, bridges and stronger visual cues around buildings. Paths, starting positions and resource sites stay in place.
+- Castle I raises twin arrow towers. They alternate volleys against ground troops and fire one arrow at a flying target. Damage, firing rate, range and splash radius are unchanged. Castle II raises the lookout.
+- Fortress walls break into tumbling sections and leave a low pile of stone. A collapse is visible only to players who witnessed the loss. Reduced motion shows the settled ruin.
+- The Mesa Titan, walking and striking motions, one-eyed mushrooms, flowers and Tide's Watch Jelly have new models or animation. All four original heroes and the multiplayer protocol carry over.
+
 ## V5.16.0 · Pearlspire and the eclipse
 
 This is the public art checkpoint before a separate local style experiment. The previous release is game `87f22e75ea9369331fb1d74a25f4743d026028a5` and blog `c4274073114039701b66db81817e6e23a94849b4`.

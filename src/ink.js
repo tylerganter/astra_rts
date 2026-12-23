@@ -1,5 +1,6 @@
 import * as T from "three";
 import {TAU} from "./geometry.js";
+import {lightKeep} from "./architecture-light.js";
 
 export const ink="#30133e", plum="#501f71", cream="#fff5c8", acid="#ffef53", pop="#ff5893", mint="#29f3ce";
 const shapes=new Map();
@@ -141,3 +142,7 @@ export class Ink {
   }
 }
 export const arc=(n,fn)=>{for(let i=0;i<n;i++)fn(i*TAU/n,i)};
+
+export function makeArchitectural(root,slot=0) {
+  return lightKeep(root,slot,surface,lineMaterial);
+}

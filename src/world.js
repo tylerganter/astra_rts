@@ -1,5 +1,5 @@
 import * as T from "three";
-import {meadows,water} from "./land.js";
+import {height,meadows,water} from "./land.js";
 import {lanterns} from "./lanterns.js";
 import {footwork} from "./footwork.js";
 import {wilds} from "./wilds.js";
@@ -32,6 +32,28 @@ function replaceLayer(scene,old) {
   return group;
 }
 
+// Keep the spill shader in the local XY frame of the door. Only Z (up)
+// needs to change as the model turns between the two camera orientations.
+function fitDoorway(mesh,terrain) {
+  const {width,height:depth}=mesh.geometry.parameters;
+  mesh.geometry.dispose();
+  const plane=mesh.geometry=new T.PlaneGeometry(width,depth,36,36);
+  const p=plane.attributes.position,last=new T.Matrix4();
+  return ()=>{
+    mesh.updateWorldMatrix(true,false);
+    if(last.equals(mesh.matrixWorld)) return;
+    const m=last.copy(mesh.matrixWorld).elements;
+    if(Math.abs(m[9])<.0001) return;
+    for(let i=0;i<p.count;i++) {
+      const u=p.getX(i),v=p.getY(i);
+      const x=m[0]*u+m[4]*v+m[12],z=m[2]*u+m[6]*v+m[14];
+      p.setZ(i,(height(x,z,terrain)+.078-m[1]*u-m[5]*v-m[13])/m[9]);
+    }
+    p.needsUpdate=true;
+    plane.computeBoundingSphere();
+  };
+}
+
 export class World {
   constructor(canvas) {
     const renderer=this.renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:true,powerPreference:"high-performance"});
@@ -43,17 +65,21 @@ export class World {
     this.actors=new T.Group();
     scene.add(this.actors);
     this.footwork=footwork(this);
-    scene.background=new T.Color(0x18092d);
+    scene.background=new T.Color(0x190e36);
+    // Only the high woods on the far bank catch this thin veil of mist.
+    scene.fog=new T.Fog(0x624a99,88,163);
     this.camera=new T.OrthographicCamera(-35,35,25,-25,.5,230);
-    const sky=new T.HemisphereLight(0xe1efff,0xffdfa6,1.92);
-    const sun=new T.DirectionalLight(0xffebce,2.26);
-    sun.position.set(-30,46,21);
+    const sky=new T.HemisphereLight(0xb7c8ff,0xd5baf2,1.82);
+    const sun=new T.DirectionalLight(0xf7e6ff,3.2);
+    sun.position.set(-42,50,-27);
     sun.castShadow=true;
     const shadow=this.shadow=sun.shadow;
     shadow.mapSize.set(2048,2048);
-    Object.assign(shadow.camera,{left:-41,right:41,top:35,bottom:-35,near:.5,far:130});
+    Object.assign(shadow.camera,{left:-41,right:41,top:35,bottom:-35,near:.5,far:151});
     shadow.camera.updateProjectionMatrix();
-    shadow.bias=-.0004; shadow.normalBias=.03; shadow.radius=1.6;
+    shadow.bias=-.00026; shadow.normalBias=.045; shadow.radius=2.5;
+    this.casters=[];
+    this.keepLevels=[];
     scene.add(sky,sun,sun.target);
     this.reduceMotion=matchMedia("(prefers-reduced-motion: reduce)");
     this.zoom=1;this.cx=0;this.cz=0;
@@ -62,6 +88,7 @@ export class World {
   setMap(map,factions=[0,1]) {
     const terrain=mapFor(map);
     const changed=this.terrain?.id!==terrain.id;
+    if(this.terrain!==terrain) this.renderer.shadowMap.needsUpdate=true;
     this.terrain=terrain;
     // Grove layouts share immutable scenery. Rebuilding it on a reroll
     // would stall the rematch and give away whether a grove had moved.
@@ -72,7 +99,8 @@ export class World {
       this.shadow.camera.updateProjectionMatrix();
       const layer=this.land=replaceLayer(this.scene,this.land);
       const ground=meadows(terrain);
-      this.forest=wilds(layer,ground.shade,terrain);
+      this.groveClock=ground.lights.time;
+      this.forest=wilds(layer,ground.shade,terrain,ground.lights);
       this.forest(this.portrait);
       this.lanterns=lanterns(layer,terrain);
       this.crossings=crossings(layer,terrain,ground.shade);
@@ -83,12 +111,17 @@ export class World {
     this.factions=[...factions];
     this.keeps=replaceLayer(this.scene,this.keeps);
     this.castles=strongholds(this.keeps,terrain,factions);
-    this.renderer.shadowMap.needsUpdate=true;
+    this.spill=new Map();
+    this.keeps.traverse(o=>{
+      if(o.name==="threshold-glow") this.spill.set(o,fitDoorway(o,terrain));
+    });
   }
   resize() {
     const w=this.width=window.innerWidth,h=this.height=window.innerHeight;
+    const before=this.portrait;
     this.portrait=matchMedia("(max-aspect-ratio: 10/11),(max-width:600px) and (min-height:500px)").matches;
     this.forest?.(this.portrait);
+    if(before!==this.portrait) this.renderer.shadowMap.needsUpdate=true;
     this.sine=this.portrait?.81:.735;
     this.cosine=Math.sqrt(1-this.sine*this.sine);
     const top=document.querySelector("nav").getBoundingClientRect().bottom;
@@ -181,10 +214,40 @@ export class World {
   }
   render(t,battle,showcase=false,people) {
     this.footwork(battle,people,t);
-    this.waterClock.value=this.reduceMotion.matches?0:t;
+    this.groveClock.value=this.waterClock.value=this.reduceMotion.matches?0:t;
     this.lanterns(t,this.portrait,battle);
     this.castles.forEach(c=>c.animate(t,battle,this.portrait,showcase));
     this.crossings.animate(t,battle,this.portrait);
+    // A static shadow map is cheap even on wide boards. Refresh on the
+    // same frame as a reveal, loss of sight, upgrade, or collapsing keep.
+    // Dynamic troops and spells have separate contact shadows.
+    const previous=this.casters,shadowMap=this.renderer.shadowMap;
+    let n=0;
+    const collect=mesh=>{
+      if(mesh.name==="threshold-glow") this.spill.get(mesh)?.();
+      if(!mesh.castShadow) return;
+      if(previous[n]!==mesh.id) shadowMap.needsUpdate=true;
+      previous[n++]=mesh.id;
+    };
+    this.land.traverseVisible(collect);
+    this.keeps.traverseVisible(collect);
+    for(const keep of battle.keeps) {
+      if(this.keepLevels[keep.side]!==keep.max) {
+        this.keepLevels[keep.side]=keep.max;
+        shadowMap.needsUpdate=true;
+      }
+    }
+    // The last animation frame places the debris on the ground. It must
+    // also invalidate the map, even if all the same pieces are visible.
+    const falling=this.castles.some(c=>c.fall);
+    const project=battle.research?.[battle.player];
+    const rise=project?.type==="castle"?Math.ceil(project.remaining*8):0;
+    if(n!==previous.length || falling || this.wasFalling ||
+       this.lastKeeps!==battle.keeps || this.rise!==rise) shadowMap.needsUpdate=true;
+    this.lastKeeps=battle.keeps;
+    this.wasFalling=falling;
+    this.rise=rise;
+    previous.length=n;
     this.renderer.render(this.scene,this.camera);
   }
 }

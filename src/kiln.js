@@ -1,7 +1,11 @@
 import {growKeep} from "./fortify.js";
 import {Ink} from "./ink.js";
+import {KeepWork,footing,seat,beacon} from "./keep-work.js";
+import {radial,opening} from "./stonecraft.js";
+import {COURT,IRON,ROUGH,STONE} from "./masonry.js";
 import {line,pane} from "./palace-art.js";
-import {Color,Vector3} from "three";
+import {Tuff} from "./tuff.js";
+import {Color} from "three";
 
 const {sin,cos,PI}=Math,sides=[-1,1];
 const soot="#321533",char="#4b2445",basalt="#884052",iron="#9d4d46",copper="#d37a47";
@@ -28,51 +32,14 @@ const east=[
 ];
 const ribs=[[0,.01],[.036,.63],[.129,.78],[.214,.93],[.278,.84],[.329,1.03],
   [.726,.83],[.846,.812],[.989,.48],[1,.07],[.97,-.47],[.73,-.81],[.19,-.89],[.024,-.75]];
-const sandstone=["#673144","#b9513e","#eb8556","#af4939","#7b3541","#ea7443",
-  "#feac61","#dc643e","#9e3b3b","#834142","#91413f","#b35442","#dd7745","#7d3539"]
-  .map(c=>new Color(c));
-
-// Displace shared edge midpoints identically on adjacent facets, so even
-// the broken overhang has no holes. Tipped strata wrap the whole outcrop.
-function midpoint(a,b) {
-  const x=(a[0]+b[0])*.5,y=(a[1]+b[1])*.5,z=(a[2]+b[2])*.5;
-  const radius=Math.min(.157,.19*Math.hypot(a[0]-x,a[1]-y,a[2]-z));
-  const seed=x*11.81+y*8.039+z*31.946;
-  return [x+radius*cos(seed),y+radius*sin(seed*1.74),z+radius*cos(seed*1.83)];
-}
-const u=new Vector3(),v=new Vector3(),point=new Vector3();
-const sand=new Color("#ffc877"),shade=new Color("#6d2545"),paint=new Color();
-function facet(k,a,b,c,color,depth) {
-  if(depth) {
-    const ab=midpoint(a,b),bc=midpoint(b,c),ca=midpoint(c,a);
-    facet(k,a,ab,ca,color,depth-1);
-    facet(k,b,bc,ab,color,depth-1);
-    facet(k,c,ca,bc,color,depth-1);
-    facet(k,ab,bc,ca,color,depth-1);
-    return;
-  }
-  const x=(a[0]+b[0]+c[0])/3,y=(a[1]+b[1]+c[1])/3,z=(a[2]+b[2]+c[2])/3;
-  const band=y+.21*x+.17*cos(1.8*x+.36*z);
-  const grain=sin(7.39*x+19.123*y+9.214*z);
-  const exposed=Math.min(1,Math.max(0,(y-5.41)*1.68));
-  const pale=.33*(.5+.5*cos(band*7))**5+.2*(y>7.8);
-  paint.copy(color).lerp(sand,pale*exposed).lerp(shade,.68*(1-exposed)).multiplyScalar(1+.169*grain);
-  // The crag is in local coordinates. Emit just one triangle per side.
-  const i=k.weights.length;
-  point.fromArray(a);
-  u.fromArray(b).sub(point).cross(v.fromArray(c).sub(point)).normalize();
-  if(u.y*.73+u.z*.68<0) u.negate();
-  for(const p of [a,b,c]) {
-    k.positions.push(...p);
-    k.normals.push(u.x,u.y,u.z);
-    k.weights.push(0);
-    k.colors.push(paint.r,paint.g,paint.b);
-  }
-  k.indices.push(i,i+1,i+2,i,i+2,i+1);
+const lava=["#803b32","#ac5032","#cc6e39","#b24d2e","#91422f","#cf6737",
+  "#e78043","#bd522c","#a7402f","#844039","#a94936","#b55639","#ca6438","#914025"].map(c=>new Color(c));
+const ash=new Color("#ffb969"),coal=new Color("#3d1b24");
+function between(a,b,t) {
+  return a.map((v,i)=>v+t*(b[i]-v));
 }
 
-function crag(k,beds,s) {
-  const n=ribs.length,depth=s<0?2:1;
+function crag(k,rock,beds,s) {
   const strata=beds.map(([inner,outer,y,z,r],j)=>ribs.map(([t,u],i)=>{
     const x=s*(inner+(outer-inner)*t);
     const slip=.145*sin(i*2.945+j*.58)+.116*cos(j*1.13+t);
@@ -81,55 +48,138 @@ function crag(k,beds,s) {
     const lift=lean*(2.504*t-.398);
     return [x+slip,y+lift+split+.211*(.48-t),z-.871*lean*t+r*u*(s===1?.91:1)+.107*sin(j*.83+i*.65)];
   }));
-  for(let j=1;j<strata.length;j++) {
-    const lo=strata[j-1],hi=strata[j];
-    for(let i=0;i<n;i++) {
-      const m=(i+1)%n,color=j===6?shade:sandstone[i];
-      facet(k,lo[i],lo[m],hi[m],color,depth);
-      facet(k,lo[i],hi[m],hi[i],color,depth);
+  // The principal joint lines run all the way through the tilted beds.
+  // Each is pinched in at a different depth, not painted on the surface.
+  const joints=[];
+  const sections=[2,1,1,1,1,5,2,2,2,1,2,5,2,2];
+  for(let i=0;i<ribs.length;i++) {
+    for(let n=0;n<sections[i];n++) {
+      const t=n/sections[i],last=(n+1)/sections[i];
+      joints.push([i,t,0]);
+      if((i+3*n)%5===0 || i===5 || i===11 || i===4) {
+        const u=t+(last-t)*(.419+.39*rock.random());
+        joints.push([i,u-.018,.039],[i,u,-.138-rock.random()*.142],[i,u+.024,.033]);
+      }
     }
   }
-  const lip=strata[strata.length-1];
+  const rings=strata.map((row,j)=>joints.map(([i,t,cut],n)=>{
+    const a=row[i],b=row[(i+1)%row.length];
+    const [x,y,z]=between(a,b,t);
+    const angle=Math.atan2(s*(a[2]-b[2]),s*(b[0]-a[0]));
+    const split=cut*(.819+.32*sin(j*1.06+i*3.041));
+    const offset=.066*sin(j*.581+t*4.49+i*2.548)*Math.sin(t*PI);
+    return [x+sin(angle)*split+offset,y+.035*sin(n*6.538+j*2.133),z+cos(angle)*split-offset*.47];
+  }));
+  const seam=(a,b,t,depth,j)=>a.map((v,i)=>{
+    const [x,y,z]=between(v,b[i],t);
+    const tilt=.47*sin(i*3.71+j*11.68)+.45*sin(i*2.157+j*.628);
+    const angle=Math.atan2(x-s*1.296,z+1.114);
+    return [x+sin(angle)*depth,y+.059*tilt,z+cos(angle)*depth];
+  });
+  const n=joints.length;
+  for(let j=1;j<rings.length;j++) {
+    const a=rings[j-1],b=rings[j];
+    const thick=j===1 || j===2 || j===7;
+    const split=j>2 && j!==4;
+    const layers=[[a,.83]];
+    if(thick) {
+      layers.push([seam(a,b,.313,.099,j),.95],[seam(a,b,.375,-.102,j),.32],
+        [seam(a,b,.417,.117,j),.57],[seam(a,b,.483,.151,j),1.17]);
+    }
+    if(split || thick) layers.push([seam(a,b,.856,.026,j),1.08],[seam(a,b,.916,-.147,j),.41]);
+    layers.push([b,j===6?.57:.83]);
+    for(let row=1;row<layers.length;row++) {
+      const [lo,below]=layers[row-1],[hi,above]=layers[row];
+      for(let i=0;i<n;i++) {
+        if(i%9===0) rock.cut();
+        const m=(i+1)%n;
+        const [column,,inset]=joints[i];
+        const shade=.5*(below+above)*(inset<0?.56:1);
+        const pigment=lava[column].clone().lerp(ash,(j>6?.39:.141)+.097*cos(i*3.7+j));
+        pigment.lerp(coal,j<4?.417:j===6?.29:.084).multiplyScalar(shade*(.92+rock.random()*.16));
+        rock.triangle(pigment,lo[i],lo[m],hi[m],s<0);
+        rock.triangle(pigment,lo[i],hi[m],hi[i],s<0);
+      }
+    }
+  }
+  const lip=rings.at(-1);
   const center=s<0?[-2.39,9.243,-1.831]:[1.71,7.11,-1.36];
-  const crest=lip.map(([x,y,z],i)=>[(x*2+center[0])/3,y+.077+.196*cos(i*1.321),.67*z+center[2]*.33]);
+  const crest=lip.map(([x,y,z],i)=>[(x*2+center[0])/3,y+.073+.079*cos(i*1.321),.67*z+center[2]*.33]);
   for(let i=0;i<n;i++) {
-    const m=(i+1)%n;
-    facet(k,lip[i],lip[m],crest[m],sandstone[i],depth);
-    facet(k,lip[i],crest[m],crest[i],sandstone[m],depth);
-    facet(k,crest[i],crest[m],center,sandstone[(i+2)%n],depth);
+    if(i%7===0) rock.cut();
+    const m=(i+1)%n,base=lava[joints[i][0]].clone().lerp(ash,.39);
+    rock.triangle(base,lip[i],lip[m],crest[m],s<0);
+    rock.triangle(base,lip[i],crest[m],crest[i],s<0);
+    rock.triangle(base,crest[i],crest[m],center,s<0);
   }
-  // Several wind-eroded shelves lead up to the spur of the cap.
-  if(s<0) {
-    for(const [x,y,z,w,h] of [[-3.37,9.954,-1.84,.607,.344],[-2.951,9.956,-1.85,.53,.488],
-      [-3.85,9.633,-1.556,.56,.24],[-4.26,8.869,-.989,.728,.241],[-4.64,7.196,-.548,.61,.233],
-      [-2.66,9.177,-.585,.594,.167],[-2.032,8.68,-.531,.482,.139]]) {
-      k.group(x,y,z,x,()=>{
-        k.drum(copper,0,0,0,w*.75,w,h*1.57,5,0,.13);
-        k.drum("#f8ac64",0,h*.694,0,w*.63,w*.84,h*.471,5,0,.13);
-      },1,.119,-.153);
-    }
+  // Harder plates break the top outline. Build each plate from irregular
+  // fractured planes, with an exposed lower edge and a dusted upper face.
+  const blocks=s<0?[
+    [-3.34,9.94,-1.88,.672,.586,.562],[-2.898,9.942,-1.924,.54,.758,.605],
+    [-3.89,9.593,-1.602,.624,.489,.556],[-4.22,8.91,-1.074,.786,.437,.683],
+    [-4.53,7.26,-.57,.674,.476,.472],[-2.704,9.137,-.737,.651,.428,.454],
+    [-2.113,8.66,-.604,.632,.314,.456],[-1.764,8.296,-.454,.606,.352,.557],
+    [-3.39,8.706,-.585,.482,.541,.433],[-3.96,7.74,-.247,.714,.396,.428],
+    [-3.922,6.295,.126,.552,.371,.513],[-3.357,6.157,.474,.484,.298,.341],
+    [-1.41,7.914,-.299,.577,.494,.527],[-2.31,9.435,-1.779,.638,.413,.567]
+  ]:[
+    [1.58,6.772,-.538,.594,.437,.643],[2.323,6.482,-.546,.686,.415,.512],
+    [3.137,5.87,-.338,.396,.384,.488],[2.841,5.448,.168,.512,.313,.463],
+    [1.221,7.022,-1.278,.506,.447,.621],[1.903,6.89,-1.13,.539,.396,.593]
+  ];
+  for(const [i,[x,y,z,w,h,d]] of blocks.entries()) {
+    const color=lava[(i*7+5)%lava.length].clone().lerp(ash,.13+.22*rock.random());
+    rock.block(x,y,z,w,h,d,x*.791,color);
   }
-  // The two rock faces share a vein of turquoise.
+  // The two cliffs still share the original turquoise inlay.
   const vein=strata.slice(2).map(row=>row[3]);
-  vein.push(crest[3],center);
-  line(k,soot,vein,.117,.057,18);
-  line(k,teal,vein.map(([x,y,z])=>[x,y+.051,z+.058]),.093,.021,18);
-  for(const i of [0,4,9]) line(k,soot,strata.map(row=>row[i]),.063,.042,15);
+  vein.push(crest[joints.findIndex(([i])=>i===3)],center);
+  rock.inlay(k.stone,vein);
+
 }
 
 function stairs(k,y,z,w,step,n) {
+  const m=k.stone;
+  k.cut();
   for(let j=0;j<n;j++) {
     const x=.26*sin(j*.582);
     const width=w+.073*j;
-    k.box(soot,x,y-.11,z,width,.198,.306,0,.071*cos(j*.51));
-    k.box(j%2?brass:gold,x,y+.002,z,width,.036,.296,0,.071*cos(j*.51));
-    for(const s of sides) k.box(mineral,x+s*width*.5,y,z,.156,.278,.33);
+    m.box(soot,x,y*.476-.116,z,width,y+.217,.33,STONE,.071*cos(j*.51));
+    m.box(j%2?brass:gold,x,y+.002,z,width,.036,.296,COURT,.071*cos(j*.51));
+    for(const s of sides) {
+      const edge=x+s*width*.5;
+      m.box(mineral,edge,y,z,.156,.278,.33,ROUGH);
+      m.box(teal,edge,y+.131,z,.173,.047,.274,IRON);
+      if(!j || j===n-1) beacon(m,k.p,edge,y+.238,z,.139);
+      m.box(copper,x+s*width*.336,y+.026,z,.046,.035,.254,IRON);
+    }
     z+=.23;
     y-=step;
   }
 }
 
 function gate(k) {
+  const {stone:m,p}=k;
+  k.cut();
+  m.group(0,.076,.32,0,()=>{
+    for(const sign of sides) {
+      const arch=[[1.147,.655,3.576],[.981,2.144,3.249],[1.083,2.939,2.939],[0,3.86,2.485]];
+      for(let i=1;i<arch.length;i++) {
+        const [x,y,z]=arch[i-1],[X,Y,Z]=arch[i];
+        for(let j=0;j<4;j++) {
+          const a=j/4,b=(j+.93)/4;
+          const pt=t=>[sign*(x+(X-x)*t),y+(Y-y)*t,z+(Z-z)*t];
+          m.beam(j%2?copper:p.foot,pt(a),pt(b),.193,.198,STONE);
+        }
+      }
+      m.beam(char,[sign*.203,.838,3.862],[sign*.164,1.928,3.46],.057,.061,IRON);
+      m.beam(iron,[sign*.164,1.928,3.46],[0,2.309,3.304],.049,.053,IRON);
+      m.beam(iron,[sign*.281,1.534,3.584],[0,1.564,3.638],.043,.064,IRON);
+      m.box(mineral,sign*.08,1.346,3.689,.082,.18,.074,IRON,0,-.36);
+    }
+    m.beam(soot,[0,.838,3.862],[0,2.306,3.316],.039,.051,IRON);
+    m.box(p.metal,0,.862,3.835,.772,.057,.227,COURT);
+  },.91);
   const bands=[[1.181,3.031,soot],[1.057,2.878,teal],[.927,2.656,gold],[.804,2.408,char],
     [.676,2.101,mineral],[.549,1.978,ochre],[.411,1.674,gold],[.302,1.465,sun]];
   const path=[[1,0],[.778,.531],[.873,.713],[0,1]];
@@ -162,12 +212,21 @@ function gate(k) {
 // Brass and black iron tie the split cliffs together. The gallery
 // crosses the chasm while the lightwell remains clear below.
 function gallery(k) {
+  k.cut();
+  const {stone:m}=k;
   const rails=[[-2.037,3.682,1.134],[-1.34,3.644,1.606],[-.44,3.797,1.577],
     [.48,4.116,1.487],[1.343,4.438,1.158],[2.424,4.395,.832],[2.873,4.431,-.098]];
   for(let j=1;j<rails.length;j++) {
     const p=rails[j-1],q=rails[j];
     const shift=([x,y,z],h,d)=>[x,y+h,z-d];
-    pane(k,p,q,shift(q,0,.735),shift(p,0,.735),iron,copper);
+    m.face(copper,[p,q,shift(q,0,.735),shift(p,0,.735)],COURT);
+    const [x,y,z]=p;
+    m.beam(char,[x,y-.177,z],[x*.81,y-.953,z-.45],.168,.166,IRON);
+    m.beam(iron,shift(q,-.27,.538),[x,y-.217,z],.103,.086,IRON);
+    for(let i=1;i<4;i++) {
+      const point=p.map((v,axis)=>v+(q[axis]-v)*i/4);
+      m.beam(brass,point,shift(point,.383,0),.025,.025,IRON);
+    }
     pane(k,p,q,shift(q,-.232,0),shift(p,-.232,0),teal,char);
   }
   for(const [i,[x,y,z]] of rails.entries()) {
@@ -181,9 +240,18 @@ function gallery(k) {
 }
 
 // The masonry hangs from the cliff. The two outlying bastions carry the
-// catapults and a band of vents follows the curve of the retaining wall.
+// arrow towers and a band of vents follows the curve of the retaining wall.
 function balcony(k,s) {
+  k.cut();
+  const {stone:m,p}=k;
   const x=2.27*s,y=s<0?2.069:2.879,z=s<0?.22:-.332;
+  m.group(x,0,z,0,()=>{
+    m.drum(p.foot,0,(y-.47)*.5,0,.886,1.017,y-.47,8);
+    radial(m,8,.872,i=>{
+      opening(m,p,0,y-1.33,0,.199,.614,i%2?"lit":"slit");
+      m.beam(copper,[-.31,y-1.34,.073],[-.35,y-.248,.239],.094,.146,IRON);
+    });
+  });
   k.drum(soot,x,y-.45,z,1.21,.54,1.164,8,0,PI/8);
   k.drum(iron,x,y-.08,z,1.172,1.236,.437,8,0,PI/8);
   k.drum(brass,x,y+.07,z,1.26,1.28,.089,8,0,PI/8);
@@ -196,13 +264,23 @@ function balcony(k,s) {
 }
 
 function bastion(k,s) {
+  const {stone:m,p}=k;
   for(let j=0;j<10;j++) {
     if(j===2) continue;
     const a=s*(.504+j*.278),x=sin(a)*4.349,z=cos(a)*4.349;
     const h=1.284+.114*Math.max(0,j-3)+.135*(j%2);
+    k.cut();
+    m.group(x,0,z,a,()=>{
+      m.slab(p.foot,0,-.436,0,1.531,.867,1.443,1.397,1.193);
+      m.box(p.ashlar,0,h*.482,.501,1.263,h*.94,.279,STONE);
+      for(const sign of sides) {
+        m.beam(p.foot,[sign*.61,.036,.768],[sign*.541,h+.046,.652],.19,.149,STONE);
+        m.box(p.edge,sign*.581,h*.338,.824,.222,.082,.219);
+      }
+    });
     k.group(x,0,z,a,()=>{
       k.box(soot,0,h*.5,0,1.362,h,.928);
-      k.box(iron,0,h*.5,.493,1.242,h*.893,.261);
+
       k.box(char,0,h*.55,.644,.396,h*.477,.118);
       k.box(tile,0,h*.553,.687,.172,h*.366,.117);
       k.box(brass,0,h*.482,.736,.108,h*.211,.055);
@@ -214,7 +292,15 @@ function bastion(k,s) {
       if(j>3&&j<8) k.box(teal,0,h+.661,.35,.373,.137,.373,0,PI/4);
     });
   }
+  k.cut();
   const x=s*3.65,z=2.25;
+  m.group(x,0,z,0,()=>{
+    seat(m,p,0,0,.422,1.497,8);
+    radial(m,8,1.246,()=>{
+      for(const sign of sides) m.beam(copper,[sign*.427,.43,.273],[sign*.403,1.97,.068],.095,.142,IRON);
+      m.box(brass,0,1.832,.199,.716,.038,.161,IRON);
+    });
+  });
   k.drum(soot,x,1.091,z,1.159,1.529,2.182,8,0,PI/8);
   k.drum(iron,x,.217,z,1.524,1.611,.412,8,0,PI/8);
   k.drum(mineral,x,.459,z,1.49,1.526,.128,8,0,PI/8);
@@ -284,20 +370,63 @@ function mirror(k) {
 }
 
 export function kiln(parent) {
-  const core=new Ink(),outer=new Ink(),crown=new Ink();
-  core.drum(soot,0,.246,0,3.843,4.094,.622,12,0,PI/12);
-  core.drum(ochre,0,.535,0,3.83,3.992,.112,12,0,PI/12);
-  core.drum(char,0,.731,0,3.632,3.818,.374,12,0,PI/12);
+  const core=new KeepWork(3,0),outer=new KeepWork(3,1),crown=new KeepWork(3,2);
+  const {stone:m,p}=core;
+  footing(core,[[-1.062,3.478],[-2.275,3.245],[-3.075,2.598],[-3.562,1.668],[-4.171,.778],
+    [-3.971,-.903],[-3.515,-1.871],[-2.631,-2.254],[-1.481,-3.256],[.924,-3.073],
+    [1.639,-2.467],[2.833,-2.134],[3.606,-1.27],[3.852,-.393],[3.579,1.008],
+    [3.068,2.267],[2.079,3.267],[1.147,3.713]],.643);
+  m.drum(p.foot,0,.66,0,3.521,3.771,.456,12);
+  for(const s of sides) {
+    for(const [x,z,a,h] of [[1.889,3.114,.39,1.253],[2.776,2.423,.76,1.446],[3.378,1.554,1.047,1.477],
+        [3.724,.621,1.376,1.764],[3.827,-.408,1.697,1.561]]) {
+      m.cut();
+      m.group(s*x,0,z,s*a,()=>{
+        m.slab(p.foot,0,-.34,0,1.236,h+.228,.891,1.109,.676);
+        m.box(p.ashlar,0,h*.531,.285,.945,h*.834,.297,STONE);
+        m.box(p.edge,0,h-.069,0,1.127,.115,.709);
+        m.box(char,0,h+.014,0,1.164,.098,.75);
+        m.box(teal,0,h+.067,0,.91,.039,.608,IRON);
+        opening(m,p,0,.468,.439,.26,h*.43,"lit");
+        for(const dir of sides) {
+          m.slab(iron,dir*.455,-.149,.444,.207,h+.236,.32,.149,.227);
+          m.box(brass,dir*.455,h*.731,.53,.178,.059,.153,IRON);
+          m.slab(p.edge,dir*.455,h+.082,.404,.234,.172,.224,.091,.166,ROUGH);
+        }
+        if(h>1.446) beacon(m,p,0,h+.135,0,.129);
+      });
+    }
+  }
   core.drum(iron,0,1.22,.098,2.683,3.593,.94,10);
   core.drum(mineral,0,1.733,.098,2.535,2.684,.117,10);
   core.drum(soot,0,2.231,.13,1.889,2.554,.937,10);
-  crag(core,west,-1);
-  crag(core,east,1);
+  const rock=new Tuff(4782);
+  crag(core,rock,west,-1);
+  crag(core,rock,east,1);
   for(let j=0;j<4;j++) {
     const x=-2.86+j*.394,y=6.82+.057*j,z=.928+.071*j;
     core.box(soot,x,y,z,.336,.731,.533,-.26,-.08);
     core.box(teal,x,y,z+.255,.165,.486,.126,-.26,-.08);
     core.box(tile,x,y,z+.307,.116,.274,.056,-.26,-.08);
+  }
+  // Copper-lined rooms cut into the underside of the overhang. An
+  // exterior gallery runs from the turquoise fault to the outermost bay.
+  core.cut();
+  for(const [x,y,z,a,count] of [[-2.29,6.499,1.283,-.104,4],[1.958,5.711,.981,.26,3]]) {
+    m.group(x,y,z,a,()=>{
+      m.box(char,0,.394,-.15,count*.418+.142,.972,.487,STONE);
+      m.box(copper,0,-.081,.092,count*.442+.132,.142,.699,STONE);
+      m.box(brass,0,-.036,.436,count*.448+.132,.065,.084,IRON);
+      m.box(soot,0,.91,.007,count*.449+.154,.153,.388,ROUGH);
+      m.box(brass,0,.94,.225,count*.449+.111,.053,.067,IRON);
+      for(let i=0;i<count;i++) {
+        const u=(i-(count-1)*.5)*.417;
+        opening(m,{...p,lit:tile},u,.091,.105,.198,.594,"lit");
+        m.beam(char,[u,-.106,.358],[u,-.479,-.216],.086,.145,IRON);
+        m.box(iron,u+.196,.437,.144,.073,.94,.124,STONE);
+        m.box(p.edge,u,.892,.149,.323,.145,.145);
+      }
+    });
   }
   line(core,char,[[-3.14,6.452,.817],[-2.29,6.539,1.334],[-1.24,6.623,1.491]],.113,.094,8);
   gallery(core);
@@ -311,19 +440,20 @@ export function kiln(parent) {
   }
   for(const s of sides) balcony(core,s);
   core.group(0,.076,.32,0,()=>gate(core),.91);
-  outer.drum(soot,0,.15,0,5.036,5.184,.374,12);
-  outer.drum(teal,0,.307,0,4.899,4.992,.074,12);
+  footing(outer,[[-1.307,4.096],[-2.91,4.057],[-3.584,3.211],[-4.976,2.75],
+    [-4.932,1.377],[-4.509,-1.779],[-3.574,-3.213],[-1.027,-4.519],[1.442,-4.173],
+    [3.915,-2.64],[4.803,-1.358],[4.578,1.886],[4.816,2.68],[3.709,3.268],
+    [2.724,4.067],[1.201,4.051]],.323);
   for(const s of sides) bastion(outer,s);
   stairs(outer,.828,3.371,1.126,.093,9);
   crown.group(.616,0,-.027,0,()=>lantern(crown));
-  const top=crown.finish(parent),grow=growKeep(core.finish(parent),outer.finish(parent),top);
+  const top=crown.finish(parent),body=core.finish(parent);
+  rock.finish(body);
+  const grow=growKeep(body,outer.finish(parent),top);
   const disk=new Ink();
   mirror(disk);
   const wheel=disk.finish(top);
   wheel.position.set(.616,10.923,-.528);
-  const quiet=matchMedia("(prefers-reduced-motion: reduce)");
-  return (t,level,portrait,work=0)=>{
-    grow(t,level,portrait,work);
-    wheel.rotation.y=quiet.matches?0:.146*sin(t*.861);
-  };
+
+  return grow;
 }

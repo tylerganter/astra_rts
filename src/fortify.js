@@ -9,19 +9,17 @@ export function ease(t) {
 
 export function buildPose(rank,work=0) {
   const p=rank+(reduced.matches?0:clamp(work));
-  // The wall comes up first, then the two throwing arms swing into place.
+  // The new wall supports the pair of arrow towers as they rise.
   const walls=ease(p/.66);
   const engines=ease((p-.56)/.41);
   const vault=clamp(p-1);
-  // A glimpse of the roof, a pause to charge, and a rapid climb. A small
-  // settle sells the weight of the lantern at the instant it locks in.
-  const lift=.53*ease(vault/.48)+.47*ease((vault-.67)/.285);
-  const settle=.15*Math.sin(Math.PI*clamp((vault-.92)/.08));
-  return {walls,engines,lift,wallY:-4.3*(1-walls),spireY:-12.7*(1-lift)+settle};
+  // Both the wall and the upper lantern move on their own guides.
+  const lift=ease(vault);
+  return {walls,engines,lift,wallY:-4.3*(1-walls),spireY:-8.8*(1-lift)};
 }
 
 export function growKeep(core,outer,crown) {
-  core.scale.setScalar(.88);
+  core.scale.setScalar(.94);
   return (_time,rank,_portrait,work=0)=>{
     const pose=buildPose(rank,work);
     outer.visible=pose.walls>0;

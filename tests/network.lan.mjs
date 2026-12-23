@@ -292,7 +292,7 @@ test("two clients can use a QR invite, reconnect, finish, rematch and leave",asy
   }
   await until(()=>host.b.gold[1]>=castleCost && guest.b.gold[0]>=castleCost,"rematch castle funding",10000);
   for(const p of [host,guest]) p.session.send({kind:"upgrade",type:"castle"});
-  await until(()=>host.b.upgrades[1].castle===1 && guest.b.upgrades[0].castle===1,"rematch catapults");
+  await until(()=>host.b.upgrades[1].castle===1 && guest.b.upgrades[0].castle===1,"rematch arrow towers");
   await until(()=>host.b.gold[1]>=UPGRADES.castle.costs[1] && guest.b.gold[0]>=ROSTER.sage.cost+ROSTER.bow.cost+arrowCost,"rematch savings",10000);
   host.session.send({kind:"upgrade",type:"castle"});
   guest.session.send({kind:"recruit",type:"sage"});

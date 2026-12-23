@@ -71,5 +71,31 @@ try {
     if(paint(3,.42,false,fall.x+50)!==empty) throw Error("Offscreen castle painted on the field");
     if(styles.size!==4) throw Error("Castle finale must follow faction independently of seat");
   });
-  console.log("Keep falls passed team sight, clock, reconnect, rematch, faction and reduced motion checks.");
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.evaluate(()=>{
+    const {Scene,Battle,strongholds,KEEP_FALL}=fixture;
+    const scene=new Scene(),options={layout:0,map:0,factions:[1,3]};
+    const battle=new Battle(0,1,true,options);
+    const home=strongholds(scene,battle.map,battle.factions)[0];
+    const root=scene.children[0].children[0];
+    const lit=()=>root.getObjectByName("stage-lights")?.visible;
+    const ruin=()=>root.getObjectByName("fallen-keep");
+    home.animate(0,battle,false);
+    if(!lit() || ruin()) throw Error("Missing live light rig");
+    battle.hurt(battle.keeps[0],battle.keeps[0].max);
+    battle.resolveDefeats();
+    home.animate(1,battle,false);
+    const pile=ruin();
+    if(lit() || !pile?.visible || !pile.children.length || !home.fall) throw Error("Ruin must replace the lights immediately");
+    const alpha=scene.children[0].children[1].material.opacity;
+    for(const t of [1.05,1.58,1+KEEP_FALL+.1]) {
+      home.animate(t,battle,true);
+      if(lit() || ruin()!==pile || scene.children[0].children[1].material.opacity!==alpha)
+        throw Error("Illuminated or moving ruin in reduced motion");
+    }
+    if(home.fall) throw Error("Static overlay did not expire");
+    home.animate(5,new Battle(0,1,true,options),false);
+    if(!lit() || ruin()) throw Error("Rematch did not restore light rig");
+  });
+  console.log("Keep falls passed team sight, clock, reconnect, rematch, faction, 3D rubble and reduced motion checks.");
 } finally {await browser.close()}

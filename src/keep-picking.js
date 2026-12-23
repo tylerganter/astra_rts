@@ -31,7 +31,7 @@ export function modelPicker(root,ground=false,respectDrawRange=false) {
   const solids=new Map();
   root.traverse(m=>{
     // Skip light sprites, crystal seams and the duplicate outline pass.
-    if(m.isMesh && !m.material.transparent && m.material.side!==T.BackSide) solids.set(m,indexMesh(m.geometry));
+    if(m.isMesh && (!m.material.transparent || m.userData.crystal) && m.material.side!==T.BackSide) solids.set(m,indexMesh(m.geometry));
   });
   const view=new T.Matrix4(),triangle=new T.Triangle(),origin=new T.Vector3(),near=new T.Vector3();
   const {a,b,c}=triangle;

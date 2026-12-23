@@ -1,6 +1,8 @@
 import {growKeep} from "./fortify.js";
 import * as T from "three";
-import {Ink} from "./ink.js";
+import {KeepWork,footing,seat,beacon} from "./keep-work.js";
+import {opening,pair} from "./stonecraft.js";
+import {IRON,PLAIN,COURT,STONE,ROUGH} from "./masonry.js";
 import {TAU} from "./geometry.js";
 
 const wine="#71104f",hot="#ff2086",candy="#ff6ca6",rim="#ffd7c9",magenta="#d31676",berry="#bc155b";
@@ -15,7 +17,7 @@ const mix=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
 // of angled fracture planes. Pale cyan glints run along the taller edges.
 class Glass {
   constructor(){
-    this.xyz=[];this.rgb=[];this.seams=[];this.silver=[];
+    this.xyz=[];this.rgb=[];this.seams=[];this.silver=[];this.chunks=[];this.facets=[];
   }
   triangle(a,b,c,x,y=x,z=x) {
     this.xyz.push(...a,...b,...c);
@@ -27,45 +29,74 @@ class Glass {
   line(a,b,lit=false) {
     (lit?this.silver:this.seams).push(...a,...b);
   }
-  prism(x,z,r,h,lean=0,back=0,turn=.24) {
-    const n=6;
-    const top=[x+lean+r*.247,h,z+back-.135*r];
-    const ring=(i,fracture)=>{
+  prism(x,z,r,h,lean=0,back=0,turn=.24,cut=.75) {
+    const n=6,start=this.xyz.length/3;
+    // A few spires grew sharp. Their neighbours have an oblique cleavage
+    // face across the top. A shared hexagonal section keeps the family.
+    const rise=h>3.4 && h<7?.94:.48;
+    const high=h+rise*r*cut;
+    const top=[x+lean+r*(.31+Math.sign(x)*.21)*(.47+.53*cut),high,z+back-(.16+.23*cut)*r];
+    const breadth=cut>.89?0:(1-cut)*.55;
+    const ring=(i,level)=>{
       const a=turn+i*TAU/n;
-      const d=r*(1+.11*Math.sin(i*8.21+z*1.715));
-      const y=fracture?h-r*(1.62+.57*Math.sin(i*2+turn)+.35*Math.cos(a)):.115;
-      const q=y/h;
-      return [x+lean*q+Math.sin(a)*d*(.906+.12*q),y,z+back*q+Math.cos(a)*d*(.837+.04*q)];
+      const u=Math.sin(a),v=Math.cos(a);
+      const d=r*(1+.056*Math.sin(i*8.21+z*1.715));
+      // Truncated tips catch a single cool streak, even at battle scale.
+      if(level===2) return [top[0]+r*u*breadth,high-r*breadth*(u*.93+v*.04),top[2]+r*v*breadth*.92];
+      const span=Math.min(high*.56,r*(1.1+1.39*cut+.33*v+.19*Math.sin(2*a+x)));
+      const y=level===1?high-span:.115,t=y/high;
+      const radius=d*(1.024-t*.057);
+      return [x+lean*t+u*radius,y,z+back*t+v*radius*.909];
     };
-    const base=Array.from({length:n},(_,i)=>ring(i,false));
-    const edge=Array.from({length:n},(_,i)=>ring(i,true));
-    const tones=[pearl,lavender,shade,iris,cool,snow];
+    const [base,edge,crown]=[0,1,2].map(layer=>Array.from({length:n},(_,i)=>ring(i,layer)));
+    const sides=[lavender,iris,shade,iris,cool,snow];
+    const tips=[pearl,cool,lavender,iris,snow,pearl],planes=[];
+    const record=(a,b,c)=>{
+      const p=new T.Plane().setFromCoplanarPoints(...[a,b,c].map(t=>new T.Vector3(...t)));
+      planes.push(...p.normal.toArray(),p.constant);
+    };
     for(let j=0;j<n;j++) {
-      const a=base[j],b=base[(j+1)%n],c=edge[(j+1)%n],d=edge[j],tone=tones[j];
-      const q=mix(d,b,.34+.08*Math.sin(j+turn));
-      this.triangle(a,b,q,iris,j===1?shade:lavender,tone);
-      this.triangle(b,c,q,iris,tone,j===0?cool:tones[(j+5)%n]);
-      this.triangle(c,d,q,pearl,tone,tone);
-      this.triangle(a,q,d,j%2?iris:cool,tone,j===5?pearl:tone);
-      this.triangle(c,d,top,[cool,lavender,iris,shade,pearl,pearl][j],tone,pearl);
-      this.line(a,d);this.line(d,c);this.line(d,top);
+      const k=(j+1)%n,a=base[j],b=base[k],c=edge[k],d=edge[j],e=crown[j],f=crown[k];
+      const tone=sides[j],low=j%2?iris:lavender;
+      this.triangle(a,b,c,low,low,tone);
+      this.triangle(a,c,d,low,tone,tone);
+      this.triangle(d,c,e,tips[j],tips[j],pearl);
+      record(a,b,c);record(d,c,e);
+      if(breadth) {
+        this.triangle(e,c,f,pearl,tips[j],tips[k]);
+        this.triangle(e,f,top,cool,pearl,snow);
+        this.line(e,f,true);
+      }
+      this.line(a,d);this.line(d,c);this.line(d,e);
       if(j===5 || j===0 || j===4) {
-        const high=mix(c,d,.77),low=mix(mix(b,a,.77),high,.113);
-        this.triangle(mix(high,d,.135),high,mix(high,low,.68),pearl,pearl,cool);
-        this.line(mix(a,d,.07),mix(a,d,.975),true);
+        this.line(mix(a,d,.084),d,true);
+        this.line(d,e,true);
       }
     }
+    if(breadth) record(crown[0],crown[1],top);
+    this.chunks.push([start,this.xyz.length/3-start]);
+    this.facets.push({start,count:this.xyz.length/3-start,planes,base,edge});
   }
   finish(root) {
     if(!this.xyz.length) return;
     const geo=new T.BufferGeometry();
     geo.setAttribute("position",new T.Float32BufferAttribute(this.xyz,3));
     geo.setAttribute("color",new T.Float32BufferAttribute(this.rgb,3));
-    root.add(new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})));
-    for(const [lines,color,opacity] of [[this.seams,"#635791",.78],[this.silver,"#ffffff",.86]]) {
+    geo.computeVertexNormals();
+    geo.userData.chunks=this.chunks;
+    geo.userData.facets=this.facets;
+    const glass=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+    const crystals=new T.Mesh(geo,glass);
+    crystals.name="rose-quartz";
+    crystals.userData.crystal=true;
+    crystals.castShadow=crystals.receiveShadow=true;
+    root.add(crystals);
+    for(const [lines,color,opacity] of [[this.seams,"#9e7cc8",.29],[this.silver,"#fffaff",.58]]) {
       const g=new T.BufferGeometry();
       g.setAttribute("position",new T.Float32BufferAttribute(lines,3));
-      root.add(new T.LineSegments(g,new T.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false})));
+      const edge=new T.LineSegments(g,new T.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false}));
+      edge.renderOrder=.2;
+      root.add(edge);
     }
   }
 }
@@ -82,12 +113,19 @@ function light(k,x,y,z,scale=1) {
 }
 function arcade(k,post,lamps=true,r=.138) {
   // A succession of load-bearing rose-metal ribs, branching below the walk.
+  k.cut();
+  const {stone:metal,p:palette}=k;
   const curve=new T.CatmullRomCurve3(post.map(a=>new T.Vector3(...a)));
   const p=t=>curve.getPoint(t).toArray();
   const offsets=(y,dz)=>post.map(([x,h,z])=>[x,h+y,z+dz]);
   for(let i=0;i<post.length;i++) {
     const [x,y,z]=post[i],scale=(post.length-1);
     const start=.145;
+    seat(metal,palette,x,z,.537,r*2.27,6);
+    for(const h of [y*.49,y-.335]) {
+      metal.drum(wine,x,h,z,r*1.37,r*1.2,.118,7,IRON);
+      metal.drum(rim,x,h+.037,z,r*1.4,r*1.4,.025,7,IRON);
+    }
     strip(k,[[x,start,z],[x,y*.51,z],[x,y,z]],r,magenta,r*.8,4);
     strip(k,[[x-.028,start,z+r*.75],[x-.028,y,z+r*.64]],r*.34,hot,r*.34,2);
     if(lamps) light(k,x,y+.13,z,.86);
@@ -99,6 +137,13 @@ function arcade(k,post,lamps=true,r=.138) {
       q[1]-=depth*(1-Math.sin(j*Math.PI/10))+.22;
       return q;
     });
+    // A continuous inset walkway spans the openings between the ribs.
+    for(let j=1;j<=6;j++) {
+      const left=p((i-1+(j-1)/6)/scale),right=p((i-1+j/6)/scale);
+      const shift=([x,y,z],off)=>[x*.916,y+off,z*.916-.12];
+      metal.face(j%2?lavender:iris,[left,right,shift(right,.051),shift(left,.051)],COURT);
+      if(j%2===0) metal.beam(rim,points[Math.round(j*10/6)],right,.033,.042,IRON);
+    }
     strip(k,points,r*.89,berry,r*.89,10);
     strip(k,points.map(([u,v,w])=>[u,v+.023,w+r*.65]),r*.55,hot,r*.55,10);
     for(let j=1;j<4;j++){
@@ -112,17 +157,56 @@ function arcade(k,post,lamps=true,r=.138) {
   strip(k,offsets(.071,.184),.025,rim,.025,post.length*5);
 }
 function mirror(k) {
-  k.pen=.075;
-  k.drum("#241847",0,.12,0,4.067,4.14,.224,22);
-  k.drum("#4e287c",0,.253,0,3.92,3.973,.071,23);
-  k.drum("#352569",0,.296,0,3.737,3.788,.054,21);
-  for(let i=0;i<84;i++){
-    const a=2.4*i,r=Math.sqrt(i/84)*3.739;
-    k.pen=0;
-    k.orb(["#ff71ad","#694ec2","#746bd9","#5240a1","#9783e3"][i%5],r*Math.sin(a),.331,r*Math.cos(a),.116+.14*Math.sin(3.54*i)**2,.011,.082,0,0,0,6);
+  const {stone:m,p}=k;
+  // The mirror pools sit between the individual rose-metal piers. Quartz
+  // grows through their sapphire lining at the outer edge of the palace.
+  footing(k,[[-1.23,2.88],[-2.17,3.03],[-2.92,2.57],[-3.82,1.99],[-4.12,.76],
+    [-4.04,-.76],[-3.21,-1.39],[-2.83,-2.37],[-1.36,-2.62],[-.21,-2.34],
+    [.81,-2.77],[2.12,-2.3],[3.29,-1.46],[4.16,-.68],[4.19,.56],[3.89,1.77],
+    [3.01,2.43],[2.18,2.84],[1.08,2.93]],.305);
+  for(const [x,z,r] of [[-2.28,-1.174,.84],[.31,-1.211,1.11],[-.916,-1.361,.92],[1.95,-.453,.81],
+    [-3.038,.568,.61],[3.083,.274,.74],[1.588,.598,.57],[-1.731,1.252,.75],
+    [2.783,1.674,.46],[-2.627,1.803,.39],[-3.343,1.451,.38],[3.364,1.694,.41]]) {
+    m.cut();
+    seat(m,p,x,z,.62+r*.38,r*1.14,6);
+    for(const s of pair) {
+      const X=x+s*.75*r;
+      m.slab(p.foot,X,.15,z+r*.59,r*.332,r*1.27,.313,r*.23,.183);
+      m.rod(magenta,[X,.39,z+r*.78],[X,r*1.27+.15,z+r*.67],.072,.038,6);
+    }
   }
+  // Staggered buttresses and light wells catch reflections from the pool.
+  for(const sign of pair) for(const [dx,z,a,h] of [[1.54,2.86,.29,.92],[2.45,2.65,.53,1.09],
+    [3.33,2.17,.77,.85],[3.86,1.36,1.27,1.03],[4.04,.095,1.52,.92]]) {
+    m.cut();
+    m.group(sign*dx,0,z,sign*a,()=>{
+      m.slab(p.foot,0,-.28,0,.93,h+.28,.659,.763,.51);
+      m.box(p.ashlar,0,h*.58,.21,.724,h*.72,.179,STONE);
+      m.box(wine,0,h,0,.86,.198,.643,IRON);
+      m.box(candy,0,h+.108,0,.84,.05,.63,IRON);
+      m.box(p.edge,0,h+.128,-.04,.69,.099,.54);
+      opening(m,p,0,h*.32,.308,.223,h*.48,"lit");
+      for(const s of pair) {
+        m.beam(magenta,[s*.36,.08,.387],[s*.28,h+.06,.319],.093,.084,IRON);
+        m.box(rim,s*.296,h+.156,.229,.102,.149,.115,IRON);
+      }
+      if(dx<3) beacon(m,p,0,h+.22,0,.105);
+    });
+  }
+  m.cut();
+  m.drum("#544896",0,.36,1.01,2.103,2.086,.083,12,COURT);
+  m.drum("#7449a0",0,.398,1.44,1.779,1.766,.062,14,IRON);
+  m.drum("#44225d",.176,.954,1.637,1.29,1.556,1.02,14);
+  m.drum(p.metal,.176,.628,1.637,1.52,1.528,.061,14,IRON);
+  m.drum(p.edge,.176,1.225,1.637,1.444,1.251,.122,14,ROUGH);
+  for(let i=-3;i<=3;i++) m.group(.176,0,1.637,i*.423,()=>{
+    m.box(p.ashlar,0,.884,1.38,.336,.487,.168,STONE,0,-.21);
+    m.box(hot,0,.894,1.49,.113,.284,.044,PLAIN,0,-.217);
+  });
 }
 function stair(k) {
+  k.cut();
+  const {stone:m,p}=k;
   // Tapered, pink-edged approach over the pool.
   const at=(u,side=0)=>[
     -.334+.532*Math.cos(4.934*u-.15)+side*(.521+.124*u),
@@ -132,13 +216,31 @@ function stair(k) {
   for(let i=0;i<17;i++){
     const u=i/16,[x,y,z]=at(u);
     k.pen=.024;
-    k.box(i%2?"#ffeeaf":"#ffb6b3",x,y,z,1.044+u*.238,.114,.183);
+    const breadth=1.044+u*.238;
+    m.box(wine,x,y-.144,z,breadth,.207,.195,IRON);
+    m.box(i%2?"#ffeeaf":"#ffb6b3",x,y,z,breadth,.114,.183,COURT);
+    m.box(rim,x,y+.046,z+.083,breadth,.032,.027,PLAIN);
+    for(const dir of pair) {
+      m.box(magenta,x+dir*breadth*.33,y+.058,z,.032,.012,.156,IRON);
+    }
     k.box(magenta,x,y-.049,z+.08,1.032+u*.241,.054,.027);
   }
   for(const s of [-1,1]) {
     const pts=Array.from({length:18},(_,i)=>at(i/17,s));
     strip(k,pts,.098,magenta,.089,22);
     strip(k,pts.map(([x,y,z])=>[x,y+.075,z]),.04,candy,.037,22);
+    const rail=pts.map(([x,y,z])=>[x,y+.43,z]);
+    strip(k,rail,.048,wine,.044,22);
+    strip(k,rail.map(([x,y,z])=>[x,y+.036,z]),.021,rim,.021,22);
+    for(const i of [0,4,8,12,16]) {
+      const [x,y,z]=pts[i];
+      m.box(berry,x,y+.23,z,.081,.444,.085,IRON);
+      m.box(rim,x,y+.446,z,.119,.063,.119,IRON);
+      if(i%8===0) {
+        seat(m,p,x,z,y,.222,6);
+        beacon(m,p,x,y+.488,z,.097);
+      }
+    }
     const [x,y,z]=at(.5,s);
     k.drum(berry,x,y*.5,z,.126,.105,y,8);
   }
@@ -146,6 +248,22 @@ function stair(k) {
 function vault(k,glass) {
   // Nested ogees frame a slender, silver sanctuary.
   const x=.176;
+  k.cut();
+  const {stone:m,p}=k;
+  // A deep, glowing door articulated into a central seam and two leaves.
+  m.box(wine,x,2.106,1.902,.665,1.329,.074,IRON);
+  m.box("#ec75a6",x,2.044,1.942,.572,1.14,.021,PLAIN);
+  for(let i=-2;i<=2;i++) {
+    const h=1.335-Math.abs(i)*.117;
+    m.box("#65367e",x+i*.117,1.476+h*.5,1.972,.098,h,.046,IRON);
+    m.box(iris,x+i*.117,1.52+h*.51,2,.034,h*.68,.018,PLAIN);
+  }
+  for(const s of pair) {
+    m.box(wine,x+s*.52,2.072,1.996,.217,1.184,.063,IRON);
+    opening(m,p,x+s*.52,1.88,2.04,.127,.618,"lit");
+    m.box(hot,x+s*.076,2.054,2.052,.067,.147,.072,PLAIN);
+  }
+  m.box(rim,x,1.493,2.066,1.53,.091,.32,COURT);
   k.pen=.031;
   k.box("#71337c",x,2.305,1.331,2.127,2.089,.818);
   k.box("#fbeaff",x,2.258,1.799,1.384,1.648,.127);
@@ -167,9 +285,18 @@ function vault(k,glass) {
   stair(k);
 }
 // A porcelain cap over a metal frame. Scallops and a rose-gold gallery
-// leave the middle clear for the catapult carriage at y=2.50.
+// leave the middle clear for the arrow tower at y=2.50.
 function battery(k,glass,s) {
   const x=s*3.65,z=2.25;
+  const {stone:m,p}=k;
+  k.cut();
+  seat(m,p,x,z,.446,1.339,10);
+  seat(m,p,x,.413,.411,1.415,10);
+  for(let i=0;i<10;i++) m.group(x,0,z,i*TAU/10,()=>{
+    m.box(p.foot,0,.22,1.197,.475,.68,.345,STONE,0,-.278);
+    m.box(p.edge,0,.586,1.101,.452,.112,.274);
+    opening(m,p,0,.83,.969,.172,.73,"lit");
+  });
   k.drum(wine,x,.174,.413,1.243,1.408,.334,12);
   k.drum(berry,x,.384,.413,1.221,1.262,.109,12);
   k.drum("#603e88",x,.494,.413,1.113,1.187,.113,12);
@@ -186,8 +313,8 @@ function battery(k,glass,s) {
     k.drum(candy,x+u*.976,1.278,z+v*.976,.046,.102,1.584,5);
     k.box(pearl,x+u*1.087,2.37,z+v*1.087,.234,.233,.114,0,a,.785);
   }
-  glass.prism(s*3.357,.048,.681,5.58,s*.743,-.245,.38);
-  glass.prism(s*3.732,.203,.477,3.767,s*1.158,.294);
+  glass.prism(s*3.357,.048,.681,5.58,s*.743,-.245,.38,.95);
+  glass.prism(s*3.732,.203,.477,3.767,s*1.158,.294,.13,.31);
   glass.prism(s*2.107,2.556,.496,2.822,s*.061,.156);
   glass.prism(s*1.372,3.067,.347,1.987,s*.157,.082);
   const wall=[[1.297,1.307,2.852],[2.014,1.637,3.496],[3.157,1.924,2.963]];
@@ -212,8 +339,8 @@ function lantern(k,glass) {
   const tints=[cool,iris,pearl,"#ffdbee",lavender,pearl,"#affff3",snow];
   for(let i=0;i<8;i++) {
     const a=point(i*TAU/8,.658,10.178),b=point((i+1)*TAU/8,.658,10.178);
-    glass.triangle(foot,a,b,shade,tints[i],tints[(i+1)%8]);
-    glass.triangle(a,tip,b,tints[i],pearl,tints[i]);
+    glass.triangle(foot,b,a,shade,tints[(i+1)%8],tints[i]);
+    glass.triangle(a,b,tip,tints[i],tints[i],pearl);
     glass.line(foot,a);glass.line(tip,a);glass.line(a,b,true);
   }
   k.drum(wine,0,7.913,z,1.031,.633,.819,12);
@@ -238,7 +365,7 @@ function lantern(k,glass) {
 }
 
 function observatory(k,glass) {
-  glass.prism(0,-.524,.872,8.324,-.063,-.036,.23);
+  glass.prism(0,-.524,.872,8.324,-.063,-.036,.23,.98);
   for(const s of [-1,1]) {
     const arch=pts=>pts.map(([x,y,z])=>[s*x,y,z]);
     // Fluted pink piers bind the quartz column to its silver footings.
@@ -249,7 +376,7 @@ function observatory(k,glass) {
     const archway=arch([[.026,4.621,1.184],[1.524,4.159,1.447],[2.602,4.692,.652],[3.288,5.788,-.321]]);
     strip(k,archway,.176,magenta,.117);
     strip(k,archway.map(([x,y,z])=>[x,y+.054,z+.071]),.098,candy,.083);
-    glass.prism(s*2.214,-.73,.487,6.368,s*1.149,-.078,.27);
+    glass.prism(s*2.214,-.73,.487,6.368,s*1.149,-.078,.27,.42);
     for(let j=0;j<3;j++) {
       const [x,y,z]=archway[j];
       k.orb(pearl,x,y+.079,z+.148,.103);
@@ -259,27 +386,27 @@ function observatory(k,glass) {
 }
 
 function buildLayer(parent,level){
-  const group=new T.Group(),k=new Ink(),glass=new Glass();
+  const group=new T.Group(),k=new KeepWork(1,level),glass=new Glass();
   parent.add(group);
   if(level===0) {
     mirror(k);
     // Some quartz towers lean away from the axis. Each has a different cut.
     for(const spec of [
-      [-2.28,-1.174,.689,5.754,-.249,-.368],
-      [.31,-1.211,.886,6.206,.211,-.322],
-      [-.916,-1.361,.719,6.233,.137,-.216],
-      [1.95,-.453,.693,5.583,.836,-.347],
-      [-.942,-.441,.481,5.117,-.469,-.195],
-      [-3.038,.568,.49,4.047,-.535,.043],
-      [3.083,.274,.58,4.447,.314,-.105],
-      [1.588,.598,.469,4.873,.861,-.315],
-      [-1.731,1.252,.576,4.514,-.385,-.049],
-      [2.783,1.674,.339,2.39,.121,.08],
-      [-2.627,1.803,.328,2.699,-.259,.086],
-      [-3.343,1.451,.29,1.697,-.192,.101],
-      [3.364,1.694,.284,1.789,.114,-.157],
-      [1.887,2.383,.261,1.522,.168,.015],
-      [-1.31,2.549,.202,1.51,-.154,0]
+      [-2.28,-1.174,.689,5.754,-.379,-.368,.14,.92],
+      [.31,-1.211,.886,6.206,.211,-.322,.045,1],
+      [-.916,-1.361,.719,6.261,.327,-.216,.49,.33],
+      [1.95,-.453,.693,5.583,.836,-.347,.17,.32],
+      [-.942,-.441,.481,5.117,-.469,-.195,.29,.97],
+      [-3.038,.568,.49,4.047,-.413,.043,.24,.27],
+      [3.083,.274,.58,4.447,.314,-.105,.46,.94],
+      [1.588,.598,.469,4.873,.861,-.315,.15,.84],
+      [-1.731,1.252,.576,4.514,-.46,-.049,.12,.96],
+      [2.783,1.674,.339,2.39,.121,.08,.32,.91],
+      [-2.627,1.803,.328,2.699,-.259,.086,.22,.38],
+      [-3.343,1.451,.29,1.697,-.192,.101,.31,.98],
+      [3.364,1.694,.284,1.789,.114,-.157,.15,.34],
+      [1.887,2.383,.261,1.522,.168,.015,.24,.94],
+      [-1.31,2.549,.202,1.51,-.154,0,.05,.68]
     ]) glass.prism(...spec);
     arcade(k,[[-3.079,3.772,-1.112],[-2.436,4.007,-.331],[-.878,4.349,-.19],[.955,5.051,-.922],[1.677,5.211,-1.356]]);
     arcade(k,[[-3.553,4.166,-.44],[-2.28,4.264,.534],[-.676,3.742,.847],[1.044,4.73,.393],[2.549,4.856,-.77]],false);

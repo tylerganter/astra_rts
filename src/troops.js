@@ -4,6 +4,8 @@ import {bodyHeight} from "./targeting.js";
 import {floorAt} from "./land.js";
 import {ROSTER, members, MAX_SQUADS, clamp, ATTACK_TIME, KNOCKDOWN, MAGIC} from "./battle.js";
 import {creature, creaturePaint, equip} from "./creatures.js";
+import {flexes,flex,plant,tread,stepLength} from "./unit-motion.js";
+import {unitShadows} from "./unit-shadows.js";
 import {furyAttribute,furyPaint} from "./fury-paint.js";
 
 // First entries are the formation center so casualties leave a coherent group.
@@ -46,7 +48,16 @@ function swing(u,j,clock,style,point) {
   point.windup=point.follow=0;
   if(!(u.attack>0) || u.knockdown>0) return 0;
   const remaining=clamp(u.attack/ATTACK_TIME,0,1);
-  if(ROSTER[u.type].count===1) return Math.sin(Math.PI*remaining*remaining);
+  if(ROSTER[u.type].count===1) {
+    const t=1-remaining,hammer=u.type==="smith";
+    const brace=hammer?.302:u.type==="vesper"?.182:.231;
+    const impact=hammer?.557:u.type==="vesper"?.391:.449;
+    const lift=ease((t-brace)/(impact-brace));
+    const recover=ease((t-impact-.044)/(1-impact-.044));
+    point.windup=ease(t/brace)*(1-lift);
+    point.follow=ease((t-impact)/.18)*(1-ease((t-impact-.18)/(.82-impact)));
+    return lift*(1-recover);
+  }
   const beat=Math.round((clock+u.attack)*10);
   const seed=u.id*.371+beat*.137;
   const speed=fraction(seed*.72+j*.413);
@@ -122,44 +133,43 @@ function footsoldier(g,u,idle,walk,lift,lean,look,turn,facing,faction,style,poin
   const hop=Math.abs(lift),pulse=Math.sin(idle);
   const stance=sage||spore?0:(pike?.201:bow?-.284:.226)*w;
   const bloom=style===0,gloam=style===1,tide=style===2,dune=style===3;
-  let bob=.022*pulse+(sage?.162:spore?.107:.059)*hop+.038*strike;
-  let shift=0,reach=(bow?-.089:.211)*strike;
-  let yaw=.124*walk+stance*(1-strike),roll=.042*walk;
+  // The center of mass travels over a planted foot and dips just before
+  // the opposite heel takes the weight. Each court keeps its own stance.
+  const load=-point.drive*Math.cos(point.phase*2-.381);
+  const breath=point.reduced?.004:.015,press=bow?.013:.047;
+  let bob=breath*pulse+load*(sage?.033:.022)-press*strike-.021*windup;
+  let shift=-.042*lift,reach=(bow?-.067:.143)*strike;
+  let yaw=.113*walk+stance*(1-strike),roll=.023*lift;
   let tilt=0,scan=0;
   if(bloom) {
-    // Compress on landing, rise through the cut and let the head lag.
-    bob=.049*pulse+.177*hop-.04*windup+.109*strike-.052*follow;
-    tilt=.068*Math.cos(idle)-.12*hop+.082*follow;
-    yaw+=.067*walk+w*(.19*windup-.13*follow);
-    reach+=.055*strike-.085*windup;
-    roll+=.051*lift;
+    bob+=.012*load-.024*follow;
+    tilt=.034*Math.cos(idle)-.043*hop+.047*follow;
+    yaw+=.056*walk+w*(.23*windup-.19*follow);
+    reach+=.069*strike-.091*windup;
+    lean+=.058*strike-.052*windup;
+    roll+=.03*lift;
   } else if(gloam) {
-    // Low shoulders, a searching glance, then a diagonal pounce.
-    const stalk=.126+.055*pulse+.087*hop;
-    bob=.024*pulse-.073-.037*hop-.046*windup+.105*strike;
-    lean+=stalk+.104*strike;
-    tilt=-.78*stalk;
-    scan=.148*Math.sin(idle*.83);
-    reach+=(bow?-.095:.163)*strike-.116*windup;
-    roll+=.052*walk+w*(.129*windup-.139*strike);
-    yaw+=.09*w+.082*walk+w*(.21*windup-.28*strike);
+    const stalk=.091+.021*pulse+.057*point.drive;
+    bob-=.038+.021*windup;
+    lean+=stalk+.089*strike;
+    tilt=-.77*stalk;
+    scan=.126*Math.sin(idle*.821);
+    reach+=(bow?-.054:.127)*strike-.134*windup;
+    roll+=.036*walk+w*(.097*windup-.128*strike);
+    yaw+=.081*w+.065*walk+w*(.223*windup-.262*strike);
   } else if(tide) {
-    // Push off one skate, then coast across the leading leg. Counterturn
-    // the head so that sighting a target stays steady through the turn.
-    shift=-.122*lift-.046*pulse;
-    bob=.044*Math.cos(idle)+.026*hop-.042*windup;
-    roll=.103*lift+.067*pulse+.107*w*(windup-follow);
-    yaw+=.163*walk+w*(.29*windup-.218*follow);
-    scan=-.158*walk;
-    reach+=.123*follow-.083*windup;
+    shift=-.09*lift-.022*pulse;
+    bob-=.028*windup+.012*load;
+    roll=.082*lift+.032*pulse+.094*w*(windup-follow);
+    yaw+=.122*walk+w*(.246*windup-.197*follow);
+    scan=-.13*walk;
+    reach+=.082*follow-.078*windup;
   } else if(dune) {
-    // One lifted knee, a short weight drop, then a firm planted guard.
-    bob=.018*pulse+.057*hop*hop-.052*strike+.085*windup;
-    shift=-.06*lift;
-    lean+=.042*hop-.114*windup+.113*strike;
-    yaw=.056*walk+stance*(1-strike)+w*(.233*windup-.097*strike);
-    reach+=.095*strike-.149*windup;
-    roll=.026*lift;
+    bob+=.052*windup-.028*strike+.008*load;
+    shift=-.052*lift;
+    lean+=.028*hop-.089*windup+.091*strike;
+    yaw=.079*walk+stance*(1-strike)+w*(.239*windup-.161*strike);
+    reach+=.101*strike-.138*windup;
   }
   pose(base,shift,bob+(sage?0:.22),reach,yaw,lean,roll,1,torso);
   pose(torso,0,sage?0:-.052,0);
@@ -169,9 +179,10 @@ function footsoldier(g,u,idle,walk,lift,lean,look,turn,facing,faction,style,poin
   const cloth=u.type==="bow"?.38:faction===3?.4:0;
   place(g.body,tmp.scale(sage?scale.set(.816,1.135,.849):scale.set(.891,1.195,.873-cloth*fold)));
   if(tint.b && g.cape) {
-    const wind=u.moving?.29:.029,heavy=tint.b===2;
+    const wind=.024+.228*point.drive,heavy=tint.b===2;
     pose(torso,0,.939,-.213,.062*Math.sin(idle),
       (.734+wind+.097*Math.sin(idle*1.939)+.063*walk)*(1-fold)-.12*fold,.087*Math.cos(idle),heavy?.89:.794);
+    flex(g.cape,4,idle*1.92+lift,point.reduced?0:(.039+.086*point.drive)*(1-fold),0);
     place(g.cape,tmp.scale(scale.set(1,1-.19*fold,1-.66*fold)));
     if(g.shield) {
       const guard=pike?.721:.842;
@@ -182,18 +193,18 @@ function footsoldier(g,u,idle,walk,lift,lean,look,turn,facing,faction,style,poin
     }
   }
   for(const i of sides) {
-    const gait=walk*i,knee=Math.max(0,lift*i);
-    const step=gait*(tide?.317:gloam?.629:.573)+i*stance+.191*i*w*strike;
-    const outward=tide?.217*knee:dune?.067:gloam?.035:0;
-    const raise=bloom?.205*knee+.074*hop:gloam?.089*knee:tide?.053*knee:dune?.218*knee*knee:.131*knee;
-    const leg=sage?pose(base,i*.658,bob*.64,gait*.192,0,-.185*hop):
-        pose(base,i*(.143+outward*.42),.594-.053*gait*gait+raise,-.083*step,
-          i*(.211+outward),step,i*(.178+outward));
-    place(g.leg,leg);
-    if(i===(lift>0?-1:1)) contact(point,leg,-.553,.053);
+    if(sage) {
+      const step=tread(point,i,.432);
+      const leg=pose(base,i*.658,.004+.107*step.lift,step.z,0,.194*step.roll);
+      place(g.leg,leg);
+      if(step.stance)contact(point,leg,.017,.136);
+    }else{
+      const guard=.526*stance+.069*w*strike;
+      place(g.leg,plant(base,g.leg,point,i,guard,shift,bob,reach));
+    }
   }
-  const nod=look*(1-fall)+.046*Math.sin(idle*1.18)+.074*strike+tilt;
-  const twirl=turn*(1-fall)+.072*Math.sin(idle*.413)-stance*.75+scan;
+  const nod=look*(1-fall)+.029*Math.sin(idle*1.18)+.049*strike+tilt-.31*lean;
+  const twirl=turn*(1-fall)*(.97-.397*strike)+.057*Math.sin(idle*.413)-stance*.75+scan;
   if (sage) {
     place(g.head,pose(torso,0,1.956,.104,twirl*1.263,nod*.976,.028*Math.sin(idle),.688));
     sleeve(g,w*.496,1.23,.197,w*.966,1.126,.559,1.55);
@@ -212,7 +223,8 @@ function footsoldier(g,u,idle,walk,lift,lean,look,turn,facing,faction,style,poin
         -i*(.399+.085*Math.sin(idle*1.938+i))));
     }
     // Avoid a nearly end-on view of the lance in the portrait camera.
-    const pitch=u.target?1.323:.688+.642*Math.max(0,facing)+.042*Math.sin(idle);
+    const ready=.712+.543*Math.max(0,facing)+.028*Math.sin(idle);
+    const pitch=ready+(1.26-ready)*point.brace;
     const dip=bloom?.133*pulse-.216*windup:gloam?.079*(1-strike)-.317*strike:
       tide?.159*pulse-.131*follow:dune?-.247*windup-.104*strike:0;
     const arc=tide?.293*windup-.163*follow:gloam?.148*strike:0;
@@ -234,19 +246,21 @@ function footsoldier(g,u,idle,walk,lift,lean,look,turn,facing,faction,style,poin
     const brace=gloam?-.102+.096*strike:bloom?.101*strike:tide?.069*pulse:dune?.094*windup:0;
     pose(null,w*(.322+.084*windup),.812+brace,.72+(style<0?.136:.215)*strike-.162*windup-.101*follow,
       -yaw+.124*walk,.153+.046*pulse+.137*strike+aim,w*(.1-.627*Math.abs(facing)+cant),1,attach);
+    const draw=.143*windup-.077*strike-.035*follow;
+    flex(g.weapon,6,draw);
     place(g.weapon,tmp.multiplyMatrices(torso,attach));
     hold(g,w,0,-.083,.149);
-    hold(g,-w,0,0,-.386);
+    hold(g,-w,0,0,-.386-draw);
   } else {
     place(g.head,pose(torso,0,1.218,.037,twirl-w*.35*strike,nod,.055*walk+.066*Math.sin(idle*.865),.681));
     // Turn the wrist towards the camera to show the crescent edge head-on.
     const sweep=bloom?.313*windup-.197*follow:gloam?.262*windup-.468*strike:
       tide?.311*windup-.436*follow:dune?.167*strike:0;
-    const arc=bloom?-.177*windup+.116*strike:gloam?.236*(1-strike):
+    const arc=bloom?-.341*windup+.133*strike:gloam?.173*(1-strike)-.256*windup:
       tide?.143*pulse-.12*windup:dune?-.476*windup+.261*strike:0;
     const wrist=gloam?.378+.154*windup:tide?.254*pulse+.462*follow:dune?-.164*windup:0;
     pose(null,w*(.467+.092*windup),.713+.163*windup,.46+strike*.272-.114*windup,w*(sweep-.476*strike),
-      .431+strike*.986+.074*pulse+.272*Math.max(0,facing)*(1-strike)+arc,-w*(.286+.107*strike+wrist),1,attach);
+      .431+strike*1.013+.052*pulse+.226*Math.max(0,facing)*(1-strike)+arc+.187*follow,-w*(.286+.107*strike+wrist),1,attach);
     attach.multiply(local.makeRotationY(-w*.838*Math.abs(facing)));
     if(tint.g) attach.scale(scale.set(.721,.844,.67));
     place(g.weapon,tmp.multiplyMatrices(torso,attach));
@@ -256,50 +270,55 @@ function footsoldier(g,u,idle,walk,lift,lean,look,turn,facing,faction,style,poin
 
 // Strides are measured in world units. The shell glides, the frog bounds,
 // and both six-legged mounts move in alternating tripods.
-const pace=[2.46,2.36,3.72,3.424],stride=[4.76,4.13,3.14,3.96],breath=[3.22,2.21,2.49,1.97];
+const breath=[2.52,2.17,2.37,1.97];
 const footWidth=[.52,.768,.959,1,.991,.833,.58];
 function cavalry(g,u,idle,walk,lift,drive,spin,lean,look,turn,faction,style,point) {
   const {strike,windup,follow}=point;
   const w=(u.side&1)?1:-1;
   const tide=style===2,beetle=style===3;
-  const jump=faction===1?Math.max(0,.317*drive-.683*walk):0;
+  const cycle=fraction(point.phase/(2*Math.PI));
+  const air=clamp((cycle-.167)/.648,0,1);
+  const spring=faction===1?drive:0;
+  const jump=point.air=4*air*(1-air)*spring;
+  const gathering=spring*Math.sin(Math.PI*clamp(cycle/.167,0,1))**2;
+  const landing=spring*Math.sin(Math.PI*clamp((cycle-.815)/.185,0,1))**2;
   const pulse=Math.sin(idle);
-  let bob=.02*pulse+.453*jump+.034*Math.abs(lift);
-  let pitch=faction===1?-.213*jump*lift:faction===3?-.059*lift:.023*walk;
-  let sway=faction===2?.071*walk:0;
-  let bank=.029*walk-sway,yaw=.034*walk;
+  let bob=.011*pulse+.393*jump-.08*gathering-.072*landing;
+  let pitch=faction===1?.213*(2*air-1)*jump-.074*gathering+.087*landing:
+    faction===3?-.039*lift:.017*walk;
+  let sway=faction===2?.034*walk:0;
+  let bank=.023*walk-sway,yaw=.029*walk;
   if(style===0) {
-    bob+=.044*pulse+.061*walk*walk+.054*strike;
-    pitch+=.073*walk-.086*windup;
-    bank+=.041*lift;
+    bob+=.011*pulse+.017*walk*walk-.036*strike;
+    pitch+=.027*walk-.052*windup;
+    bank+=.024*lift;
   } else if(style===1) {
-    pitch+=.065*(1-jump)-.093*windup+.072*strike;
-    bank+=.071*lift;
-    bob+=.079*strike;
+    pitch+=.032*(1-jump)-.083*windup+.055*strike;
+    bank+=.033*lift;
+    bob-=.038*strike;
   } else if(tide) {
-    // The crab banks into the swell. Its rider looks up the lane, shifts
-    // the flail out for balance and follows through over the opposite claw.
+    // The crab banks into the swell. Its rider looks up the lane and
+    // swings outside the leading claw before pulling the chain across.
     const wave=Math.sin(spin)*drive;
-    sway=.123*wave+.04*pulse;
-    bank=-.159*wave-.053*pulse+w*(.092*windup-.079*follow);
-    pitch=-.061*lift-.043*drive+.054*strike;
-    yaw=.128*wave+w*(.11*windup-.164*strike);
-    bob=.049*Math.cos(idle)+.067*lift*lift;
+    sway=.068*wave+.021*pulse;
+    bank=-.091*wave-.025*pulse+w*(.079*windup-.063*follow);
+    pitch=-.042*lift-.033*drive+.042*strike;
+    yaw=.089*wave+w*(.148*windup-.196*strike);
+    bob=.019*Math.cos(idle)+.029*lift*lift;
   } else if(beetle) {
-    bob=.021*pulse+.077*lift*lift-.023*strike;
-    pitch-=.121*windup;
-    yaw+=w*(.138*windup-.171*strike);
+    bob=.013*pulse+.032*lift*lift-.027*strike;
+    pitch-=.096*windup;
+    yaw+=w*(.153*windup-.197*strike);
   }
-  pose(base,sway,bob,.218*strike,yaw,pitch+.074*strike,bank,1,torso);
+  pose(base,sway,bob,.139*strike,yaw,pitch+.074*strike,bank,1,torso);
   place(g.body,torso);
   if(!faction) {
     // The sole rolls from tail to head. Keep its underside on the path
     // while the center of pressure moves forward beneath the rider.
     for(let k=0;k<footWidth.length;k++) {
       const wave=walk*Math.cos(1.248*k)+lift*Math.sin(1.248*k);
-      const width=footWidth[k]*(1+.117*wave);
-      pose(base,.039*wave,.211+.044*wave,.299*k-.981+.19*strike);
-      place(g.foot,tmp.scale(scale.set(width,1+.183*wave,1)));
+      pose(base,.021*wave,.19+.011*wave,.299*k-.981+.108*strike+.052*wave);
+      place(g.foot,tmp.scale(scale.set(footWidth[k],1,1)));
       if(k===3)contact(point,tmp,-.19,0);
     }
     for(const i of sides) {
@@ -308,21 +327,40 @@ function cavalry(g,u,idle,walk,lift,drive,spin,lean,look,turn,faction,style,poin
     }
   } else if(faction>=2) {
     const scarab=faction===3;
+    const span=scarab?.683:.437,socket=scarab?.479:.566;
+    // Each tripod is in stance for almost half a gait cycle. Derive
+    // the angle from the planted toe, so the middle leg doesn't skate
+    // backwards and the outer two can swing around it on recovery.
     for(const i of sides) for(let j=-1;j<=1;j++) {
-      const tripod=i*(j===0?1:-1),raise=Math.max(0,tripod*lift);
-      place(g.leg,pose(base,(scarab?.479:.566)*i+sway,.448+(beetle?.147:.078)*raise,
-        (scarab?.372:.286)*j-.182-.044*walk*tripod+.212*strike,
-        i*(1.572-j*(scarab?.727:.59)+.435*walk*tripod),-.19*raise));
-      if(!j && i===(lift>0?-1:1))contact(point,tmp,-.425,scarab?.683:.437);
+      const tripod=i*(j===0?1:-1),step=tread(point,tripod,.416,.017*i*j);
+      const angle=j*(scarab?.727:.59);
+      const width=span*Math.cos(angle)-.053*step.lift;
+      const reach=span*Math.sin(angle)+step.z;
+      const bearing=Math.atan2(width,reach);
+      const posX=socket+width-span*Math.sin(bearing);
+      const posZ=(scarab?.372:.286)*j-.182+reach-span*Math.cos(bearing);
+      place(g.leg,pose(base,i*posX+.47*sway,.43+.036*step.lift,
+        posZ+.067*strike,i*bearing,-.213*step.lift));
+      if(!j && step.stance)contact(point,tmp,-.425,span);
     }
   } else {
-    // Kick both webbed hind feet back on takeoff. Reach with the front
-    // pair on descent, then pull the hind feet under the haunches.
-    const kick=Math.max(0,lift)*(.24+.76*jump),reach=Math.min(0,lift)*jump;
+    const kick=jump*(1-ease((air-.45)/.48));
+    const reach=jump*ease((air-.19)/.49);
+    // Front feet reach ahead on descent while the hind pair fold under
+    // the haunches. Rock over the toes only once the webbing has landed.
     for(const i of sides) {
-      place(g.leg,pose(torso,i*.482,.461,.41-.122*reach,i*.217,.207*jump+.649*reach));
-      if(i===(lift>0?-1:1))contact(point,tmp,-.353,.417);
-      place(g.leg,pose(torso,i*.482,.497,-.514-.254*kick,i*.236,1.582*kick+.81*reach,0,1.152));
+      for(let j=0;j<2;j++) {
+        const radius=j?1.152:1;
+        const start=j?-.527:.413;
+        pose(torso,i*.482,j?.484:.42,start+(j?-.281*kick+.16*reach:.164*reach-.039*kick),
+          i*(j?.236:.217),j?1.324*kick-.554*reach:.14*kick-.669*reach,0,radius);
+        const m=tmp.elements;
+        const lowest=m[13]+Math.min(-.42*m[5]+.086*m[9],-.404*m[5]+.417*m[9]);
+        const correct=point.floor-lowest;
+        m[13]+=correct>0?correct:correct*(1-ease(jump*4));
+        place(g.leg,tmp);
+        if(!j && i===(lift>0?-1:1))contact(point,tmp,-.353,.417);
+      }
     }
   }
   place(g.head,pose(torso,0,2.048-.062*jump,-.045,turn+.064*pulse-(tide?yaw:0),
@@ -330,17 +368,23 @@ function cavalry(g,u,idle,walk,lift,drive,spin,lean,look,turn,faction,style,poin
   // Lead the weight with the wrist. The chain circles outside the mount's
   // shoulder, extends through contact, then trails the hand back to guard.
   const orbit=Math.sin(spin)*drive,near=Math.max(0,w*turn);
-  const x=w*(.465+.093*drive+(tide?.301*drive:0));
-  const y=1.783-.231*strike-.069*orbit+.169*windup-(tide?.144*drive:0);
+  const x=w*(.527+.084*drive+(tide?.144+.166*drive:0)+.061*windup);
+  const y=1.701-.167*strike-.071*orbit+.239*windup-(tide?.064*drive:0)-.083*jump;
   const z=.492+.369*strike+.065*orbit+.06*tint.g-.142*windup;
   sleeve(g,w*.267,1.697,-.038,x,y,z);
   sleeve(g,-w*.267,1.697,-.038,-w*.276,1.444,.414);
   place(g.weapon,pose(torso,x,y,z,-w*.141*strike,.051*lift+.223*strike,w*.069,1,attach));
-  const arc=(1.191+.817*orbit+.089*Math.sin(idle))*(1-.96*Math.abs(turn));
-  const whip=-.811+.30*near+drive*(.33+.632*Math.cos(spin))+.078*Math.cos(idle*1.792);
-  place(g.flail,pose(attach,0,.238,.212,w*(arc*(1-strike)-.166*strike-.55*follow),
-    whip*(1-strike)+.351*strike-.241*windup,.299*pulse+strike*1.12+.53*orbit,tint.g?.819:1));
+  // At rest gravity carries the iron ball below the hand. During a
+  // charge it trails the rider, winds up and whips past the target.
+  const arc=1.496+.138*drive+.434*orbit+.047*pulse-.242*near;
+  const whip=.767+(tide?-.194:0)+drive*(-.358+.228*Math.cos(spin))+.067*Math.cos(idle*1.071);
+  flex(g.flail,5,(1-strike)*(.067+.029*windup-.04*drive));
+  place(g.flail,pose(attach,0,.238,.212,
+    w*(arc*(1-strike)+.362*windup-.161*strike-1.049*follow),
+    whip*(1-strike)+.279*strike-1.084*windup+.286*follow,
+    .117*pulse+strike*1.12+.529*orbit,tint.g?.819:1));
   const streamer=(faction===1 || faction===3)?.371:0;
+  flex(g.scarf,4,idle*2.21+.32*lift,point.reduced?0:.049+.104*drive,1);
   place(g.scarf,pose(torso,0,1.769,-.282,.126*Math.sin(idle*1.234)-.137*lift+streamer*w,
     .083+.213*drive+.128*Math.sin(idle*1.935)+.11*walk-streamer*.651,w*(.411+.193*Math.cos(idle))));
 }
@@ -357,16 +401,17 @@ function wield(g,side,x,y,z,yaw,pitch,roll) {
 function heroPose(g,u,idle,walk,lift,drive,strike,lean,look,turn,facing,point) {
   const cat=u.type==="vesper",queen=u.type==="marina",stag=u.type==="briar";
   const jackal=u.type==="khepri";
-  const w=(u.side&1)?-1:1,hop=Math.abs(lift),pulse=Math.sin(idle);
-  const heave=queen?.083*pulse:.029*pulse+.067*hop;
+  const w=(u.side&1)?-1:1,pulse=Math.sin(idle);
+  const {windup,follow}=point;
+  const heave=queen?.069*pulse:.017*pulse-.037*drive*Math.cos(point.phase*2-.36);
   const twist=cat?.498:queen?.099:stag?.137:.316;
   // Keep the pelvis over the planted leg. The shoulders rotate against
   // the leading foot, with a low, forward finish on the weapon side.
   const rise=queen?.339:cat?.402:.467;
   const guard=cat?.295:jackal?-.344:.118;
-  pose(base,.033*lift,rise+heave-.09*strike,(cat?.238:.119)*strike,
-    .137*walk+w*(guard*(1-strike)-twist*strike),
-    lean+.134*strike+(cat?.075:0),.024*walk-w*(cat?.063:jackal?-.029:0),1,torso);
+  pose(base,-.054*lift,rise+heave-.078*strike-.045*windup,(cat?.228:.139)*strike-.118*windup,
+    .137*walk+w*(guard*(1-strike)-twist*strike+.197*windup-.091*follow),
+    lean+.132*strike-.096*windup+(cat?.068:0),.026*walk-w*(cat?.063:jackal?-.029:0),1,torso);
   place(g.body,pose(torso,0,-.086,0).scale(scale.set(.819,1.182,.771)));
   if(queen) {
     for(let j=0;j<6;j++) {
@@ -377,11 +422,8 @@ function heroPose(g,u,idle,walk,lift,drive,strike,lean,look,turn,facing,point) {
     }
   } else {
     for(const i of sides) {
-      const lead=jackal?-1:1;
-      const step=walk*i*(cat?.682:.534)+i*w*lead*((cat?.32:jackal?.221:.166)*(1-drive)+.278*strike);
-      place(g.leg,pose(base,i*.209,rise+.56+.112*Math.max(0,lift*i)-.057*strike,
-        -.089*step,i*.254,step,i*((cat?.283:jackal?.197:.137)+.043*strike)));
-      if(i===(lift>0?-1:1))contact(point,tmp,-.941,.075);
+      const guard=w*(jackal?-1:1)*((cat?.23:jackal?.187:.142)+.119*strike);
+      place(g.leg,plant(base,g.leg,point,i,guard,.033*lift,heave,.194*strike,true));
     }
     if(cat) place(g.tail,pose(torso,0,.517,-.318,-.574-.441*Math.sin(idle*1.227),
       .223*walk-.227*strike,.376*Math.cos(idle)));
@@ -392,41 +434,77 @@ function heroPose(g,u,idle,walk,lift,drive,strike,lean,look,turn,facing,point) {
     .037*Math.sin(idle*1.48)+.031*walk,queen?.543:stag?.637:.615));
   if(cat) {
     for(const i of sides) {
-      const cut=i===w?strike:.779*strike*strike;
+      const cut=i===w?strike:Math.min(1,.585*strike*strike+.592*follow);
       const near=Math.max(0,i*turn)*(1-cut);
       const low=i===w?1-cut:0;
       wield(g,i,i*(.841-.36*cut),1.142+.176*walk*i-.136*cut-.387*low,.575+.625*cut-.198*low,
         -i*(.785*Math.abs(facing)+.074+.49*cut+near*.337-.473*low),
-        .141+.932*low+.088*pulse+1.552*cut,-i*(.337+.292*low+.193*cut+near*.519));
+        .141+.932*low+.062*pulse+1.552*cut-.59*windup,-i*(.337+.292*low+.193*cut+near*.519));
     }
   } else if(stag||queen) {
     const near=Math.max(0,w*turn)*(1-strike);
-    wield(g,w,w*((queen?.957:.891)+.181*near),1.062+.051*pulse,.547+.303*strike-.341*near,
-      .087*walk+.277*turn,.141+.068*Math.abs(turn)+.059*pulse+.748*strike-.648*near,
+    wield(g,w,w*((queen?.957:.891)+.181*near),1.081+.046*pulse+.171*windup,.547+.303*strike-.341*near-.082*windup,
+      .087*walk+.277*turn,.141+.068*Math.abs(turn)+.047*pulse+.748*strike-.648*near-.353*windup+.077*follow,
       -w*(.104+.062*Math.cos(idle)+.398*near));
   } else {
     const near=Math.max(0,w*turn)*(1-strike);
-    wield(g,w,w*(.927-.381*strike),1.041+.081*pulse,.528+.633*strike,
-      -w*(.634*Math.abs(facing)+.122+.827*strike+.34*near),-.211+.166*walk+1.747*strike,
+    wield(g,w,w*(.927-.381*strike),1.041+.061*pulse+.173*windup,.528+.633*strike-.136*windup,
+      -w*(.634*Math.abs(facing)+.122+.827*strike+.34*near),-.211+.166*walk+1.747*strike-.565*windup+.211*follow,
       -w*(.476-.121*strike+.477*near));
   }
 }
 
 function titan(g,u,idle,walk,hop,strike,lean,look,turn,point) {
-  const w=(u.side&1)?1:-1;
-  // Weight settles on the leading foot as the hammer comes down.
-  const blow=strike*strike,near=Math.max(0,w*turn);
-  pose(base,0,.241+.026*Math.sin(idle)+.079*hop-.099*blow,.227*blow,
-    .188*walk+w*(.266*strike-.138),lean+.125*blow,.069*walk,1,torso);
-  place(g.body,pose(torso,0,-.039,0).scale(scale.set(.931,1.099,.926)));
+  const w=(u.side&1)?1:-1,weight=Math.sin(point.phase)*point.drive;
+  const {windup,follow}=point;
+  const near=Math.max(0,w*turn);
+  const breath=.017*Math.sin(idle);
+  const crouch=.054*windup+.158*strike+.073*follow;
+  const rest=(1-point.drive)*(1-point.brace)*near;
+  // On the far side of the body the hammer needs to sit below the
+  // crest. Choke up the grip just enough to keep the diamond in view.
+  const low=Math.max(0,-w*turn)*(1-point.brace);
+  // An inertial turn across two planted feet drives the hammer. Its broad
+  // carved face stays visible from high above during the ready stance.
+  pose(base,-.069*weight,.231+breath+.046*hop-crouch,.144*strike,
+    .093*walk+w*(.433*windup-.456*strike-.328*follow-.116)+turn*rest*1.196,
+    lean-.179*windup+.231*strike+.079*follow-.069,
+    .043*weight+w*(.071*windup-.097*strike),1,torso);
+  place(g.body,pose(torso,0,-.039,0).scale(scale.set(.932,1.063,.926)));
   for(const i of sides) {
-    const step=.533*walk*i-.161*i*w;
-    place(g.leg,pose(base,i*.319,.756+.107*Math.max(0,-step),-.086*step,.179*i,step,.097*i));
-    if(step>=0)contact(point,tmp,-.726,.111);
+    const step=tread(point,i,.492);
+    const z=step.z-.136*i*w*(1-point.drive)-.069*i*w*strike;
+    const foot=pose(base,i*.327,.775+.108*step.lift,z,.135*i,.122*step.roll);
+    place(g.leg,foot);
+    if(step.stance)contact(point,foot,-.728,.081);
   }
-  place(g.head,pose(torso,0,1.703,.164,turn-w*.246*strike,look*.827+.19*strike,.06*walk,.721));
-  place(g.weapon,pose(torso,w*(.968+.249*near),.832-.239*near+.203*strike,.91+.214*near+.167*blow,
-    -w*.338*strike,.348+1.45*blow+.511*near*(1-blow)+.092*walk,-w*(.244+.074*Math.sin(idle))));
+  place(g.head,pose(torso,0,1.759,.131,turn*(.529+.52*rest)+w*(.27*strike-.291*windup+.091*follow),
+    look*1.104-.071+.155*strike+.04*windup-.44*lean,.032*weight,.853));
+  const x=w*(1.084+.223*near+.071*windup-.231*strike-.245*low);
+  let y=1.024+.049*Math.sin(idle-.719)-.067*walk*w+.392*windup-.223*strike-.094*follow-.303*near-(.196+.168*tint.g)*low;
+  const z=.819+.061*walk*w-.164*windup+.461*strike+.237*follow+.438*near;
+  const pitch=-.326-.935*windup+1.779*strike+.418*follow+.058*walk+.877*near*(1-strike)+.227*low;
+  pose(torso,x,y,z,turn*.907-w*.121-w*.438*strike,pitch,
+    -w*(.209+.04*Math.cos(idle)+.19*windup)*(1-.877*strike),1,attach);
+  if(strike>.2){
+    // Ease the hammer's lower face against the ground even at the larger
+    // equipment tiers. Keep the gripping fingers and bracer joined to it.
+    const m=attach.elements,t=torso.elements;
+    const r=tint.g===2?1.178:tint.g===1?1.082:1;
+    const bottom=m[13]+m[5]*(.969+.046*tint.g)
+      -r*(Math.abs(m[1])*.727+Math.abs(m[5])*.363+Math.abs(m[9])*.344);
+    const diff=base.elements[13]+.029-bottom;
+    const push=Math.max(diff,diff*ease((strike-.74)/.26));
+    const dy=push/Math.max(.18,t[5]);
+    y+=dy;
+    m[12]+=t[4]*dy;m[13]+=push;m[14]+=t[6]*dy;
+  }
+  sleeve(g,w*.923,.891,.047,x,y,z,.938);
+  place(g.weapon,attach);
+  const x2=-w*(.976+.047*walk),y2=.479+.104*walk*w+.124*windup+.143*strike;
+  const z2=.572-.072*walk*w+.107*windup-.093*strike;
+  sleeve(g,-w*.913,.922,-.043,x2,y2,z2,.938);
+  place(g.fist,pose(torso,x2,y2,z2,-w*.256,.23*strike,w*(.62+.098*walk)));
 }
 
 function jelly(g,idle,walk,strike,turn,facing) {
@@ -456,6 +534,7 @@ function swim(g,u,idle,strike,turn,facing,map) {
   place(g.body,torso);
   for(const i of sides) {
     const fan=i===1?g.wingR:g.wingL;
+    flex(fan,3,i*.14*Math.sin(phase-1.42),.117*pulse);
     place(fan,pose(torso,.349*i,.213,.037,i*(.188*pulse+.143*surge),
       -.11*pulse,i*(.124+.199*Math.sin(phase-.77))));
   }
@@ -490,6 +569,7 @@ function flier(g,u,idle,travel,strike,bank,turn,facing) {
   const flap=Math.sin(phase)*(dragon?.562:bird?.465:.79)+(bird?.091:.25);
   for(const i of sides) {
     const wing=i===1?g.wingR:g.wingL;
+    flex(wing,3,-i*(dragon?.285:.224)*lift,.171*Math.sin(phase-1.13));
     place(wing,pose(torso,i*.258,.181,-.094,i*(.046*lift+.13*glide),-lift*.12,i*flap));
   }
   if(dragon) {
@@ -527,49 +607,13 @@ function flier(g,u,idle,travel,strike,bank,turn,facing) {
 }
 
 function groundMarks(scene) {
-  const shape=new T.PlaneGeometry(1,1);
-  shape.rotateX(-Math.PI/2);
-  // Sun Forge lights the ground under each fighter. Share the contact
-  // shadow's pose and depth test so the glow stays behind feet and weapons.
-  const capacity=6*MAX_SQUADS*SEAT_COLORS.length;
-  const sunlight=new T.InstancedBufferAttribute(new Float32Array(capacity),1);
-  sunlight.setUsage(T.DynamicDrawUsage);
-  shape.setAttribute("sunlight",sunlight);
-  const soft=new T.ShaderMaterial({transparent:true,depthWrite:false,
-    vertexShader:`
-      attribute float sunlight;
-      varying vec2 v;
-      varying float light;
-      void main(){
-        light=sunlight;
-        float size=light>0. ? 2.05 : 1.;
-        v=(uv-.5)*size;
-        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position*size,1.);
-      }`,
-    fragmentShader:`
-      varying vec2 v;
-      varying float light;
-      void main(){
-        float d=length(v);
-        vec4 shade=vec4(.096,.018,.176,.59*(1.-smoothstep(.11,.5,d)));
-        if(light>0.){
-          vec3 gold=mix(vec3(1.,1.,.78),vec3(1.,.79,.13),smoothstep(.15,.64,d));
-          float halo=1.-smoothstep(.18,1.,d);
-          shade=mix(shade,vec4(gold,halo),light);
-        }
-        gl_FragColor=shade;
-      }`
-  });
-  const shadows=new T.InstancedMesh(shape,soft,capacity);
   const ringGeo=new T.RingGeometry(.857,1,32);
   ringGeo.rotateX(-Math.PI/2);
   const rings=new T.InstancedMesh(ringGeo,new T.MeshBasicMaterial({color:0xfeff81,depthWrite:false,transparent:true,opacity:.96}),6*MAX_SQUADS);
-  for(const mesh of [rings,shadows]) {
-    mesh.frustumCulled=false;mesh.count=0;
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    scene.add(mesh);
-  }
-  return {shadows,rings,sunlight};
+  rings.frustumCulled=false;rings.count=0;
+  rings.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  scene.add(rings);
+  return rings;
 }
 
 function copies(type,part,faction) {
@@ -584,8 +628,12 @@ function copies(type,part,faction) {
 
 export function troops(scene,world) {
   const material=creaturePaint();
+  const movingMaterial=material.clone();
+  movingMaterial.defines={ARTICULATED:1};
+  movingMaterial.uniforms=material.uniforms;
   const groups=SEAT_COLORS.map(()=>({})),factions=[],meshes=new Set(),people=new Map();
-  const {shadows,rings,sunlight}=groundMarks(scene);
+  const shade=unitShadows(scene,6*MAX_SQUADS*SEAT_COLORS.length);
+  const {shadows}=shade,rings=groundMarks(scene);
   const falling=[];
   let currentBattle,gold,slots=[];
   // Allocate only the squads this match actually sees.
@@ -596,7 +644,10 @@ export function troops(scene,world) {
       const capacity=MAX_SQUADS*ROSTER[type].count*copies(type,part,faction);
       const inlay=fury && (part==="body" || part==="head");
       if(inlay)geo.setAttribute("fury",fury);
-      const paint=inlay?(gold??=furyPaint(material)):material;
+      const moving=flexes(type,part);
+      if(moving)geo.setAttribute("articulation",new T.InstancedBufferAttribute(
+        new Float32Array(capacity*4),4).setUsage(T.DynamicDrawUsage));
+      const paint=inlay?(gold??=furyPaint(material)):moving?movingMaterial:material;
       const mesh=group[part]=new T.InstancedMesh(geo,paint,capacity);
       mesh.count=0;mesh.frustumCulled=false;
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -670,7 +721,7 @@ export function troops(scene,world) {
       const mounted=type==="horse";
       const basic=mounted||type==="sword"||type==="pike"||type==="bow";
       const style=basic&&!reduced&&!u.knockdown&&!u.stun?faction:-1;
-      const cadence=type==="smith"?2.986:mounted?pace[faction]:basic?stride[faction]:5.13;
+      const stride=stepLength(type,faction);
       const poses=hero?solo:layouts[type], n=u.lastPose?.points.length??members(u);
       const moving=u.moving?1:0;
       // Rest side-on so a portrait camera can see the hero's face and
@@ -731,11 +782,16 @@ export function troops(scene,world) {
         prev.radius=r;
         // Half strides cross multiples of PI. Keep the actual planted foot
         // available to ground effects even while the squad is turning.
-        const phase=prev.phase=record.walk*cadence+j*4.04+u.id*7;
+        const gait=stride*(1+.058*(fraction(u.id*.817+j*.609)-.5));
+        const phase=prev.phase=record.walk*(Math.PI*2/gait)+j*4.04+u.id*7;
         prev.floor=y;prev.footX=px;prev.footZ=pz;
-        const idle=time*(basic?reduced?1.6:breath[faction]:2.85)+j*45+u.id*29;
+        const ready=!!u.target||u.attack>0;
+        prev.brace??=ready?1:0;
+        prev.brace+=((ready?1:0)-prev.brace)*Math.min(1,dt*(ready?13:4));
+        const idle=time*(basic?reduced?1.6:breath[faction]:2.57)
+          *(.944+.112*fraction(u.id*.363+j*.744))+j*45+u.id*29;
         const strike=prev.strike=swing(u,j,battle.time,style,prev);
-        const lean=u.knockdown>0?0:u.stun>0?-.274:u.moving?.089:0;
+        const lean=u.knockdown>0?0:u.stun>0?-.219:record.drive*.084;
         const facingAngle=angle+.032*Math.sin(idle*.412);
         const vanish=u.lastPose?ease((time-u.start-.33-.09*fraction(j*.618034))/.21):0;
         if(vanish>=1) continue;
@@ -745,9 +801,6 @@ export function troops(scene,world) {
         }
         const size=(hero?1.075:amount[type])*(1-vanish);
         pose(null,px,y,pz,facingAngle,0,0,size,base);
-        pose(base,.069,.073,-.06).scale(scale.set(r*2.25,1,r*(mounted?3.5:2.62)));
-        sunlight.setX(shadows.count,glow);
-        shadows.setMatrixAt(shadows.count++,tmp);
         if (selection.has(u)) {
           pose(base,0,.118,0,0,0,0,r);
           rings.setMatrixAt(rings.count++,tmp);
@@ -784,7 +837,11 @@ export function troops(scene,world) {
           prev.height=y+.36*fall+hop+.87*Math.cos(tilt);
           prev.radius+=.34*fall;
         }
-        const drive=record.drive*(1-prev.fall);
+        const drive=prev.drive=record.drive*(1-prev.fall);
+        prev.stride=gait/(hero?1.075:amount[type])/(type==="smith"?1.556:1);
+        prev.glide=style===2;
+        prev.highKnee=style===3;
+        prev.reduced=reduced;
         const walk=drive*Math.cos(phase),lift=drive*Math.sin(phase);
         if(hero) heroPose(g,u,idle,walk,lift,record.drive,strike,lean,look,glance,facing,prev);
         else if(flying){
@@ -799,15 +856,20 @@ export function troops(scene,world) {
           titan(g,u,idle,walk,Math.abs(walk),strike,lean,look,glance,prev);
         }
         else footsoldier(g,u,idle,walk,lift,lean,look,glance,facing,faction,style,prev);
+        shade.add(g,u,prev,angle,r,size,glow,battle.map,tint.g,tint.b);
       }
     }
     for(const u of people.keys()) if(!active.has(u)) people.delete(u);
-    sunlight.needsUpdate=true;
+    shade.finish();
     for (const mesh of [...meshes,shadows,rings]) {
       mesh.visible=mesh.count>0;
       if(!mesh.visible) continue;
       mesh.instanceMatrix.needsUpdate=true;
       if(mesh.instanceColor) {
+        const flex=mesh.geometry.attributes.articulation;
+        if(flex) {
+          flex.clearUpdateRanges();flex.addUpdateRange(0,mesh.count*4);flex.needsUpdate=true;
+        }
         if(mesh.geometry.attributes.fury)mesh.geometry.attributes.fury.needsUpdate=true;
         equip(mesh.geometry,mesh.userData.rank);
         mesh.instanceColor.needsUpdate=true;

@@ -220,12 +220,50 @@ function meteor(c,phase,angle) {
 
 const launch={
   // height, forward offset from the source, arc relative to ground distance
-  arrows:[1.028,.84,.164], bolt:[4.16,.79,.083], stone:[5,0,.34], tower:[3.48,0,.061], breath:[2.68,2.08,.045],
+  arrows:[1.028,.84,.164], bolt:[4.16,.79,.083], stone:[4.12,0,.14], tower:[3.48,0,.061], breath:[2.68,2.08,.045],
   moon:[2.77,1,.108], sage:[2.01,.86,.122], spores:[1.16,.64,.362], meteor:[15,0,0],
   sting:[1.72,.78,.046], arc:[1.02,.12,.046], surge:[1.48,1.18,.06], flare:[2.27,.84,.126],
   bud:[2.16,1.41,.089], pearl:[2.09,1.37,.161]
 };
 const scale=w=>clamp(w.ppu/18,.63,2.15);
+
+// The multiplayer packet for Castle I still calls this "stone". One
+// simulation event launches a fan of slim arrows through a single slit.
+// Spread is along the ground at the target, even on a rotated map. A
+// flying opponent takes the center arrow alone, with no splash below it.
+const fan=[[0,0,0,0],[-.21,-1.16,.074,.53],[.34,1.26,.139,.62],
+  [1.22,-.55,.186,.22],[-1.37,.57,.228,.42]];
+function volley(c,w,s,target,x0,y0,x1,y1,f,peak) {
+  const tint=shotTint(w,s.side), flight=scale(w);
+  const single=ROSTER[target.type]?.flying||target.type==="watch"||target.type==="site";
+  const acrossX=x1-x0,acrossY=(y1-y0)/w.sine;
+  const span=Math.max(1,Math.hypot(acrossX,acrossY));
+  const xx=acrossX/span,yy=acrossY/span;
+  const amount=Math.min(.92,span/(w.ppu*4.3));
+  c.save();
+  c.lineCap="round";c.lineJoin="round";
+  for(let i=0;i<(single?1:fan.length);i++){
+    const [along,across,delay,height]=fan[i];
+    if(f<delay)continue;
+    const u=(f-delay)/(1-delay);
+    const dx=acrossX+(xx*along-yy*across)*w.ppu*amount;
+    const dy=y1-y0+(yy*along+xx*across)*w.sine*w.ppu*amount;
+    const arc=peak+height*w.ppu*w.cosine;
+    const tx=x0+u*dx,ty=y0+u*dy-4*u*(1-u)*arc;
+    const angle=Math.atan2(dy-(4-8*u)*arc,dx);
+    const size=flight*(i?.78:.93);
+    c.save();c.translate(tx,ty);c.rotate(angle);c.scale(size,size);
+    c.globalAlpha*=clamp(u*13,0,1);
+    streak(c,23,i?1.33:2.1,tint);
+    c.beginPath();c.moveTo(-14,0);c.lineTo(.2,0);
+    c.strokeStyle="#29123ccd";c.lineWidth=3.2;c.stroke();
+    c.strokeStyle=ivory;c.lineWidth=1.37;c.stroke();
+    icon(c,glyph.flight,0,0,.9,tint,ink);
+    icon(c,glyph.dart,0,0,.81,i?ivory:tint,ink);
+    c.restore();
+  }
+  c.restore();
+}
 
 // Project into screen space once per salvo. The derivative of the parabola
 // orients the glyphs along their course in both camera orientations.
@@ -240,6 +278,7 @@ export function projectile(c,w,s,progress,time,faction=0,target=s.to) {
   const [x0,y0]=w.screen(from.x+(to.x-from.x)*ahead,from.z+(to.z-from.z)*ahead,origin?origin.y:height);
   const [x1,y1]=w.screen(to.x,to.z,h);
   const f=progress,peak=lift*length*w.ppu*w.cosine;
+  if(kind==="stone")return volley(c,w,s,target,x0,y0,x1,y1,f,peak);
   // Opposing flying spells curve past one another and around the squad
   // badges, which sit directly in their line of fire on upright phones.
   const airborne=kind==="moon"||kind==="breath"||kind==="flare"||kind==="bud"||kind==="pearl";
@@ -262,17 +301,7 @@ export function projectile(c,w,s,progress,time,faction=0,target=s.to) {
     shine(c,0,0,14,tint);
     icon(c,glyph.prism,0,0,1,tint,ink);
     icon(c,glyph.prism,1,0,.5,ivory);
-  } else if(kind==="stone") {
-    const tint=shotTint(w,s.side);
-    streak(c,26,5.5,tint);
-    shine(c,0,0,15,tint);
-    c.rotate(phase*.52);
-    dot(c,0,0,7.4,"#50335f",ink);
-    c.strokeStyle=tint;c.lineWidth=2.1;
-    c.beginPath();c.ellipse(0,0,7.68,3.8,-.36,0,Math.PI*2);c.stroke();
-    dot(c,-2.2,-2.5,1.65,ivory);
-  }
-  else if(kind==="bolt") bolt(c,shotTint(w,s.side));
+  } else if(kind==="bolt") bolt(c,shotTint(w,s.side));
   else if(kind==="breath") dragonFire(c,phase);
   else if(kind==="moon") moon(c,phase);
   else if(kind==="sting") sting(c,phase);
@@ -292,13 +321,13 @@ const impacts={
   arrows:[ivory,amber,glyph.dart,3], arc:lightning, moon:[blue,pink,glyph.crescent,4],
   breath:[ember,fire,glyph.fire,5], spores:[pink,lilac,null,6],
   sting:[mint,ivory,glyph.sting,4], surge:[blue,mint,glyph.drop,7], flare:[fire,gold,glyph.feather,5],
-  sage:[mint,ivory,glyph.spark,4], bolt:[ivory,null,glyph.bolt,3], tower:[ivory,null,glyph.prism,3], stone:[amber,null,glyph.spark,8]
+  sage:[mint,ivory,glyph.spark,4], bolt:[ivory,null,glyph.bolt,3], tower:[ivory,null,glyph.prism,3], stone:[ivory,null,glyph.dart,5]
 };
 export function impact(c,w,e,x,y,f,rank,faction=0) {
   const kind=e.source;
   const style=kind==="arrows" && arrowStyle(faction,rank);
   const [color,accent,shape,count]=style||impacts[kind]||impacts.arrows;
-  const hue=accent||shotTint(w,e.side),spread=kind==="stone"||kind==="breath"||kind==="spores"||kind==="surge"||kind==="flare"?1.75:1;
+  const hue=accent||shotTint(w,e.side),spread=kind==="stone"?1.33:kind==="breath"||kind==="spores"||kind==="surge"||kind==="flare"?1.75:1;
   const reach=Math.sqrt(f)*spread;
   c.save();c.translate(x,y);c.scale(scale(w),scale(w));
   c.lineJoin="round";

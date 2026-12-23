@@ -752,8 +752,8 @@ export function creature(side,type,faction=side,slot=faction) {
     make("thread");
     jelly(model,pal);
   } else if(type==="smith") {
-    make("head","leg","weapon");
-    smith(model,pal);
+    make("head","leg","arm","fist","weapon");
+    smith(model,pal,(side&1)?1:-1);
   } else if(["dragon","moth","leviathan","phoenix"].includes(type)) {
     make("head","wingL","wingR","tail");
     if(type==="dragon" || type==="leviathan") make("jaw","fin");
