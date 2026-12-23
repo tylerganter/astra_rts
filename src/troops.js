@@ -2,7 +2,7 @@ import {SEAT_COLORS,paletteSlots} from "./team-colors.js";
 import * as T from "three";
 import {bodyHeight} from "./targeting.js";
 import {floorAt} from "./land.js";
-import {ROSTER, members, MAX_SQUADS, clamp, ATTACK_TIME, KNOCKDOWN} from "./battle.js";
+import {ROSTER, members, MAX_SQUADS, clamp, ATTACK_TIME, KNOCKDOWN, MAGIC} from "./battle.js";
 import {creature, creaturePaint, equip} from "./creatures.js";
 
 // First entries are the formation center so casualties leave a coherent group.
@@ -398,11 +398,38 @@ function flier(g,u,idle,travel,strike,bank,turn,facing) {
 function groundMarks(scene) {
   const shape=new T.PlaneGeometry(1,1);
   shape.rotateX(-Math.PI/2);
+  // Sun Forge lights the ground under each fighter. Share the contact
+  // shadow's pose and depth test so the glow stays behind feet and weapons.
+  const capacity=6*MAX_SQUADS*SEAT_COLORS.length;
+  const sunlight=new T.InstancedBufferAttribute(new Float32Array(capacity),1);
+  sunlight.setUsage(T.DynamicDrawUsage);
+  shape.setAttribute("sunlight",sunlight);
   const soft=new T.ShaderMaterial({transparent:true,depthWrite:false,
-    vertexShader:`varying vec2 v;void main(){v=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 v;void main(){gl_FragColor=vec4(.096,.018,.176,.59*(1.-smoothstep(.11,.5,length(v))));}`
+    vertexShader:`
+      attribute float sunlight;
+      varying vec2 v;
+      varying float light;
+      void main(){
+        light=sunlight;
+        float size=light>0. ? 2.05 : 1.;
+        v=(uv-.5)*size;
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position*size,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 v;
+      varying float light;
+      void main(){
+        float d=length(v);
+        vec4 shade=vec4(.096,.018,.176,.59*(1.-smoothstep(.11,.5,d)));
+        if(light>0.){
+          vec3 gold=mix(vec3(1.,1.,.78),vec3(1.,.79,.13),smoothstep(.15,.64,d));
+          float halo=1.-smoothstep(.18,1.,d);
+          shade=mix(shade,vec4(gold,halo),light);
+        }
+        gl_FragColor=shade;
+      }`
   });
-  const shadows=new T.InstancedMesh(shape,soft,6*MAX_SQUADS*SEAT_COLORS.length);
+  const shadows=new T.InstancedMesh(shape,soft,capacity);
   const ringGeo=new T.RingGeometry(.857,1,32);
   ringGeo.rotateX(-Math.PI/2);
   const rings=new T.InstancedMesh(ringGeo,new T.MeshBasicMaterial({color:0xfeff81,depthWrite:false,transparent:true,opacity:.96}),6*MAX_SQUADS);
@@ -411,7 +438,7 @@ function groundMarks(scene) {
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     scene.add(mesh);
   }
-  return {shadows,rings};
+  return {shadows,rings,sunlight};
 }
 
 function copies(type,part,faction) {
@@ -427,7 +454,7 @@ function copies(type,part,faction) {
 export function troops(scene,world) {
   const material=creaturePaint();
   const groups=SEAT_COLORS.map(()=>({})),factions=[],meshes=new Set(),people=new Map();
-  const {shadows,rings}=groundMarks(scene);
+  const {shadows,rings,sunlight}=groundMarks(scene);
   const falling=[];
   let currentBattle,slots=[];
   // Allocate only the squads this match actually sees.
@@ -537,6 +564,13 @@ export function troops(scene,world) {
       const tight=1-clamp((.75-margin)*.59,0,.233);
       // Leave room for shields and shoulder guards along the banks.
       const room=1+.074*tint.b*clamp(margin/2,0,1);
+      const left=(u.effects?.kindle??0)-battle.time;
+      let glow=0;
+      if(left>0) {
+        const age=MAGIC.kindle.duration-left;
+        glow=world?.reduceMotion?.matches ? .87 :
+          (.87+.08*Math.cos(age*3.6))*clamp(Math.min(age/.16,left/.36),0,1);
+      }
       for(let j=u.lastPose?.first??0;j<n;j++) {
         if(u.lastPose && (g.body.count>=g.body.instanceMatrix.count || shadows.count>=shadows.instanceMatrix.count)) break;
         const [w,l]=poses[j];
@@ -564,6 +598,7 @@ export function troops(scene,world) {
         const size=(hero?1.075:amount[type])*(1-vanish);
         pose(null,px,y,pz,facingAngle,0,0,size,base);
         pose(base,.069,.073,-.06).scale(scale.set(r*2.25,1,r*(mounted?3.5:2.62)));
+        sunlight.setX(shadows.count,glow);
         shadows.setMatrixAt(shadows.count++,tmp);
         if (selection.has(u)) {
           pose(base,0,.118,0,0,0,0,r);
@@ -619,6 +654,7 @@ export function troops(scene,world) {
       }
     }
     for(const u of people.keys()) if(!active.has(u)) people.delete(u);
+    sunlight.needsUpdate=true;
     for (const mesh of [...meshes,shadows,rings]) {
       mesh.visible=mesh.count>0;
       if(!mesh.visible) continue;

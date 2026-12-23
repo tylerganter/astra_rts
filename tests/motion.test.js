@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as T from "three";
-import {Battle, KNOCKDOWN, MAX_SQUADS} from "../src/battle.js";
+import {Battle, KNOCKDOWN, MAGIC, MAX_SQUADS, members} from "../src/battle.js";
 import {floorAt} from "../src/land.js";
 import {troops} from "../src/troops.js";
 
@@ -32,6 +32,38 @@ test("four full mounted armies can charge, strike and leave the camera without c
       assert.ok(mesh.instanceMatrix.array.subarray(0,16*mesh.count).every(Number.isFinite));
     }
   }
+});
+
+test("Sun Forge follows each visible soldier and clears reused shadows and expired effects",()=>{
+  const scene=new T.Scene(),draw=troops(scene);
+  const b=new Battle(0,1,true,{factions:[0,3]});
+  b.units=[];
+  const lit=b.spawn(1,"sword",-13,0),plain=b.spawn(1,"sword",12,0);
+  const shadows=scene.children.find(m=>m.geometry.type==="PlaneGeometry");
+  const {sunlight}=shadows.geometry.attributes;
+  assert.ok(sunlight?.isInstancedBufferAttribute);
+  const sample=(time,visible,glowing)=>{
+    b.time=time;
+    b.visible=(_,u)=>visible || u!==lit;
+    draw(b,time+20,.1,new Set()); // The battle clock controls expiry.
+    assert.equal(shadows.count,members(plain)+(visible?members(lit):0));
+    let bright=0;
+    for(let i=0;i<shadows.count;i++) {
+      if(sunlight.getX(i)===0) continue;
+      assert.ok(sunlight.getX(i)>0);
+      assert.ok(Math.abs(shadows.instanceMatrix.array[i*16+12]-lit.x)<2);
+      bright++;
+    }
+    assert.equal(bright,glowing?members(lit):0);
+  };
+  sample(0,true,false);
+  lit.effects={kindle:MAGIC.kindle.duration};
+  sample(1,true,true);
+  lit.x+=6;
+  sample(2,true,true);
+  sample(3,false,false); // The plain squad takes over the illuminated slots.
+  sample(4,true,true);
+  sample(lit.effects.kindle,true,false);
 });
 
 test("falling swords and archers keep weapons, cloth and bodies above ground from eight directions",()=>{

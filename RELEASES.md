@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V5.13.1 · Sun Forge
+
+The rollback points are game `24e35f1a96c40ec5684bff47e69c10fd16d0348c` and blog `6b5d26642f81f831e14b7f1cb6f8a3f133d6c5f3`.
+
+- Sun Forge casts a soft gold light beneath each fighter. Its attack badge, eight-second duration and 35% damage bonus stay the same.
+
 ## V5.13.0 · Powers on the move
 
 The rollback points are game `e93c0935c63d4f7bc859aaa62697510fe44c98bf` and blog `f52dff95877d4e2c28d8ec5adbd5e3ca13eeda80`.

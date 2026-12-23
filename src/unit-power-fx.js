@@ -8,7 +8,7 @@ const signs={
   heal:["#64ffb4","M-3-9H3V-3H9V3H3V9H-3V3H-9V-3H-3Z"],
   ward:["#97dcff","M0-9Q4-6 8-6L7 2Q6 7 0 10Q-6 7-7 2L-8-6Q-4-6 0-9Z"],
   current:["#4dfff6","M-10-7H-4L1 0L-4 7H-10L-5 0ZM0-7H6L11 0L6 7H0L5 0Z"],
-  kindle:["#ffb332","M-4 10V2H-10L0-10L10 2H4V10Z"],
+  kindle:["#ffeb61","M-4 10V2H-10L0-10L10 2H4V10Z"],
   siege:["#ff83bb","M-6 2V-7L8-10V3C8 9-1 9 1 4Q2 1 5 1V-4L-3-2V5C-3 11-12 11-10 6Q-10 3-6 2Z"],
   mirage:["#eea0ff","M-9 7V-1C-9-12 9-12 9-1V8L5 5L1 9L-3 5L-6 8Z"]
 };
@@ -16,7 +16,6 @@ const order=Object.keys(signs);
 const paths=Object.fromEntries(Object.entries(signs).map(([k,[,d]])=>[k,new Path2D(d)]));
 const pip=new Path2D("M0-9Q1-1 7 0Q1 1 0 9Q-1 1-7 0Q-1-1 0-9Z");
 const leaf=new Path2D("M0 0Q-11-6-4-13Q0-16 4-13Q11-6 0 0Z");
-const crest=new Path2D("M-6 9Q-17-3 1-16L-1-4L6-10Q13 4 4 9L1 11Z");
 const shell=new Path2D("M0-16L11-9L11 2L5 10L0 13L-6 10L-11 3L-11-9Z");
 
 function paint(c,path,color,line=2) {
@@ -127,25 +126,15 @@ function shields(c,s) {
   }
 }
 
-function embers(c,s) {
-  for(let i=0;i<5;i++) {
-    const f=(s+i*.4)%1;
-    c.save();c.translate((i-2)*10,17-23*f);
-    c.globalAlpha*=Math.sin(f*Math.PI);
-    c.scale(.46,.53);c.rotate(.15*Math.sin(i+s));
-    paint(c,crest,"#ff7336",3.1);
-    c.scale(.63,.66);paint(c,crest,"#ffe450",0);
-    c.restore();
-  }
-}
-
 // Phase offsets keep neighboring squads out of lockstep. Simulation time
 // pauses naturally in menus. Nothing here creates vision or affects orders.
 export function unitMagic(c,w,u,x,y,time) {
   const scale=clamp(w.ppu/20,.62,2.1);
   const still=w.reduceMotion?.matches;
-  const count=Object.keys(u.effects).length;
+  const count=Object.keys(u.effects).length-Number(!!u.effects.kindle);
+  if(!count) return;
   for(const name in u.effects) {
+    if(name==="kindle") continue; // Drawn underfoot with the troop shadows.
     const left=u.effects[name]-time;
     if(left<=0) continue;
     const age=(MAGIC[name].flash??MAGIC[name].duration)-left;
@@ -160,7 +149,6 @@ export function unitMagic(c,w,u,x,y,time) {
     if(name==="heal") blossom(c,clamp(motion/MAGIC.heal.flash,0,1));
     if(name==="ward") shields(c,s*3);
     if(name==="current") gust(c,u,w,s*1.36);
-    if(name==="kindle") embers(c,s*1.2);
     if(name==="mirage") {
       for(const side of [-1,1]) {
         const a=s*2.4+(side===1?Math.PI:0);
