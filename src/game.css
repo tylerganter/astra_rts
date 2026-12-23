@@ -475,9 +475,16 @@ dialog .medallion {display:grid;place-items:center;margin:0 auto 15px;width:76px
   background:radial-gradient(circle at 10.5px 50%,#fff5db 6px,transparent 7px),#754f8e}
 .switch[aria-pressed=true]::after {
   background:radial-gradient(circle at calc(100% - 10.5px) 50%,var(--ink) 6px,transparent 7px),var(--accent)}
-#tracks {position:absolute;top:8px;left:8px;width:40px;height:40px;color:#b480ce}
-#tracks .paw {width:18px;height:18px}
-#tracks:hover,#tracks:focus-visible,#tracks[aria-expanded=true] {color:var(--gold)}
+.charms {display:flex;position:absolute;top:6px;left:6px}
+.charms button {width:42px;height:42px;color:#b98bd0;border-radius:50%}
+.charms button:focus-visible {outline-offset:-3px}
+.charms .paw {width:18px;height:18px}
+.charms .stargaze {width:28px;height:28px;overflow:visible}
+.charms [aria-pressed=true] {color:var(--gold)}
+#humanCostumes[aria-pressed=true] {color:#ff70c6}
+.charms [aria-pressed=true] .icon {filter:drop-shadow(0 0 4px currentColor);transform:scale(1.1)}
+.charms [aria-pressed=true]::after {content:"";position:absolute;bottom:5px;width:4px;height:4px;
+  background:currentColor;transform:rotate(45deg)}
 #preferences .action {margin:0;min-width:0;min-height:46px;padding:0 .4em;font-size:17px}
 #preferences #resume,.settingsActions:not(:has(#friend)) #blogLink {grid-column:1/-1}
 #blogLink {display:flex;align-items:center;justify-content:center;gap:.4em;text-decoration:none;touch-action:manipulation}

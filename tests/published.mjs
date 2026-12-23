@@ -75,7 +75,7 @@ try {
     await p.locator("#clear")[act]();
     await p.locator("#pause")[act]();
     assert.equal(await p.locator("#blogLink").innerText(),"Tyler’s blog");
-    assert.equal(await p.locator("#blogLink").getAttribute("href"),origin+"/blog/");
+    assert.equal(await p.locator("#blogLink").getAttribute("href"),url);
     assert.equal(await p.locator("#blogLink").getAttribute("target"),"_blank");
     assert.ok(await p.locator("#blogLink i").evaluate(async i=>{
       const icon=new Image();
@@ -85,17 +85,18 @@ try {
     }));
     await p.screenshot({path:"test-output/live-settings-"+width+".png"});
     const [blog]=await Promise.all([p.context().waitForEvent("page"),p.locator("#blogLink")[act]()]);
-    await blog.waitForURL(origin+"/blog/",{waitUntil:"domcontentloaded"});
+    await blog.waitForURL(url,{waitUntil:"domcontentloaded"});
     assert.equal(await blog.evaluate(()=>window.opener===null),true);
-    assert.ok(await blog.locator('a[href="/blog/2026/12/19/a-few-prompts-and-an-rts/"]').count());
+    assert.equal(await blog.locator("h1.post-title").innerText(),"An RTS in a Few Prompts?");
+    assert.equal(await blog.locator("a.bloom-play").getAttribute("href"),new URL(game).pathname);
     await blog.close();
     assert.equal(p.url(),game);
     assert.equal(await p.locator("#prefTitle").innerText(),"Settings");
     await p.locator('[data-lang="it"]')[act]();
     assert.equal(await p.locator("#prefTitle").innerText(),"Impostazioni");
     assert.equal(await p.locator("#blogLink").innerText(),"Blog di Tyler");
-    assert.equal(await p.locator("#luce").isVisible(),false);
-    await p.locator("#tracks")[act]();
+    assert.equal(await p.locator("#luce").isVisible(),true);
+    assert.equal(await p.getAttribute("#humanCostumes","aria-pressed"),"false");
     await p.locator("#luce")[act]();
     await p.locator("#resume")[act]();
     assert.equal(await p.locator("#upgrades").innerText(),"Potenziamenti");

@@ -10,6 +10,7 @@ import {hasInvite} from "./lobby.js";
 import {Battle, CAMP, DRAW, KEEP_X, SITE_INCOME, ROSTER, REALMS, TOWER, clamp, distance, crossesWater, trainingSchedule} from "./battle.js";
 import {World} from "./world.js";
 import {KEEP_FALL} from "./keep-fall.js";
+import {loadHeroMode} from "./hero-mode.js";
 import {troops} from "./troops.js";
 import {Overlay} from "./overlay.js";
 import {icon} from "./icons.js";
@@ -39,6 +40,7 @@ class Game {
     try {this.music=localStorage.getItem("bloom-groove")==="yes"} catch {}
     this.w=new World($("world"));
     this.luce=new Luce(this.w.actors);
+    loadHeroMode();
     this.troops=troops(this.w.actors,this.w);
     this.overlay=new Overlay(this.w,$("field"),$("mini"));
     this.selected=new Set();

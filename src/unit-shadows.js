@@ -115,7 +115,7 @@ export function unitShadows(scene,capacity) {
   }
   function add(g,u,p,angle,r,s,glow,map,rank,armor) {
     const type=u.type,horse=type==="horse",smith=type==="smith",jelly=type==="jelly";
-    const {hero,flying}=ROSTER[type];
+    const {hero,flying}=ROSTER[type],human=hero && !!g.forearm;
     if(!shadows.count)shade.uniforms.ground.value=receiver(map);
     index=shadows.count++;
     x=p.renderX;z=p.renderZ;y=p.floor;size=s;
@@ -127,7 +127,7 @@ export function unitShadows(scene,capacity) {
     const slope=1+.91*sx+.568*sz;
     dx=.91/slope;dz=.568/slope;
     sunlight.setX(index,glow);
-    const mass=flying?.118:jelly?.43:horse?1-.69*p.air:1;
+    const mass=flying?.118:jelly?.43:horse?1-.69*p.air:human?1-.71*p.swim:1;
     hiX=hiZ=r*s*(glow?2.55:1.4);loX=loZ=-hiX;
     if(flying||type==="leviathan") {
       const moth=type==="moth",phoenix=type==="phoenix",sea=type==="leviathan";
@@ -146,9 +146,9 @@ export function unitShadows(scene,capacity) {
       for(let j=2;j<8;j++)project(j,g.thread,-.99,.14,.135,0,j-2);
     } else {
       const sage=type==="sage",spore=type==="spore",pike=type==="pike";
-      const width=smith?1.148:horse?.693:hero?.54:sage?.846:.311+armor*.053;
+      const width=smith?1.148:horse?.693:human?.387:hero?.54:sage?.846:.311+armor*.053;
       const cap=smith?.831:sage?.836:hero?.522:horse?.335:spore?.472:.355+armor*.041;
-      project(0,g.body,horse?.733:hero?.799:sage?.615:smith?.906:.535,0,width);
+      project(0,g.body,horse?.733:human?.531:hero?.799:sage?.615:smith?.906:.535,0,width);
       project(1,g.head,.09,0,cap);
       if(horse) {
         project(2,g.weapon,.232,.21,.102);
@@ -167,6 +167,10 @@ export function unitShadows(scene,capacity) {
           const center=.969+.046*rank;
           project(2,g.weapon,center,0,.523*scale,-.487*scale);
           project(3,g.weapon,center,0,.523*scale,.487*scale);
+        }else if(human){
+          const top=type==="briar"?1.19:type==="marina"?.988:type==="khepri"?.832:.61;
+          project(2,g.weapon,type==="briar"?-.826:type==="vesper"?-.205:-.385,0,.073);
+          project(3,g.weapon,top,0,type==="vesper"?.157:.247);
         }else{
           const reach=hero?1.36:pike?2.016+rank*.224:sage?1.687:spore?.227:1.353+.124*rank;
           project(2,g.weapon,sage?-.88:0,0,.107);
@@ -177,14 +181,17 @@ export function unitShadows(scene,capacity) {
           else if(g.leg.geometry.attributes.articulation) {
             // The bent shin and ankle live in the vertex shader. Use the
             // same planted coordinates as footsteps, not an unbent joint.
-            landmark(4+i,i?p.rx:p.lx,i?p.ry:p.ly,i?p.rz:p.lz,hero?.148:.098);
+            const wet=human?p.swim:0;
+            landmark(4+i,(i?p.rx:p.lx)*(1-wet)+x*wet,i?p.ry:p.ly,
+              (i?p.rz:p.lz)*(1-wet)+z*wet,hero?.148:.098);
           }else project(4+i,g.leg,smith?-.695:.092,.091,smith?.441:.33,0,i);
         }
         project(6,g.weapon,smith?.271:.012,0,smith?.377:.106);
         if(smith) project(7,g.fist,0,0,.424);
         else if(pike) project(7,g.ear,.516,-.309,.153);
         else if(armor && g.shield) project(7,g.shield,0,.076,.34);
-        else if(type==="vesper")project(7,g.weapon,1.133,0,.159,0,1);
+        else if(type==="vesper") project(7,g.weapon,human?.61:1.133,0,human?.157:.159,0,1);
+        else if(human) project(7,g.forearm,0,1,.119,0,1);
         else share(7,0);
       }
     }

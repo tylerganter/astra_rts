@@ -119,6 +119,10 @@ Bottom row, three independent small medallion art pieces:
 Remember preserve the reference composition, not species. A single perfectly regular three by three grid. No frames. No writing anywhere.
 ```
 
+## Alternate hero portraits
+
+The built-in image generation tool created the four original illustrations in [human-heroes.webp](human-heroes.webp). The 2×2 atlas uses the same order as the standard portraits. The battlefield models use articulated Three.js geometry and share their corresponding heroes’ animation and combat timing.
+
 ## Hero portraits · V5
 
 `heroes.webp` contains Briar, Vesper, Marina and Khepri in reading order. The portraits were generated together using the game’s original bestiary for visual reference. The animated models in `src/hero-models.js` use their own geometry.

@@ -70,16 +70,16 @@ try {
   assert.match(await p.innerText(".fullscreenError[role=status]"),/Fullscreen blocked/);
   assert.equal(await p.getAttribute("#fullscreen","aria-pressed"),"false");
   assert.equal(await label(p,"blogLink"),"Tyler’s blog");
-  assert.equal(await p.getAttribute("#blogLink","href"),"https://tylerganter.com/blog/");
+  assert.equal(await p.getAttribute("#blogLink","href"),"https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/");
   assert.equal(await p.getAttribute("#blogLink","target"),"_blank");
   assert.ok(await p.locator("#blogLink i").evaluate(i=>getComputedStyle(i).backgroundImage.includes("data:image/png")));
 
   assert.equal(await label(p,"prefTitle"),"Settings");
-  assert.equal(await p.isVisible("#luce"),false);
-  await tap("#tracks");
+  assert.equal(await p.isVisible("#luce"),true);
   assert.equal(await p.getAttribute("#luce","aria-pressed"),"false");
   await tap("#luce");
   assert.equal(await p.getAttribute("#luce","aria-pressed"),"true");
+  assert.equal(await p.getAttribute("#humanCostumes","aria-pressed"),"false");
   await tap('[data-lang="it"]');
   assert.equal(await p.getAttribute("html","lang"),"it");
   assert.equal(await label(p,"prefTitle"),"Impostazioni");
@@ -199,7 +199,7 @@ try {
   await startSolo(p);
   await p.waitForSelector("#sword");
   await tap("#pause");
-  assert.equal(await p.isVisible("#luce"),false);
+  assert.equal(await p.getAttribute("#luce","aria-pressed"),"false");
   assert.equal(await label(p,"prefTitle"),"Settings");
   await p.close();
   // A privacy setting or restricted embed may deny access to all persistent storage.
@@ -213,7 +213,6 @@ try {
   assert.equal(await d.locator("#fullscreen").count(),0);
   await d.click("#back");
   await d.click("[data-lang=it]");
-  await d.click("#tracks");
   await d.click("#luce");
   await inspect(d,"desktop-prefs-it");
   await d.keyboard.press("Escape");

@@ -7,6 +7,7 @@ import {
 import {face,steed} from "./court-kin.js";
 import {jelly,leviathan} from "./elementals.js";
 import {smith,phoenix} from "./desert.js";
+import {festivalHero} from "./festival-heroes.js";
 import {heroModels} from "./hero-models.js";
 export {creaturePaint,equip} from "./creature-kit.js";
 
@@ -739,10 +740,16 @@ function moth(model,pal) {
 // share both the mount and the uniform cut, but fly different colors.
 // Side sets the weapon hand. Faction sets the body, and its assigned
 // palette distinguishes two armies fielding the same creatures.
-export function creature(side,type,faction=side,slot=faction) {
+export function creature(side,type,faction=side,slot=faction,human=false) {
   const model={body:new Form()},pal={...palettes[slot],faction};
   const make=(...parts)=>parts.forEach(k=>model[k]=new Form());
-  if(heroModels[type]) {
+  if(heroModels[type] && human) {
+    make("head","weapon","arm","forearm","leg");
+    if(type==="khepri") make("scarf");
+    if(type==="briar") make("robe");
+    if(type==="vesper") make("lenses");
+    festivalHero(type,model,pal,(side&1)?-1:1);
+  } else if(heroModels[type]) {
     make("head","weapon","arm");
     if(type==="marina") make("tentacle");
     else make("leg");

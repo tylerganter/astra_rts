@@ -1,10 +1,11 @@
 /* A separately painted 2 by 2 sheet. Override the faction troop atlas
    on cards, in the guide and in the reinforcement queue. */
 body :is(.card,.trainItem,.row,.heroEntry,.signature) .portrait:is(.briarArt,.vesperArt,.marinaArt,.khepriArt) {
-  background-image:url(@heroes);
+  background-image:var(--heroSheet,url(@heroes));
   background-size:200% 200%;
   background-position:var(--hx,0%) var(--hy,0%);
 }
+body.humanHeroes {--heroSheet:url(@humanPortraits)}
 .vesperArt,.khepriArt {--hx:100%}
 .marinaArt,.khepriArt {--hy:100%}
 .signature {position:relative;margin-right:4px}

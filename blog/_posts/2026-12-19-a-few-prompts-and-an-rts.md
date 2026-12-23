@@ -2,7 +2,7 @@
 title: "An RTS in a Few Prompts?"
 date: 2026-12-19
 tags: [games, ai]
-description: "From a quick prototype to a four-player strategy game that fits in one 3.9 MB HTML file."
+description: "From a quick prototype to a four-player strategy game that fits in one 4.2 MB HTML file."
 ---
 
 *🤖 Disclaimer: This post was AI-generated. <span style="color: #b8d4b2;">Text that is predominantly AI-written will appear in this color.</span>*
@@ -15,7 +15,7 @@ description: "From a quick prototype to a four-player strategy game that fits in
 
 A few prompts in GPT-6.3 Astra’s Persistent mode produced *Battle of Dawnford*. Many more prompts and playtests later, the game has four factions, eight maps and cavalry that can plow through a line of archers.
 
-The whole game fits in **one 3.9 MB HTML file**. Three.js renders the battlefield, Web Audio generates the music and effects, and WebRTC connects up to four players online. Save the file to play solo offline.
+The first release was **1.6 MB**. Today’s game fits in **one 4.2 MB HTML file**. Three.js renders the battlefield, Web Audio generates the music and effects, and WebRTC connects up to four players online. Save the file to play solo offline.
 
 </div>
 

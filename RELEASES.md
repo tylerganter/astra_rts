@@ -1,5 +1,11 @@
 # Bloom vs Gloam releases
 
+## V5.18.0 · Star shades
+
+A pair of small icons in Settings now toggle Luce and alternate hero appearances independently. The four original heroes remain the default. Switching a hero’s portrait and battlefield model works mid-match and preserves level, health and orders. Each player chooses their own view.
+
+To roll back to V5.17.1, use game `1c253038e43d01d6bb0fe39b2fe6968fda2e749a` and blog `1e5b9751c1fab8974a2af1e72cb2857bee92963d`.
+
 ## V5.17.1 · Canta
 
 Every solo duel starts at the left keep, including rematches. Multiplayer seats and starting positions on three- and four-player maps remain selectable. The compact Italian map picker leaves more space for the Settings button.

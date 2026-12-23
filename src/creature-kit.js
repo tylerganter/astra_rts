@@ -119,7 +119,7 @@ class Form {
       }
       attr[3*j]=Math.round(255/(1+.54*Math.min(1.57,ao)));
       attr[3*j+1]=Math.round(part.polish*255);
-      attr[3*j+2]=part.rock?255:0;
+      attr[3*j+2]=part.rock?255:part.led?128+(part.start*73)%127:Math.round(127*(part.emission||0));
     }
     return new T.Uint8BufferAttribute(attr,3,true);
   }
@@ -439,9 +439,9 @@ function star(f,x,y,z,r,hue=sun,rotation=0,tier=0) {
 // so sunlit edges stay on the same side in landscape and portrait modes.
 export function creaturePaint() {
   return new T.ShaderMaterial({
-    uniforms:{time:{value:0}},
+    uniforms:{time:{value:0},lightsTime:{value:-1}},
     vertexShader:articulationShader+`
-      uniform float time;
+      uniform float time,lightsTime;
       attribute vec3 color;
       attribute vec2 detail;
       varying vec3 tint,face;
@@ -472,6 +472,20 @@ export function creaturePaint() {
         gl_Position=hidden ? vec4(2.,2.,2.,1.) : projectionMatrix*p;
         flash=instanceColor.x;
         tint=color;
+        // The high half of the material byte carries one phase per bulb.
+        // Keep the white centre, stained ring and outer fringe in the same
+        // mesh. Animate the light in the vertex stage, before interpolation.
+        if(surface.z>.5 && surface.z<.999){
+          finish.z=.48;
+          if(lightsTime>=0.){
+            float phase=6.2831853*(surface.z*2.-1.);
+            float pulse=.5+.5*sin(2.23*lightsTime+phase*3.);
+            float colorMask=smoothstep(.18,.56,max(max(color.r,color.g),color.b)-min(min(color.r,color.g),color.b));
+            vec3 hue=.5+.5*cos(vec3(0.,4.18879,2.0944)+phase+lightsTime*1.54);
+            vec3 bulb=.024+hue*hue*(.58+.62*pulse);
+            tint=mix(color,bulb,colorMask)*(.62+.38*pulse);
+          }
+        }
         if(detail.y!=0. && detail.y>-1.5){
           float glint=max(0.,sin(time*3.+p.x*2.-p.y*4.));
           tint+=color*glint*glint*.185;
@@ -539,6 +553,8 @@ export function creaturePaint() {
           return mix(eye*(.75+.25*illumination)+sheen*.28,vec3(1.,.96,.79),flash);
         }
         vec3 paint=tint*illumination*finish.x;
+        // A steady emissive finish occupies the lower half of the byte.
+        if(finish.z>0. && finish.z<.5) paint=mix(paint,1.55*tint+.048,2.*finish.z);
         if(finish.z>.5){
           // Grain is fixed in each carved block, never in the sky or
           // screen. Fade it gently when a fleck falls below a pixel.

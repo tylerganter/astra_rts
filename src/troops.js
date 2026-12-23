@@ -1,5 +1,6 @@
 import {SEAT_COLORS,paletteSlots} from "./team-colors.js";
 import * as T from "three";
+import {humanHeroes} from "./hero-mode.js";
 import {bodyHeight} from "./targeting.js";
 import {floorAt} from "./land.js";
 import {ROSTER, members, MAX_SQUADS, clamp, ATTACK_TIME, KNOCKDOWN, MAGIC} from "./battle.js";
@@ -44,18 +45,23 @@ const shots=[
 // Formation indices start in the center. Order them by lateral position
 // so the Tide release can run all the way from one flank to the other.
 const ripple={sword:[2,3,0,4,1,5],bow:[2,1,3,0,4],horse:[1,0,2]};
-function swing(u,j,clock,style,point) {
+// Separate the two short crescent cuts. The heavy sun mace needs a
+// longer downswing. Every movement stays inside the same hit window.
+const heroBeats={briar:[.189,.532],vesper:[.156,.394],marina:[.197,.517],khepri:[.226,.61]};
+function swing(u,j,clock,style,point,human) {
   point.windup=point.follow=0;
   if(!(u.attack>0) || u.knockdown>0) return 0;
   const remaining=clamp(u.attack/ATTACK_TIME,0,1);
   if(ROSTER[u.type].count===1) {
     const t=1-remaining,hammer=u.type==="smith";
-    const brace=hammer?.302:u.type==="vesper"?.182:.231;
-    const impact=hammer?.557:u.type==="vesper"?.391:.449;
+    const beat=human && heroBeats[u.type];
+    const brace=beat?beat[0]:hammer?.302:u.type==="vesper"?.182:.231;
+    const impact=beat?beat[1]:hammer?.557:u.type==="vesper"?.391:.449;
     const lift=ease((t-brace)/(impact-brace));
     const recover=ease((t-impact-.044)/(1-impact-.044));
     point.windup=ease(t/brace)*(1-lift);
-    point.follow=ease((t-impact)/.18)*(1-ease((t-impact-.18)/(.82-impact)));
+    const trail=human && u.type==="vesper"?.245:.18;
+    point.follow=ease((t-impact)/trail)*(1-ease((t-impact-trail)/(1-impact-trail)));
     return lift*(1-recover);
   }
   const beat=Math.round((clock+u.attack)*10);
@@ -454,6 +460,151 @@ function heroPose(g,u,idle,walk,lift,drive,strike,lean,look,turn,facing,point) {
   }
 }
 
+
+// Solve the bend in the shoulder-to-grip plane. Both sleeves are built
+// along +Z with their cuff at 1. Only the length axis needs a scale.
+const upperArm=.463,lowerArm=.434;
+const shoulder=new T.Vector3(),elbow=new T.Vector3(),wrist=new T.Vector3();
+const boneX=new T.Vector3(),boneY=new T.Vector3(),boneZ=new T.Vector3();
+const reachDir=new T.Vector3(),bend=new T.Vector3(),shaft=new T.Vector3();
+function segment(mesh,start,end,gripping=false) {
+  boneZ.subVectors(end,start);
+  const length=boneZ.length();
+  boneZ.multiplyScalar(1/length);
+  boneY.crossVectors(boneZ,boneX);
+  if(gripping) {
+    // A little pronation tracks the shaft. Keep the bend plane as a
+    // reference even as the forearm points straight down the weapon.
+    boneY.addScaledVector(shaft,.8);
+    boneX.crossVectors(boneY,boneZ).normalize();
+    boneY.crossVectors(boneZ,boneX);
+  }
+  local.makeBasis(boneX,boneY,boneZ.multiplyScalar(length)).setPosition(start);
+  place(mesh,tmp.multiplyMatrices(torso,local));
+}
+function heroArm(g,i,x,y,z,yaw,pitch,roll) {
+  shoulder.set(i*.365,.792,.022);
+  wrist.set(i*x,y,z);
+  reachDir.subVectors(wrist,shoulder);
+  const distance=reachDir.length();
+  reachDir.multiplyScalar(1/distance);
+  // Ease into full extension so the elbow never snaps straight.
+  const limit=upperArm+lowerArm-.002;
+  const d=distance<limit-.06?distance:limit-.06+.06*Math.tanh((distance-limit+.06)/.06);
+  wrist.copy(shoulder).addScaledVector(reachDir,d);
+  // Down and back while the hand is low. Keep elbows outside the ribs.
+  bend.set(.48*i,-reachDir.z,reachDir.y);
+  bend.addScaledVector(reachDir,-bend.dot(reachDir)).normalize();
+  boneX.crossVectors(reachDir,bend);
+  const along=(upperArm*upperArm-lowerArm*lowerArm+d*d)/(2*d);
+  elbow.copy(shoulder).addScaledVector(reachDir,along)
+    .addScaledVector(bend,Math.sqrt(upperArm*upperArm-along*along));
+  if(yaw!==undefined) {
+    place(g.weapon,pose(torso,wrist.x,wrist.y,wrist.z,yaw,pitch,roll,1,attach));
+    shaft.setFromMatrixColumn(local,1);
+  }
+  segment(g.arm,shoulder,elbow);
+  segment(g.forearm,elbow,wrist,yaw!==undefined);
+}
+
+// The blades cross the target at different times. The second wrist
+// remains on guard until the first has started to pass the centerline.
+function crescents(g,w,turn,walk,pulse,point) {
+  const {windup,strike,follow,drive}=point;
+  for(const sign of sides) {
+    const i=sign*w;
+    const first=i===w;
+    const cut=first?strike*(1-.89*follow):follow;
+    const load=first?windup:strike*(1-follow);
+    const near=Math.max(0,i*turn)*(1-cut);
+    const high=first?0:1;
+    heroArm(g,i,.69+.19*load-(first?.298:.39)*cut+.093*near,
+      .417+.228*high+.16*load+(.316-.51*high)*cut+.052*walk*i+.021*pulse,
+      .497+.089*high+.359*cut-.24*load+.113*walk*i-.226*near-(first?.146*follow:0),
+      .881*turn*(1-cut)-i*(.12+(first?.215:.465)*cut+.17*load),
+      .046-.318*high+.091*drive+(1.295+.657*high)*cut-.294*load-.262*near,
+      -i*(.739-.318*high+.414*near-.811*cut+.154*load));
+  }
+}
+function humanPose(g,u,idle,walk,lift,lean,turn,point) {
+  const swift=u.type==="vesper",sea=u.type==="marina",sun=u.type==="khepri";
+  const w=(u.side&1)?-1:1;
+  const {windup,strike,follow,drive,brace,swim,phase,reduced}=point;
+  const motion=reduced?0:1;
+  const pulse=motion*Math.sin(idle),sway=motion*Math.sin(idle*.579+.83);
+  const dry=1-swim,step=walk*dry,weight=lift*dry;
+  const guard=(swift?.249:sun?.223:.112)*(1-strike);
+  // The hips travel over the supporting foot. Shoulders lead contact,
+  // then begin to unwind before the heavy part of the weapon settles.
+  const shift=-.049*weight+.018*sway*(1-drive)+w*(.042*windup-.066*strike);
+  const heave=.009*pulse-.039*drive*Math.cos(phase*2-.32)-.073*strike-.035*windup-.026*brace;
+  const reach=((swift?.179:sun?.144:.085)*strike-.079*windup)*(1-.83*drive);
+  const twist=w*(guard+.21*windup-(swift?.409:sun?.424:.247)*strike+(swift?.341:-.068)*follow)
+    -.169*step+.025*sway+.134*lift*swim;
+  const tilt=dry*(lean+(swift?.047:0)+.125*strike-.086*windup+.038*brace+.011*pulse)
+    +swim*(.428+.441*drive-.225*strike);
+  const roll=.033*weight+w*(.036*strike-.047*windup+(swift?.042*(1-drive):0))+.017*sway+.121*swim*walk;
+  point.swimY=-.194-.021*drive+.03*pulse;
+  point.swimZ=-.173-.22*drive;
+  pose(base,shift,dry*(.988+heave)+swim*point.swimY,
+    dry*reach+swim*point.swimZ,twist,tilt,roll,1,torso);
+  place(g.body,torso);
+  const stance=w*(swift?.194:sun?.171:.126);
+  for(const i of sides) place(g.leg,plant(base,g.leg,point,i,stance,shift,heave,reach,true,true));
+
+  // Track the opponent independently of the shoulder twist. At ease the
+  // eyes follow the elevated camera without tipping the entire figure.
+  grip.set(0,1.37,.03).applyMatrix4(torso);
+  place(g.head,pose(base,0,0,0,turn*(1-.64*drive-.86*brace+.55*drive*brace)+.039*sway,
+    -.501+.125*drive+.136*brace+.101*strike-.064*windup+.012*pulse,
+    -.019*weight+.016*sway,1,head).setPosition(grip));
+  // Glass follows the exact head matrix but never inherits the packed
+  // damage flash and equipment channels of the opaque face.
+  if(g.lenses) g.lenses.setMatrixAt(g.lenses.count++,head);
+  if(g.robe) {
+    // Drag increases with speed. The hem follows through after a cast.
+    flex(g.robe,7,idle*1.42+.327*lift,
+      motion*(.071+.074*drive+.065*follow),.123+.419*drive+.068*windup+.106*strike+.134*follow);
+    place(g.robe,torso);
+  }
+  if(sun) {
+    flex(g.scarf,4,idle*2.15+lift*.27,motion*(.046+.115*drive+.075*follow));
+    place(g.scarf,pose(torso,-.26,.872,-.23,.111*sway+.08*step,
+      .368+.642*drive+.218*strike+.318*follow+.057*pulse,-.164-.042*sway));
+  }
+  if(swift) return crescents(g,w,turn,step,pulse,point);
+
+  // Counterbalance the forward drive. Marina sculls in an oval path
+  // with her free hand while keeping the pearl above the surface.
+  const stroke=w*walk,scull=swim*(1-drive)*motion*Math.sin(idle*1.581);
+  heroArm(g,-w,.507+(g.robe?.051+.081*drive:0)+.071*brace+.142*strike+.133*windup+.047*sway
+      +swim*(.344+.222*lift*w)+.126*scull,
+    .081+.173*brace-(sun?.099:.049)*strike+.236*windup+.117*drive-.117*stroke*dry+.024*pulse
+      +swim*(.215-.184*brace+.421*stroke)+.064*scull,
+    .228+.341*brace-(sun?.74:.577)*strike+.203*windup-.42*stroke*dry+.031*pulse
+      +swim*(.029-.29*brace+.345*stroke+.261*lift*w)+.084*scull);
+  // Carry the larger ornaments beside the brim. Rotate a near-side
+  // staff slightly outboard so the face stays open in either camera.
+  const near=Math.max(0,w*turn)*(1-strike);
+  if(sun) {
+    heroArm(g,w,.711+.162*windup-.245*strike+.144*near,
+      .496+.627*windup+.024*strike-.168*follow+.024*pulse+.064*w*step,
+      .561-.233*windup+.341*strike-.161*near+.114*w*step,
+      .779*turn*(1-strike)-w*(.16-.332*strike),
+      -.128-.276*windup+1.723*strike+.427*follow+.103*w*step-.206*near,
+      -w*(.384+.216*windup-.303*strike+.474*near));
+  } else {
+    const far=swim*Math.max(0,-w*turn)*(1-strike);
+    heroArm(g,w,.711+.119*windup-(sea?.137:.023)*strike+.127*near,
+      .514+.198*windup+.146*strike+.035*pulse+.058*w*step+.315*swim+.989*far,
+      .509-.182*windup+.319*strike-.221*near+.134*w*step
+        +swim*(-.207+.136*windup+.209*near)+.384*far,
+      .62*turn*(1-strike)**2-w*(.121-.183*strike),
+      .092+.073*w*step-.381*windup+(sea?.854:.981)*strike+.146*follow-.482*near-.713*swim+.848*far,
+      -w*(.283+.149*windup-(sea?.188:.328)*strike+.371*near+.024*pulse+.197*swim));
+  }
+}
+
 function titan(g,u,idle,walk,hop,strike,lean,look,turn,point) {
   const w=(u.side&1)?1:-1,weight=Math.sin(point.phase)*point.drive;
   const {windup,follow}=point;
@@ -618,7 +769,7 @@ function groundMarks(scene) {
 
 function copies(type,part,faction) {
   if(part==="tentacle") return 6;
-  if(part==="arm" || part==="weapon" && type==="vesper") return 2;
+  if(part==="arm" || part==="forearm" || part==="weapon" && type==="vesper") return 2;
   if(part==="tail") return {dragon:5,leviathan:8,phoenix:3}[type]??1;
   if(part==="thread") return 6;
   if(part==="foot") return footWidth.length;
@@ -626,7 +777,7 @@ function copies(type,part,faction) {
   return ["leg","ear","stalk","feelers"].includes(part)?2:1;
 }
 
-export function troops(scene,world) {
+export function troops(scene,world,humans=humanHeroes) {
   const material=creaturePaint();
   const movingMaterial=material.clone();
   movingMaterial.defines={ARTICULATED:1};
@@ -635,24 +786,37 @@ export function troops(scene,world) {
   const shade=unitShadows(scene,6*MAX_SQUADS*SEAT_COLORS.length);
   const {shadows}=shade,rings=groundMarks(scene);
   const falling=[];
-  let currentBattle,gold,slots=[];
+  let currentBattle,gold,glass,slots=[],useHumans;
+  function release(group) {
+    for(const mesh of Object.values(group)) {
+      scene.remove(mesh);meshes.delete(mesh);mesh.geometry.dispose();mesh.dispose();
+    }
+  }
   // Allocate only the squads this match actually sees.
   function assemble(side,type,faction) {
     const group=groups[side][type]={};
     const fury=faction===3 && !ROSTER[type].shot ? furyAttribute(MAX_SQUADS*ROSTER[type].count) : null;
-    for(const [part,geo] of Object.entries(creature(side,type,faction,slots[side]))) {
+    for(const [part,geo] of Object.entries(creature(side,type,faction,slots[side],useHumans))) {
       const capacity=MAX_SQUADS*ROSTER[type].count*copies(type,part,faction);
       const inlay=fury && (part==="body" || part==="head");
       if(inlay)geo.setAttribute("fury",fury);
       const moving=flexes(type,part);
       if(moving)geo.setAttribute("articulation",new T.InstancedBufferAttribute(
         new Float32Array(capacity*4),4).setUsage(T.DynamicDrawUsage));
-      const paint=inlay?(gold??=furyPaint(material)):moving?movingMaterial:material;
+      const lenses=part==="lenses";
+      if(lenses) glass??=new T.MeshBasicMaterial({
+        color:0xff138d,opacity:.748,transparent:true,depthWrite:false,side:T.FrontSide
+      });
+      const paint=lenses?glass:inlay?(gold??=furyPaint(material)):moving?movingMaterial:material;
       const mesh=group[part]=new T.InstancedMesh(geo,paint,capacity);
+      if(ROSTER[type].hero) mesh.name=type+"-"+part;
       mesh.count=0;mesh.frustumCulled=false;
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      mesh.setColorAt(0,tint);
-      mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+      if(lenses) mesh.renderOrder=.5;
+      else {
+        mesh.setColorAt(0,tint);
+        mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+      }
       scene.add(mesh);
       meshes.add(mesh);
     }
@@ -660,12 +824,23 @@ export function troops(scene,world) {
   }
   return function update(battle,time,dt,selection,portrait=false) {
     const reduced=world?.reduceMotion?.matches;
+    // Changing costumes preserves the walking clock, selection and all
+    // ordinary troop batches. Rebuild only visible heroes, on demand.
+    const next=humans();
+    if(next!==useHumans) {
+      for(const group of groups) for(const type of Object.keys(group)) if(ROSTER[type].hero) {
+        release(group[type]);
+        delete group[type];
+      }
+      useHumans=next;
+    }
     if(currentBattle!==battle) {
       currentBattle=battle;
       people.clear();
       falling.length=0;
     }
     material.uniforms.time.value=time;
+    material.uniforms.lightsTime.value=reduced?-1:time;
     // A rival changing faction can reassign a mirror player's uniform.
     // Keep a separate copy of the lineup to catch in-place changes, too.
     if(groups.some((_,i)=>factions[i]!==battle.factions[i])) {
@@ -673,9 +848,7 @@ export function troops(scene,world) {
       for(let side=0;side<groups.length;side++) {
         const faction=battle.factions[side];
         if(factions[side]===faction && slots[side]===next[side]) continue;
-        for(const group of Object.values(groups[side])) for(const mesh of Object.values(group)) {
-          scene.remove(mesh);meshes.delete(mesh);mesh.geometry.dispose();mesh.dispose();
-        }
+        for(const group of Object.values(groups[side])) release(group);
         groups[side]={};factions[side]=faction;
       }
       slots=next;
@@ -716,6 +889,7 @@ export function troops(scene,world) {
         type==="bow" ? u.arrow??upgrades?.arrow??0 : 0;
       tint.setRGB(clamp(u.hit/.19,0,1)*.74,weapon,hero||type==="bow"?0:u.armor??upgrades?.armor??0);
       const faction=factions[side],g=groups[side][type]??assemble(side,type,faction);
+      const human=hero && !!g.forearm;
       const fury=g.body.geometry.attributes.fury;
       const wounded=fury && u.hp>0 && u.hp<u.max*.5;
       const mounted=type==="horse";
@@ -729,7 +903,8 @@ export function troops(scene,world) {
       let heading=u.angle,record=u.lastPose??people.get(u);
       if(hero && !moving && !u.target && !u.order && u.attack<=0 && u.stun<=0 && time>=(record?.idleAt??0)) {
         const camera=portrait?-Math.PI/2:0,diff=heading-camera;
-        heading=camera+clamp(Math.atan2(Math.sin(diff),Math.cos(diff)),-1.14,1.14);
+        const rest=human?.986:1.14;
+        heading=camera+clamp(Math.atan2(Math.sin(diff),Math.cos(diff)),-rest,rest);
       }
       if(!record) {
         record={angle:heading,points:[],walk:u.walk,drive:moving};
@@ -773,11 +948,22 @@ export function troops(scene,world) {
         const px=prev.x;
         const pz=lane && Math.abs(u.z-lane.z)<2.1
           ?clamp(prev.z,lane.z-span,lane.z+span):prev.z;
-        const y=Math.max(flying||amphibious?-.327:-.13,floorAt(px,pz,battle.map));
+        const ground=floorAt(px,pz,battle.map);
+        let y=Math.max(flying||amphibious?-.327:-.13,ground);
+        if(human && type==="marina") {
+          // Sample the approaching bank under the shoulders as well as
+          // the hips so she can start to stand before her chin lands.
+          const reach=.54*record.drive*ease((-ground-.08)/.34);
+          const ahead=reach?Math.min(0,floorAt(px+reach*b,pz+reach*a,battle.map)):ground;
+          const depth=ease((-.67*ground-.33*ahead-.171)/.706);
+          prev.swim??=depth;
+          prev.swim+=(depth-prev.swim)*Math.min(1,dt*10);
+          if(prev.floor!==undefined) y=prev.floor+(y-prev.floor)*Math.min(1,dt*21);
+        } else if(hero) prev.swim=human?0:undefined;
         // Retain the rendered positions for picking. A turning formation
         // can be a full body width behind the simulation for a few frames.
         prev.renderZ=pz;
-        prev.height=bodyHeight(type,y);
+        prev.height=bodyHeight(type,y)-(human?.96*prev.swim:0);
         const r=hero?1.25:radii[type];
         prev.radius=r;
         // Half strides cross multiples of PI. Keep the actual planted foot
@@ -790,16 +976,17 @@ export function troops(scene,world) {
         prev.brace+=((ready?1:0)-prev.brace)*Math.min(1,dt*(ready?13:4));
         const idle=time*(basic?reduced?1.6:breath[faction]:2.57)
           *(.944+.112*fraction(u.id*.363+j*.744))+j*45+u.id*29;
-        const strike=prev.strike=swing(u,j,battle.time,style,prev);
+        const strike=prev.strike=swing(u,j,battle.time,style,prev,human);
         const lean=u.knockdown>0?0:u.stun>0?-.219:record.drive*.084;
-        const facingAngle=angle+.032*Math.sin(idle*.412);
+        const facingAngle=human?angle:angle+.032*Math.sin(idle*.412);
         const vanish=u.lastPose?ease((time-u.start-.33-.09*fraction(j*.618034))/.21):0;
         if(vanish>=1) continue;
         if(fury) {
           const strength=wounded ? reduced?.93:.86+.14*Math.sin(time*4.32+j*.84+u.id) : 0;
           fury.setX(g.body.count,strength);
         }
-        const size=(hero?1.075:amount[type])*(1-vanish);
+        const modelScale=human?1:hero?1.075:amount[type];
+        const size=modelScale*(1-vanish);
         pose(null,px,y,pz,facingAngle,0,0,size,base);
         if (selection.has(u)) {
           pose(base,0,.118,0,0,0,0,r);
@@ -838,12 +1025,13 @@ export function troops(scene,world) {
           prev.radius+=.34*fall;
         }
         const drive=prev.drive=record.drive*(1-prev.fall);
-        prev.stride=gait/(hero?1.075:amount[type])/(type==="smith"?1.556:1);
+        prev.stride=gait/modelScale/(type==="smith"?1.556:1);
         prev.glide=style===2;
         prev.highKnee=style===3;
         prev.reduced=reduced;
         const walk=drive*Math.cos(phase),lift=drive*Math.sin(phase);
-        if(hero) heroPose(g,u,idle,walk,lift,record.drive,strike,lean,look,glance,facing,prev);
+        if(human) humanPose(g,u,idle,walk,lift,lean,glance,prev);
+        else if(hero) heroPose(g,u,idle,walk,lift,record.drive,strike,lean,look,glance,facing,prev);
         else if(flying){
           // A smooth altitude independent of the cliffs and banks below.
           base.elements[13]=0;

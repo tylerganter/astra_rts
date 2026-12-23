@@ -51,6 +51,9 @@ try {
       await checkAttribution(p);
       assert.equal(await p.locator("h1.post-title").innerText(),"An RTS in a Few Prompts?");
       const intro=await p.locator(".post-content").innerText();
+      // First published Battle of Dawnford HTML, blog commit 09199de.
+      const originalSize=(1644340/1e6).toFixed(1)+" MB";
+      assert.ok(intro.includes(originalSize),"The post should keep the original download size");
       const size=(game.length/1e6).toFixed(1)+" MB HTML file";
       for(const term of ["Three.js","Web Audio","WebRTC",size]) assert.ok(intro.includes(term),term);
     }
@@ -101,7 +104,7 @@ try {
     await p.locator("#attack")[click]();
     await p.locator("#pause")[click]();
     assert.equal(await p.locator("#friend").count(),1);
-    assert.equal(await p.locator("#blogLink").getAttribute("href"),"https://tylerganter.com/blog/");
+    assert.equal(await p.locator("#blogLink").getAttribute("href"),"https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/");
     assert.equal(await p.locator("#blogLink").getAttribute("target"),"_blank");
     await p.goto(postURL);
     await enterGame(p,play,gameURL,click);

@@ -1,4 +1,5 @@
 import {Battle, DRAW, REALMS} from "./battle.js";
+import {humanHeroes,setHeroMode} from "./hero-mode.js";
 import {icon} from "./icons.js";
 import {openLobby} from "./lobby.js";
 import {getLanguage,setLanguage,t} from "./i18n.js";
@@ -213,7 +214,7 @@ function soundControls(game) {
   refresh();
 }
 
-export function paused(game,discovered=game.luce.enabled) {
+export function paused(game) {
   const {b,session,opening,tutorial}=game;
   const ended=b.winner!==null;
   const multi=b.factions.length>2,leave=multi?t("Leave match","Abbandona la partita"):t("Leave duel","Esci dal duello");
@@ -224,9 +225,13 @@ export function paused(game,discovered=game.luce.enabled) {
     session?t("Live duel · Battle continues","Duello in corso · Senza pausa"):
     t("Battle paused","Partita in pausa");
   const soloInfo=session?"":tutorial?" · Tutorial":" · "+REALMS[b.factions[b.player]]+" · "+difficulties()[b.difficulty];
-  const again=()=>paused(game,discovered);
+  const again=()=>paused(game);
   show(game,`<section id="preferences" aria-labelledby="prefTitle">
     <h2 id="prefTitle">${t("Settings","Impostazioni")}</h2>
+    <div class="charms">
+      <button id="luce" aria-pressed="${game.luce.enabled}" aria-label="${t("Let Luce roam","Lascia Luce libera")}">${icon("paw")}</button>
+      <button id="humanCostumes" aria-pressed="${humanHeroes()}" aria-label="${t("Human heroes","Eroi umani")}">${icon("stargaze")}</button>
+    </div>
     ${opening?"":`<div class="gameState">${icon(ended?"flag":session?"sword":"pause")}${state}${soloInfo}</div>`}
     <div class="preferencesGroup">
       <div class="languageLine">
@@ -241,15 +246,13 @@ export function paused(game,discovered=game.luce.enabled) {
         <button class="switch" id="music"></button>
       </div>
       ${fullscreenButton()}
-      <button id="tracks" aria-expanded="${discovered}" aria-label="${t("Paw print","Impronta di zampa")}" aria-controls="luce">${icon("paw")}</button>
-       <button class="switch" id="luce" aria-pressed="${game.luce.enabled}" ${discovered?"":"hidden"}>${icon("paw")}${t("Let Luce roam","Lascia Luce libera")}</button>
     </div>
     <div class="settingsActions">
       ${standard("help",icon("book")+t("Field guide","Guida"))}
       ${opening?"":tutorial?standard("tutorialRestart",t("Restart","Ricomincia")):session?standard("leave",leave):standard("new",icon("sword")+t("New battle","Nuova battaglia"))}
       ${tutorial?standard("tutorialExit",t("Exit tutorial","Esci dal tutorial")):!session&&__DUELS__?standard("friend",icon("qr")+friends(opening?.map??b.mapId)):""}
-      <a id="blogLink" class="action" href="https://tylerganter.com/blog/" target="_blank" rel="noopener noreferrer"
-        aria-label="${t("Tyler’s blog (opens in a new tab)","Blog di Tyler (si apre in una nuova scheda)")}"><i aria-hidden="true"></i>${t("Tyler’s blog","Blog di Tyler")}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10l8-8M3 2h7v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <a id="blogLink" class="action" href="https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/" target="_blank" rel="noopener noreferrer"
+        aria-label="${t("Tyler’s blog post about the game (opens in a new tab)","Blog di Tyler, articolo sul gioco (si apre in una nuova scheda)")}"><i aria-hidden="true"></i>${t("Tyler’s blog","Blog di Tyler")}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10l8-8M3 2h7v7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       ${standard("resume",opening?t("Back","Indietro"):icon(ended?"flag":"play")+(ended?t("Results","Risultati"):t("Resume","Riprendi")),true)}
     </div>
   </section>`,close);
@@ -263,11 +266,10 @@ export function paused(game,discovered=game.luce.enabled) {
     again();
     $("language").querySelector('[aria-pressed="true"]').focus({preventScroll:true});
   };
-  $("tracks").onclick=()=>{
-    discovered=!discovered;
-    $("tracks").setAttribute("aria-expanded",discovered);
-    $("luce").hidden=!discovered;
-    if(discovered) $("luce").focus({preventScroll:true});
+  $("humanCostumes").onclick=()=>{
+    setHeroMode(!humanHeroes());
+    $("humanCostumes").setAttribute("aria-pressed",humanHeroes());
+    game.draw(0);
   };
   $("luce").onclick=()=>{
     game.luce.setEnabled(!game.luce.enabled);

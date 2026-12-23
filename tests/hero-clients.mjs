@@ -55,6 +55,12 @@ try {
   await Promise.all([host,guest].map(p=>p.waitForFunction(()=>game.session && !game.menu.open && !game.blocked && game.b.time>0)));
   assert.deepEqual(await host.evaluate(()=>[game.b.player,authority.factions]),[3,[2,0,1,3]]);
   assert.equal(await guest.evaluate(()=>game.b.player),0);
+  // Two peers can choose different local appearances during the same battle.
+  await host.tap("#pause");
+  await host.tap("#humanCostumes");
+  await host.tap("#resume");
+  assert.equal(await host.evaluate(()=>document.body.classList.contains("humanHeroes")),true);
+  assert.equal(await guest.evaluate(()=>document.body.classList.contains("humanHeroes")),false);
   // Skip the early economy. Orders still go through the real touch UI.
   await host.evaluate(()=>{
     const b=authority;
@@ -98,6 +104,11 @@ try {
   assert.equal(await guest.evaluate(()=>heroEvents.filter(e=>e.action==="arrival" && e.name==="marina").length),1);
   assert.deepEqual(await guest.evaluate(()=>[game.b.units.some(u=>u.type==="khepri"),lastFrame.units.some(u=>u[2]==="khepri")]),[false,false]);
   assert.equal(await host.evaluate(()=>game.b.units.some(u=>u.type==="marina")),false);
+  const hasHuman=(p,type)=>p.evaluate(name=>game.w.actors.children.some(
+    m=>m.name===name+"-forearm" && m.count>0),type);
+  assert.equal(await hasHuman(host,"khepri"),true);
+  assert.equal(await hasHuman(guest,"marina"),false);
+  assert.equal(await guest.evaluate(()=>JSON.stringify(lastFrame).includes("humanHeroes")),false);
   const levelUp=()=>host.evaluate(()=>{
     const b=authority,h=b.army(3).find(u=>u.type==="khepri"),rank=h.level;
     for(let i=0;i<15 && h.level===rank;i++){
