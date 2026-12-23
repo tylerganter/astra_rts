@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {Battle,ROSTER,TOWER} from "../src/battle.js";
+import {Battle,CAMP,ROSTER,TOWER,distance} from "../src/battle.js";
 import {Tutorial} from "../src/tutorial.js";
 
 function lesson() {
@@ -37,6 +37,7 @@ test("practice starts with one badge and one grove and leaves regular battles un
   assert.equal(advance(.5).waiting,true);
   assert.equal(advance(12).target,"bow");
   assert.equal(tutor.grove.side,0);
+  assert.ok(!b.knownSite(b.farGrove));
   const normal=new Battle();
   assert.deepEqual(normal.gold,[0,0]);
   assert.deepEqual(normal.bots,[1]);
@@ -103,12 +104,71 @@ for(const delay of [0,90]) test("guided crossing and charge with "+delay+"s paus
   for(let i=0;i<20 && !guard.knockdown;i++) assert.equal(advance(.1).waiting,true);
   assert.ok(guard.hp>0 && guard.knockdown>0);
   assert.equal(b.keepVisible(0,b.keeps[1]),false);
-  assert.equal(until(15).target,"all");
-  assert.equal(b.keepVisible(0,b.keeps[1]),true);
+  const far=b.farGrove;
+  assert.equal(b.knownSite(far),false);
+  assert.equal(until(15).target,far);
+  assert.ok(b.knownSite(far) && far.x>0 && far.side===null);
   assert.equal(advance(delay).n,15);
+  b.command([rider],far);
+  assert.ok(advance(.2).waiting);
+  assert.equal(until(16).target,far);
+  assert.equal(far.side,0);
+  game.site.index=b.towers.indexOf(far);
+  assert.equal(advance(delay).target,"campAction");
+  const gold=b.gold[0];
+  assert.ok(b.buildCamp(0,game.site.index),"Camp unaffordable at "+gold+" gold");
+  assert.equal(b.gold[0],gold-CAMP.cost);
+  game.site.index=null;
+  assert.ok(advance(CAMP.build-.2).waiting);
+  assert.equal(until(18).target,"pike");
+  assert.equal(far.camp,CAMP.charges);
+  assert.ok(b.recruit(0,"pike"));
+  assert.ok(advance(.1).waiting);
+  assert.equal(objective().target,far);
+  const pikes=until(19).target;
+  assert.equal(pikes.type,"pike");
+  assert.ok(distance(pikes,far)<1);
+  assert.equal(far.camp,CAMP.charges-1);
+  assert.equal(advance(delay).n,19);
+  game.selected=new Set([pikes]);
+  const post=objective().target;
+  assert.ok(post.ground && post.from===pikes);
+  assert.equal(advance(delay).n,20);
+  b.command([pikes],post);
+  assert.ok(advance(.2).waiting);
+  assert.equal(until(21).target,"hold");
+  const horse=tutor.defense.enemy;
+  assert.equal(horse.type,"horse");
+  assert.ok(b.visible(0,horse));
+  assert.equal(advance(delay).target,"hold");
+  assert.equal(horse.hp,horse.max);
+  assert.equal(pikes.hp,pikes.max);
+  assert.equal(b.keepVisible(0,b.keeps[1]),false);
+  b.command([pikes],post,null,true);
+  assert.ok(objective().waiting);
+  assert.ok(!horse.hold && !horse.order.target && distance(horse.order,far)<.1);
+  assert.ok(distance(horse,pikes)<distance(horse,far));
+  let stopped=false;
+  for(let i=0;i<120 && horse.hp>0;i++) {
+    const stage=advance(.1);
+    if(horse.stun>0 && pikes.brace>0) {
+      stopped=true;
+      assert.equal(horse.run,0);
+      assert.equal(stage.n,21);
+      assert.ok(stage.waiting);
+      assert.ok(distance(pikes,far)<distance(horse,far));
+    }
+    assert.equal(pikes.knockdown,0);
+  }
+  assert.ok(stopped,"A real pike strike should interrupt the charge");
+  assert.equal(horse.hp,0);
+  assert.equal(b.events.filter(e=>e.kind==="impale").length,1);
+  assert.ok(pikes.hp>0 && pikes.hold);
+  assert.equal(advance(delay).target,"all");
+  assert.equal(b.keepVisible(0,b.keeps[1]),true);
   game.selected=new Set(b.army(0));
   assert.equal(advance(delay).target,"attack");
-  assert.equal(game.selected.size,3);
+  assert.equal(game.selected.size,4);
   b.command([...game.selected],b.keeps[1],b.keeps[1]);
   assert.ok(objective().waiting);
   for(let j=0;j<900 && b.winner===null;j++) b.step(1/30);

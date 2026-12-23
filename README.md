@@ -59,7 +59,11 @@ Tap the last card again to center your hero and see their health. A broken heart
 
 ## Play
 
-Choose **Tutorial** beside the faction heading for a guided Bloom mission. Follow the gold pointer to claim a grove, train archers, save and recall a group, build a watchtower, hunt a scout and ride through a line of guards. Only the current action is available. Aim for the gold flag beyond the guards to charge. The enemy gate appears after the breakthrough. Take as long as you like, or use Settings to restart or return to your original setup.
+Choose **Tutorial** beside the faction heading for a guided Bloom mission. Follow the gold pointer to claim a grove, train archers, save and recall a group, build a watchtower, hunt a scout and ride through a line of guards. Aim for the gold flag beyond the guards to charge.
+
+Next, ride to the grove across the river and build a forward camp. Recruit pikes with their usual card and watch them arrive at the camp. Send them to the marked flag, then use **Hold** (shield or **H**) to keep them in the path of the incoming cavalry. The pikes stop the charge and stun the riders. Once the riders fall, bring all four squads to the enemy keep.
+
+Only the current action is available. Take as long as you like, or use Settings to restart or return to your original setup.
 
 - Tap a squad and then tap the ground to move, or tap a visible enemy’s badge to attack. A red crosshair marks the target. Tapping an already selected squad on a touch screen keeps the selection. Use × to clear it, then tap an enemy to inspect it.
 - **Select several squads** by tapping the first one and holding each additional squad for about half a second. Hold a member again to drop it. Double-tap a squad to select all of its type or tap **Select all** for the whole army. Desktop also supports drag selection and Shift-click.

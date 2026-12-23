@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {gameFixture} from "./game-fixture.mjs";
 import {launchChrome} from "./peer-browser.mjs";
 import {siteAnchor,FRUIT_HEIGHT} from "../src/sites.js";
-import {ROSTER} from "../src/battle.js";
+import {CAMP,ROSTER} from "../src/battle.js";
 
 const local=await gameFixture(),blog=await gameFixture({duels:true}),errors=[];
 const browser=await launchChrome(["--enable-unsafe-swiftshader"]);
@@ -45,7 +45,7 @@ async function play(page,touch,lang,tag,shot) {
     // each objective, including brief pauses for training or construction.
     for(let i=0;i<Math.ceil(seconds*5);i++) {
       game.frame(game.last+200);
-      if(game.menu.open || (step && document.getElementById("objective").dataset.step===step+"/16")) break;
+      if(game.menu.open || (step && document.getElementById("objective").dataset.step===step+"/23")) break;
     }
   },{seconds,step});
   const inspect=async name=>{
@@ -53,7 +53,8 @@ async function play(page,touch,lang,tag,shot) {
     const {current,text,issues}=await page.evaluate(inspectObjective);
     assert.ok(text.trim(),tag+" empty objective at "+name);
     const target={"step-3":"bow","step-5":"saveGroup","step-8":"buildTower","step-9":"clear",
-      "step-10":"group1","step-12":"horse","step-15":"all","step-16":"attack"}[name];
+      "step-10":"group1","step-12":"horse","step-17":"campAction","step-18":"pike",
+      "step-21":"hold","step-22":"all","step-23":"attack"}[name];
     if(target && !await page.isVisible("#"+target+".lessonTarget")) issues.push("Missing highlight on "+target);
     if(issues.length) errors.push([tag,name,...issues]);
     await capture(name);
@@ -62,7 +63,7 @@ async function play(page,touch,lang,tag,shot) {
   const step=async(n,timeout=1)=>{
     await advance(timeout,n);
     const {current,text}=await inspect("step-"+n);
-    assert.equal(current,n+"/16",tag+" expected step "+n+" while showing "+text);
+    assert.equal(current,n+"/23",tag+" expected step "+n+" while showing "+text);
     if(n===4) assert.match(text,touch?/hold|tieni premut/i:/shift|maiusc/i);
     const {keep,marker,cards}=await page.evaluate(()=>{
       const enemy=game.b.keeps[1];
@@ -73,9 +74,10 @@ async function play(page,touch,lang,tag,shot) {
       }).map(el=>el.id);
       return {keep:game.b.keepVisible(0,enemy),marker:game.overlay.markers.some(m=>m.u===enemy),cards};
     });
-    assert.equal(keep,n>=15,tag+" enemy keep visibility at step "+n);
-    if(n<15) assert.ok(!marker,tag+" early enemy keep badge at step "+n);
-    assert.deepEqual(cards,n===3?["bow"]:n===12?["horse"]:[],tag+" active recruits at step "+n);
+    assert.equal(keep,n>=22,tag+" enemy keep visibility at step "+n);
+    if(n<22) assert.ok(!marker,tag+" early enemy keep badge at step "+n);
+    assert.deepEqual(cards,n===3?["bow"]:n===12?["horse"]:n===18?["pike"]:[],tag+" active recruits at step "+n);
+    if(n<18) assert.ok(await page.isHidden("#pike"),tag+" early pike card at step "+n);
   };
   const checkButtons=async(...ids)=>{
     const clipped=await page.evaluate(ids=>{
@@ -108,7 +110,7 @@ async function play(page,touch,lang,tag,shot) {
     const {point,hit,covered}=await page.evaluate(({name,position})=>{
       const scout=name==="scout" || name==="guard";
       const m=game.overlay.markers.find(m=>m.u.side===(scout?1:0) && m.u.type===(scout?"sword":name));
-      const pin=game.overlay.siteMarks.find(({site:s})=>name==="plus"
+      const pin=game.overlay.siteMarks.find(({site:s})=>name==="far"?s.grove && !s.hidden && s.x>0:name==="plus"
         ? !s.grove && s.z<0 && s.side===0 : name==="grove" && s.grove && s.x<0);
       if(!position && !pin && !m) throw Error("No visible badge for "+name);
       const [x,y]=(pin?[pin.x,pin.y]:position?game.w.screen(...position):[m.x,m.by]).map(Math.round);
@@ -248,9 +250,61 @@ async function play(page,touch,lang,tag,shot) {
   });
   assert.ok(crossed,tag+" cavalry should pass a fallen, surviving guard");
   await step(15,6);
+  const far=await page.evaluate(()=>game.b.towers.find(s=>s.grove && !s.hidden && s.x>0));
+  assert.equal(far.side,null);
+  await field("far",[...siteAnchor(far,portrait),FRUIT_HEIGHT]);
+  await step(16,13);
+  await field("far",[...siteAnchor(far,portrait),FRUIT_HEIGHT]);
+  await step(17);
+  if(!touch) await advance(11);
+  assert.equal(await page.getAttribute("#campAction","data-action"),"build");
+  assert.equal(await page.textContent("#campPrice"),String(CAMP.cost));
+  await press("#campAction");
+  assert.ok(await page.isHidden("#sitePanel"));
+  await page.keyboard.press("KeyX");
+  await advance(.2);
+  assert.deepEqual(await queued(),[]);
+  await inspect("building-camp");
+  await step(18,CAMP.build+1);
+  if(touch) await press("#pike"); else await page.keyboard.press("KeyX");
+  await page.keyboard.press("KeyX");
+  await advance(.2);
+  assert.deepEqual(await queued(),["pike"]);
+  await inspect("training-pikes");
+  await step(19,ROSTER.pike.build+1);
+  assert.ok(await page.evaluate(charges=>{
+    const camp=game.b.campFor(0),pikes=game.b.army(0).find(u=>u.type==="pike");
+    return camp.x>0 && camp.camp===charges-1 && Math.hypot(pikes.x-camp.x,pikes.z-camp.z)<1;
+  },CAMP.charges),tag+" pikes should deploy at the new camp");
+  if(touch) await advance(5);
+  await field("pike");
+  await step(20);
+  assert.deepEqual(await selected(),["pike"]);
+  await page.keyboard.press("KeyH");
+  assert.equal(await page.evaluate(()=>[...game.selected][0].hold),false);
+  const post=await page.evaluate(()=>game.tutorial.defense.post);
+  await field("defend the camp",[post.x,post.z,.24]);
+  await step(21,7);
+  await advance(3);
+  assert.equal(await page.evaluate(()=>game.tutorial.defense.enemy.hold),true);
+  if(touch) await press("#hold"); else await page.keyboard.press("KeyH");
+  await advance(.3);
+  await inspect("countercharge");
+  const stopped=await page.evaluate(()=>{
+    const {pikes,enemy}=game.tutorial.defense;
+    for(let i=0;i<35;i++) {
+      game.frame(game.last+100);
+      if(enemy.stun>0 && pikes.brace>0 && pikes.hold && !pikes.knockdown && enemy.hp>0) return true;
+    }
+    return false;
+  });
+  assert.ok(stopped,tag+" braced pikes should stun the charging riders");
+  await advance(.2);
+  await inspect("charge-stopped");
+  await step(22,10);
   if(touch) await press("#all"); else await page.keyboard.press("KeyG");
-  await step(16);
-  assert.deepEqual(await selected(),["sword","bow","horse"]);
+  await step(23);
+  assert.deepEqual(await selected(),["sword","bow","horse","pike"]);
   if(touch) await press("#attack"); else await page.keyboard.press("KeyF");
   assert.ok(await page.evaluate(()=>game.b.army(0).every(u=>u.order?.target===game.b.keeps[1])));
   await advance(24);
@@ -317,6 +371,10 @@ function inspectObjective() {
     issues.push("Objective hidden or outside viewport");
   if(objective.scrollWidth>objective.clientWidth+1 || objective.scrollHeight>objective.clientHeight+1)
     issues.push("Objective text overflows");
+  if(objective.classList.contains("farBank") && !objective.classList.contains("finale")) {
+    const gold=document.getElementById("goldCount").getBoundingClientRect();
+    if(!gold.width || gold.top<0 || gold.bottom>innerHeight) issues.push("Gold counter missing on the far bank");
+  }
   for(const el of document.querySelectorAll("#resources,#upgrades,#powers,nav,#sitePanel,#atlas,#zoom,#cards,#orders,#all,#controlGroups")) {
     const other=el.getBoundingClientRect();
     if(Math.max(r.x,other.x)<Math.min(r.right,other.right)-1 &&

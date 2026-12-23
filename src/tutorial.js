@@ -1,7 +1,8 @@
-import {Battle, SITE_INCOME, TOWER, distance} from "./battle.js";
+import {Battle, CAMP, SITE_INCOME, TOWER, distance} from "./battle.js";
 import {decimal,t} from "./i18n.js";
 import {icon} from "./icons.js";
 import {ChargeDrill} from "./charge-drill.js";
+import {PikeDrill} from "./pike-drill.js";
 import {drawFocus,focusPoint} from "./lesson-focus.js";
 import {groupKeys,recruitKeys} from "./shortcuts.js";
 
@@ -19,12 +20,17 @@ class PracticeBattle extends Battle {
     this.gold[0]=180;
     this.units=this.army(0);
     this.grove=this.towers.find(s=>s.grove && !s.hidden && s.x<0);
+    this.farGrove=this.towers.find(s=>s.grove && !s.hidden && s.x>0);
     this.flag=this.towers.find(s=>!s.grove && s.z<0);
     this.keeps[1].cooldown=Infinity;
     this.showBridge=false;
+    this.showFarBank=false;
     this.finale=false;
   }
-  knownSite(site) {return site===this.grove || (this.showBridge && site===this.flag)}
+  knownSite(site) {
+    return site===this.grove || (this.showBridge && site===this.flag) ||
+      (this.showFarBank && site===this.farGrove);
+  }
   siteVisible(side,site) {return this.knownSite(site)}
   keepVisible(side,keep) {
     if(side===0 && keep.side===1) return this.finale && !this.eliminated[1];
@@ -48,10 +54,12 @@ export class Tutorial {
     const b=this.battle,army=b.army(0),{selected,groups}=game;
     const [sword]=army,{grove,flag}=b,keep=b.keeps[1];
     const order=target=>army.some(u=>u.order?.target===target);
-    const train=(n,type,title,hint)=>{
+    const train=(n,type,title,hint,camp)=>{
       const queued=b.queues[0].find(q=>q.type===type);
       if(!queued) return step(n,type,title,hint,type);
       const eta=Math.ceil(queued.remaining);
+      if(camp) return step(n,"hourglass",t("Training at the camp","Campo avanzato"),
+        t("Pikes arrive here in "+eta+"s","Picchieri in arrivo qui tra "+eta+" s"),camp,true);
       return step(n,"hourglass",t("Training","Addestramento"),
         t("Reinforcements arrive in "+eta+"s","Rinforzi in arrivo tra "+eta+" s"),type,true);
     };
@@ -125,17 +133,59 @@ export class Tutorial {
       t("Watch the riders break through","Osserva la carica dei cavalieri"),{source:guard,from:rider},true);
     if(phase==="impact") return step(14,"horse",t("Knockdown!","A terra!"),
       t("Fallen guards can’t fight back","A terra non possono reagire"),{source:guard,from:rider},true);
+    const lesson=this.farBank(game,touch,army,train,rider);
+    if(lesson) return lesson;
     if(!b.finale) {
       b.finale=true;
       keep.hp=60;
       keep.cooldown=1;
     }
-    if(order(keep)) return step(16,"keep",t("Final assault","Assalto finale"),
-      t("Your squads attack on arrival","Le squadre attaccheranno all’arrivo"),{source:keep,from:rider},true);
-    if(selected.size!==army.length) return step(15,"people",t("The gate is exposed","Il portone è indifeso"),
-      t("Select all three squads","Seleziona tutte le squadre"),"all");
-    return step(16,"keep",t("Finish the siege","Concludi l’assedio"),
+    if(order(keep)) return step(23,"keep",t("Final assault","Assalto finale"),
+      t("Your squads attack on arrival","Le squadre attaccheranno all’arrivo"),{source:keep,from:this.defense.pikes},true);
+    if(selected.size!==army.length) return step(22,"people",t("The gate is exposed","Il portone è indifeso"),
+      t("Select all four squads","Seleziona le quattro squadre"),"all");
+    return step(23,"keep",t("Finish the siege","Concludi l’assedio"),
       t("Order an attack on the enemy keep","Ordina l’attacco al castello nemico"),"attack");
+  }
+  farBank(game,touch,army,train,rider) {
+    // Reuse the cavalry the player just sent over the guards. A camp here
+    // saves an entire crossing for the reinforcements that defend it.
+    const b=this.battle,far=b.farGrove;
+    b.showFarBank=true;
+    if(far.side!==0) {
+      if(far.claimant===0 || toward([rider],far)) return step(15,"coin",t("Securing the far bank","Oltre il fiume"),
+        t("Hold the grove to build a camp","Conquista il bosco per farne un campo"),{source:far,from:rider},true);
+      return step(15,"horse",t("Cross the river","Attraversa il fiume"),
+        t("Ride to the far bank’s gold fruit","Cavalca fino al frutto sull’altra riva"),far);
+    }
+    if(!far.camp) {
+      if(game.site.index!==b.towers.indexOf(far)) return step(16,"coin",t("A long march from home","Lontano dal castello"),
+        t("Open the grove you just claimed","Apri il bosco appena conquistato"),far);
+      return step(17,"keep",t("Forward camp","Campo avanzato"),
+        t("Build here to skip the long march","Costruisci qui per evitare la marcia"),"campAction");
+    }
+    if(far.campTime>0) return step(17,"hourglass",t("Building camp · ","Campo in costruzione · ")+Math.ceil(far.campTime)+"s",
+      t(`Next ${CAMP.charges} basic squads deploy here`,`Qui arrivano le prossime ${CAMP.charges} squadre base`),far,true);
+    const pikes=army.find(u=>u.type==="pike");
+    if(!pikes) return train(18,"pike",t("Camp ready","Campo pronto"),
+      t("Recruit pikes to guard the camp","Recluta picchieri per il campo"),far);
+    if(!this.defense) {
+      if(!game.selected.has(pikes)) return step(19,"pike",t("No march from the castle","Già in prima linea"),
+        t("Select the pikes at your camp","Seleziona i picchieri al campo"),pikes);
+      this.defense=new PikeDrill(b,pikes);
+    }
+    const defense=this.defense.update(),{enemy,post}=this.defense;
+    if(defense==="position") return step(20,"flag",t("Protect the camp","Proteggi il campo"),
+      t("Send the pikes to the gold flag","Manda i picchieri alla bandiera"),{...post,from:pikes});
+    if(defense==="moving") return step(20,"pike",t("Forming a line","In posizione"),
+      t("The pikes will guard the approach","Le picche difenderanno il campo"),{source:pikes,from:far},true);
+    if(defense==="ready") return step(21,"shield",t("Cavalry ahead!","Cavalleria in arrivo!"),
+      touch?t("Tap the shield to hold the line","Tocca lo scudo per tenere la linea"):
+        t("Hold the line with the shield or H","Difendi con lo scudo o con H"),"hold");
+    if(defense==="charging") return step(21,"horse",t("Here they come!","Arrivano!"),
+      t("Watch the cavalry charge your pikes","Osserva la carica contro le picche"),{source:enemy,from:pikes},true);
+    if(defense==="stopped") return step(21,"pike",t("Charge stopped!","Carica fermata!"),
+      t("Pikes stun charging cavalry","Le picche stordiscono chi carica"),{source:pikes,from:enemy},true);
   }
   // Use the ordinary button handlers for both keyboard and pointer input.
   // Hidden actions must stay unavailable even through shortcuts.
@@ -151,7 +201,7 @@ export class Tutorial {
     if(!this.action) return;
     const group="Digit"+groupKeys[0];
     const recruit=recruitKeys[game.deck.indexOf(this.action)];
-    const key=recruit?"Key"+recruit:({saveGroup:group,["group"+groupKeys[0]]:group,attack:"KeyF",all:"KeyG"})[this.action];
+    const key=recruit?"Key"+recruit:({saveGroup:group,["group"+groupKeys[0]]:group,attack:"KeyF",all:"KeyG",hold:"KeyH"})[this.action];
     if(e.code===key && e.shiftKey===(this.action==="saveGroup")) {
       e.preventDefault();
       $(this.action).click();
@@ -167,7 +217,7 @@ export class Tutorial {
     if(target.ground) return near?{ground:target}:null;
     const {hit,site}=game.overlay.pick(x,y,touch);
     if(!near && target!==hit && target!==site) return null;
-    return target===this.grove || target===this.flag?{site:target}:{hit:target};
+    return this.battle.towers.includes(target)?{site:target}:{hit:target};
   }
   update(game) {
     if(this.battle.winner!==null) {
@@ -188,15 +238,16 @@ export class Tutorial {
       if(!waiting) button?.classList.add("lessonTarget");
       this.archerCard=$("bow");
       this.waiting=waiting;
-      for(const id of game.deck) $(id).hidden=!(id==="bow" && n>=3 || id==="horse" && n>=12);
+      for(const id of game.deck) $(id).hidden=!(id==="bow" && n>=3 || id==="horse" && n>=12 || id==="pike" && n>=18);
       for(const el of $("game").querySelectorAll("button")) el.inert=!this.allows(el.id);
     }
     if(this.hint===hint && this.title===title && this.number===n) return;
     this.hint=hint;this.title=title;this.number=n;
     const el=$("objective");
     el.hidden=false;
-    el.dataset.step=n+"/16";
+    el.dataset.step=n+"/23";
     el.classList.toggle("waiting",waiting);
+    el.classList.toggle("farBank",this.battle.showFarBank);
     el.classList.toggle("finale",this.battle.finale);
     el.firstElementChild.innerHTML=icon(symbol);
     el.querySelector("b").textContent=title;
@@ -209,6 +260,12 @@ export class Tutorial {
     for(const el of $("game").querySelectorAll("button[inert]")) el.inert=false;
   }
   draw(game) {
-    if(!game.menu.open) drawFocus(game,this.mark,this.highlight,this.waiting,this.hold);
+    if(game.menu.open) return;
+    // Keep the action visible behind a highlighted button without making
+    // the supporting units or the camp into additional tap targets.
+    let focus=this.mark;
+    if(this.action==="hold") focus={source:this.defense.pikes,from:this.defense.enemy,via:this.battle.farGrove};
+    if(this.action==="campAction" || this.action==="pike") focus=this.battle.farGrove;
+    drawFocus(game,focus,this.highlight,this.waiting,this.hold);
   }
 }

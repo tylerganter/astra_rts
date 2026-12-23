@@ -50,7 +50,8 @@ export class SitePanel {
         if(!session.send(build?{kind:"camp",index}:{kind:"campRoute",index,enabled})) return;
       } else if(!(build?b.buildCamp(b.player,index):b.routeCamp(b.player,index,enabled))) return this.refresh();
       game.sound.play("order");
-      this.until=game.now+CAMP.build+3;
+      if(game.tutorial) this.close();
+      else this.until=game.now+CAMP.build+3;
       game.updateUI();
     };
     this.defend.onclick=()=>{
@@ -92,7 +93,7 @@ export class SitePanel {
     const other=!site.camp && b.campFor(b.player);
     const need=CAMP.cost-Math.floor(b.gold[b.player]);
     const canBuild=!site.camp && !site.contested && !other;
-    button.hidden=!!tutorial || (!canBuild && !site.camp);
+    button.hidden=!canBuild && !site.camp;
     button.disabled=blocked || button.hidden || (canBuild && need>0);
     const action=!site.camp?"build":site.campPaused?"resume":"pause";
     if(button.dataset.action!==action) button.dataset.action=action;
@@ -118,7 +119,7 @@ export class SitePanel {
     put($("siteName"),groveName(site));
     if(effect.dataset.short!==short) effect.dataset.short=short;
     put(effect,site.contested?t("Drive out the raiders!","Respingi gli assalitori!"):
-      tutorial?health:site.camp||other?short+" · "+health:
+      tutorial?short:site.camp||other?short+" · "+health:
       need>0?short:t(`Next ${CAMP.charges} basic recruits here · ${CAMP.build}s`,`Prossime ${CAMP.charges} squadre base qui · ${CAMP.build} s`));
   }
   refresh() {

@@ -22,9 +22,9 @@
   .opening #soloSetup #tutorial {height:20px;bottom:-1px;font-size:13px}
 }
 
-/* Leave the ordinary map framing intact as the first two cards appear.
+/* Leave the ordinary map framing intact as the recruit cards appear.
    Earlier cards and the saved group stay visible as quiet reminders. */
-.tutorial #game :is(#title,#caption,#upgrades,#powers,#survey,#hold,#spells,.time,
+.tutorial #game :is(#title,#caption,#upgrades,#powers,#survey,#hold[inert],#spells,.time,
   #defendSite,#closeSite,#toast,#tip,#saveGroup[inert],#all[inert],#attack[inert],#clear[inert]) {display:none}
 .tutorial #game #barracks {left:50%;transform:translateX(-50%)}
 .tutorial #cards {min-height:var(--cardH)}
@@ -40,6 +40,9 @@
 .tutorial #game #controlGroups:not(:has(button:not([hidden]):not(#saveGroup),.lessonTarget)) {display:none}
 @media (min-width:651px) and (max-width:820px) {
   .tutorial #game #sitePanel {gap:10px}
+}
+@media (max-width:600px) {
+  .tutorial #game #sitePanel:has(#campAction.lessonTarget) {gap:10px}
 }
 /* Place the lesson in the title slot. It never intercepts field input. */
 .tutorial #game {
@@ -142,6 +145,18 @@
     --lesson-right:calc(var(--right) + var(--circle) + 10px)
   }
   .tutorial #game:has(#objective.finale) #resources {display:none}
+  /* On short portrait boards the far grove sits just below Settings.
+     Keep its tap target clear and the gold total visible by the cards. */
+  @media (max-height:515px) {
+    .tutorial #game:has(#objective.farBank) {
+      --lesson-top:max(4px,env(safe-area-inset-top));
+      --lesson-right:calc(var(--right) + var(--circle) + 10px)
+    }
+    .tutorial #game:has(#objective.farBank) #resources {
+      position:fixed;top:auto;bottom:calc(var(--bottom) + var(--cardH) + 12px)
+    }
+    .tutorial #game #objective.farBank b {display:none}
+  }
   @media (max-width:350px),(max-height:575px) {
     #objective {font-size:12.5px;gap:5px;padding:4px 7px}
     #objective i {display:none}

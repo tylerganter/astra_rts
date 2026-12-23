@@ -1,5 +1,13 @@
 # Bloom vs Gloam releases
 
+## V5.19.0 · Across the river
+
+After the first cavalry charge, the tutorial sends your riders across the river to capture a grove. Build a forward camp there and recruit pikes. They arrive on the far bank, ready to guard the approach. The enemy cavalry waits for your Hold order, then charges straight into the pikes. The final assault now brings all four squads together.
+
+The lesson uses the same camp costs, recruitment times and pike counter as a normal battle. It includes English and Italian prompts for touch and desktop controls.
+
+To roll back to V5.18.0, use game `d1f9ab0a1605bc2b65bb16b793134f0376801fd7` and blog `b979e14948cb00197898b97af9c9d77f3606d204`.
+
 ## V5.18.0 · Star shades
 
 A pair of small icons in Settings now toggle Luce and alternate hero appearances independently. The four original heroes remain the default. Switching a hero’s portrait and battlefield model works mid-match and preserves level, health and orders. Each player chooses their own view.

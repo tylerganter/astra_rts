@@ -300,8 +300,8 @@ export function finished(game,time) {
     show(game,`<div class="round medallion">${won?triumph(0):""}${crest(0)}</div>
       <h2>${result}</h2>
       <p>Tutorial · ${time}</p>
-      <p class="dim">${t("In a real battle, your rival recruits too. Claim the groves early and defend the bridge to keep the gold coming.",
-        "In battaglia anche il nemico recluta truppe. Conquista subito i boschi e difendi il ponte per continuare a guadagnare oro.")}</p>
+      <p class="dim">${t("Build a camp across the river to shorten the march. Guard it with pikes to stop enemy cavalry.",
+        "Costruisci un campo oltre il fiume per accorciare la marcia. Difendilo con le picche contro la cavalleria.")}</p>
       ${standard("tutorialExit",icon("sword")+t("Choose a battle","Scegli la battaglia"),true)}
       ${standard("tutorialRestart",t("Replay tutorial","Ripeti tutorial"))}`);
     tutorialActions(game);
