@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>Astra RTS</title>
+  <link rel="canonical" href="{{ '/assets/astra-rts.html' | absolute_url }}">
+  <script>
+    // Keep private multiplayer invitations in the URL fragment.
+    location.replace({{ '/assets/astra-rts.html' | relative_url | jsonify }} + location.search + location.hash);
+  </script>
+  <noscript><meta http-equiv="refresh" content="0; url={{ '/assets/astra-rts.html' | relative_url }}"></noscript>
+</head>
+<body><a href="{{ '/assets/astra-rts.html' | relative_url }}">Play Astra RTS</a></body>
+</html>

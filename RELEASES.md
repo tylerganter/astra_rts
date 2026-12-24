@@ -1,5 +1,7 @@
 # Bloom vs Gloam releases
 
+The published game moved to [astra-rts.html](https://tylerganter.com/blog/assets/astra-rts.html) after V5.19.0. Earlier commits store the game at `assets/bloom-vs-gloam.html`. When restoring one of those builds, publish its contents at `assets/astra-rts.html` and leave the old URL’s redirect in place.
+
 ## V5.19.0 · Across the river
 
 After the first cavalry charge, the tutorial sends your riders across the river to capture a grove. Build a forward camp there and recruit pikes. They arrive on the far bank, ready to guard the approach. The enemy cavalry waits for your Hold order, then charges straight into the pikes. The final assault now brings all four squads together.
@@ -321,7 +323,7 @@ The blog cleanup in `f106180` retired the V1 and V2 play links and files. Both b
 
 Choose a map, faction, opponent and difficulty, then press **Start battle**. The clock waits for your first order. **Play a friend** brings your choices into the lobby. An invite still opens the join screen directly.
 
-The [post](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/) links to the [full game](https://tylerganter.com/blog/assets/bloom-vs-gloam.html) through the yellow button and a 1920 × 1033 screenshot. The screenshot at `assets/images/bloom-vs-gloam-battle.webp` shows Bloom and Gloam at 05:30 on Prism Crossing. Scripted orders drove both armies in a V3.0.2 match.
+The [post](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/) links to the [full game](https://tylerganter.com/blog/assets/astra-rts.html) through the yellow button and a 1920 × 1033 screenshot. The screenshot at `assets/images/bloom-vs-gloam-battle.webp` shows Bloom and Gloam at 05:30 on Prism Crossing. Scripted orders drove both armies in a V3.0.2 match.
 
 | Source tag | Local game commit | Blog commit on main |
 | --- | --- | --- |
@@ -333,7 +335,7 @@ To restore V3.0.2 and its embedded game, check for later edits and restore both 
 
 ## V3 · Four armies and three maps
 
-[Play V3](https://tylerganter.com/blog/assets/bloom-vs-gloam.html) · [V2 archive](archives/bloom-vs-gloam-v2.html) · [V1 archive](archives/bloom-vs-gloam-v1.html) · [Blog post](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/)
+[Play V3](https://tylerganter.com/blog/assets/astra-rts.html) · [V2 archive](archives/bloom-vs-gloam-v2.html) · [V1 archive](archives/bloom-vs-gloam-v1.html) · [Blog post](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/)
 
 In V3.0.x, choose **Map & faction** before the first order, or **Settings → New battle** later. Bloom, Gloam, Tide and Cinder each have six units and four signature powers. All six sites open neutral, including the nearest grove. Search the amber mushrooms for two hidden groves. Armor leaves archers at 158 HP. See the [field guide](README.md) and [scouting results](BALANCE.md).
 
@@ -358,7 +360,7 @@ The blog hosts only the latest game. Download the standalone [V2](archives/bloom
 
 V1 web SHA-256 is `a51af22a75fe5f038bbfd54fc8a569990f6850e2eae6bfbb1a55e17155d72b23`. The local LAN build uses a different transport and has a different hash.
 
-To inspect a previous release without disturbing working files, run `git worktree add --detach ../astra-rts-v1 v1` in the game repository. To roll the blog back, check for local edits in the blog repository, then restore just the game with the relevant blog commit. For example, `git restore --source=dcb5f5d -- assets/bloom-vs-gloam.html` restores V2.0.1 and keeps the current post with a single play button. Check the file against the archive, build with Jekyll and test before committing.
+To inspect a previous release without disturbing working files, run `git worktree add --detach ../astra-rts-v1 v1` in the game repository. To roll the blog back, check for local edits in the blog repository, then restore just the game with the relevant blog commit. For example, `git show dcb5f5d:assets/bloom-vs-gloam.html > assets/astra-rts.html` restores V2.0.1 and keeps the current post with a single play button. Check the file against the archive, build with Jekyll and test before committing.
 
 ## V2.0.0
 

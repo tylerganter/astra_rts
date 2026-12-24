@@ -1,6 +1,6 @@
 # Why the bridge fight felt better than winning
 
-**A playtest and design review of Bloom vs Gloam** · 20 December 2026 · [Play the published build](https://tylerganter.com/blog/assets/bloom-vs-gloam.html)
+**A playtest and design review of Bloom vs Gloam** · 20 December 2026 · [Play the published build](https://tylerganter.com/blog/assets/astra-rts.html)
 
 I'd start with the consequences of winning a fight. **Can I lure the riders onto my pikes, get my swords across the river and hold the far grove long enough to pay for armor before the counterattack?** The first part is already possible. The last part gives me a reason to risk it.
 

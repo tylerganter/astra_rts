@@ -55,4 +55,4 @@ async function compile(out,duels) {
   console.log("Built "+out+" ("+Math.round(Buffer.byteLength(html)/1024)+" KiB)");
 }
 if(!process.argv.includes("--blog")) await compile("index.html",true);
-if(!process.argv.includes("--local")) await compile("blog/assets/bloom-vs-gloam.html",true);
+if(!process.argv.includes("--local")) await compile("blog/assets/astra-rts.html",true);

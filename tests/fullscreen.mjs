@@ -49,7 +49,7 @@ async function run() {
   await send("session.new",{capabilities:{}});
   // A new tab focuses the page instead of the first-run location bar.
   const {context}=await send("browsingContext.create",{type:"tab",background:false});
-  const url=pathToFileURL("blog/assets/bloom-vs-gloam.html").href;
+  const url=pathToFileURL("blog/assets/astra-rts.html").href;
   await send("browsingContext.navigate",{context,url,wait:"complete"});
   await send("browsingContext.activate",{context});
   async function read(expression) {

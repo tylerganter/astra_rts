@@ -1,4 +1,4 @@
-// From the project root: node tests/hero-public.mjs [path/to/bloom-vs-gloam.html | https://…]
+// From the project root: node tests/hero-public.mjs [path/to/astra-rts.html | https://…]
 // Real time, no fixture, script injection, intercepted requests, clock overrides or game state.
 // HERO_SHOTS=1 saves a small JPEG of the first promotion and the match result per viewport.
 import assert from "node:assert/strict";
@@ -6,7 +6,7 @@ import {pathToFileURL} from "node:url";
 import {mkdir} from "node:fs/promises";
 import {launchChrome} from "./peer-browser.mjs";
 
-const asset=process.argv[2] || "blog/assets/bloom-vs-gloam.html";
+const asset=process.argv[2] || "blog/assets/astra-rts.html";
 const url=/^(https?|file):/.test(asset)?asset:pathToFileURL(asset).href;
 const shots=!!Number(process.env.HERO_SHOTS);
 const output="test-output/hero-play-public";

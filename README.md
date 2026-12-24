@@ -1,6 +1,6 @@
 # AI is getting ridiculous!
 
-[Play the published game](https://tylerganter.com/blog/assets/bloom-vs-gloam.html) · [Read the post and see the original](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/)
+[Play the published game](https://tylerganter.com/blog/assets/astra-rts.html) · [Read the post and see the original](https://tylerganter.com/blog/2026/12/19/a-few-prompts-and-an-rts/)
 
 An original real-time strategy game built with Three.js. Lead one of four factions in a duel, free-for-all or 2v2 battle. Pick your faction, battlefield, opponent and difficulty on the opening screen, then press **Start battle**. You always start on the left in solo duels. Three- and four-player maps let you choose your starting position. In solo play, send your starting swords to a grove to start the clock and earn gold. For a different matchup, open **Settings → New battle**.
 
@@ -133,8 +133,9 @@ npm run build
 Open `index.html` for offline solo play. Run `npm run watch` during development to rebuild both editions on changes to the game or art. Refresh the browser to see the result.
 
 - `index.html` also supports LAN matches when served by `npm start`. The default port is 8080. Both devices use the same local network.
-- `blog/assets/bloom-vs-gloam.html` is the standalone blog build. Its HTML includes Three.js, graphics, fonts, sound code and notices. Use this file when updating the game on the blog. The game source, LAN server and node_modules stay in the project.
-- The post in `blog/_posts/` links to the game from the yellow play button and the live battle screenshot. Reading the post loads only the pictures. Both `bloom-vs-gloam-battle.webp` and the original `battle-of-dawnford-original.jpg` live in `blog/assets/images/`. The legacy game URL redirects existing links.
+- `blog/assets/astra-rts.html` is the standalone blog build. Its HTML includes Three.js, graphics, fonts, sound code and notices. Use this file when updating the game on the blog. The game source, LAN server and node_modules stay in the project.
+- The post in `blog/_posts/` links to the game from the yellow play button and the live battle screenshot. Reading the post loads only the pictures. Both `bloom-vs-gloam-battle.webp` and the original `battle-of-dawnford-original.jpg` live in `blog/assets/images/`.
+- The old Bloom vs. Gloam and Battle of Dawnford URLs redirect to `astra-rts.html`. The shared Jekyll layout in `blog/_layouts/astra-redirect.html` preserves the private invitation fragment in existing QR codes.
 - The Settings link uses a losslessly compressed copy of the blog's favicon in `assets/blog-favicon.png`. It ships inside each HTML file so it still works offline.
 
 For the HTTPS blog edition, open Settings → Play a friend and share the QR with the other players. The host runs the game and must keep the tab open, even after losing a castle. PeerJS signaling and STUN help set up the direct connection after opt-in. There is no TURN relay, so some VPNs, browser privacy settings or networks may block the connection. Refresh every device after updates before creating a new room. The QR is a private invitation.

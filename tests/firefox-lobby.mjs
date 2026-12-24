@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import {build} from "esbuild";
 const work=await mkdtemp(join(tmpdir(),"grove-firefox-"));
 const app=process.env.FIREFOX_BIN || (process.platform==="darwin"?"/Applications/Firefox.app/Contents/MacOS/firefox":"firefox");
-const web=await readFile("blog/assets/bloom-vs-gloam.html","utf8");
+const web=await readFile("blog/assets/astra-rts.html","utf8");
 const css=web.match(/<style>([\s\S]*?)<\/style>/)[1];
 const built=await build({
   stdin:{contents:`

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {launchChrome} from "./peer-browser.mjs";
 import {gameFixture} from "./game-fixture.mjs";
 
-const url="https://bloom-game.test/blog/assets/bloom-vs-gloam.html";
+const url="https://bloom-game.test/blog/assets/astra-rts.html";
 const html=await gameFixture({duels:true});
 const out="test-output/ffa-play",errors=[];
 await mkdir(out,{recursive:true});

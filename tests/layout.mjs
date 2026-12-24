@@ -10,7 +10,7 @@ const dir="test-output";
 await mkdir(dir,{recursive:true});
 const sizes=["390x844","844x390","290x454","523x296","675x448","320x568","568x320","852x586","1440x900"];
 const it=process.env.LANG_TEST==="it";
-const file=pathToFileURL(resolve(process.env.FILE||"blog/assets/bloom-vs-gloam.html")).href;
+const file=pathToFileURL(resolve(process.env.FILE||"blog/assets/astra-rts.html")).href;
 const b=await launchChrome(["--enable-unsafe-swiftshader"]);
 const errors=[];
 try {

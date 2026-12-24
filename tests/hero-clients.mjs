@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {gameFixture} from "./game-fixture.mjs";
 import {launchChrome} from "./peer-browser.mjs";
 
-const url="https://hero.invalid/blog/assets/bloom-vs-gloam.html";
+const url="https://hero.invalid/blog/assets/astra-rts.html";
 const html=await gameFixture({duels:true}),errors=[];
 const browser=await launchChrome(["--enable-unsafe-swiftshader"]);
 try {

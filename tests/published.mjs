@@ -1,7 +1,7 @@
 // Smoke-test the published post and the standalone game in a fresh browser.
 // No multiplayer actions here. Only request first-party site assets.
 import {HERO_TYPES} from "../src/heroes.js";
-import {checkAttribution,checkPreview,enterGame} from "./game-link.mjs";
+import {checkAttribution,checkGameRedirects,checkPreview,enterGame} from "./game-link.mjs";
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {launchChrome,save} from "./peer-browser.mjs";
@@ -9,7 +9,7 @@ import {holdStarter} from "./start-solo.mjs";
 import {ROSTER} from "../src/battle.js";
 const origin="https://tylerganter.com";
 const url=origin+"/blog/2026/12/19/a-few-prompts-and-an-rts/";
-const game=origin+"/blog/assets/bloom-vs-gloam.html";
+const game=origin+"/blog/assets/astra-rts.html";
 const b=await launchChrome(["--enable-unsafe-swiftshader"]);
 const errors=[];
 try {
@@ -26,6 +26,7 @@ try {
       if(u.pathname.endsWith("glightbox.min.js") && u.origin!==origin) return route.fulfill({body:"function GLightbox(){}",contentType:"application/javascript"});
       return u.origin===origin && !u.pathname.includes("analytics")?route.continue():route.abort();
     });
+    if(mobile) await checkGameRedirects(p,game);
     const post=await p.goto(url,{waitUntil:"domcontentloaded"});
     assert.equal(post.status(),200);
     await checkAttribution(p);

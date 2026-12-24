@@ -19,9 +19,9 @@ const setup=alternate==="rift"?{map:5,side:1,factions:[2,3]}:
   alternate==="flanks"?{map:1,side:1,factions:[3,2]}:{map:0,side:0,factions:[0,1]};
 const guestSeat=1-setup.side;
 const localICE=!tabs && (!live || process.env.LOCAL_ICE==="1");
-const source=await readFile("blog/assets/bloom-vs-gloam.html","utf8");
+const source=await readFile("blog/assets/astra-rts.html","utf8");
 assert.ok(source.includes('id="commandDeck"'),"Rebuild the static game before testing peer duels");
-const game="https://bloom-game.test/blog/assets/bloom-vs-gloam.html";
+const game="https://bloom-game.test/blog/assets/astra-rts.html";
 const errors=[],signals=[],requests=[],sockets=new Map(),pages=[],browsers=[];
 const localArgs=["--enable-unsafe-swiftshader","--allow-loopback-in-peer-connection"];
 if(localICE) localArgs.push("--use-fake-device-for-media-stream","--disable-features=WebRtcHideLocalIpsWithMdns");

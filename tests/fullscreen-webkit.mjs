@@ -6,7 +6,7 @@ import {webkit} from "playwright-core";
 import {holdStarter} from "./start-solo.mjs";
 
 const url="https://fullscreen.test/game.html";
-const html=await readFile("blog/assets/bloom-vs-gloam.html","utf8");
+const html=await readFile("blog/assets/astra-rts.html","utf8");
 const browser=await webkit.launch();
 try {
   const p=await browser.newPage({hasTouch:true,viewport:{width:1194,height:834}});

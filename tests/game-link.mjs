@@ -1,4 +1,21 @@
 import assert from "node:assert/strict";
+import {MAPS,supportsTeams} from "../src/maps.js";
+import {invitationParams} from "../src/network.js";
+
+// A saved link should open the setup screen, and a shared QR should
+// still offer the same room without sending its code to the server.
+export async function checkGameRedirects(page,game) {
+  const invite=invitationParams("a".repeat(48),MAPS.findIndex(supportsTeams),true);
+  for(const [old,suffix,selector] of [
+    ["battle-of-dawnford.html","","#soloSetup"],
+    ["bloom-vs-gloam.html","?source=qr#"+invite,"#lobby #teamPreference"]
+  ]) {
+    await page.goto(new URL(old,game).href+suffix,{waitUntil:"commit"});
+    await page.waitForURL(game+suffix);
+    await page.locator(selector).waitFor();
+    assert.equal(page.url(),game+suffix);
+  }
+}
 
 // The prompt is the author's. Preserve the blog's AI disclosure and text
 // color even when the site theme overrides emphasis and bold text.

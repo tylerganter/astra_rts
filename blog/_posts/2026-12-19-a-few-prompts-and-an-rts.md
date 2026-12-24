@@ -20,7 +20,7 @@ The first release was **1.6 MB**. Today’s game fits in **one 4.2 MB HTML file*
 </div>
 
 <div class="bloom-links">
-<a class="bloom-play" href="{{ '/assets/bloom-vs-gloam.html' | relative_url }}"><svg aria-hidden="true" width="19" height="20" viewBox="0 0 19 20"><path fill="currentColor" d="M2 2a1.5 1.5 0 0 1 2.3-1.3l13 8a1.5 1.5 0 0 1 0 2.6l-13 8A1.5 1.5 0 0 1 2 18Z"/></svg>Play the full game</a>
+<a class="bloom-play" href="{{ '/assets/astra-rts.html' | relative_url }}"><svg aria-hidden="true" width="19" height="20" viewBox="0 0 19 20"><path fill="currentColor" d="M2 2a1.5 1.5 0 0 1 2.3-1.3l13 8a1.5 1.5 0 0 1 0 2.6l-13 8A1.5 1.5 0 0 1 2 18Z"/></svg>Play the full game</a>
 <a href="https://github.com/tylerganter/astra_rts">Source on GitHub</a>
 </div>
 
@@ -44,7 +44,7 @@ The first release was **1.6 MB**. Today’s game fits in **one 4.2 MB HTML file*
   .dawnford-original img { margin: 0 auto .6rem; }
   .dawnford-original figcaption { font-size: .92em; text-align: center; }
 </style>
-<a class="bloom-preview" href="{{ '/assets/bloom-vs-gloam.html' | relative_url }}" aria-label="Play the full game">
+<a class="bloom-preview" href="{{ '/assets/astra-rts.html' | relative_url }}" aria-label="Play the full game">
   <img src="{{ '/assets/images/bloom-vs-gloam-battle.webp' | relative_url }}" width="1920" height="1033" alt="Briar heals Bloom’s troops as Vesper’s crescent blades sweep the far bank. A dragon breathes fire over the rainbow bridge beside a watchtower.">
 </a>
 

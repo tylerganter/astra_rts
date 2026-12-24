@@ -226,5 +226,5 @@ const browser=await launchChrome(['--mute-audio','--enable-unsafe-swiftshader'])
 try {
   if (!process.argv.includes("--controls")) await verifyScore(browser);
   await verifyControls(browser,"index.html",390,844);
-  await verifyControls(browser,"blog/assets/bloom-vs-gloam.html",844,390);
+  await verifyControls(browser,"blog/assets/astra-rts.html",844,390);
 } finally {await browser.close()}

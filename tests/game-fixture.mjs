@@ -8,7 +8,7 @@ import {build} from "esbuild";
 const read=path=>readFile(path,"utf8");
 export async function gameFixture({duels=false}={}) {
   const entry=await read("src/main.js"), shell=await read("src/shell.html");
-  const file=duels?"blog/assets/bloom-vs-gloam.html":"index.html";
+  const file=duels?"blog/assets/astra-rts.html":"index.html";
   const production=await read(file);
   assert.doesNotMatch(production,/window\.(game|authority)=new /);
   const styles=production.match(/<style>[\s\S]+?<\/style>/)?.[0];

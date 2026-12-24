@@ -5,7 +5,7 @@ import {launchChrome,save} from "./peer-browser.mjs";
 import {ROSTER} from "../src/battle.js";
 
 const dir="test-output", url="https://settings.test/play";
-const html=await readFile("blog/assets/bloom-vs-gloam.html","utf8");
+const html=await readFile("blog/assets/astra-rts.html","utf8");
 const b=await launchChrome(["--enable-unsafe-swiftshader"]);
 const errors=[];
 await mkdir(dir,{recursive:true});

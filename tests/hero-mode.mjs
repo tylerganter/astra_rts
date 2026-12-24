@@ -117,6 +117,6 @@ try{
   await testMenu({width:320,height:568,index:2,lang:"en"});
   await testMenu({width:844,height:390,index:3,lang:"it",denied:true});
   await testMenu({width:320,height:568,index:2,lang:"it",local:"index.html"});
-  await testMenu({width:390,height:844,index:1,lang:"en",local:"blog/assets/bloom-vs-gloam.html"});
+  await testMenu({width:390,height:844,index:1,lang:"en",local:"blog/assets/astra-rts.html"});
   assert.deepEqual(problems,[]);
 }finally{await browser.close()}

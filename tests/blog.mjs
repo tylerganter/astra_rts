@@ -1,4 +1,4 @@
-import {checkAttribution,checkPreview,enterGame} from "./game-link.mjs";
+import {checkAttribution,checkGameRedirects,checkPreview,enterGame} from "./game-link.mjs";
 import assert from "node:assert/strict";
 import {launchChrome,save} from "./peer-browser.mjs";
 import {holdStarter} from "./start-solo.mjs";
@@ -10,15 +10,15 @@ import {join} from "node:path";
 // fixture post to exercise a full site build without hosting it on the Internet.
 const site=process.argv[2];
 const base="http://localhost:4000/blog/";
-const gameURL=base+"assets/bloom-vs-gloam.html";
+const gameURL=base+"assets/astra-rts.html";
 const postURL=base+"2026/12/19/a-few-prompts-and-an-rts/";
 const beforeURL=base+"assets/images/battle-of-dawnford-original.jpg";
 const previewPath="assets/images/bloom-vs-gloam-battle.webp";
-const game=await readFile("blog/assets/bloom-vs-gloam.html");
-if(site) assert.ok(game.equals(await readFile(join(site,"assets/bloom-vs-gloam.html"))),"Jekyll game file differs from the latest build");
+const game=await readFile("blog/assets/astra-rts.html");
+if(site) assert.ok(game.equals(await readFile(join(site,"assets/astra-rts.html"))),"Jekyll game file differs from the latest build");
 const embed=(await readFile("blog/embed.md","utf8"))
   .replaceAll("{{ '/assets/images/bloom-vs-gloam-battle.webp' | relative_url }}","/blog/"+previewPath)
-  .replaceAll("{{ '/assets/bloom-vs-gloam.html' | relative_url }}","/blog/assets/bloom-vs-gloam.html");
+  .replaceAll("{{ '/assets/astra-rts.html' | relative_url }}","/blog/assets/astra-rts.html");
 const fixture='<meta name="viewport" content="width=device-width"><article style="margin:auto;max-width:720px">'+embed+"</article>";
 const errors=[];
 const b=await launchChrome(["--enable-unsafe-swiftshader"]);
@@ -33,7 +33,9 @@ try {
     // Serve only local fixture files. Block analytics and external dependencies.
     p.on("websocket",socket=>errors.push(socket.url()));
     await p.route("**/*",async route=>{
-      const url=route.request().url();
+      const url=route.request().url().split(/[?#]/)[0];
+      if(site && [base+"assets/bloom-vs-gloam.html",base+"assets/battle-of-dawnford.html"].includes(url))
+        return route.fulfill({path:join(site,url.slice(base.length)),contentType:"text/html"});
       if(url===base+previewPath) return route.fulfill({path:join(site||"blog",previewPath)});
       if(url===gameURL) return route.fulfill({contentType:"text/html",body:game});
       if(site && url===beforeURL) return route.fulfill({path:join(site,"assets/images/battle-of-dawnford-original.jpg")});
@@ -43,6 +45,7 @@ try {
       if (url.includes("/lan") || url.includes("/match") || url.includes("peerjs") || route.request().frame().url()===gameURL) errors.push(url);
       return route.abort();
     });
+    if(site && width===1440) await checkGameRedirects(p,gameURL);
     await p.goto(postURL);
     const source=p.getByRole("link",{name:"Source on GitHub"});
     assert.equal(await source.getAttribute("href"),"https://github.com/tylerganter/astra_rts");

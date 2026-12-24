@@ -5,7 +5,7 @@ import {mkdir} from "node:fs/promises";
 import {gameFixture} from "./game-fixture.mjs";
 import {launchChrome} from "./peer-browser.mjs";
 
-const url="https://bloom-game.test/blog/assets/bloom-vs-gloam.html";
+const url="https://bloom-game.test/blog/assets/astra-rts.html";
 const html=await gameFixture({duels:true});
 const out="test-output/teams",errors=[];
 await mkdir(out,{recursive:true});
